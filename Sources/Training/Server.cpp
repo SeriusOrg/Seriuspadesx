@@ -5773,14 +5773,19 @@ struct Server::Impl {
         const int fz = static_cast<int>(std::floor(p.body.pos.z + 2.25f));
         bool bit = false;
         if (zombie_at_core(cx, cy, fz)) {
-            horde->on_core_damaged(10);
-            bit = true;
-            if (world_time >= core_alarm_at) {
-                core_alarm_at = world_time + 4.0;
-                char text[96];
-                std::snprintf(text, sizeof text, "The core is under attack! Core %d",
-                             horde->core_hp());
-                system_chat(text);
+            // The teeth stay off a spent core: the run is already lost,
+            // the bites land nowhere, and the noise of them is all they
+            // would be.
+            if (horde->core_hp() > 0) {
+                horde->on_core_damaged(10);
+                bit = true;
+                if (world_time >= core_alarm_at) {
+                    core_alarm_at = world_time + 4.0;
+                    char text[96];
+                    std::snprintf(text, sizeof text, "The core is under attack! Core %d",
+                                 horde->core_hp());
+                    system_chat(text);
+                }
             }
         }
         // A gun in the way and at the walker's own height is gnawed at
