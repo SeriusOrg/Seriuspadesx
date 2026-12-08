@@ -51,7 +51,9 @@ using namespace std;
 DEFINE_SPADES_SETTING(cg_mouseSensitivity, "1");
 DEFINE_SPADES_SETTING(cg_zoomedMouseSensScale, "1");
 DEFINE_SPADES_SETTING(cg_mouseSensScale, "0");
-DEFINE_SPADES_SETTING(cg_mouseAccel, "1");
+// Off by default since 0.4.0, as shooters ship it: aim stays the same for
+// the same hand movement however fast
+DEFINE_SPADES_SETTING(cg_mouseAccel, "0");
 DEFINE_SPADES_SETTING(cg_mouseExpPower, "1");
 DEFINE_SPADES_SETTING(cg_invertMouseY, "0");
 
@@ -773,6 +775,10 @@ namespace spades {
 				// rings keeps the key for whatever else it is bound to, as before.
 				if (CheckKey(cg_keyPieMenu, name)) {
 					if (down && !pieMenuView->IsOpen()) {
+						// The store page keeps the middle click for itself by the
+						// core, and the pie menu keeps it everywhere else.
+						if (!localPlayerIsSpectating && OpenStoreNearCore())
+							return;
 						// The store page keeps the middle click for itself by the
 						// core, and the pie menu keeps it everywhere else.
 						if (!localPlayerIsSpectating && OpenStoreNearCore())
