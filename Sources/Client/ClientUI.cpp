@@ -41,7 +41,7 @@
 // The rocket's own switch, defined in Smoke.cpp: 0 and neither
 // the Rocket sub packet of the Smoke extension nor the "/rocket"
 // chat command launches.
-extern SPADES_SETTING(cg_rpgRocket);
+SPADES_SETTING(cg_rpgRocket);
 
 namespace spades {
 	namespace client {
@@ -103,12 +103,12 @@ namespace spades {
 				const Vector3 muzzle = p->GetEye() + p->GetFront() * 1.2F;
 				Handle<IAudioChunk> woosh;
 				if (!client->IsMuted())
-					woosh = client->audioDevice->RegisterSound(
+					woosh = audioDevice->RegisterSound(
 						  "WeaponMods/GrenadeRPG/Sounds/Weapons/Rifle/woosh.opus");
 				client->AddLocalEntity(stmp::make_unique<RocketEntity>(
 				  *client,
 				  client->IsMuted() ? nullptr
-				                      : client->audioDevice.GetPointerOrNull(),
+				                      : audioDevice.GetPointerOrNull(),
 				  std::move(woosh), muzzle, p->GetFront().Normalize()));
 				RecordChatLog("Rocket away", MakeVector4(1, 1, 1, 1));
 				return;

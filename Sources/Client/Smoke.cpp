@@ -768,12 +768,12 @@ namespace spades {
 					}
 					Handle<IAudioChunk> woosh;
 					if (!client.IsMuted())
-						woosh = client.audioDevice->RegisterSound(
+						woosh = client.GetAudioDevice().RegisterSound(
 							  "WeaponMods/GrenadeRPG/Sounds/Weapons/Rifle/woosh.opus");
 					client.AddLocalEntity(stmp::make_unique<RocketEntity>(
 					  client,
 					  client.IsMuted() ? nullptr
-					                    : client.audioDevice.GetPointerOrNull(),
+					                    : &client.GetAudioDevice(),
 					  std::move(woosh), MakeVector3(x, y, z),
 					  dir.Normalize()));
 				} break;
