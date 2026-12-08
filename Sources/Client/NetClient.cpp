@@ -19,6 +19,11 @@
 
  */
 
+#ifdef ZS_ATYHA
+extern "C" {
+#include <ngnet/transport.h>
+}
+#endif
 #include <algorithm>
 #include <limits>
 #include <math.h>
@@ -301,19 +306,48 @@ namespace spades {
 				default: SPRaise("Invalid ProtocolVersion"); break;
 			}
 
-			ENetAddress addr = hostname.GetENetAddress();
-			SPLog("Connecting to %u:%u", (unsigned int)addr.host, (unsigned int)addr.port);
+			const bool room = hostname.IsRoom();
+			ENetAddress addr = hostname.GetENetAddress(); // empty for a room
+			if (!room)
+				SPLog("Connecting to %u:%u", (unsigned int)addr.host, (unsigned int)addr.port);
 
 			savedPackets.clear();
 			packetsAwaitingSky.clear();
 			timeOfDay.reset();
 			customKickReasonString.clear();
 			serverExtensions.clear();
-			extensionLogKey = ServerExtensionKey(hostname.ToString(false));
+			// The key names the server in a file the profile keeps, so a room
+			// must name itself by its code alone: the password rides the
+			// address and would otherwise be stored on disk with it.
+			extensionLogKey = ServerExtensionKey(
+			  hostname.IsRoom() ? hostname.GetRoomCode() : hostname.ToString(false));
 
-			peer = enet_host_connect(host, &addr, 1, protocolVersion);
-			if (peer == NULL)
-				SPRaise("Failed to create ENet peer");
+			if (room) {
+#ifdef ZS_ATYHA
+				// A friend's room: WebRTC DataChannels, signalled through public Nostr relays.
+				SPLog("Joining room %s (protocol %d)", hostname.GetRoomCode().c_str(),
+				      (int)protocolVersion);
+				transport_init();
+				if (!transport_use_webrtc())
+					SPRaise("%s", _Tr("NetClient", "This build cannot join rooms by code").c_str());
+				const std::string code = hostname.GetRoomCode();
+				const std::string password = hostname.GetRoomPassword();
+				ngnet_endpoint_t endpoint = {};
+				endpoint.join_code = code.c_str();
+				endpoint.password = password.c_str();
+				if (transport_connect_endpoint(&endpoint, NGNET_CHANNELS, protocolVersion) <= 0) {
+					std::string why = transport_error();
+					SPRaise("%s", why.empty() ? "Could not join the room" : why.c_str());
+				}
+				viaRoom = true;
+#else
+				SPRaise("%s", _Tr("NetClient", "This build cannot join rooms by code").c_str());
+#endif
+			} else {
+				peer = enet_host_connect(host, &addr, 1, protocolVersion);
+				if (peer == NULL)
+					SPRaise("Failed to create ENet peer");
+			}
 
 			properties.reset(new GameProperties(hostname.GetProtocolVersion()));
 
@@ -324,8 +358,21 @@ namespace spades {
 		void NetClient::Disconnect() {
 			SPADES_MARK_FUNCTION();
 
-			if (!peer)
+			if (!peer && !viaRoom)
 				return;
+
+			if (viaRoom) {
+#ifdef ZS_ATYHA
+				transport_disconnect_now(0);
+				transport_reset();
+#endif
+				viaRoom = false;
+				status = NetClientStatusNotConnected;
+				statusString = _Tr("NetClient", "Not connected");
+				savedPackets.clear();
+				packetsAwaitingSky.clear();
+				return;
+			}
 
 			enet_peer_disconnect(peer, 0);
 			status = NetClientStatusNotConnected;
@@ -357,13 +404,60 @@ namespace spades {
 			peer = NULL;
 		}
 
+		void NetClient::SendPacket(ENetPacket* packet) {
+#ifdef ZS_ATYHA
+			if (viaRoom) {
+				const bool reliable = (packet->flags & ENET_PACKET_FLAG_RELIABLE) != 0;
+				// channel 0 is reliable and ordered, channel 1 unreliable
+				transport_send(reliable ? 0 : 1, packet->data, packet->dataLength, reliable ? 1 : 0);
+				enet_packet_destroy(packet);
+				return;
+			}
+#endif
+			enet_peer_send(peer, 0, packet);
+		}
+
+		bool NetClient::PollEvent(ENetEvent& event, int timeout) {
+#ifdef ZS_ATYHA
+			if (viaRoom) {
+				struct transport_event te;
+				memset(&te, 0, sizeof(te));
+				if (transport_service(&te, timeout) <= 0 || te.type == TRANSPORT_EVENT_NONE)
+					return false;
+				memset(&event, 0, sizeof(event));
+				switch (te.type) {
+					case TRANSPORT_EVENT_CONNECT: event.type = ENET_EVENT_TYPE_CONNECT; break;
+					case TRANSPORT_EVENT_RECEIVE:
+						event.type = ENET_EVENT_TYPE_RECEIVE;
+						event.packet =
+						  enet_packet_create(te.data, te.length, ENET_PACKET_FLAG_RELIABLE);
+						break;
+					default:
+						event.type = ENET_EVENT_TYPE_DISCONNECT;
+						event.data = te.reason;
+						break;
+				}
+				transport_event_done(&te);
+				return true;
+			}
+#endif
+			return enet_host_service(host, &event, timeout) > 0;
+		}
+
 		int NetClient::GetPing() {
 			SPADES_MARK_FUNCTION();
 
 			if (status == NetClientStatusNotConnected)
 				return -1;
 
-			auto rtt = peer->roundTripTime;
+			unsigned int rtt = 0;
+			if (viaRoom) {
+#ifdef ZS_ATYHA
+				rtt = transport_rtt();
+#endif
+			} else {
+				rtt = peer->roundTripTime;
+			}
 			if (rtt == 0)
 				return -1;
 			return static_cast<int>(rtt);
@@ -375,6 +469,8 @@ namespace spades {
 			if (status == NetClientStatusNotConnected)
 				return -1;
 
+			if (viaRoom)
+				return 0.f;
 			return static_cast<float>(peer->packetLoss) / ENET_PEER_PACKET_LOSS_SCALE;
 		}
 
@@ -382,6 +478,8 @@ namespace spades {
 			if (status == NetClientStatusNotConnected)
 				return -1;
 
+			if (viaRoom)
+				return 1.f;
 			return static_cast<float>(peer->packetThrottle) / ENET_PEER_PACKET_THROTTLE_SCALE;
 		}
 
@@ -399,16 +497,27 @@ namespace spades {
 				bandwidthMonitor->Update();
 
 			ENetEvent event;
-			while (enet_host_service(host, &event, timeout) > 0) {
+			while (PollEvent(event, timeout)) {
 				if (event.type == ENET_EVENT_TYPE_DISCONNECT) {
 					if (GetWorld())
 						client->SetWorld(NULL);
 
-					enet_peer_reset(peer);
+					if (peer)
+						enet_peer_reset(peer);
 					peer = NULL;
 					status = NetClientStatusNotConnected;
 
 					std::string reasonStr = DisconnectReasonString(event.data);
+					if (viaRoom) {
+#ifdef ZS_ATYHA
+						// The room's own words: wrong password, no such code, host refused...
+						std::string why = transport_error();
+						if (!why.empty())
+							reasonStr = why;
+						transport_reset();
+#endif
+						viaRoom = false;
+					}
 					SPLog("Disconnected (data = 0x%08x)", (unsigned int)event.data);
 					statusString = "Disconnected: " + reasonStr;
 					SPRaise("Disconnected: %s", reasonStr.c_str());
@@ -633,6 +742,7 @@ namespace spades {
 				case ExtensionTypeVRPresence: return "VR Presence";
 				case ExtensionTypeCompactWorldUpdate: return "Compact World Update";
 				case ExtensionTypeSmoke: return "Smoke";
+				case ExtensionTypeEditMode: return "Edit Mode";
 				default: return _Tr("NetClient", "Unknown (ID {0})", ToString(id));
 			}
 		}
@@ -847,15 +957,14 @@ namespace spades {
 
 		void NetClient::SendVRPose(const VRNetPose& pose) {
 			SPADES_MARK_FUNCTION();
-			if (!IsVRPresenceAvailable() || !peer)
+			if (!IsVRPresenceAvailable() || (!peer && !viaRoom))
 				return;
 			std::vector<char> data;
 			data.reserve(2 + kVRPosePayloadBytes);
 			data.push_back(static_cast<char>(PacketTypeVRPresence));
 			data.push_back(static_cast<char>(VRSubPose));
 			vrnet::EncodePose(data, pose);
-			enet_peer_send(peer, 0,
-			               enet_packet_create(data.data(), data.size(),
+			SendPacket(enet_packet_create(data.data(), data.size(),
 			                                  ENET_PACKET_FLAG_UNSEQUENCED));
 		}
 
@@ -1065,6 +1174,58 @@ namespace spades {
 				ReleasePacketsAwaitingSky();
 		}
 
+		void NetClient::HandleEditModePacket(spades::client::NetPacketReader& r) {
+			SPADES_MARK_FUNCTION();
+
+			if (!HasExtension(ExtensionTypeEditMode)) {
+				SPLog("Ignoring an Edit Mode packet from a server that did not negotiate "
+				      "the extension");
+				return;
+			}
+			if (!GetWorld() || r.GetNumRemainingBytes() < 3)
+				return;
+			const int sub = r.ReadByte();
+			const int id = r.ReadByte();
+			stmp::optional<Player&> p = GetPlayerOrNull(id);
+			if (sub == EditModeSubState) {
+				const bool on = r.ReadByte() != 0;
+				editModeOf[static_cast<std::size_t>(id)] = on;
+				if (!p)
+					return;
+				const bool was = p->IsEditing();
+				p->SetEditMode(on);
+				if (p->IsLocalPlayer() && was != on)
+					client->LocalPlayerEditModeChanged(on);
+			} else if (sub == EditModeSubBatch) {
+				const int action = r.ReadByte();
+				std::vector<IntVector3> cells;
+				while (r.GetNumRemainingBytes() >= 12) {
+					IntVector3 c;
+					c.x = static_cast<int>(r.ReadInt());
+					c.y = static_cast<int>(r.ReadInt());
+					c.z = static_cast<int>(r.ReadInt());
+					if (GetWorld()->GetMap()->IsValidMapCoord(c.x, c.y, c.z))
+						cells.push_back(c);
+				}
+				if (cells.empty())
+					return;
+				if (action == 0) {
+					const IntVector3 col = p ? p->GetBlockColor() : temporaryPlayerBlockColor;
+					for (const auto& c : cells)
+						GetWorld()->CreateBlock(c, col);
+					if (p)
+						client->PlayerCreatedBlock(*p);
+				} else if (action == 1) {
+					// Each alone, as Block Action 1
+					for (const auto& c : cells) {
+						std::vector<IntVector3> one{c};
+						GetWorld()->DestroyBlock(one);
+					}
+					client->PlayerDestroyedBlockWithWeaponOrTool(cells.front());
+				}
+			}
+		}
+
 		void NetClient::HandleGamePacket(spades::client::NetPacketReader& r) {
 			SPADES_MARK_FUNCTION();
 
@@ -1075,6 +1236,7 @@ namespace spades {
 				case PacketTypeVRPresence: HandleVRPresencePacket(r); break;
 				case PacketTypeFlashlight: HandleFlashlightPacket(r); break;
 				case PacketTypeSmoke: HandleSmokePacket(r); break;
+				case PacketTypeEditMode: HandleEditModePacket(r); break;
 				case PacketTypePositionData: {
 					Player& p = GetLocalPlayer();
 					if (r.GetLength() != 13) {
@@ -1223,6 +1385,24 @@ namespace spades {
 						GetWorld()->AddGrenade(std::unique_ptr<Grenade>{g});
 					}
 					break;
+				case PacketTypeCrushKick: {
+					// The TD boss bite as the local body receives it: a throw
+					// spent on our own velocity - the body's position is decided
+					// here, so the kick arrives as an impulse, not as a position.
+					if (!GetWorld())
+						break;
+					{
+						Vector3 kick = r.ReadVector3();
+						auto lp = GetLocalPlayerOrNull();
+						if (lp) {
+							Vector3 v = lp->GetVelocity();
+							v.x += kick.x;
+							v.y += kick.y;
+							v.z = v.z < kick.z ? v.z : kick.z;
+							lp->SetVelocity(v);
+						}
+					}
+				} break;
 				case PacketTypeSetTool: {
 					Player& p = GetPlayer(r.ReadByte());
 					int tool = r.ReadByte();
@@ -1260,6 +1440,7 @@ namespace spades {
 						// set tool
 						p->SetTool(GetToolType(tool));
 
+						p->SetEditMode(editModeOf[static_cast<std::size_t>(pId)]);
 						GetWorld()->SetPlayer(pId, std::move(p));
 
 						// set name and score
@@ -1335,6 +1516,7 @@ namespace spades {
 					// set position
 					p->SetPosition(pos);
 
+					p->SetEditMode(editModeOf[static_cast<std::size_t>(pId)]);
 					GetWorld()->SetPlayer(pId, std::move(p));
 
 					// set name
@@ -1379,9 +1561,9 @@ namespace spades {
 						} else {
 							GetWorld()->CreateBlock(pos, p->GetBlockColor());
 							if (!GetWorld()->GetMap()->IsSolidWrapped(pos.x, pos.y, pos.z)) {
-								// The Tower Defense range spends no block on a
-								// placement: the count stands at fifty.
-								if (!client->GetStoreState().received)
+								// The Tower Defense mode spends no block on a placement:
+								// the stock stays at fifty.
+								if (!p->IsEditing() && !client->GetStoreState().received)
 									p->UseBlocks(1);
 								if (p->IsLocalPlayer())
 									client->RegisterPlacedBlocks(1);
@@ -1394,29 +1576,32 @@ namespace spades {
 						if (p && p->IsToolSpade())
 							p->GotBlock();
 						client->PlayerDestroyedBlockWithWeaponOrTool(pos);
+						if (p && p->IsLocalPlayer())
+							client->LocalPlayerBrokeBlock();
 					} else if (action == BlockActionDig) {
 						for (int z = -1; z <= 1; z++)
 							cells.push_back(MakeIntVector3(pos.x, pos.y, pos.z + z));
-						GetWorld()->DestroyBlock(cells);
+						GetWorld()->DestroyBlock(cells, p && p->IsEditing());
 						client->PlayerDiggedBlock(pos);
+						if (p && p->IsLocalPlayer())
+							client->LocalPlayerBrokeBlock();
 					} else if (action == BlockActionGrenade) {
 						for (int x = -1; x <= 1; x++)
 						for (int y = -1; y <= 1; y++)
 						for (int z = -1; z <= 1; z++) {
-							// The world's floor is never taken: the cube a
-							// grenade unmakes holds above the bedrock.
+							// The world's floor is never destroyed: of the cube a
+							// grenade removes, only the part above the bedrock counts.
 							if (pos.z + z >= GetWorld()->GetMap()->GroundDepth())
 								continue;
-							// The marker's ground is never taken either: the
-							// server holds the sphere around the core off every
-							// blast, and the client's own prediction holds the
-							// same word.
+							// The marker's ground is never destroyed either: the
+							// server keeps the sphere around the core out of every
+							// blast, and the client's prediction keeps the same rule.
 							if (client->GetStoreState().core_zone(
 							      pos.x + x, pos.y + y, pos.z + z))
 								continue;
 							cells.push_back(MakeIntVector3(pos.x + x, pos.y + y, pos.z + z));
 						}
-						GetWorld()->DestroyBlock(cells);
+						GetWorld()->DestroyBlock(cells, p && p->IsEditing());
 						client->GrenadeDestroyedBlock(pos);
 					}
 				} break;
@@ -1427,7 +1612,9 @@ namespace spades {
 					pos1 = r.ReadIntVector3();
 					pos2 = r.ReadIntVector3();
 
-					auto cells = GetWorld()->CubeLine(pos1, pos2, 50);
+					// With Edit Mode a line is drawn in full, whatever its length
+					auto cells = GetWorld()->CubeLine(
+					  pos1, pos2, HasExtension(ExtensionTypeEditMode) ? 4096 : 50);
 					for (const auto& c : cells) {
 						if (!GetWorld()->GetMap()->IsSolid(c.x, c.y, c.z))
 							GetWorld()->CreateBlock(c, p ? p->GetBlockColor()
@@ -1436,9 +1623,9 @@ namespace spades {
 
 					if (p) {
 						int blocks = static_cast<int>(cells.size());
-						// A line of blocks spends none on the Tower Defense
-						// range either.
-						if (!client->GetStoreState().received)
+						// A line of blocks spends none of the Tower Defense stock
+						// either.
+						if (!p->IsEditing() && !client->GetStoreState().received)
 							p->UseBlocks(blocks);
 						if (p->IsLocalPlayer())
 							client->RegisterPlacedBlocks(blocks);
@@ -1617,6 +1804,7 @@ namespace spades {
 
 					client->PlayerLeaving(p);
 					flashlightBeams.Forget(pId);
+					editModeOf[static_cast<std::size_t>(pId)] = false;
 					GetWorld()->GetPlayerPersistent(pId).score = 0;
 
 					savedPlayerTeam[pId] = -1;
@@ -1856,7 +2044,7 @@ namespace spades {
 				}
 
 				w.Update(lengthLabel, (uint8_t)(w.GetPosition() - beginLabel));
-				enet_peer_send(peer, 0, w.CreatePacket());
+				SendPacket(w.CreatePacket());
 			}
 		}
 
@@ -1871,7 +2059,7 @@ namespace spades {
 			w.WriteInt((uint32_t)score);
 			w.WriteColor(GetWorld()->GetTeamColor(team));
 			w.WriteString(name, 16);
-			enet_peer_send(peer, 0, w.CreatePacket());
+			SendPacket(w.CreatePacket());
 		}
 
 		void NetClient::SendPosition(spades::Vector3 v) {
@@ -1879,7 +2067,7 @@ namespace spades {
 
 			NetPacketWriter w(PacketTypePositionData);
 			w.WriteVector3(v);
-			enet_peer_send(peer, 0, w.CreatePacket());
+			SendPacket(w.CreatePacket());
 		}
 
 		void NetClient::SendOrientation(spades::Vector3 v) {
@@ -1887,7 +2075,7 @@ namespace spades {
 
 			NetPacketWriter w(PacketTypeOrientationData);
 			w.WriteVector3(v);
-			enet_peer_send(peer, 0, w.CreatePacket());
+			SendPacket(w.CreatePacket());
 		}
 
 		void NetClient::SendPlayerInput(PlayerInput inp) {
@@ -1918,7 +2106,7 @@ namespace spades {
 				demoRecorder->RecordPacket(data.data(), data.size());
 			}
 
-			enet_peer_send(peer, 0, w.CreatePacket());
+			SendPacket(w.CreatePacket());
 		}
 
 		void NetClient::SendWeaponInput(WeaponInput inp) {
@@ -1941,7 +2129,7 @@ namespace spades {
 				demoRecorder->RecordPacket(data.data(), data.size());
 			}
 
-			enet_peer_send(peer, 0, w.CreatePacket());
+			SendPacket(w.CreatePacket());
 		}
 
 		void NetClient::SendHit(int targetPlayerId, HitType type) {
@@ -1957,7 +2145,7 @@ namespace spades {
 				case HitTypeMelee: w.WriteByte((uint8_t)4); break;
 				default: SPInvalidEnum("type", type);
 			}
-			enet_peer_send(peer, 0, w.CreatePacket());
+			SendPacket(w.CreatePacket());
 		}
 
 		void NetClient::SendGrenade(const Grenade& g) {
@@ -1975,7 +2163,7 @@ namespace spades {
 				demoRecorder->RecordPacket(data.data(), data.size());
 			}
 
-			enet_peer_send(peer, 0, w.CreatePacket());
+			SendPacket(w.CreatePacket());
 		}
 
 		void NetClient::SendTool() {
@@ -1991,7 +2179,7 @@ namespace spades {
 				demoRecorder->RecordPacket(data.data(), data.size());
 			}
 
-			enet_peer_send(peer, 0, w.CreatePacket());
+			SendPacket(w.CreatePacket());
 		}
 
 		void NetClient::SendHeldBlockColor() {
@@ -2007,7 +2195,7 @@ namespace spades {
 				demoRecorder->RecordPacket(data.data(), data.size());
 			}
 
-			enet_peer_send(peer, 0, w.CreatePacket());
+			SendPacket(w.CreatePacket());
 		}
 
 		void NetClient::SendBlockAction(spades::IntVector3 v, BlockActionType type) {
@@ -2023,7 +2211,7 @@ namespace spades {
 				default: SPInvalidEnum("type", type);
 			}
 			w.WriteIntVector3(v);
-			enet_peer_send(peer, 0, w.CreatePacket());
+			SendPacket(w.CreatePacket());
 		}
 
 		void NetClient::SendBlockLine(spades::IntVector3 v1, spades::IntVector3 v2) {
@@ -2033,15 +2221,15 @@ namespace spades {
 			w.WriteByte((uint8_t)GetLocalPlayer().GetId());
 			w.WriteIntVector3(v1);
 			w.WriteIntVector3(v2);
-			enet_peer_send(peer, 0, w.CreatePacket());
+			SendPacket(w.CreatePacket());
 		}
 
 		void NetClient::SendChat(std::string text, bool global) {
 			SPADES_MARK_FUNCTION();
 
 			// the fork's local toy commands (/turretlocal, /sentrylocal)
-			// are not the server's to hear: drawn, spawned and fired by
-			// this client alone, never a byte on the wire
+			// stay client-side: drawn, spawned and fired by this client
+			// alone, nothing goes on the wire
 			if (client && SentryEntity::TryLocalCommand(*client, text))
 				return;
 
@@ -2050,14 +2238,14 @@ namespace spades {
 			w.WriteByte((uint8_t)(global ? 0 : 1));
 			w.WriteString(text);
 			w.WriteByte((uint8_t)0);
-			enet_peer_send(peer, 0, w.CreatePacket());
+			SendPacket(w.CreatePacket());
 		}
 
 		void NetClient::SendChatUTF8(const std::string& text, bool global) {
 			SPADES_MARK_FUNCTION();
 
-			// the local toy commands stay local here too, whatever their
-			// colour codes
+			// the local toy commands stay client-side here too, whatever
+			// their colour codes
 			if (client && SentryEntity::TryLocalCommand(*client, text))
 				return;
 
@@ -2076,7 +2264,7 @@ namespace spades {
 				w.WriteByte((uint8_t)UTFSign);
 			w.WriteRawString(text);
 			w.WriteByte((uint8_t)0);
-			enet_peer_send(peer, 0, w.CreatePacket());
+			SendPacket(w.CreatePacket());
 		}
 
 		void NetClient::SendReload() {
@@ -2093,7 +2281,7 @@ namespace spades {
 				demoRecorder->RecordPacket(data.data(), data.size());
 			}
 
-			enet_peer_send(peer, 0, w.CreatePacket());
+			SendPacket(w.CreatePacket());
 		}
 
 		void NetClient::SendTeamChange(int team) {
@@ -2102,7 +2290,7 @@ namespace spades {
 			NetPacketWriter w(PacketTypeChangeTeam);
 			w.WriteByte((uint8_t)GetLocalPlayer().GetId());
 			w.WriteByte((uint8_t)team);
-			enet_peer_send(peer, 0, w.CreatePacket());
+			SendPacket(w.CreatePacket());
 		}
 
 		void NetClient::SendWeaponChange(WeaponType type) {
@@ -2111,7 +2299,7 @@ namespace spades {
 			NetPacketWriter w(PacketTypeChangeWeapon);
 			w.WriteByte((uint8_t)GetLocalPlayer().GetId());
 			w.WriteByte((uint8_t)GetWeaponId(type));
-			enet_peer_send(peer, 0, w.CreatePacket());
+			SendPacket(w.CreatePacket());
 		}
 
 		void NetClient::SendFlashlight(bool on) {
@@ -2122,8 +2310,7 @@ namespace spades {
 
 			// Not recorded: the switch the server grants comes back and is recorded then.
 			std::vector<char> data = EncodeFlashlightLight(GetLocalPlayer().GetId(), on);
-			enet_peer_send(peer, 0,
-			               enet_packet_create(data.data(), data.size(), ENET_PACKET_FLAG_RELIABLE));
+			SendPacket(enet_packet_create(data.data(), data.size(), ENET_PACKET_FLAG_RELIABLE));
 		}
 
 		void NetClient::SendMapCached() {
@@ -2136,7 +2323,7 @@ namespace spades {
 			// server to send fresh map data.
 			NetPacketWriter w(PacketTypeMapCached);
 			w.WriteByte((uint8_t)0);
-			enet_peer_send(peer, 0, w.CreatePacket());
+			SendPacket(w.CreatePacket());
 		}
 
 		void NetClient::SendHandShakeValid(int challenge) {
@@ -2146,7 +2333,7 @@ namespace spades {
 			w.WriteInt((uint32_t)challenge);
 
 			SPLog("Sending hand shake back.");
-			enet_peer_send(peer, 0, w.CreatePacket());
+			SendPacket(w.CreatePacket());
 		}
 
 		void NetClient::SendVersion() {
@@ -2169,7 +2356,7 @@ namespace spades {
 			w.WriteString(osInfo);
 
 			SPLog("Sending version back.");
-			enet_peer_send(peer, 0, w.CreatePacket());
+			SendPacket(w.CreatePacket());
 		}
 
 		void NetClient::SendTeamplayPing(Vector3 position, const std::string& reason) {
@@ -2206,7 +2393,7 @@ namespace spades {
 			// bytes go out as they are.
 			w.WriteRawString(Teamplay::SanitizeReason(reason));
 
-			enet_peer_send(peer, 0, w.CreatePacket());
+			SendPacket(w.CreatePacket());
 		}
 
 		void NetClient::SendSupportedExtensions() {
@@ -2220,7 +2407,7 @@ namespace spades {
 			}
 
 			SPLog("Sending extension support.");
-			enet_peer_send(peer, 0, w.CreatePacket());
+			SendPacket(w.CreatePacket());
 		}
 
 		void NetClient::FinishMapLoad(NetPacketReader& stateData) {

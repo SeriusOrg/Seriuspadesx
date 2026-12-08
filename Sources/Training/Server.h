@@ -26,6 +26,9 @@ namespace host {
 
 struct HostConfig {
     uint16_t port = 32887;
+    // Friends can join this course by a room code (Atyha, over WebRTC): "XXXX-XXXX",
+    // or empty for a course nobody else can reach.
+    std::string join_code;
     // World updates a second.
     int update_rate = 60;
     // Midnight, through the Daytime and Weather extension: a client that
@@ -61,6 +64,9 @@ struct HostConfig {
     // Tower defense: /va arms the next map of the roster here; the menu
     // thread reads and clears it when the mode starts again.
     std::shared_ptr<training::TowerDefenseShared> tower_defense;
+    // For tests: a .vxl's bytes, played on instead of the course (an empty
+    // string: the course)
+    std::string map_vxl;
 };
 
 class Server {
