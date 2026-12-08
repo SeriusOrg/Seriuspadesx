@@ -33,6 +33,7 @@
 #include "IAudioDevice.h"
 
 #include "BloodMarks.h"
+#include "ImpactMarks.h"
 #include "CenterMessageView.h"
 #include "ChatWindow.h"
 #include "ClientPlayer.h"
@@ -47,6 +48,7 @@
 #include "PieMenuView.h"
 #include "Teamplay.h"
 #include "Tracer.h"
+#include "SmokeSpriteEntity.h"
 
 #include "GameMap.h"
 #include "Grenade.h"
@@ -327,6 +329,8 @@ namespace spades {
 							lastHurtTime = time;
 						lastHealTime = -100.0F;
 						damageTaken = lastHealth - health;
+						if (lastHealth > 0)
+							VRHurtFeedback(damageTaken);
 					} else {
 						lastHurtTime = -100.0F;
 						if (lastHealth > 0)
@@ -409,6 +413,8 @@ namespace spades {
 
 				// update blood marks
 				bloodMarks->Update(gameplayDt);
+				if (impactMarks)
+					impactMarks->Update(gameplayDt);
 
 				// wait for corpse update to finish
 				corpseDispatch.Join();
@@ -988,15 +994,19 @@ namespace spades {
 				if (p.IsLocalPlayer()) {
 					// A shot's kick, by how hard the gun kicks; braced in two
 					// hands the off hand feels it too.
+					// The shotgun's a heavier shove than a crack: a thump.
 					float amp = 0.7F, len = 0.05F;
+					VRHapticShape shape = VRHapticShape::Kick;
 					switch (p.GetWeaponType()) {
-						case SHOTGUN_WEAPON: amp = 1.0F, len = 0.09F; break;
+						case SHOTGUN_WEAPON:
+							amp = 1.0F, len = 0.12F, shape = VRHapticShape::Thump;
+							break;
 						case SMG_WEAPON: amp = 0.5F, len = 0.035F; break;
 						default: amp = 0.85F, len = 0.07F; break;
 					}
-					VRPulse(VRToolHand(), amp, len, VRHapticShape::Kick);
+					VRPulse(VRToolHand(), amp, len, shape);
 					if (vrRig.twoHanded)
-						VRPulse(1 - VRToolHand(), amp * 0.5F, len, VRHapticShape::Kick);
+						VRPulse(1 - VRToolHand(), amp * 0.5F, len, shape);
 				}
 			} else {
 				// register sound
@@ -1139,11 +1149,11 @@ namespace spades {
 			SPADES_MARK_FUNCTION();
 
 			if (!IsMuted()) {
-				// The RPG's cook is a raised tube and a closed sight, not
-				// a pulled pin: the dress pak's own raise sample speaks.
+				// The RPG's cook is a raised tube and a closed sight, not a
+				// pulled pin: the dress pak's own raise sample plays.
 				const bool rocket = p.IsLocalPlayer() && WeaponDressTierFor(4) >= 1;
-				// RegisterSound takes its path as a plain C string, so the
-				// dress's own path is said through the string's own word.
+				// RegisterSound takes its path as a plain C string, so the dress's
+				// own path is passed as a string literal.
 				const std::string raised =
 					WeaponDressPath(4, "Sounds/Weapons/Rifle/RaiseLocal.opus");
 				Handle<IAudioChunk> c =
@@ -1176,10 +1186,10 @@ namespace spades {
 
 			if (g && p.IsLocalPlayer()) {
 				activeNet->SendGrenade(*g);
-				// A fuse below zero is the RPG's rocket: the word is
-				// already on the wire, and the flying round is drawn
-				// here. The throw's own sound stays in the tube: the
-				// skin plays the launch, the rocket its flight.
+				// A fuse below zero is the RPG's rocket: the server is already
+				// told, and the flying round is drawn here. The throw's own
+				// sound stays in the tube: the skin plays the launch, the
+				// rocket its flight.
 				if (g->GetFuse() < 0.0F) {
 					Handle<IAudioChunk> woosh;
 					if (!IsMuted())
@@ -1251,6 +1261,8 @@ namespace spades {
 			bool isFirstPerson = IsPlayerInFirstPerson(p.GetId());
 			if (isFirstPerson && p.IsLocalPlayer())
 				VRPulse(VRToolHand(), 0.45F, 0.04F);
+			if (impactMarks)
+				impactMarks->Add(hitPos, blockPos, normal, true);
 			if (isFirstPerson)
 				localFireVibrationTime = time;
 
@@ -1583,8 +1595,9 @@ namespace spades {
 				default: break;
 			}
 
-			// headshot gore: burst the skull into flying chunks
-			if (kt == KillTypeHeadshot && cg_headshotGore) {
+			// headshot gore: burst the skull into flying chunks, on one headshot
+			// in twenty (testers: every time, its sound put them off the game)
+			if (kt == KillTypeHeadshot && cg_headshotGore && SampleRandomFloat() < 0.05F) {
 				Vector3 dir;
 				if (killerId != victimId) {
 					dir = (victim.GetPosition() - killer.GetPosition()).Normalize();
@@ -1595,9 +1608,9 @@ namespace spades {
 				AddLocalEntity(stmp::make_unique<HeadBurstEntity>(*this, victim.GetEye(), dir));
 			}
 
-				// An explosion in this mode takes the whole body apart: the
-			// four limbs fly with fat chunks of the rest, and no ragdoll
-			// stands in for the torso and the head it blew away.
+				// An explosion in this mode takes the whole body apart: the four
+				// limbs fly with fat chunks of the rest, and no ragdoll replaces
+				// the torso and the head it blew away.
 			const bool bodyBurst = kt == KillTypeGrenade &&
 			                       GetStoreState().received &&
 			                       (bool)cg_bodyBurstGore;
@@ -1668,6 +1681,10 @@ namespace spades {
 
 			const bool byLocalPlayer = by.IsLocalPlayer();
 			const bool isMeleeHit = type == HitTypeMelee;
+
+			// A tick in the hand for a hit landed (the kill has its own, harder)
+			if (byLocalPlayer && !hurtPlayer.IsLocalPlayer())
+				VRPulse(VRToolHand(), isMeleeHit ? 0.6F : 0.3F, isMeleeHit ? 0.05F : 0.025F);
 
 			// spatter blood
 			if ((int)cg_blood >= 2) {
@@ -1886,6 +1903,9 @@ namespace spades {
 
 			const auto& shiftedHitPos = hitPos + (MakeVector3(normal) * 0.1F);
 
+			if (impactMarks)
+				impactMarks->Add(hitPos, blockPos, normal, false);
+
 			if (blockPos.z >= 63) {
 				BulletHitWaterSurface(shiftedHitPos);
 
@@ -2012,11 +2032,62 @@ namespace spades {
 		void Client::GrenadeExploded(const Grenade& g) {
 			SPADES_MARK_FUNCTION();
 
-			// A grenade flown in a set of its own lands as its spit:
-			// the pool the server paints is the whole landing, and
-			// the pow of steel would speak for powder that is not
-			// there. AddGrenadeToScene flies the same skin.
+			// The ball's acid bolt lands the way the spitter's spit lands:
+			// quiet, except the impact sound from the spit's own pak - the
+			// pool the server paints is the whole landing, and the sound of
+			// steel would imply powder that is not there. AddGrenadeToScene
+			// flies the same skin, by the same id.
 			const int throwerId = g.GetOwnerId();
+			if (throwerId == 254) {
+				if (!IsMuted() && FileManager::FileExists(
+				      "Sounds/Weapons/Grenade/"
+				      "AcidSpitImpact.opus")) {
+					Handle<IAudioChunk> c =
+					  audioDevice->RegisterSound(
+					    "Sounds/Weapons/Grenade/"
+					    "AcidSpitImpact.opus");
+					const float blocks =
+					  (lastSceneDef.viewOrigin -
+					   g.GetPosition())
+					    .GetLength();
+					AudioParam param;
+					param.volume =
+					  6.0F / (1.0F + blocks / 10.0F);
+					audioDevice->PlayLocal(c.GetPointerOrNull(),
+					                       param);
+				}
+				return; // the bolt lands quietly, a spit
+			}
+
+			// The fury's own head ends in the grenade's whole show, plus a
+			// small plume of black smoke over it - dark and brief, emitted
+			// once at the burst and left to rise. The burst below covers
+			// the rest, the way any grenade's does.
+			if (throwerId == 255) {
+				const Vector4 black =
+				  MakeVector4(0.05F, 0.05F, 0.06F, 0.85F);
+				auto ent = stmp::make_unique<SmokeSpriteEntity>(
+				  *this, black, 60.0F,
+				  SmokeSpriteEntity::Type::Steady);
+				ent->SetTrajectory(
+				  g.GetPosition(),
+				  MakeVector3((SampleRandomFloat() - 0.5F) * 0.3F,
+				              (SampleRandomFloat() - 0.5F) * 0.3F,
+				              -0.6F - SampleRandomFloat() * 0.4F),
+				  0.5F, 0.0F);
+				ent->SetRotation(SampleRandomFloat() * kTwoPi);
+				ent->SetRadius(0.45F + SampleRandomFloat() * 0.15F,
+				               0.8F, 1.0F);
+				ent->SetLifeTime(1.0F + SampleRandomFloat() * 0.6F,
+				                 0.05F, 0.45F);
+				ent->SetBlockHitAction(BlockHitAction::Ignore);
+				AddLocalEntity(std::move(ent));
+			}
+
+			// A grenade flown in a set of its own lands as its spit: the pool
+			// the server paints is the whole landing, and the sound of steel
+			// would imply powder that is not there. AddGrenadeToScene
+			// flies the same skin.
 			if (throwerId >= 0 &&
 			    static_cast<size_t>(throwerId) < clientPlayers.size()) {
 				ClientPlayer *thrower =
@@ -2029,16 +2100,13 @@ namespace spades {
 						  "Tool/Grenade.kv6", "Grenade/Grenade.kv6"};
 						for (const char *part : kPaths) {
 							if (FileManager::FileExists((set + part).c_str())) {
-								// The spit lands quiet, save the impact sound its
-								// own pak laid at Sounds/Weapons/Grenade: the
-								// splash belongs to the set as much as the skin.
-								// The voice is a plain local ride: a spatial one
-								// off a blockface reads muffled at an ear this
-								// engine keeps behind its screens, so the fall
-								// with distance is held by hand, over the blocks
-								// between the ear and the pool - loudly under
-								// the eye, a whisper across the field, and never
-								// eaten by the walls.
+								// The spit lands quiet, except the impact sound its own pak
+								// provides at Sounds/Weapons/Grenade: the splash belongs to
+								// the set as much as the skin. The sound is played plain and
+								// local: a spatial sound off a blockface reads muffled in this
+								// engine's listener, so the distance falloff is applied by hand,
+								// over the blocks between the ear and the pool - loud at close
+								// range, a whisper across the field, never muffled by walls.
 								if (!IsMuted() && FileManager::FileExists(
 								      "Sounds/Weapons/Grenade/"
 								      "AcidSpitImpact.opus")) {
@@ -2088,6 +2156,20 @@ namespace spades {
 				}
 			} else {
 				GrenadeExplosion(origin);
+
+				// A blast near the player is felt in both hands, harder the nearer
+				// (the damage, if any, has its own rumble)
+				if (IsVRActive() && world) {
+					stmp::optional<Player&> lp = world->GetLocalPlayer();
+					if (lp && lp->IsAlive()) {
+						const float d = (origin - lp->GetEye()).GetLength();
+						if (d < 16.0F) {
+							const float k = 1.0F - d / 16.0F;
+							VRPulse(-1, 0.25F + 0.75F * k * k, 0.15F + 0.2F * k,
+							        VRHapticShape::Thump);
+						}
+					}
+				}
 
 				if (!IsMuted()) {
 					Handle<IAudioChunk> c, cs;
@@ -2210,7 +2292,11 @@ namespace spades {
 		void Client::LocalPlayerHurt(HurtType type, spades::Vector3 source) {
 			SPADES_MARK_FUNCTION();
 
-			VRPulse(-1, 0.9F, 0.15F);
+			// The rumble waits for the health, so it knows how hard the hit was
+			// (VRHurtFeedback); here, where it came from.
+			vrHurtSourceKnown = type != HurtTypeFall && source.GetSquaredLength() >= 0.01F;
+			vrHurtSource = source;
+			vrHurtSourceTime = time;
 
 			if (source.GetSquaredLength() < 0.01F) {
 				// should this be handled on the server side?
@@ -2227,6 +2313,15 @@ namespace spades {
 			rel.z = 0.0F;
 			rel = rel.Normalize();
 			hurtRingView->Add(rel);
+		}
+
+		void Client::LocalPlayerEditModeChanged(bool on) {
+			if (on)
+				ShowAlert(_Tr("Client", "Edit Mode: unlimited blocks, build anywhere, even in "
+				                        "the air"),
+				          AlertType::Notice, 5.0F);
+			else
+				ShowAlert(_Tr("Client", "Edit Mode is off"), AlertType::Notice, 3.0F);
 		}
 
 		void Client::LocalPlayerBuildError(BuildFailureReason reason) {
