@@ -41,6 +41,7 @@ namespace spades {
 		class ClientChatWindow;
 		class StoreWindow;
 		class ModeIntroWindow;
+		class StoreWindow;
 		class VRControlsWindow;
 		class VRBindingsWindow;
 
@@ -51,6 +52,7 @@ namespace spades {
 			friend class ClientChatWindow;
 			friend class StoreWindow;
 			friend class ModeIntroWindow;
+			friend class StoreWindow;
 
 			Handle<IRenderer> renderer;
 			Handle<IAudioDevice> audioDevice;
@@ -149,6 +151,8 @@ namespace spades {
 			/** The menu's Setup screen, opened as if chosen (for tests:
 			 * cg_debugOpenSetup) */
 			void EnterSetup();
+			/** Raises the store page over whatever stands under it. */
+			void OpenStoreWindow();
 			void EnterGlobalChatWindow();
 			void EnterTeamChatWindow();
 			void EnterChatLogWindow();
