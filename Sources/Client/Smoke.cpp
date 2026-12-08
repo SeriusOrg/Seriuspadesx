@@ -40,6 +40,7 @@
 #include "World.h"
 #include "ParticleSpriteEntity.h"
 #include "SentryEntity.h"
+#include "BossEntity.h"
 #include "SmokeSpriteEntity.h"
 #include <Core/Debug.h>
 #include <Core/Settings.h>
@@ -736,6 +737,16 @@ namespace spades {
 				      static_cast<int>(state.ownedCount),
 				      static_cast<int>(state.zedcreds));
 			} break;
+				case boss::kSubFull:
+				case boss::kSubMove:
+				case boss::kSubDamage:
+					// the boss module's own three words (BossEntity.h): the
+					// balls whole, the rolling light state, the shooter's
+					// own number - parsed by the module itself, so this
+					// dispatcher knows no word of the ball beyond the names
+					// of its subs.
+					boss::HandleSmokeSub(sub, r, client);
+					break;
 				case SmokeRegistry::kSubRocket: {
 					// The RPG's launch: origin and direction, the flight
 					// drawn by this client. The server keeps simulating the
