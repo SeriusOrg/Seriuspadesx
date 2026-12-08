@@ -17,8 +17,9 @@
 #      portable mode, its settings and logs beside the exe too - nothing is
 #      ever written to AppData;
 #   4. prints what the fresh paks carry: the game paks stay clean of the
-#      tower defense, and the mode's own pak006 carries its map, turret
-#      models and sounds - so a missing asset is seen here, not mid-game.
+#      tower defense, the mode's own pak006 carries its map, turret
+#      models and sounds, and the boss pak007 carries the ball whole -
+#      so a missing asset is seen here, not mid-game.
 # This script itself never reads or writes AppData. When the old AppData
 # spot holds paks of an earlier install, the game looks there first and they
 # win over these: they are reported below and left for a hand to remove.
@@ -119,7 +120,7 @@ if (Test-Path -LiteralPath $OldPaks) {
 }
 
 Write-Host "== What the paks now carry"
-ForEach ($Name in @("pak002-Base.pak", "pak005-Models.pak", "pak006-TowerDefense.pak")) {
+ForEach ($Name in @("pak002-Base.pak", "pak005-Models.pak", "pak006-TowerDefense.pak", "pak007-Boss.pak")) {
     $Pak = Join-Path $Target $Name
     if (-not (Test-Path -LiteralPath $Pak)) { continue }
     $Zip = [IO.Compression.ZipFile]::OpenRead($Pak)
@@ -136,6 +137,15 @@ ForEach ($Name in @("pak002-Base.pak", "pak005-Models.pak", "pak006-TowerDefense
         if ($Txt) { $Report = $Report + "present" } else { $Report = $Report + "MISSING" }
         $Report = $Report + ", turret models: " + $Kv6 + ", sounds: " + $Snd + " (6 and 13 expected)"
         if (($Map) -and ($Txt) -and ($Kv6 -eq 6) -and ($Snd -eq 13)) { $Report = $Report + " OK" } else { $Report = $Report + " - CHECK" }
+        Write-Host ("   " + $Name + ": " + $Report)
+    } elseif ($Name -eq "pak007-Boss.pak") {
+        $Loop = @($Entries | Where-Object { $_ -like "Sounds/Boss/*.opus" }).Count
+        $Fit = @($Entries | Where-Object { $_ -like "Models/Player/Custom/Zombie*/*.kv6" }).Count
+        $Chunk = @($Entries | Where-Object { $_ -like "Models/Effects/HeadBurst/*.kv6" }).Count
+        $Burst = @($Entries | Where-Object { $_ -like "Sounds/Effects/HeadBurst/*.opus" }).Count
+        $Spit = @($Entries | Where-Object { $_ -eq "Models/Player/Custom/ZombieSpitter/Tool/Grenade.kv6" }).Count
+        $Report = "boss loops: " + $Loop + ", outfit pieces: " + $Fit + ", burst chunks: " + $Chunk + ", burst sounds: " + $Burst + ", spitball: " + $Spit + " (2, 54, 7, 4 and 1 expected)"
+        if (($Loop -eq 2) -and ($Fit -eq 54) -and ($Chunk -eq 7) -and ($Burst -eq 4) -and ($Spit -eq 1)) { $Report = $Report + " OK" } else { $Report = $Report + " - CHECK" }
         Write-Host ("   " + $Name + ": " + $Report)
     } elseif ($Name -eq "pak002-Base.pak") {
         $Snd = @($Entries | Where-Object { $_ -like "Sounds/Turrets/*" }).Count
