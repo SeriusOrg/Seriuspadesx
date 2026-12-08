@@ -1,5 +1,9 @@
+#ifdef ZS_ATYHA_HOST
+#include <ngnet/ngnet.h>
+#endif
 #include "Server.h"
 
+#include "Boss.h"
 #include "Grenade.h"
 #include "Horde.h"
 #include "MapGen.h"
@@ -72,16 +76,16 @@ constexpr double kPingInterval = 1.0;
 constexpr float kTargetRespawn = 2.0f;
 // On the course a person is always blue; the targets are green.
 constexpr int kPeople = 0, kTargets = 1;
-// A zombie fresh out of the pile walks through its own for this long,
-// until the wave has settled into single file. Two is enough: they are
-// born a cell apart in the clearing, and the longer window only ever
-// bought the pile its twenty seconds of standing still.
+// A zombie fresh out of the pile walks through its own pack for this
+// long, until the wave has settled into single file. Two is enough:
+// they spawn a cell apart in the clearing, and the longer window only
+// ever gave the pile its twenty seconds of standing still.
 constexpr double kZombieSettle = 2.0;
-// The dead's own answer to the walk's two-block step - a crossing the
-// field prices as one jump, though the hop it gives on its own rises a
-// block and a half and dies pressed against the face it meant to clear.
+// The zombie answer to the walk's two-block step - a crossing the
+// field prices as one jump, though the hop it gives on its own rises
+// a block and a half and stops pressed against the face it clears.
 // A stuck walker flings itself high enough to stand on what it could
-// not climb: the vault the reading promised it, paid for in one lunge.
+// not climb: the vault the reading promised, paid for in one lunge.
 constexpr float kDeadPounce = -0.45f;
 constexpr double kPounceWindup = 1.0;    // this long stuck before the first fling
 constexpr double kPounceAgain = 1.2;     // and this long between two of them
@@ -190,18 +194,19 @@ constexpr double kStuckHeadDisband = 6.0;
 constexpr double kStuckTeleport = 15.0;
 constexpr double kTeleportAgain = 20.0;
 constexpr int kTeleportAhead = 12;
-// The beat the probe speaks on: a walker the map asked to hear about
-// says its piece on this clock and no sooner, that the log the doctor
-// reads stays a line, not a scream.
+// The beat the probe reports on: a walker the map asked to hear
+// about is logged on this clock and no sooner, so the log stays one
+// line per walker, not a stream.
 constexpr double kProbeAgain = 2.0;
-// The beat the way in's vapour is laid afresh on: the reading re-read,
-// the beds re-said, an obstacle answered within the beat - the trail
-// follows the ground, and the ground is moved on while the walk is on.
+// The beat the way in's vapour is laid afresh on: the reading is
+// recomputed, the beds resent, an obstacle answered within the beat -
+// the trail follows the ground, and the ground is moved while the
+// walk is on.
 constexpr double kRouteBlink = 0.8;
-// The beat every path is said again whole, changed or not: the lines are
-// a few bytes the dozen, so saying them all over costs nothing next to a
-// client that finished loading mid-wave and otherwise stared at a map
-// its ways in were drawn on somewhere else.
+// The beat every path is sent again whole, changed or not: the lines
+// are a few bytes the dozen, so sending them all again costs nothing
+// next to a client that finished loading mid-wave and would otherwise
+// stare at a map whose ways in were drawn somewhere else.
 constexpr double kTrailResend = 5.0;
 // A colour a spawn point: one fixed colour held solid along its whole
 // way in - the trail of it and its ping alike - so a wave of many
@@ -228,11 +233,11 @@ constexpr uint8_t kTurretBlockId = 255;
 // wear.
 constexpr uint32_t kAcidColour = 0x7F000000u | 0x5AFF3Cu;   // acid green
 constexpr uint8_t kAcidBlockId = 254;
-// The pool is a peril while it holds: the paint burns at whoever stands
+// The pool hurts while it holds: the paint damages whoever stands
 // their ground inside it, a share of a grenade hurt a beat, until the
 // melt takes the blocks out from under them - and the cells come down
-// one a crumble apart once the melt clock runs out, the ground saying
-// so a cell at a time rather than one lone collapse of the paint.
+// one a crumble apart once the melt clock runs out, so the ground
+// clears cell by cell rather than in one collapse of the paint.
 constexpr float kAcidBeat = 0.5f;
 constexpr float kAcidCrumble = 0.12f;
 // The acid's own beds of vapour, ids held off the top of the bed
@@ -264,32 +269,44 @@ constexpr uint8_t kHealRed = 0xA8, kHealGreen = 0xC8, kHealBlue = 0xFF;
 // at a stair, a bank, a sill, the pack crosses the way it always did.
 constexpr float kPackCatch = 0.8f;
 
-// The hunt and the charge, the measures of the brute minds: the run a
-// hunter runs while the hunted is a long way off, and the distance that
-// turns the charge back to a walk. The hop and the fling in between stay
-// the common answer every walker already owes.
+// The hunt and the charge, the tuning of the brute minds: the run a
+// hunter runs while the hunted is far off, and the distance that
+// turns the charge back to a walk. The hop and the fling in between
+// stay the common answer every walker already has.
 constexpr float kHuntSprint = 6.0f;
 constexpr float kBreakerCharge = 24.0f;
 // The span a shadow keeps: a healer with nobody to follow takes its
 // place behind the walker nearest it inside this many blocks.
 constexpr float kHealJoin = 24.0f;
-// The stand of the Spitter: the acid works from its own ground, and the
-// walker keeps this stand off the hunted, in and out of the field,
-// while the slow arc does the closing - a ride the hunted watches come
-// and steps aside from.
+// The stand of the Spitter: the acid works from its own ground, and
+// the walker keeps this distance from the hunted, in and out of the
+// field, while the slow arc does the closing - a flight the hunted
+// watches come and steps aside from.
 constexpr float kSpitHold = 30.0f;
-// How much afoot a landing reads as a breath shut out: the arc went at
-// its person and never arrived, so a wall stood on the way, and the
-// stand is worth nothing until the walker has moved to a line the
-// acid can ride again.
+// How much afoot a landing reads as a breath shut out: the arc went
+// at its person and never arrived, so a wall stood on the way, and
+// the stand is worth nothing until the walker has moved to a line
+// the acid can fly again.
 constexpr float kSpitOffShut = 3.0f;
-// The bounds of the ride itself, in flight seconds: nothing asked
+// The bounds of the flight itself, in flight seconds: nothing asked
 // quicker than a hop off the lip, and none longer than the ceiling
 // of fuse a client flies - a bolt crosses three seconds of sky and
-// no more, so a ride asked longer never comes, and the pace of the
-// ride is what the tuning slows.
+// no more, so a flight asked longer never comes, and the pace of the
+// flight is what the tuning slows.
 constexpr float kSpitMinFlight = 0.6f;
 constexpr float kSpitMaxFlight = nade::kMaxFuse;
+// The blink between hurts, the body's own moment: a person just hit
+// holds it, and no damage in that moment reaches them - the second
+// hit waits its own beat, and a heal passes through untouched as it
+// always did. The horde and the range's own walkers hold no such
+// moment: only a person standing in combat does.
+constexpr double kInvulnTime = 0.75;
+// The core's own mender, the ground it works at: a person standing
+// in the core's reach holds a hand on it, and the hand gives the
+// whole of a restock - health, grenades, blocks and the gun's own
+// reserve - the moment they stand there wanting it, and no more
+// often than the gap the restock's own word keeps.
+constexpr double kCoreMendGap = 1.5;     // s between the core's restocks
 
 // A print stepped past at this width of its side is trodden too. The
 // half-pace disc catches a walker that comes to its print - but a heel at
@@ -549,8 +566,8 @@ struct Player {
     int tool = kToolWeapon;
     uint32_t color = 0x707070;   // 0xRRGGBB
     int kills = 0;
-    // The coin of the horde, the Zedcred: what a kill of the walking dead
-    // pays, what a sentry or its raising costs, kept plain on the player.
+    // The coin of the horde, the Zedcred: what a zombie kill pays, what a
+    // sentry or its raising costs, kept plain on the player.
     int zc = 0;                  // Zedcreds in hand
     bool zc_staked = false;      // the purse opened once, at the first rise
     // The store's own account: which gun a player has bought open, the
@@ -562,15 +579,15 @@ struct Player {
     bool weapon_open[3] = {true, false, false};  // the rifle is always yours
     int max_hp_bonus = 0;          // Tough skin's standing
     int speed_bonus_pct = 0;       // Light feet's standing
-    // One of the walking dead worth more than a grunt wears its own outfit
-    // and pays its own bounty; a grunt wears 64 and pays the rate.
+    // A zombie worth more than a grunt wears its own outfit and pays its
+    // own bounty; a grunt wears 64 and pays the rate.
     uint8_t outfit = 64;         // the outfit the client dresses it with
     int bounty = 0;              // a special asks it; a grunt pays the rate
 
     bool alive = false;
     int hp = 0;
-    // The dust of the hurts a tank stands: the share a volley pays in
-    // rounds, come whole a whole at a time.
+    // The hurt a tank stands: the share a volley pays in rounds, booked
+    // whole a whole at a time.
     double hide_dust = 0.0;
     int grenades = 3, blocks = 50;
     Gun gun;
@@ -581,6 +598,9 @@ struct Player {
     bool line_started = false;
     double respawn_at = -1;
     double last_ping = -1e9;
+    // The moment the last hurt landed: the blink under it is the body's
+    // own, and no further hit lands inside it.
+    double hurt_at = -1.0;
 
     bool client_info = false;
     // A target the server owns and walks along this lane of the range itself
@@ -616,6 +636,10 @@ struct Player {
     double last_restock = -1e9;
     double last_hit_at = -1e9;
     bool head_this_shot = false;
+    // The boss's own shot clock: the eye's ray last hit the boss's hide
+    // at this time, held to the gun's own cadence - the server reads it
+    // for the crush run, and the crosshair reports nothing.
+    double boss_hit_at = -1e9;
     // Tutorial: the steps done (bits of training::Step) and the one pinged.
     int steps_done = 0;
     int pinged_step = -1;
@@ -629,14 +653,14 @@ struct Player {
     // Which brute this walker stands as, one of SpecialKind, or -1 for a
     // plain grunt: the wave dressed it, the behaviour reads it.
     int brute = -1;
-    // The leapers are two minds under one skin: most walk with the
-    // pack like any grunt, a rare few hunt the living on their own -
-    // which one it is, the spawner draws at the turn of the roll.
+    // The leapers come in two behaviours: most walk with the pack like
+    // any grunt, a rare few hunt the living on their own - which one it
+    // is, the spawner draws at the turn of the roll.
     bool hunts = false;
     // The hunter's leap: the leg it stands on - none, the flight out to
-    // the perch, the coil upon it, the flight of the pounce itself -
-    // and, for a flight, the place it lands, the seconds it owes, and
-    // the earliest the chase may ask for its perch again.
+    // the perch, the coil upon it, the flight of the pounce itself - and,
+    // for a flight, the place it lands, the seconds it lasts, and the
+    // earliest the chase may ask for its perch again.
     int leap_stage = 0;
     double leap_until = -1.0;
     double leap_due = 1.0;
@@ -647,18 +671,18 @@ struct Player {
     double bomb_at = -1.0;
     double bomb_beat_at = 0.0;
     bool bomb_red = false;
-    // A brute stood by the word of a person, not by the wave: it walks
-    // and bites all the same, yet the wave keeps its ledger without it.
+    // A brute placed by a person, not by the wave: it walks and bites
+    // all the same, yet the wave keeps its ledger without it.
     bool off_ledger = false;
     // The Spitter clock: when its next breath of acid may leave it.
     double next_spit = 0.0;
-    // The last breath gone afoot: how much its landing fell from the
-    // aim the arc was owed. Zero says nothing yet - a clean line, the
-    // stand holds - and past kSpitOffShut says the wall on the way,
-    // which hands the stand back to the road until another line rides.
+    // The last breath gone afoot: how much its landing fell from the aim
+    // the arc was owed. Zero reports nothing yet - a clean line, the
+    // stand holds - and past kSpitOffShut reports a wall on the way,
+    // which hands the stand back to the road until another line flies.
     float spit_off = 0.0f;
-    // The breath told before it flies: the green plume at the head was
-    // lit for the spit about to leave, and one window lights it once.
+    // The breath announced before it flies: the green plume at the head
+    // was lit for the spit about to leave, and one window lights it once.
     bool spit_warned = false;
     Vec3 walk_ref{};             // where it last stood, to catch a stuck one
     double walk_ref_at = 0.0;
@@ -708,24 +732,24 @@ struct Player {
     double detour_at = -1.0;
     // When it last flung itself at the step it could not climb.
     double pounce_at = -1e9;
-    // When it last spoke its probe line: the debug a map asks for
+    // When its probe line was last logged: the debug a map asks for
     // keeps its peace until this clock comes round again.
     double probe_at = -1e9;
-    // When its hunt last spoke its probe line: the chasers carry
-    // their own clock, for their beat shares no slot with the
-    // breath probe of the spit.
+    // When the hunt probe line was last logged: the chasers carry their
+    // own clock, for their beat shares no slot with the spit
+    // probe.
     double hunt_probe_at = -1e9;
-    // When its line last rode the last resort down the road: the mercy
-    // re-arms slower than anything else the stuck are owed, that the
-    // road, more than the carrying, stays the way home.
+    // When its line last used the last resort down the road: the mercy
+    // re-arms slower than anything else the stuck are owed, so the road,
+    // more than the carrying, stays the way home.
     double teleport_at = -1e9;
     // When its spade last took a block off what it faces: the pace of the
     // dig, one voxel a dig_seconds, and the tell that tells the unstick
     // its windows apart - a digger stands by design, and the hop and the
     // fling would only spoil its work.
     double spade_at = -1e9;
-    // The spawn point it walked in on: the corner its pack belongs to, so
-    // a front's trail says itself from its own pack's head, in its own
+    // The spawn point it walked in on: the corner its pack belongs to,
+    // so a front's trail is drawn from its own pack's head, in its own
     // colour. A person's is nobody's.
     int spawn_corner = -1;
     // Its heel prints: the places its feet were set, half a pace apart,
@@ -752,25 +776,25 @@ struct Player {
 // off the eye the ground may be to found a gun on, and for each level
 // the damage a shot does and the seconds between shots; the defaults
 // are those of the machine gun family.
-// The sentry family walks the classes of the real guns: the light SMG
-// that bodies the base gun, its raising to the MG, and at last the
-// spinning Minigun - a level buys weight of round or rate of fire,
-// never both at once, and no level outclasses a whole park of
-// guns standing below it.
+// The sentry family maps onto the classes of the real guns: the
+// light SMG behind the base gun, its raising to the MG, and last
+// the spinning Minigun - a level buys weight of round or rate of
+// fire, never both at once, and no level outclasses a whole park
+// of guns standing below it.
 struct TurretTuning {
     float range = 48.0f;
     double scan = 0.25;
     float place_range = 8.0f;
-    int damage[kTurretLevels] = {2, 5, 5};
+    int damage[kTurretLevels] = {4, 7, 7};
     double interval[kTurretLevels] = {0.17, 0.17, 0.066};
 };
 
-// The coin of the horde, the Zedcred: a kill pays it, a wave cleared adds
-// a bonus on top, and a sentry is bought and raised with it. A new gun
-// climbs a flat step by each pillar standing already - the park stays
-// buyable as long as the game runs - and a raising is a fixed price the
-// park never touches. towerdefense.toml says all of it again, by the same word
-// as the tables above.
+// The coin of the horde, the Zedcred: a kill pays it, a wave cleared
+// adds a bonus on top, and a sentry is bought and raised with it. A
+// new gun climbs a flat step by each pillar standing already - the
+// park stays buyable as long as the game runs - and a raising is a
+// fixed price the park never touches. towerdefense.toml restates all
+// of it, by the same word as the tables above.
 struct EconomyTuning {
     int per_kill = 1;        // the bounty of a grunt; specials ask more
     int start = 24;          // the purse a first rise: three guns deep
@@ -781,16 +805,26 @@ struct EconomyTuning {
     int refund = 70;         // percent back at the word that takes down
 };
 
-// The brutes of the horde, six specials, each its own face and its own
-// toll. A special with a chance set rolls its percentile once a wave for
-// a place - the chance itself climbing a notch a wave - and the rolls
-// grow by the wave the tuning says. One with no chance stands by count:
-// one wave each every_wave, and every wave from the wave its growth
-// starts, when one more stands each so many waves, held at a cap. The
-// tank keeps a share of each hurt standing; the healer holds the tank's
-// waves until the wave the tuning names and walks beside it from there.
-// towerdefense.toml says all of it again, by the same word as the table
-// here.
+// The three stands of the fight. Normal is the tuning as written;
+// Easy leans the fight to the defender, Hard thins both its legs -
+// the guns' bite and the wave's pay. The multipliers are the whole
+// of it: tune in play, then freeze the winners.
+enum class Difficulty { Normal, Easy, Hard };
+constexpr float kEasyTurretDamage = 1.4F;  // Easy: the guns bite 40% harder
+constexpr float kEasyWavePay = 2.0F;       // Easy: the wave pays double
+constexpr float kHardTurretDamage = 0.8F;  // Hard: the guns bite 20% softer
+constexpr float kHardWavePay = 0.5F;       // Hard: the wave pays half
+
+// The brutes of the horde, six specials, each its own face and its
+// own toll. A special with a chance set rolls its percentile once a
+// wave for a place - the chance itself climbing a notch a wave -
+// and the rolls grow by the wave the tuning says. One with no
+// chance stands by count: one wave each every_wave, and every wave
+// from the wave its growth starts, when one more stands each so
+// many waves, held at a cap. The tank keeps a share of each hurt
+// standing; the healer stands for a grunt no column leads, and
+// walks the shadow it finds. towerdefense.toml restates all of it,
+// by the same word as the table here.
 enum SpecialKind { kSpitter = 0, kTank, kHealer, kLeaper, kBreaker, kBoomer,
                    kSpecialCount };
 struct SpecialTuning {
@@ -809,14 +843,14 @@ struct SpecialTuning {
     int keeps = 100;         // the share of a hurt it stands, its hide
 };
 
-// The breath of the Spitter, as towerdefense.toml says it: how often a
-// spit may leave it, the span it picks its person from and the floor
-// inside it no arc owes its rider, the lag its aim is read through -
-// where a body stood, not where it stands - the pace the arc rides at
-// (the slower the ride, the higher the climb its landing owes), the
-// share of a grenade hurt its acid does to people, how long the ground
-// it lands on is held before it melts, and the reach of the pool
-// painted where it lands.
+// The breath of the Spitter, as towerdefense.toml defines it: how
+// often a spit may leave it, the span it picks its person from and
+// the floor inside it no arc owes its target, the lag its aim is
+// read through - where a body stood, not where it stands - the
+// pace the arc flies at (the slower the flight, the higher the
+// climb its landing owes), the share of a grenade hurt its acid
+// does to people, how long the ground it lands on is held before
+// it melts, and the reach of the pool painted where it lands.
 struct SpitterTuning {
     double every = 2.5;    // seconds between its spits
     int range = 30;        // blocks it picks its person from
@@ -828,11 +862,12 @@ struct SpitterTuning {
     int pool = 1;          // blocks around the landing the pool holds
 };
 
-// One placed gun: a pillar of two real blocks the server aims and fires.
-// The blocks are the game's own map - walked on, shot at, torn down like
-// any wall - and the entity is only the server's own play upon them: what
-// it has found to shoot, when it looks next, and the aim as the wire
-// quantizes it for the clients that draw the works over the blocks.
+// One placed gun: a pillar of two real blocks the server aims and
+// fires. The blocks are the game's own map - walked on, shot at,
+// torn down like any wall - and the entity holds only the server
+// state around them: what it has found to shoot, when it looks
+// next, and the aim as the wire quantizes it for the clients that
+// draw the works over the blocks.
 struct Turret {
     uint8_t id = 0;              // the wire's own name for it, 1..255
     int level = 1;               // 1..3: an index of the tuning tables
@@ -841,10 +876,11 @@ struct Turret {
     int owner = -1;               // the builder, whose the kills are
     int aim_id = -1;              // the walker it is on, when it is on one
     bool locked = false;
+    bool boss_aim = false;         // the ball holds the aim, not a walker
     uint8_t yaw_pack = 0, pitch_pack = 0;   // the aim, quantized for the wire
     double next_scan = 0.0, next_fire = 0.0;
-    // What its buyer sank into it, base and raisings alike: the word that
-    // takes it back down returns part of this to the builder.
+    // What its buyer paid for it, base and raisings alike: the word
+    // that takes it back down returns part of this to the builder.
     int spent = 0;
 };
 
@@ -855,6 +891,9 @@ struct Grenade {
     double explode_at;
     bool acid = false;   // the breath of a Spitter: a pool, not a crater
     bool rocket = false;   // the RPG's round: a burst 1.5x the grenade's
+    bool boss = false;   // the ball's own bolt: acid, and the ball owes it
+    bool head = false;   // the fury's own throw: a boomer's head, a burst
+                         // a quarter of a grenade's, on the people alone
 };
 
 // One price the store's host changed from the default, by the item's
@@ -864,7 +903,13 @@ struct StorePrice {
     int price = 0;
 };
 
-struct Server::Impl {
+// The boss brain's interface lives here: Server::Impl exposes the
+// calls Boss.cpp asks of its host - the spitter's bolt, the crush of
+// the melee, the breaker's stroke and every smoke tell - and answers
+// the one question its nav asks, the field's own next step - for
+// the wire, the internals and the field belong to this file alone,
+// and the brain owns none of them.
+struct Server::Impl : public boss::Host, public boss::Nav {
     HostConfig cfg;
     ENetHost* host = nullptr;
     bool enet_up = false;
@@ -899,27 +944,26 @@ struct Server::Impl {
     // band each time a spit breaks open.
     uint8_t acid_smoke_next = 0;
     // The healer's own clocks and words: the beat its mend and its beds
-    // ride, the beds walked a body a beat, the reach it reads the hurt
+    // use, the beds walked a body a beat, the reach it reads the hurt
     // in; and the breaker's own pace of stroke, apart from the grunt
-    // spade its errands ride; and the band around the core, in blocks,
-    // the breaker sieges in - its line begins only inside it.
+    // spade its errands run on; and the band around the core, in
+    // blocks, the breaker sieges in - its line begins only inside it.
     double heal_beat_at = 0.0;
     uint8_t heal_bed_next = 0;
     float healer_reach = 20.0f;
     double breaker_stroke = 1.5;
     double breaker_dig_range = 50.0;
-    // Every leaper is born a hunter of the living; the share in a
+    // Every leaper spawns a hunter of the living; the share in a
     // hundred may soften it back for a gentler chase.
     int leaper_hunt_chance = 100;
-    // The hunter's own arc: how long between leaps, how long the
-    // coil holds its pounce - the ceiling of a wait held inside a
-    // second, that the person earns their beat to read the squat
-    // - how distant a perch it aims from the person when the
-    // chase reads the ring around them, and how distant the person
-    // stands before the two flights begin at all: the chase walks
-    // the map until then. The lift is the rise a flight owes the
-    // sky, and the rise a perch must stand above the person's own
-    // ground.
+    // The hunter's own arc: how long between leaps, how long the coil
+    // holds its pounce - the ceiling of a wait held inside a second,
+    // that the player earns their beat to read the squat - how distant a
+    // perch it aims from the player when the chase reads the ring around
+    // them, and how distant the player stands before the two flights
+    // begin at all: the chase walks the map until then. The lift is the
+    // rise a flight gives to the sky, and the rise a perch must stand
+    // above the player's own ground.
     double leap_every = 8.0;
     double leap_hold = 1.0;
     int leap_perch = 30;
@@ -941,10 +985,10 @@ struct Server::Impl {
     double boomer_arm = 10.0;
     double boomer_red_lead = 5.0;
     int boomer_core_hurt = 30;
-    // The boomer's own short chase: inside this many blocks of a
-    // living person, the pack's road to the core ends and the
-    // person's own ground begins - the burst is a tooth of contact,
-    // and the chase is the road that runs it home.
+    // The boomer's own short chase: inside this many blocks of a living
+    // person, the pack's road to the core ends and the person's own
+    // ground begins - the burst needs this contact, and the chase is
+    // the road that closes it.
     double boomer_chase = 30.0;
     // The colours of its flare: the dark orange it walks under, and
     // the plain red its final stretch blinks.
@@ -992,8 +1036,8 @@ struct Server::Impl {
     bool job_running = false;
     uint64_t job_rev = 0;
     std::shared_ptr<const std::vector<uint8_t>> job_result;
-    // The dead side wears a darker green, a shade off the grass they
-    // walk on, that what moves on the field stays easy to tell apart.
+    // The zombie side wears a darker green, a shade off the grass they
+    // walk on, so what moves on the field stays easy to tell apart.
     const uint32_t team_color[2] = {0x0000C4, 0x1B5E20};
 
     // Aim: the run as the server keeps it; published to cfg.aim every tick.
@@ -1112,8 +1156,16 @@ struct Server::Impl {
             map.to_solid_map(phys_map);
             return true;
         }
-        generate_training_map(map);
-        generate_aim_arena(map, static_cast<int>(cfg.scenario));
+        if (!cfg.map_vxl.empty() &&
+            map.load_vxl(reinterpret_cast<const uint8_t*>(cfg.map_vxl.data()), cfg.map_vxl.size(),
+                         err)) {
+            log("the course replaced by a map of the player's (cg_debugTrainingMap)");
+        } else {
+            if (!cfg.map_vxl.empty())
+                log("cg_debugTrainingMap: %s", err.c_str());
+            generate_training_map(map);
+            generate_aim_arena(map, static_cast<int>(cfg.scenario));
+        }
         map.to_solid_map(phys_map);
         return true;
     }
@@ -1495,21 +1547,23 @@ struct Server::Impl {
     // bedrock of the room its town hides in, named so the core can stand
     // inside and not on the hill above it.
     int map_core_x = -1, map_core_y = -1, map_core_z = -1;
-    // The map asking for the pinned walkers to say their piece in the
-    // log, one ladder a walker a probe beat: the settings of the map
-    // carry the switch, for the stuck a map cannot see stays stuck
-    // until the one reading it learns why.
+    // The map asking for the pinned walkers to report in the log, one
+    // ladder a walker a probe beat: the settings of the map carry the
+    // switch, for a stuck walker a map cannot see stays stuck until
+    // the one reading the log learns why.
     int map_probe = 0;
     // The spawn sites the map settings list, when they list any (the
     // zombie_spawn_position key): the fronts come from these cells, in
     // the order the file lists them, and no site is added beyond them.
     std::vector<int> map_spawn_x, map_spawn_y, map_spawn_z;
-    // The person the hunters all walk to, the one the hunt field floods
+    // The player the hunters all walk to, the one the hunt field floods
     // from - named afresh by the hunting horde each tick it ticks.
     Player* hunt_focus_ = nullptr;
     std::unique_ptr<horde::Horde> horde;
     horde::Phase horde_told = horde::Phase::Prep;
     int horde_wave_told = 0;
+    // Whether a player has taken the field yet: wave one waits for it.
+    bool people_seen_ = false;
     // The record book: the best wave a map has stood, kept in
     // a file beside the server - one line a map, the same place
     // the tuning file stands - and read again at every start of
@@ -1529,10 +1583,10 @@ struct Server::Impl {
     // streams its wave: one marker every few seconds survives a client's
     // map load, which a single early ping never did.
     double corner_ping_next[horde::Config::kSpawnSites] = {};
-    // When the way in's vapour is next laid again: the trail is said in
+    // When the way in's vapour is next laid again: the trail is sent in
     // beds of ground vapour, one a blink, and the world is built on
-    // while the dead walk it - so the reading is traced over and over
-    // and the vapour never says a way in the walk has stopped walking.
+    // while the zombies walk it - so the reading is traced over and
+    // over, and the vapour never marks a way in as abandoned.
     double route_smoke_next = 0.0;
     // The ways in, said as paths: the turns each front's way was last
     // told as, so a reading that changed is the only one sent again -
@@ -1551,6 +1605,7 @@ struct Server::Impl {
     std::vector<Turret> turrets;
     TurretTuning turret_cfg;
     EconomyTuning economy;
+    Difficulty difficulty = Difficulty::Normal;  // the fight's own stand
     // The six brutes, as the table above reads them; the waves draw the
     // specials of a common wave from it. The boomer owns no place in
     // that plan - it walks only the rounds the tuning gives it whole.
@@ -1558,22 +1613,21 @@ struct Server::Impl {
     // own model stands.
     SpecialTuning specials[kSpecialCount] = {
         {"Spitter", 65, 5, 3, 0, 0, 0, 0, 0, 4, 1, 0, 100},
-        {"Tank", 69, 10, 3, 0, 0, 0, 0, 0, 3, 1, 0, 10},
+        {"Tank", 69, 10, 3, 0, 0, 0, 0, 0, 3, 1, 0, 20},
         {"Healer", 67, 8, 10, 0, 0, 0, 0, 0, 10, 3, 0, 100},
         {"Leaper", 66, 6, 7, 40, 4, 10, 3, 0, 0, 0, 0, 100},
         {"Breaker", 68, 7, 8, 60, 0, 0, 0, 0, 0, 0, 0, 100},
         {"Boomer", 70, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     };
-    int healer_tank_together = 20;  // both bullies stand from this wave on
     // The store's prices the host changed by word, and what the wire last
     // said each player's purse was, so a change is the only thing sent.
     std::vector<StorePrice> store_prices;
     std::vector<proto::StoreState> store_sent;
     bool store_sent_any = false;
     double store_resend_next = 0.0;
-    // The specials the wave rides: one takes the tread of the grunt it
-    // stands for, at the place the tread names, until the queue is
-    // spent - the dead of a wave walk in single file, and the tread
+    // The specials the wave carries: one takes the tread of the grunt
+    // it stands for, at the place the tread names, until the queue is
+    // spent - the zombies of a wave walk in single file, and the tread
     // holds a walker either way, whatever its skin.
     std::vector<int> special_due;
     SpitterTuning spitter;
@@ -1581,10 +1635,10 @@ struct Server::Impl {
     double turret_resend_next = 0.0;
     std::vector<proto::TurretState> turrets_sent;
     bool turrets_sent_any = false;
-    // The core as the wire last said it, and when its word is owed whole
-    // again: the flag the clients draw as the core moves with it (/core),
-    // and the smoke's fifth word is the only packet that can say a move
-    // without telling of a game of capture nobody played.
+    // The core as the wire last sent it, and when its word is owed
+    // whole again: the flag the clients draw as the core moves with it
+    // (/core), and the smoke's fifth word is the only packet that can
+    // report a move without signalling a capture game nobody played.
     int core_sent_x = -1, core_sent_y = -1, core_sent_z = -1;
     double core_resend_next = 0.0;
     void serve_maps() {
@@ -1652,8 +1706,8 @@ struct Server::Impl {
     // The blue tent the client draws for team 0's base: the checkpoint
     // model its own scene stands at the base's cell, one plane beneath
     // the column's top - the bottom block of the core, whose feet share
-    // the ground it stands on. The zombies' side keeps its buried
-    // nothing: only the dress of the defence is drawn.
+    // the ground it stands on. The zombies' side draws nothing: only
+    // the defence is dressed.
     Vec3 core_base_pos() const {
         return Vec3{static_cast<float>(horde_cfg.core_x) + 0.5f,
                     static_cast<float>(horde_cfg.core_y) + 0.5f,
@@ -1713,6 +1767,11 @@ struct Server::Impl {
         // grows, which is a guess about a congested internet link. On
         // loopback it only makes things worse: a deceleration of zero holds the
         // throttle open, and ENet passes the setting to the client's end too.
+        // A friend's peer (WebRTC, through ngnet) is not one of ENet's: it has no host to
+        // queue the command on, and no throttle to open.
+#ifdef ZS_ATYHA_HOST
+        if (!ngnet_peer_is_browser(peer))
+#endif
         enet_peer_throttle_configure(peer, ENET_PEER_PACKET_THROTTLE_INTERVAL,
                                      ENET_PEER_PACKET_THROTTLE_SCALE, 0);
         peer->packetThrottle = ENET_PEER_PACKET_THROTTLE_SCALE;
@@ -1843,8 +1902,8 @@ struct Server::Impl {
     // full on the client too). Only when nearly out, since a restock plays its
     // sound; not in the middle of a reload, which carries on with what it had.
     void keep_stocked(Player& p) {
-        // The war hands its grenades out by the wave alone and keeps no
-        // nurse on the field: the range restocks its own, the war does not.
+        // Combat hands its grenades out by the wave alone and has no
+        // restock on the field: the range restocks its own, combat does not.
         if (tower_defense_mode()) return;
         if (!p.peer || !p.alive || p.aim_bot || p.zombie || p.gun.reloading) return;
         const bool low = p.gun.stock <= p.gun.spec().clip || p.grenades <= 0 || p.blocks <= 10;
@@ -1857,13 +1916,53 @@ struct Server::Impl {
         send(p, bw);
     }
 
+    // A defender's rise: a random column in a ring around the core,
+    // rerolled every respawn, kept 30 blocks off every standing
+    // zombie where the map allows. The ring widens until a clean
+    // column is found; a map pressed on every side stands the last
+    // roll anyway.
+    Vec3 defender_spawn() {
+        constexpr float kSpawnKeep = 30.0F;  // blocks off a standing zombie
+        constexpr float kSpawnRing = 50.0F;  // blocks out from the core
+        constexpr int kSpawnRolls = 16;  // rolls a ring, then it widens
+        for (float radius = kSpawnRing; radius < 600.0F;
+             radius += 25.0F) {
+            const int reach = static_cast<int>(radius);
+            const int x1 = std::max(0, horde_cfg.core_x - reach);
+            const int y1 = std::max(0, horde_cfg.core_y - reach);
+            const int x2 = std::min(static_cast<int>(SolidMap::SIZE_X) - 1,
+                                    horde_cfg.core_x + reach);
+            const int y2 = std::min(static_cast<int>(SolidMap::SIZE_Y) - 1,
+                                    horde_cfg.core_y + reach);
+            for (int roll = 0; roll < kSpawnRolls; ++roll) {
+                const Vec3 at = random_location(x1, y1, x2, y2);
+                bool clean = true;
+                for (auto& z : players) {
+                    if (!z || !z->alive || !z->zombie) continue;
+                    const float dx = z->body.pos.x - at.x;
+                    const float dy = z->body.pos.y - at.y;
+                    if (dx * dx + dy * dy < kSpawnKeep * kSpawnKeep) {
+                        clean = false;
+                        break;
+                    }
+                }
+                if (clean) return at;
+            }
+        }
+        // the whole map pressed: the core's own ground stands in
+        return random_location(horde_cfg.core_x - 2, horde_cfg.core_y - 2,
+                               horde_cfg.core_x + 3, horde_cfg.core_y + 3);
+    }
+
     // A target on its lane of the range, a person at the start.
     Vec3 spawn_location(Player& p) {
         if (p.zombie && p.has_spawn_at) return p.spawn_at;
         if (p.aim_bot && p.has_spawn_at) return p.spawn_at;
-        if (tower_defense_mode())
+        if (tower_defense_mode()) {
+            if (!p.zombie) return defender_spawn();
             return random_location(horde_cfg.core_x - 2, horde_cfg.core_y - 2,
                                    horde_cfg.core_x + 3, horde_cfg.core_y + 3);
+        }
         if (aim_mode() && !p.aim_bot)
             return Vec3{static_cast<float>(training::kAimSpawnX), static_cast<float>(training::kAimSpawnY),
                         static_cast<float>(map.get_z(training::kAimSpawnX, training::kAimSpawnY))};
@@ -1878,13 +1977,14 @@ struct Server::Impl {
     void spawn(Player& p) {
         p.respawn_at = -1;
         if (p.team == -2) return;
-        // The purse opens once: the first rise of a person - never a
-        // walker, never a range target - is where the opening hand of
-        // the economy lands.
+        // The purse opens once: the first rise of a person - never a walker,
+        // never a range target - is where the economy starts paying out.
         if (tower_defense_mode() && p.playing() && !p.zombie && !p.zc_staked) {
             p.zc_staked = true;
             p.zc = economy.start;
             system_chat(std::to_string(p.zc) + " Zedcreds in hand.", p.id);
+            if (!cfg.join_code.empty())
+                system_chat("Friends join with the code " + cfg.join_code + " (Quick Connect).", p.id);
         }
         // The ladder's first rungs are free to every defender: a dress
         // that costs nothing is owned by all, granted here rather than
@@ -1933,6 +2033,7 @@ struct Server::Impl {
             p.stall_windows = 0;
             p.dig_watch_at = -1.0;
             p.detour_at = -1.0;
+            p.hurt_at = -1.0;   // a fresh rise owes the blink nothing
             p.alive = true;
             p.tool = kToolWeapon;
             if (p.zombie) p.tool = kToolSpade;   // it never fires a shot
@@ -1950,7 +2051,7 @@ struct Server::Impl {
         // The slot remembers a face: whoever is no walker stands
         // where one may have stood, and a client that was told a
         // face for the slot still draws it. So the team word is
-        // said at their every spawn - the word erases the held
+        // sent at their every spawn - the word erases the held
         // face, and the usual parts draw them again.
         if (!p.zombie) {
             ByteWriter outfits_bytes;
@@ -1983,7 +2084,7 @@ struct Server::Impl {
             broadcast(tool, true);
             // A brute stands out of the crowd from the door, its
             // silhouette flared the colour of its skin - and the mark
-            // dies with the body, the slot free for the next walker.
+            // is removed with the body, the slot free for the next walker.
             if (p.brute >= 0 && tower_defense_mode())
                 send_mark(p, brute_flare(p.brute), 1);
         }
@@ -2039,7 +2140,7 @@ struct Server::Impl {
         bw.write_u8(static_cast<uint8_t>(std::min(255, static_cast<int>(delay) + 1)));
         broadcast(bw, true);
         if (by && by != &p) by->kills += 1;
-        // A boomer dies as it lived: loudly. Any road out of the
+        // A boomer always bursts in the end: any road out of the
         // world ends in the burst, the shot as much as the wick.
         if (p.zombie && p.brute == kBoomer && tower_defense_mode())
             boom_blast(p);
@@ -2052,10 +2153,19 @@ struct Server::Impl {
     }
 
     void set_hp(Player& p, int value, Player* by, int kill_type, const Vec3* source) {
+        // The blink between hurts: only a person standing in combat
+        // holds it, and only a hurt opens it - no damage reaches
+        // them until the moment is spent, and a heal passes
+        // through untouched, the way it always did.
+        if (value < p.hp && !p.zombie && p.team == kPeople) {
+            if (p.hurt_at >= 0.0 && world_time - p.hurt_at < kInvulnTime)
+                return;
+            p.hurt_at = world_time;
+        }
         // The tank's hide: each hurt leaves it standing a share of
         // itself, and the rounds a volley pays whole come a tenth at a
         // time, gathering on the hide until a whole rounds off. A heal
-        // reads the other way and rides through untouched.
+        // reads the other way and passes through untouched.
         if (p.zombie && p.brute == kTank && value < p.hp) {
             const double owed = p.hide_dust +
                 (p.hp - value) *
@@ -2261,9 +2371,10 @@ struct Server::Impl {
     // --- the horde ---------------------------------------------------------
     // The brain's body: the players whose walk and fall it counts. A zombie
     // is a player like a range target is, with no connection behind it. A
-    // special of the wave rides the same tread and the same corner, wearing
-    // its own face and paying its own bounty - the walk itself is the
-    // grunt walk, brute manners to come once the brutes have stood a while.
+    // special of the wave takes the same tread and the same corner,
+    // wearing its own face and paying its own bounty - the walk itself
+    // is the grunt walk, brute manners to come once the brutes have
+    // stood a while.
     // The third word hands the walker in off the wave: a brute stood
     // for a test. It walks and fights the same, and the wave neither
     // counts its life nor waits on its death.
@@ -2292,14 +2403,14 @@ struct Server::Impl {
             p->bounty = st->bounty;
             p->brute = special;
         }
-        // The leaper draws its mind at the door: the walk with the
-        // pack or the hunt alone, and the tuning says how rare the
-        // hunter is.
+        // The leaper picks its behaviour at the door: the walk with
+        // the pack or the hunt alone, and the tuning sets how rare
+        // the hunter is.
         if (special == kLeaper) {
             p->hunts =
                 std::uniform_int_distribution<int>(0, 99)(rng) <
                 leaper_hunt_chance;
-            // A hunter born on the doorstep takes a breath before its
+            // A hunter spawned at the door takes a breath before its
             // first arc: the person earns their eye on the chase.
             p->leap_ready = world_time + 2.0;
         }
@@ -2359,12 +2470,12 @@ struct Server::Impl {
     // --- the sentry guns ---------------------------------------------------
     // A pillar of two real blocks, placed on a block a builder looks at
     // and aimed by the server: the blocks are the game's own map, walked
-    // on, shot at, torn down like any wall, and what stands on them is the
-    // server's own play upon them. To a client that has not learned the
-    // word for it the gun is its blocks: a coloured pillar that hurts,
+    // on, shot at, torn down like any wall, and the entity holds only
+    // the server state around them. To a client that has not learned
+    // the word for it the gun is its blocks: a coloured pillar that hurts,
     // and that is a playable game all by itself. To a client that claimed
     // the smoke's third version the works are drawn over the blocks: the
-    // list of guns and the aim the server holds said to it at once (sub
+    // list of guns and the aim the server holds sent to it at once (sub
     // 3), and every shot the moment its damage lands (sub 4).
 
     // Where a gun's works are: the centre of its top block, one block
@@ -2407,11 +2518,11 @@ struct Server::Impl {
     }
 
     // The book opens with the world: a line a map and its best wave,
-    // said plain - the first word the name, the second the count, and
-    // any line that says less skipped without a word, a doubled name
+    // read plain - the first word the name, the second the count, and
+    // any line that holds less skipped without a word, a doubled name
     // keeping the bigger of its counts. No book at all, or one the
-    // world cannot read, starts the page bare: the record is a
-    // welcome the book owes nobody.
+    // world cannot read, starts the page empty: a world with no
+    // record keeps none.
     void load_score_book() {
         score_book.clear();
         score_best = -1;
@@ -2461,10 +2572,10 @@ struct Server::Impl {
                 score_best, score_own.c_str());
     }
 
-    // The book writes whole, every line a map folded back in it
+    // The book is written whole, every line a map put back in it
     // again. A book the world cannot write costs a line and nothing
-    // else: the run keeps its word in mind either way, and the next
-    // world reads whatever the last one left standing.
+    // else: the run keeps its record in memory either way, and the
+    // next world reads whatever the last one left standing.
     void save_score_book() {
         std::ofstream out("towerdefense_scores.txt",
                           std::ios::binary | std::ios::trunc);
@@ -2483,9 +2594,9 @@ struct Server::Impl {
     // A wave the run stands past the book is a record the moment it
     // rises, and the page turns then and there - whatever end the run
     // comes to later, the waves it won stay won. The fall of a best
-    // that stood before this run is said to the world the first time
-    // this run alone, against the page as the run opened it; past it
-    // the book takes its leaves in quiet.
+    // that stood before this run is reported to the world the first
+    // time this run alone, against the page as the run opened it; past
+    // it the book is left alone.
     void note_score_wave(int wave) {
         if (score_fouled) return;   // the cheat words shut the run out
         if (wave <= 0 || wave <= score_best) return;
@@ -2508,10 +2619,10 @@ struct Server::Impl {
     }
 
     // The cheat words, /dosh and /clearwave, buy their help at the
-    // price of the run: from the first of them the book hears none of
-    // its waves, the page it opened with is stood back as it was, and
-    // a record that fell to the cheat is un-fallen with it. The word
-    // goes out once, and the rest of the run counts for nothing.
+    // price of the run: from the first of them the book records none
+    // of its waves, the page it opened with is stood back as it was,
+    // and a record that fell to the cheat is un-fallen with it. The
+    // word goes out once, and the rest of the run counts for nothing.
     void foul_score() {
         if (score_fouled) return;
         score_fouled = true;
@@ -2542,8 +2653,8 @@ struct Server::Impl {
         system_chat("The book turns its back on this run.");
     }
 
-    // /dosh: a fistful of Zedcreds out of thin air - at the price the
-    // foul above puts on the run it reaches into.
+    // /dosh: a grant of Zedcreds from nothing - at the price the
+    // cheat above puts on the run it reaches into.
     void dosh_command(Player& p, const std::string& text) {
         const long give = std::strtol(text.c_str() + 5, nullptr, 10);
         if (give <= 0 || give > 100000) {
@@ -2555,6 +2666,38 @@ struct Server::Impl {
         std::snprintf(said, sizeof said, "%ld more Zedcreds in hand.",
                       give);
         system_chat(said, p.id);
+        foul_score();
+    }
+
+    // /difficulty easy|normal|hard, announced to the whole server.
+    // Normal is the tuning as written; the other two scale it by the
+    // multipliers above. A cheat word all the same: the run's score is
+    // disabled while a difficulty is set.
+    void difficulty_command(Player& p, const std::string& text) {
+        std::string word = text.substr(11);
+        for (char& ch : word)
+            if (ch >= 'A' && ch <= 'Z')
+                ch = static_cast<char>(ch - 'A' + 'a');
+        while (!word.empty() && word.front() == ' ') word.erase(0, 1);
+        while (!word.empty() && word.back() == ' ') word.pop_back();
+        const char* said = "The stand reads nothing: /difficulty easy, "
+                           "/difficulty normal, /difficulty hard";
+        if (word == "easy") {
+            difficulty = Difficulty::Easy;
+            said = "Difficulty: easy - the guns bite 40% harder, "
+                   "the wave pays double.";
+        } else if (word == "normal") {
+            difficulty = Difficulty::Normal;
+            said = "Difficulty: normal - the fight as it always stood.";
+        } else if (word == "hard") {
+            difficulty = Difficulty::Hard;
+            said = "Difficulty: hard - the guns bite 20% softer, "
+                   "the wave pays half.";
+        } else {
+            system_chat(said, p.id);
+            return;
+        }
+        system_chat(said);
         foul_score();
     }
 
@@ -2660,10 +2803,10 @@ struct Server::Impl {
                 continue;
             }
             if (section == "specials") {
-                // The brutes of the wave, said by their own words: one
+                // The brutes of the wave, named by their own words: one
                 // table stands, six names read, each field its fence.
                 // A hole in the table would send a null word to the
-                // scan and fall the server, so the boomer is named too.
+                // scan and crash the server, so the boomer is named too.
                 static const char* const kWords[kSpecialCount] = {
                     "spitter", "tank", "healer", "leaper", "breaker",
                     "boomer"};
@@ -2676,7 +2819,7 @@ struct Server::Impl {
                 // The lone keys stand apart from the brute words: the
                 // scan above would name a brute off their prefix and
                 // swallow them unread, so they step out of the scan.
-                if (key == "healer_with_tank_wave" || key == "healer_reach" ||
+                if (key == "healer_reach" ||
                     key == "breaker_stroke" ||
                     key == "breaker_dig_range" || key == "leaper_hunt_chance" ||
                     key == "leaper_leap_every" || key == "leaper_leap_hold" ||
@@ -2736,10 +2879,6 @@ struct Server::Impl {
                     } else if (kind == kSpitter && field == "_acid_pool") {
                         spitter.pool = std::min(3, std::max(0, n));
                     }
-                } else if (key == "healer_with_tank_wave") {
-                    // The wave the two bullies of the count may share.
-                    healer_tank_together = std::max(
-                        0, static_cast<int>(number(value)));
                 } else if (key == "healer_reach") {
                     healer_reach = std::max(
                         4.0f, static_cast<float>(number(value)));
@@ -2905,8 +3044,8 @@ struct Server::Impl {
 
     // One block's worth of the pillar, aired to the clients as the work of
     // the server's own nobody: a block built by a player that is not one
-    // is drawn in the last colour the nobody was said to wear, so the
-    // level's colour is said - the SetColor - before the builds that wear
+    // is drawn in the last colour the nobody was told to wear, so the
+    // level's colour is sent - the SetColor - before the builds that wear
     // it, and the packets a loading client keeps go out in that order.
     void turret_colour_said(uint32_t rgb) {
         ByteWriter c;
@@ -2926,7 +3065,7 @@ struct Server::Impl {
         broadcast(bw, true);
     }
     // The acid pool words, the same two the sentry pillar colours are
-    // said with: the colour before the builds that wear it, and a build
+    // sent with: the colour before the builds that wear it, and a build
     // aired over a standing block repaints it, a loading client keeping
     // the order it hears them in.
     void acid_colour_said() {
@@ -2946,7 +3085,7 @@ struct Server::Impl {
         bw.write_i32(z);
         broadcast(bw, true);
     }
-    // The paint come off: the colour said first and the block aired
+    // The paint come off: the colour sent first and the block aired
     // over its own place after, the same two words the paint was laid
     // with, so a client sees the bedrock wear its own face again.
     void acid_block_repainted(int x, int y, int z, uint32_t colour) {
@@ -3028,7 +3167,30 @@ struct Server::Impl {
         return static_cast<uint8_t>(q);
     }
 
-    // The whole set, as the wire says it.
+    // The difficulty's own two levers, read where the guns bite and
+    // the wave pays: the tuning as written, worn to the stand.
+    float difficulty_turret_scale() const {
+        switch (difficulty) {
+            case Difficulty::Easy: return kEasyTurretDamage;
+            case Difficulty::Hard: return kHardTurretDamage;
+            default: return 1.0F;
+        }
+    }
+    float difficulty_wave_pay() const {
+        switch (difficulty) {
+            case Difficulty::Easy: return kEasyWavePay;
+            case Difficulty::Hard: return kHardWavePay;
+            default: return 1.0F;
+        }
+    }
+    // One shot's hurt, the table's own number worn to the stand.
+    int turret_shot_damage(const Turret& t) const {
+        const float base = static_cast<float>(
+            turret_cfg.damage[static_cast<size_t>(t.level) - 1]);
+        return static_cast<int>(base * difficulty_turret_scale() + 0.5F);
+    }
+
+    // The whole set, as the wire sends it.
     std::vector<proto::TurretState> turret_state_now() const {
         std::vector<proto::TurretState> list;
         for (const Turret& t : turrets) {
@@ -3046,11 +3208,11 @@ struct Server::Impl {
         return list;
     }
 
-    // The whole set said again: at once when it changed, and whole every
+    // The whole set sent again: at once when it changed, and whole every
     // five seconds whatever happened, so a client that finished loading
     // mid-game is never left staring at guns it cannot see. A set that
-    // is said and unchanged keeps its peace; an empty set that was never
-    // said owes nothing.
+    // was sent and unchanged keeps its peace; an empty set that was
+    // never sent owes nothing.
     void turret_state_send() {
         const std::vector<proto::TurretState> list = turret_state_now();
         if (list.empty() && !turrets_sent_any) return;
@@ -3074,10 +3236,476 @@ struct Server::Impl {
             if (o && o->peer && !o->loading && o->ext_turrets && o->playing()) send(*o, bw);
     }
 
+    // --- the boss --------------------------------------------------------------
+    // The agglomerate of zombie parts, rolled down the way in on its own
+    // limbs. Boss.h holds the brains; the host owns the players, the
+    // commands and the wire's economy, which is all that lives here.
+    boss::BossWorld bosses;
+    bool bosses_sent_any = false;
+    double boss_full_next = 0.0;
+    double boss_move_next = 0.0;
+
+    // The whole of it sent: every boss and every piece, at once when one
+    // stands or falls (the command sets boss_full_next to 0) and whole
+    // again every five seconds, the guns' own economy, so a client that
+    // finishes loading mid-game is never left staring at a boss it
+    // cannot see. An empty list is sent once too - the bosses all came
+    // down.
+    void boss_full_send() {
+        const std::vector<boss::BossState> list = bosses.wire_state();
+        if (list.empty() && !bosses_sent_any) return;
+        bosses_sent_any = !list.empty();
+        ByteWriter bw;
+        boss::write_full(bw, list);
+        for (auto& o : players)
+            if (o && o->peer && !o->loading && o->ext_smoke &&
+                o->playing()) send(*o, bw);
+    }
+
+    // ---- the boss brain's own words, spoken by the host's own hands ----
+
+    // The face the wire knows the boss's dig by: a walker's own id, for
+    // the client reads a block come off at a hand it can see. Any living
+    // walker serves; a world with none of them stands on 0.
+    uint8_t boss_bolt_id() const {
+        uint8_t any = 0;
+        for (auto& q : players) {
+            if (!q || !q->zombie || !q->alive) continue;
+            if (any == 0) any = static_cast<uint8_t>(q->id);
+        }
+        return any;
+    }
+
+    // The face the wire knows the boss's acid bolt by: an id no slot
+    // holds, for the bolt has no thrower - the client draws the spitter's
+    // own spitball by it whatever the wave holds, where a thrower of the
+    // wave's own would leave the look to whatever walkers happened to be
+    // standing (a bolt of a wave with no spitter in it flew the
+    // grenade's own skin).
+    static constexpr uint8_t kBossBoltThrower = 254;
+
+    // The face the wire knows the fury's throw by: an id no slot holds,
+    // for the head owns no outfit - the client draws the boomer's own
+    // head by it and lets the landing burst the way a grenade bursts.
+    static constexpr uint8_t kBossHeadThrower = 255;
+
+    // The arc the boss's own projectiles fly: one bell, one calculation
+    // for both its passengers. The landing is the player's own place,
+    // exactly as they stand it when the throw leaves - the flight is
+    // solved onto it the mortar's way, up and over and down on the spot
+    // they hold: the acid bursts where they stand, the head sits its own
+    // wick there. A wall met along the way takes the landing where it
+    // stands; a flight that met no world at all (a body met mid leap,
+    // since gone) is served the top of the solid under it, for no burst
+    // holds in the open sky. False reports the world holds no place for
+    // the bolt to land, and none is thrown.
+    bool boss_arc(Vec3& from, const Vec3& aim, Vec3& at_pos,
+                  Vec3& vel, float& rode) {
+        // The bell begins outside the ball's own hide: the eye
+        // bounces anything that flies off the skin the player's own
+        // grenades fly along, and a bolt begun at the centre meets the
+        // hide where it begins - thrown back to the ground at the
+        // ball's own feet, no bell reported at all. The start walks the
+        // aim's own line, one stride clear of the skin, and the
+        // whole bell is solved again from there: a body met mid
+        // stride keeps the start a block shy of it, and when even
+        // that leaves the skin behind, the bell leaves by the roof
+        // instead, the ball's own pole, and falls on the person
+        // from over the ball's own height.
+        {
+            const float sx = aim.x - from.x, sy = aim.y - from.y,
+                       sz = aim.z - from.z;
+            const float sd = std::sqrt(sx * sx + sy * sy + sz * sz);
+            const float want = boss::kRadius + 0.75F;
+            const float reach = sd > 1.0F ? sd - 1.0F : 0.0F;
+            if (sd > 0.01F && reach >= want) {
+                from.x += sx / sd * want;
+                from.y += sy / sd * want;
+                from.z += sz / sd * want;
+            } else {
+                from.z -= want;
+            }
+        }
+        const Vec3 land = aim;
+        const float dx = land.x - from.x, dy = land.y - from.y;
+        const float d = std::sqrt(dx * dx + dy * dy);
+        const float flight = std::min(kSpitMaxFlight,
+                                      std::max(kSpitMinFlight, d / 10.0f));
+        vel.x = (land.x - from.x) / (flight * nade::kBlocksPerUnit);
+        vel.y = (land.y - from.y) / (flight * nade::kBlocksPerUnit);
+        vel.z = (land.z - from.z) / (flight * nade::kBlocksPerUnit) -
+                0.5f * flight;
+        at_pos = from;
+        Vec3 at_vel = vel;
+        rode = flight;
+        bool touched = false;
+        for (int tick = 1; tick <= 240; ++tick) {
+            const float left =
+                flight - static_cast<float>(tick - 1) * nade::kTickDt;
+            if (left <= 0.0f) break;
+            const Vec3 last = at_pos;
+            at_vel.z += nade::kTickDt;
+            at_pos.x += at_vel.x * nade::kTickDt * nade::kBlocksPerUnit;
+            at_pos.y += at_vel.y * nade::kTickDt * nade::kBlocksPerUnit;
+            at_pos.z += at_vel.z * nade::kTickDt * nade::kBlocksPerUnit;
+            const int lx = static_cast<int>(std::floor(at_pos.x));
+            const int ly = static_cast<int>(std::floor(at_pos.y));
+            const int lz = static_cast<int>(std::floor(at_pos.z));
+            if (phys_map.solid(lx, ly, lz)) {
+                at_pos = last;
+                rode = static_cast<float>(tick) * nade::kTickDt;
+                touched = true;
+                break;
+            }
+        }
+        if (!touched) {
+            const int gx = static_cast<int>(std::floor(at_pos.x));
+            const int gy = static_cast<int>(std::floor(at_pos.y));
+            int gz = static_cast<int>(std::floor(at_pos.z)) + 1;
+            while (gz < 64 && !phys_map.solid(gx, gy, gz))
+                ++gz;
+            if (gz >= 64) return false;
+            at_pos.z = static_cast<float>(gz);
+        }
+        if (at_pos.x < 0 || at_pos.x > 512 || at_pos.y < 0 ||
+            at_pos.y > 512 || at_pos.z < 0 || at_pos.z > 63)
+            return false;   // off the world: the bolt was never thrown
+        return true;
+    }
+
+    // The nav's one word: the way in reads the same living field the
+    // pack walks, so the ball rolls the road the horde rolls. The boss
+    // brain knows neither the horde nor this file's field: it asks the
+    // interface alone.
+    bool next_step(int x, int y, int z, int& tx, int& ty,
+                   int& tz) override {
+        return horde && horde->next_step(x, y, z, tx, ty, tz);
+    }
+
+    // One acid bolt on the spitter's own arc: no hand owns it, the
+    // ledger records the fall alone, and the client reads it the
+    // spitter's way by the face the wire names.
+    void boss_spit(const Vec3& from, const Vec3& aim) override {
+        Vec3 start = from;
+        Vec3 at_pos;
+        Vec3 vel;
+        float rode;
+        if (!boss_arc(start, aim, at_pos, vel, rode)) return;
+        Grenade g{-1, kTargets, at_pos,
+                  world_time + static_cast<double>(rode)};
+        g.acid = true;
+        g.boss = true;
+        grenades.push_back(g);
+        ByteWriter bw;
+        bw.write_u8(static_cast<uint8_t>(PacketId::GrenadePacket));
+        bw.write_u8(kBossBoltThrower);
+        bw.write_f32(rode);
+        bw.write_vec(start);
+        bw.write_vec(vel);
+        broadcast(bw, false);
+    }
+
+    // The fury's own throw: a boomer's head on the same bell, thrown
+    // at a face the wire reads as no player's own - the client draws
+    // the head by it and lets the landing burst the way a grenade
+    // bursts, the full sequence the head owes the world. The head
+    // lands on the person's own place and sits its wick there.
+    void boss_head(const Vec3& from, const Vec3& aim) override {
+        Vec3 start = from;
+        Vec3 at_pos;
+        Vec3 vel;
+        float rode;
+        if (!boss_arc(start, aim, at_pos, vel, rode)) return;
+        // The head sits its own wick at the landing: a second of the
+        // boomer's own pulse - the client's show - before the burst.
+        // The wire's fuse carries the whole flight AND the wick: the
+        // client's own grenade bursts its fuse out at zero, so a fuse
+        // of the flight alone would burst the head on the impact - the
+        // wick must be carried in the fuse too, and both sides burst as one.
+        Grenade g{-1, kTargets, at_pos,
+                  world_time + static_cast<double>(rode) +
+                      boss::kHeadArmTime};
+        g.boss = true;
+        g.head = true;
+        grenades.push_back(g);
+        ByteWriter bw;
+        bw.write_u8(static_cast<uint8_t>(PacketId::GrenadePacket));
+        bw.write_u8(kBossHeadThrower);
+        bw.write_f32(rode + static_cast<float>(boss::kHeadArmTime));
+        bw.write_vec(start);
+        bw.write_vec(vel);
+        broadcast(bw, false);
+    }
+
+    // The builder's works pay the ball's own bites: the blocks a
+    // standing gun is made of, within `radius` of `at`, are dug out
+    // with the breaker stroke's own word. The gun's own upkeep takes
+    // it down the tick its column stops standing.
+    void turret_bite(const Vec3& at, float radius) {
+        const float r2 = radius * radius;
+        for (const Turret& t : turrets) {
+            const float dx = static_cast<float>(t.x) + 0.5F - at.x;
+            const float dy = static_cast<float>(t.y) + 0.5F - at.y;
+            const float dz = static_cast<float>(t.z) + 0.5F - at.z;
+            if (dx * dx + dy * dy + dz * dz > r2) continue;
+            boss_dig(t.x, t.y, t.z, t.z - 1);
+        }
+    }
+
+    // The crush of the melee reach: every living player within the
+    // radius takes the bite's damage, with no attacker credited -
+    // a body the boss takes leaves only the ragdoll's own fall. A
+    // turret standing in the radius pays it in its own blocks. The
+    // call returns true when a body paid, so the fury knows its
+    // bite landed.
+    bool boss_crush(const Vec3& at, float radius) override {
+        const float r2 = radius * radius;
+        bool took = false;
+        for (auto& pp : players) {
+            if (!pp || !pp->alive || pp->zombie || pp->spectator() ||
+                pp->team != kPeople)
+                continue;
+            const float dx = pp->body.pos.x - at.x;
+            const float dy = pp->body.pos.y - at.y;
+            const float dz = pp->body.pos.z + 2.25f - at.z;
+            if (dx * dx + dy * dy + dz * dz > r2) continue;
+            // the bite scales gentler than the spade it once quoted:
+            // a body the boss stands over pays for each beat it stays
+            // there, and the beat must leave it the stride to slip
+            // out from under it again
+            hit(*pp, 24, nullptr, kMeleeKill);
+            // the bite's own word to the body: a jump's lift and a
+            // stride's shove out of the skin. The body's place is the
+            // client's word here, taken as sent - a nudge on this
+            // side would never reach it - so the throw travels the wire
+            // for the client to spend on its own velocity.
+            {
+                const float kx = pp->body.pos.x - at.x;
+                const float ky = pp->body.pos.y - at.y;
+                const float kl = std::sqrt(kx * kx + ky * ky);
+                ByteWriter bw;
+                bw.write_u8(static_cast<uint8_t>(PacketId::CrushKick));
+                bw.write_f32(kl > 0.01F
+                                 ? kx / kl * boss::kCrushKnock : 0.0F);
+                bw.write_f32(kl > 0.01F
+                                 ? ky / kl * boss::kCrushKnock : 0.0F);
+                bw.write_f32(physics::kJumpVelocity);
+                send(*pp, bw);
+            }
+            took = true;
+        }
+        // the contact of the boss itself: a turret under the skin
+        // pays the bite in the blocks it stands on
+        turret_bite(at, radius);
+        return took;
+    }
+
+    // The breaker's stroke on one column: the band of voxels named,
+    // every one its own word to the wire, the core's column, its zone
+    // and the bedrock held the stroke's own way. The ball's brain
+    // never names a stair below the band, and this holds the world's
+    // own floors regardless.
+    void boss_dig(int x, int y, int z_from, int z_to) override {
+        // z counts down: a face taller than the pass names its top
+        // ABOVE the band's floor (a smaller z than z_to), and the
+        // stroke takes the whole span between, whatever order the
+        // brain named it in - a wall taller than the climb lost
+        // nothing when the loop read the band backwards.
+        if (z_from > z_to) {
+            const int z_swap = z_from;
+            z_from = z_to;
+            z_to = z_swap;
+        }
+        if (z_to < 0) z_to = 0;
+        std::vector<Cell> removed;
+        for (int z = z_from; z <= z_to; ++z) {
+            if (!map.solid(x, y, z)) continue;
+            if (core_column_cell(x, y, z)) continue;
+            if (core_zone_cell(x, y, z)) continue;
+            if (z >= 62) continue;
+            if (map.destroy_point(x, y, z, &removed) <= 0)
+                continue;
+            ByteWriter bw;
+            bw.write_u8(static_cast<uint8_t>(PacketId::BlockAction));
+            bw.write_u8(boss_bolt_id());
+            bw.write_u8(static_cast<uint8_t>(kDestroyBlock));
+            bw.write_i32(x);
+            bw.write_i32(y);
+            bw.write_i32(z);
+            broadcast(bw, true);
+        }
+        if (!removed.empty()) touched(removed, false);
+    }
+
+    // A smoke word in any colour: the green tell, the red fury and
+    // the blue bed all speak it, sent by the ball's own hand (id 0,
+    // the stand-in sender the smoke reader takes at face value).
+    void boss_smoke(proto::SmokeStyle style, const Vec3& at,
+                    std::uint8_t radius, std::uint8_t red,
+                    std::uint8_t green, std::uint8_t blue,
+                    std::uint8_t opacity, std::uint16_t stay,
+                    std::uint8_t fade) override {
+        vapour(0, style, at, radius, red, green, blue, opacity, stay,
+               fade);
+    }
+
+    // One step of every boss: the hunt the host names among its living,
+    // the way in the horde walks, and the wire the client draws it all
+    // by. The light state travels at a tenth of a second a word; the
+    // whole keeps the five seconds the guns keep.
+    void boss_tick() {
+        // The wire's own words travel even in an empty world: the full packet
+        // sent empty is the fall's own word to every eye, and a tick that
+        // bowed out the moment the last boss fell never sent it - the boss
+        // kept rolling in the eyes that watched it fall. The mode owes the
+        // tick nothing: the bow-out reads the world's own list alone - an
+        // empty world that never sent a whole owes nothing, and one that did
+        // owes its own empty word still.
+        if (bosses.empty() && !bosses_sent_any) return;
+        std::vector<boss::Target> people;
+        int pslot = -1;
+        for (auto& q : players) {
+            ++pslot;
+            if (q && q->alive && !q->zombie && q->playing() &&
+                q->team == kPeople) {
+                boss::Target t;
+                t.id = pslot;
+                t.pos = q->body.pos;
+                people.push_back(t);
+            }
+        }
+        // the turrets the ball has heat on hunt like players: their
+        // own column stands in for a body
+        for (const Turret& tr : turrets) {
+            if (!bosses.aggro_on(boss::kTurretTargetBase +
+                                 static_cast<int>(tr.id)))
+                continue;
+            boss::Target t;
+            t.id = boss::kTurretTargetBase + static_cast<int>(tr.id);
+            t.pos = Vec3{static_cast<float>(tr.x) + 0.5F,
+                         static_cast<float>(tr.y) + 0.5F,
+                         static_cast<float>(tr.z) + 0.5F};
+            people.push_back(t);
+        }
+        bosses.tick(*this, phys_map, people, *this, world_time, kTick);
+        // The guns' own word on the boss: the eye's ray pays the boss's hide
+        // at the gun's own cadence - one read a shot, the line of it walked
+        // by the solid map the sim itself keeps. The crosshair reports
+        // nothing of it: the boss owns no hit feed, and the hurt reads on
+        // its own ledger alone.
+        int slot = -1;
+        for (auto& q : players) {
+            ++slot;
+            if (!q || !q->alive || q->zombie || q->spectator() ||
+                q->team != kPeople)
+                continue;
+            if (q->tool != kToolWeapon || !q->gun.shoot ||
+                q->gun.is_empty(world_time))
+                continue;
+            if (world_time < q->boss_hit_at + q->gun.spec().delay)
+                continue;
+            const Vec3 eye = q->body.pos;
+            const Vec3 dir = q->body.ori;
+            for (const boss::Boss& b : bosses.bosses) {
+                if (!b.alive) continue;
+                // the ray against the ball's own sphere: the foot of
+                // the centre on the ray gives how far, the shortfall
+                // of the square tells whether the hide is met
+                const float ox = b.pos.x - eye.x;
+                const float oy = b.pos.y - eye.y;
+                const float oz = b.pos.z - eye.z;
+                const float proj = ox * dir.x + oy * dir.y + oz * dir.z;
+                if (proj <= 0.0F) continue;
+                const float miss2 =
+                    ox * ox + oy * oy + oz * oz - proj * proj;
+                if (miss2 > boss::kRadius * boss::kRadius) continue;
+                // the line of it: a wall between stands the shot
+                bool clear = true;
+                const int steps =
+                    static_cast<int>(proj / 0.2f);
+                for (int s = 1; s < steps; ++s) {
+                    const float t = static_cast<float>(s) * 0.2f;
+                    if (phys_map.solid(
+                            static_cast<int>(std::floor(
+                                eye.x + dir.x * t)),
+                            static_cast<int>(std::floor(
+                                eye.y + dir.y * t)),
+                            static_cast<int>(std::floor(
+                                eye.z + dir.z * t)))) {
+                        clear = false;
+                        break;
+                    }
+                }
+                if (!clear) continue;
+                q->boss_hit_at = world_time;
+                const int boss_dmg =
+                    q->gun.spec().damage[0] +
+                    q->gun_damage_bonus[q->gun.type];
+                const Vec3 boss_at{eye.x + dir.x * proj,
+                                   eye.y + dir.y * proj,
+                                   eye.z + dir.z * proj};
+                bosses.hurt(b.id, boss_dmg, world_time, &boss_at, slot);
+                // The shooter's own number: the hurt the server itself
+                // applied, sent by the ball's own Smoke word to the
+                // shooter alone - the turret has no one to tell, and
+                // its shots stay the ball's own ledger. The ball is
+                // thrown back the way the shot came, the hurt's own
+                // word of it sent here.
+                ByteWriter bw;
+                boss::write_damage(
+                    bw, b.id, boss_dmg, boss_at);
+                if (q->peer && !q->loading && q->ext_smoke && q->playing())
+                    send(*q, bw);
+                break;
+            }
+        }
+        // The whole owed the moment the last boss fell, not at the
+        // five-second whole's own turn: the last boss owes the world its end
+        // at once.
+        if (bosses.empty() && bosses_sent_any) boss_full_next = 0.0;
+        if (world_time >= boss_full_next) {
+            boss_full_next = world_time + kTrailResend;
+            boss_full_send();
+        }
+        if (world_time >= boss_move_next) {
+            boss_move_next = world_time + 0.1;
+            const std::vector<boss::BossState> list = bosses.wire_state();
+            if (!list.empty()) {
+                ByteWriter bw;
+                boss::write_move(bw, list);
+                for (auto& o : players)
+                    if (o && o->peer && !o->loading && o->ext_smoke &&
+                        o->playing()) send(*o, bw);
+            }
+        }
+    }
+
+    // /boss: spawn one fourteen blocks before the caller's eye, on the
+    // ground the column under it keeps. /bossclear (and /bossremove)
+    // takes every one down and owes the wire the empty whole.
+    void boss_command(Player& p, const std::string& text) {
+        if (text == "/bossclear" || text == "/bossremove") {
+            bosses.clear();
+            boss_full_next = 0.0;
+            system_chat("The boss falls apart.");
+            return;
+        }
+        if (!p.alive || p.zombie) {
+            system_chat("The living call the boss.", p.id);
+            return;
+        }
+        const Vec3 at{p.body.pos.x + p.body.ori.x * 14.0f,
+                      p.body.pos.y + p.body.ori.y * 14.0f,
+                      p.body.pos.z};
+        bosses.spawn(phys_map, at, boss::kDefaultHp);
+        boss_full_next = 0.0;
+        system_chat("The boss rolls in.");
+    }
+
     // The core's own word, the smoke's fifth: the cell the core's column
     // stands on and the plane of its top, so the flag a client draws from
     // its StateData and the flag a client hears about mid game are the
-    // same flag. Said at once when the core moved and whole again every
+    // same flag. Sent at once when the core moved and whole again every
     // five seconds, the guns' own economy - a client that finishes
     // loading mid game is owed it too.
     void core_state_send() {
@@ -3107,7 +3735,7 @@ struct Server::Impl {
         std::vector<proto::StoreState> states(players.size());
         for (size_t i = 0; i < players.size(); ++i) {
             // The slots are taken as they are filled, and this runs for every
-            // one: an empty one has no purse to say.
+            // one: an empty one has no purse to send.
             if (!players[i]) continue;
             Player& o = *players[i];
             proto::StoreState& s = states[i];
@@ -3131,7 +3759,7 @@ struct Server::Impl {
                 }
             s.owned_count = static_cast<uint8_t>(n);
             // The purse's own truth, one pair a card: the TOML's word,
-            // the txt's, or the catalogue's - what the wire says is
+            // the txt's, or the catalogue's - what the wire sends is
             // what the buy charges, and the shelf reads the same
             // number the host wrote.
             size_t q = 0;
@@ -3173,7 +3801,7 @@ struct Server::Impl {
 
     // A pillar taken down: whatever blocks of it still stand go with it,
     // so no coloured stub of a dead gun is left floating, and the wire
-    // says the gun is gone by no longer saying it.
+    // reports the gun is gone by no longer listing it.
     void turret_erase(size_t i) {
         const Turret t = turrets[i];
         std::vector<Cell> removed;
@@ -3195,9 +3823,9 @@ struct Server::Impl {
         turret_resend_next = 0.0;
     }
 
-    // A pillar said at a new level: the same blocks, wearing the new
+    // A pillar sent at a new level: the same blocks, wearing the new
     // tier's colour. A build aired over a standing block repaints it, so
-    // the blocks need no destroy to say a new colour.
+    // the blocks need no destroy to set a new colour.
     void turret_repaint(Turret& t) {
         const uint32_t rgb = kTurretColour[static_cast<size_t>(t.level) - 1];
         turret_colour_said(rgb);
@@ -3245,7 +3873,7 @@ struct Server::Impl {
 
     // Every gun's own moment: the pillars that were dug out from under
     // them go first, then the ones that stand look around on the scan's
-    // clock, fire on the interval's, and say themselves when they changed.
+    // clock, fire on the interval's, and announce themselves when they changed.
     void turret_tick() {
         if (!tower_defense_mode()) return;
         for (size_t i = 0; i < turrets.size();) {
@@ -3258,9 +3886,14 @@ struct Server::Impl {
                 t.next_scan = world_time + turret_cfg.scan;
                 int target = -1;
                 const bool found = turret_targets(t, target);
-                if (found != t.locked) {
-                    t.locked = found;
-                    if (found) t.next_fire = world_time + 0.1;  // a blink to bring the works round
+                if (found) {
+                    t.boss_aim = false;
+                    if (!t.locked) {
+                        t.locked = true;
+                        t.next_fire = world_time + 0.1;  // a blink to bring the works round
+                    }
+                } else if (!t.boss_aim) {
+                    t.locked = false;
                 }
                 t.aim_id = found ? target : -1;
                 if (found) {
@@ -3288,14 +3921,85 @@ struct Server::Impl {
                         if (op && op->named && !op->zombie && op->playing()) credit = op;
                     }
                     const Vec3 muzzle = turret_muzzle(t);
-                    set_hp(*q, q->hp -
-                                   turret_cfg.damage[static_cast<size_t>(t.level) - 1],
+                    set_hp(*q, q->hp - turret_shot_damage(t),
                            credit, kWeaponKill, &muzzle);
                     ByteWriter bw;
                     proto::write_turret_shot(bw, t.id);
                     for (auto& o : players)
                         if (o && o->peer && !o->loading && o->ext_turrets && o->playing())
                             send(*o, bw);
+                }
+            } else if (t.boss_aim && bosses.empty()) {
+                // the last ball fell: the works stand down
+                t.boss_aim = false;
+                t.locked = false;
+            } else if (!bosses.empty()) {
+                // No walker in range: the boss is a target the works turn to all the
+                // same. The scan's clock stands down (it owns the walkers alone), the
+                // fire keeps its own cadence, and the shot announces itself the same
+                // word the walker's does.
+                const Vec3 muzzle = turret_muzzle(t);
+                bool boss_held = false;
+                for (const boss::Boss& b : bosses.bosses) {
+                    if (!b.alive) continue;
+                    const float dx = b.pos.x - muzzle.x;
+                    const float dy = b.pos.y - muzzle.y;
+                    const float dz = b.pos.z - muzzle.z;
+                    const float d2 = dx * dx + dy * dy + dz * dz;
+                    if (d2 > turret_cfg.range * turret_cfg.range)
+                        continue;
+                    if (world_time < t.next_fire) {
+                        boss_held = true;
+                        break;
+                    }
+                    // the line of it: a wall between stands the shot
+                    bool clear = true;
+                    const float dist = std::sqrt(d2);
+                    const int steps =
+                        std::max(2, static_cast<int>(dist / 0.25f));
+                    for (int s = 6; s < steps; ++s) {
+                        const float u =
+                            static_cast<float>(s) /
+                            static_cast<float>(steps);
+                        if (map.solid(
+                                static_cast<int>(std::floor(
+                                    muzzle.x + dx * u)),
+                                static_cast<int>(std::floor(
+                                    muzzle.y + dy * u)),
+                                static_cast<int>(std::floor(
+                                    muzzle.z + dz * u)))) {
+                            clear = false;
+                            break;
+                        }
+                    }
+                    if (!clear) continue;
+                    // the works turn to it, and the state's own word
+                    // carries the aim out - locked rides along, or
+                    // the client never turns the works
+                    t.yaw_pack = turret_yaw_pack(dx, dy);
+                    t.pitch_pack = turret_pitch_pack(dx, dy, dz);
+                    t.locked = true;
+                    t.boss_aim = true;
+                    boss_held = true;
+                    t.next_fire =
+                        world_time + turret_cfg.interval[
+                            static_cast<size_t>(t.level) - 1];
+                    bosses.hurt(b.id, turret_shot_damage(t),
+                                world_time, &muzzle,
+                                boss::kTurretTargetBase +
+                                    static_cast<int>(t.id));
+                    ByteWriter bw;
+                    proto::write_turret_shot(bw, t.id);
+                    for (auto& o : players)
+                        if (o && o->peer && !o->loading && o->ext_turrets &&
+                            o->playing())
+                            send(*o, bw);
+                    break;
+                }
+                // no ball held the aim: the works stand down
+                if (!boss_held && t.boss_aim) {
+                    t.boss_aim = false;
+                    t.locked = false;
                 }
             }
             ++i;
@@ -3305,17 +4009,18 @@ struct Server::Impl {
         store_state_send();
     }
 
-    // The builder's word to the server made good: a pillar on the block
-    // the eye names, two cells of free air above it, the map's own rules
-    // obeyed, the core's column and the last way in alike. An aim that
-    // finds a pillar standing raises it instead, when the word named a
-    // higher level; a lower word does not undo a pillar: the way back is
-    // the spade, as with any build.
-    // What a pillar at `level` asks of this builder: the base and the step by
-    // each gun they already stand for a fresh one, or the fixed raisings
-    // for one already standing. The store and /turret both ask here, so a
-    // gun is one price however the word for it arrives. `standing` is the
-    // index of a pillar already on the aimed cell, or -1 for none.
+    // The builder's request to the server made good: a pillar on the
+    // block the eye names, two cells of free air above it, the map's own
+    // rules obeyed, the core's column and the last way in alike. An aim
+    // that finds a pillar standing raises it instead, when the request
+    // named a higher level; a lower request does not undo a pillar: the
+    // way back is the spade, as with any build.
+    // What a pillar at `level` asks of this builder: the base and the
+    // step by each gun they already stand for a fresh one, or the fixed
+    // raisings for one already standing. The store and /turret both ask
+    // here, so a gun is one price however the request for it arrives.
+    // `standing` is the index of a pillar already on the aimed cell, or
+    // -1 for none.
     int turret_price_for(const Player& p, int level, int standing) const {
         level = level < 1 ? 1 : (level > kTurretLevels ? kTurretLevels : level);
         int price = 0;
@@ -3451,7 +4156,7 @@ struct Server::Impl {
 
     // A builder's own pillars taken back down: only their own, the rest
     // of the team's works are not theirs to unsettle.
-    // Each one returns a part of what was sunk into it, base and
+    // Each one returns a part of what was paid for it, base and
     // raisings alike.
     int turret_remove_owned(Player& p, int& back) {
         int down = 0;
@@ -3516,7 +4221,7 @@ struct Server::Impl {
                         p.id);
             return;
         }
-        // The card is owned the moment the verdict speaks, so the
+        // The card is owned the moment the verdict returns, so the
         // effects read the new rung there: a dress re-reads its gun's
         // ladder with the rung on it, and the gun in hand climbs at
         // once instead of at its next spawn. A card that cannot be
@@ -3530,9 +4235,10 @@ struct Server::Impl {
         }
         p.zc -= price;
         // A dress that moved the held gun's rung hands it over loaded:
-        // the new magazine is filled and told at once, without a reload
-        // asked. The ammo card fills too; until now its fill went
-        // unannounced, the owner counting the old rounds until a reload.
+        // the new magazine is filled and announced at once, without a
+        // reload asked. The ammo card fills too; until now its fill
+        // went unannounced, the owner counting the old rounds until a
+        // reload.
         const bool rung_moved = p.gun.tier != rung_before;
         if (rung_moved) p.gun.reset();
         if (rung_moved || item.effect == store::kEffectAmmo)
@@ -3543,8 +4249,8 @@ struct Server::Impl {
         store_state_send();
     }
 
-    // The words for what stands in the store, said to one player: the
-    // three sections, and what each offers.
+    // The words for what stands in the store, sent to one player:
+    // the three sections, and what each offers.
     void store_category_words(Player& p) {
         std::string text = "The store's shelves: ";
         for (int cat = 0; cat < store::kCategoryCount; ++cat) {
@@ -3659,7 +4365,7 @@ struct Server::Impl {
             }
             case store::kEffectTurret: {
                 // The word that places a pillar is the word that asks for
-                // its coin, so its own verdict is the store's: it says
+                // its coin, so its own verdict is the store's: it answers
                 // whether one stands where the eye looks, and takes what
                 // it asked. A refusal takes nothing.
                 std::string reply;
@@ -3687,9 +4393,9 @@ struct Server::Impl {
         }
     }
 
-    // The builder's own word for a gun: /turret places one of the level
-    // the word names, bare /turret the first, and a word that finds a
-    // pillar standing raises it instead; /turretremove takes the
+    // The builder's own request for a gun: /turret places one of the
+    // level the request names, bare /turret the first, and a request that
+    // finds a pillar standing raises it instead; /turretremove takes the
     // builder's own pillars down. /sentry says the same as /turret.
     void turret_command(Player& p, const std::string& text) {
         const std::string word = lowered(text);
@@ -3720,13 +4426,13 @@ struct Server::Impl {
     }
 
     // A brute by the word of a person: the kind named, stood at one of
-    // the places the waves themselves are born, drawn of the pool at
+    // the places the waves themselves spawn, drawn of the pool at
     // random - the site map named or one of the built ten - on the very
     // floor the march stands its own walkers on, dressed as its wave
     // dresses it. A testing tool first: the wave keeps its own ledger
     // without it, so its life and its death move no count, and a brute
-    // born at a wave door walks the way the waves walk. Says the kinds
-    // when the word says none.
+    // spawned at a wave door walks the way the waves walk. Names the
+    // kinds when the word names none.
     void brute_command(Player& p, const std::string& text) {
         const std::string word = lowered(text);
         const std::string rest =
@@ -3751,10 +4457,10 @@ struct Server::Impl {
             system_chat("The waves alone stand a brute.", p.id);
             return;
         }
-        // Born where the waves are born: a site drawn of the pool at
+        // Spawned where the waves spawn: a site drawn of the pool at
         // random, its own floor first and one of its square around,
         // then the next site of the pool the same way, until a floor
-        // the stand says yes to. That floor is the one the wave stands
+        // the stand accepts. That floor is the one the wave stands
         // its walkers on - never a perch over it, never a room under.
         const horde::Config& hc = horde->config();
         const int pool_n = horde->spawn_pool();
@@ -3795,7 +4501,7 @@ struct Server::Impl {
     // vetoes keep whatever the column is now. A third number names the
     // layer the core's foot block stands in - 61, say, on the bedrock of
     // a cave - and with it the column stands two blocks tall, the same
-    // reading the map's own z has; without it, the walk to land speaks.
+    // reading the map's own z has; without it, the walk to land decides.
     void core_command(Player& p, const std::string& text) {
         if (!tower_defense_mode() || !horde) {
             system_chat("The core only stands in a tower defense world.", p.id);
@@ -3901,7 +4607,7 @@ struct Server::Impl {
     // when the walker has come nearer a later print - a print overtaken
     // or flung over is behind the walk and owed no step. The ring is
     // walked newest first, the nearest distance of everything later
-    // carried down through the ages as it goes: one pass, and the last
+    // carried down through the ring as it goes: one pass, and the last
     // print still standing is the oldest one owed. -1: nothing owed -
     // the line's heel is held the plain way, at the body.
     // Trodden beside: a print the walker has stepped past, inside the
@@ -3952,8 +4658,8 @@ struct Server::Impl {
     // walk has no honest word for - `leg_led` is that word, read at the
     // feet by the caller: a straight-line walking aid is not a word.
     // The crossing the dig walk hands back may be a step the legs make
-    // after all, a drop walked straight off (the
-    // dead fear no landing), or a climb beyond the jump: and a climb is
+    // after all, a drop walked straight off (a
+    // walker fears no landing), or a climb beyond the jump: and a climb is
     // the spade's own work. The walker plants itself facing the column
     // it cannot take and empties the crossing's top off it, one voxel a
     // dig_seconds - the living digger's own pace, three blocks the
@@ -3995,7 +4701,7 @@ struct Server::Impl {
         // The miller's licence: stillness is only one way to be pinned.
         // A pack far from the stairs shuffles every window and so
         // never reads stuck, yet gains not a step of ground - the dig
-        // watch says so where the stuck clock cannot, and the licence
+        // watch reports so where the stuck clock cannot, and the licence
         // this second reading owes opens the same wall either way.
         const bool watch_licence = p.dig_watch_at >= 0.0 &&
                                    world_time - p.dig_watch_at >= kDigWatchSeconds &&
@@ -4006,7 +4712,7 @@ struct Server::Impl {
         // the road to its open gate in hundreds while the spade
         // prices the crossing at the walled one in tens, and the
         // head packed at the walled gate reads that road for as long
-        // as the walk is taken at its word - the shuffle hides it
+        // as the walk reads honest - the shuffle hides it
         // from the stuck clock, the shuffling of the pack winds the
         // watch anew, and the siege mills at the wall it should open.
         // So the stalemate is weighed instead of honoured: a head
@@ -4027,7 +4733,7 @@ struct Server::Impl {
         // The grip of work: a stroke within kDigStaySeconds keeps the
         // gate and the advice both, so a face once begun is a face
         // that gets finished, whatever the field's half-second churn
-        // reads into the value of it mid-hammer.
+        // reads into the value of it mid-stroke.
         const bool working = world_time - p.spade_at < kDigStaySeconds;
         // THE ROAD IS THE ROAD: the spade is a rescue and only that.
         // A shortcut priced against the walk is a coin flipped at
@@ -4050,7 +4756,7 @@ struct Server::Impl {
             // stuck head faces prices nothing downhill, whatever its
             // height: without this second reading the licence the
             // comment above promises would be a no-op, the advice
-            // silent at every wall in the land. So the licensed head -
+            // silent at every wall on the map. So the licensed head -
             // or the working head, whose grip on its face outlasts a
             // reading that merely churned - reads the one column it
             // faces straight off the map:
@@ -4071,12 +4777,12 @@ struct Server::Impl {
             tx = cx + sx;
             ty = cy + sy;
             // A face may hang as well as stand: a lip of the hill
-            // riding over a passage corners the walker as surely as
+            // hanging over a passage corners the walker as surely as
             // a chest high wall does, and the one trapped under it
             // reads solid overhead at the walking head with open air
             // below - every field and every probe keyed on the
-            // chest cell saw no wall there at all, and the mouth
-            // starved with the spade holstered. The lip is a face to
+            // chest cell saw no wall there at all, and the passage
+            // went unserved with the spade holstered. The lip is a face to
             // stand against the same: its run starts at the hanging
             // cell and climbs to its own crest.
             const bool hanging =
@@ -4109,8 +4815,8 @@ struct Server::Impl {
             // THE FRONTAL OATH: the advice hands back the crossing it
             // priced cheapest, and the cheapest crossing of a long mass
             // is a saddle over at its end - a walk along the base, a
-            // stair dug SIDEWAYS into the body, a gallery that crawls
-            // the wall all evening and never once tops out, for the
+            // stair dug SIDEWAYS into the body, a gallery that follows
+            // the wall forever and never once tops out, for the
             // crossing it serves lies elsewhere than where the spade
             // bites. So the wall decides, not the counsel: of the four
             // neighbours, the face is the one solid at the standing head
@@ -4129,7 +4835,7 @@ struct Server::Impl {
                 // The hanging face ranks here as well: open at the
                 // chest and solid at the walking head is a wall the
                 // body cannot walk under, and a passage mouthed
-                // under such a lip starved whole packs - the old
+                // under such a lip served no pack - the old
                 // probe called it no wall at all, no face was found,
                 // and the spade stayed down while no surface the
                 // walk could price existed under the lip. The run
@@ -4170,7 +4876,7 @@ struct Server::Impl {
         // stroke takes the focus voxel and its two lateral mates at
         // once, the left and the right of it on the axis the walk
         // does not step along, and the lane is wide the whole way
-        // down: the mates ride along only onto rock, the core holds
+        // down: the mates are taken only onto rock, the core holds
         // its blocks against any of the three, and each fallen voxel
         // carries its own BlockAction to the wire.
         const int fx = tx - cx, fy = ty - cy;
@@ -4191,13 +4897,13 @@ struct Server::Impl {
             if (!map.solid(tx, ty, spade_z)) return true;   // the field has not caught up yet
             if (core_column_cell(tx, ty, spade_z)) return true;
             // The marker's ground holds the marker's word: the
-            // zone takes no spade, the dead walk the last strides.
+            // zone takes no spade, the zombies walk the last strides.
             if (core_zone_cell(tx, ty, spade_z)) return true;
             std::vector<Cell> removed;
             bool took = false;   // a stroke that moved nothing is no work
             if (flight) {
                 // The staircase cut whole flights at a stroke: the
-                // chip that came one voxel at a time walked the dead
+                // chip that came one voxel at a time walked the zombies
                 // into a breach their own bodies could not follow -
                 // a door a cube wide is a wall to the box. So one
                 // stroke takes the full flight: the strips run into
@@ -4210,12 +4916,12 @@ struct Server::Impl {
                 // step the legs make of it being a hop that spends
                 // the crown of its arc against whatever ceiling the
                 // slot left standing - so a flight of body-tall
-                // rooms cuts a stair the dead walk under and never
+                // rooms cuts a stair the zombies walk under and never
                 // once take, and the gallery it mouths fills with
                 // the stuck, the very cave the pack was found
                 // milling in. Two clear over the stand is the arc
                 // the climb asks, and the stair the stroke leaves
-                // is a stair the dead actually climb.
+                // is a stair the zombies actually climb.
                 // The lane holds its three widths for the walk and
                 // its shoulder besides: a wall standing at the side
                 // of the trench presses the pack into the width of
@@ -4227,7 +4933,7 @@ struct Server::Impl {
                 // of the rooms it cuts, and a wall nearer than
                 // three blocks to the walking line comes down with
                 // the stroke: the core holds against every cell
-                // still, the air rides along unharmed, and the
+                // still, the air is left untouched, and the
                 // ground every tread stands on is left standing.
                 for (int i = 0; i < kDigFlightDepth; ++i) {
                     const int sx = tx + fx * i;
@@ -4316,7 +5022,7 @@ struct Server::Impl {
         const int cx = static_cast<int>(std::floor(p.body.pos.x));
         const int cy = static_cast<int>(std::floor(p.body.pos.y));
         // The road the pack reads: the spade's trace, the same way home
-        // the advice names with - the legs' trace dies where the legs
+        // the advice names with - the legs' trace ends where the legs
         // do, and a head pinned is exactly there. No trace, no mercy.
         std::vector<horde::RouteCell> route;
         // The road must also run long enough to serve: a trace of a
@@ -4461,7 +5167,7 @@ struct Server::Impl {
     // crossing the advice prices holds the key at its approach and
     // lets the physics spend it, tick after tick, the flight its own
     // cadence: grounded again under the same crossing, it presses.
-    // The ponce stays the stuck clock alone - a wall that owes no
+    // The pounce stays the stuck clock alone - a wall that owes no
     // jump lands the walker and keeps the fling it is owed.
     void vault_crossing(Player& p, int fz, int tz, float gap) {
         if (fz - tz != horde::Config::kWalkClimb) return;
@@ -4519,21 +5225,21 @@ struct Server::Impl {
         if (!sky) p.input.jump = true;
     }
 
-    // The hunt of the Spitter and the Leaper: the person the horde
-    // names is the road, and the walk to them is the same walk the
-    // horde walks to the core - a field of this hunt, flooded
-    // from the person it names and refreshed while they hunt - so the
-    // way past a wall is the way of the field, around and over and never
-    // through, as it never was for the pack. The word of the field
-    // steers first; the straight press at the person is the word a
-    // walker falls back to where the field holds its silence. The
-    // Leaper presses the whole way, to the teeth; a Boomer handed the
-    // chase presses the same, for its burst is a tooth of contact; the
-    // Spitter holds its own ground inside the reach of the spit and
-    // lets the acid close.
+    // The hunt of the Spitter and the Leaper: the player the horde names
+    // is the destination, and the walk to them is the same walk the
+    // horde walks to the core - a field of this hunt, flooded from the
+    // player it names and refreshed while they hunt - so the way past a
+    // wall is the way of the field, around and over and never through,
+    // as it never was for the pack. The field steers first; the straight
+    // press at the player is what a walker falls back to where the field
+    // has no data. The Leaper presses the whole way, to melee range; a
+    // Boomer handed the chase presses the same, for its burst needs the
+    // contact; the Spitter holds its own ground inside the reach of the
+    // spit and lets the acid close.
     // A stair either way is hopped where the face reads it, and the
-    // common answers hold - the hop, the fling - all but the road:
-    // the mercy rides the walk to the core, and the hunt never rides.
+    // common answers hold - the hop, the fling - all but the road: the
+    // stuck rescue follows the walk to the core, and the hunt never
+    // does.
     void hunt_tick(Player& p, int cx, int cy, int fz) {
         const Player* t = hunt_focus_;
         if (t == nullptr || !t->alive) return;   // nobody: the hunt stands
@@ -4555,18 +5261,18 @@ struct Server::Impl {
         // The stand, kept inside the band the tuning draws: no nearer
         // than the band's own edge lets stand, and a breath the walls
         // shut out hands the walker back to the road, for a stand
-        // without a riding line holds nothing.
+        // without a line in flight holds nothing.
         const float band_stand = std::max(1.0f, std::min(
             kSpitHold, static_cast<float>(spitter.range)));
         const bool breath = p.brute != kSpitter ||
                             p.spit_off <= kSpitOffShut;
         if (p.brute == kSpitter && breath && d > 1e-3f &&
             d < band_stand) {
-            // The person walked the band in, the line holds, and the
-            // stand keeps the distance it was made to keep: a plain
-            // walk back out to the edge the band draws. The arc and
-            // the pool are the only teeth this brute carries, and
-            // the shuffle back is the run the hunted gets to make.
+            // The player walked the band in, the line holds, and the stand keeps
+            // the distance it was made to keep: a plain walk back out to the edge
+            // the band draws. The arc and the pool are the only weapons this
+            // brute carries, and the shuffle back is the run the hunted gets to
+            // make.
             p.body.ori = Vec3{-dx / d, -dy / d, 0.0f};
             p.input.mf = true;
             p.input.sprint = false;
@@ -4576,12 +5282,12 @@ struct Server::Impl {
             p.input.sprint = d > kHuntSprint;
         }
         if (!p.body.airborne) hop_step(p, cx, cy, fz);
-        // The hunt probe, at its own beat: what the field holds for
-        // the column underfoot and the step it lends. A hunter lost
-        // on a slope reads a field of no word about it, and the line
-        // says so aloud - the reading a stuck chase
-        // begins with. -1 is that silence; the step is the cell the
-        // walk names, or none, and the body presses straight.
+        // The hunt probe, at its own beat: what the field holds for the
+        // column underfoot and the step it lends. A hunter lost on a slope
+        // reads a field with no data about it, and the log line says so -
+        // the reading a stuck chase begins with. -1 is that silence; the
+        // step is the cell the walk names, or none, and the body presses
+        // straight.
         if (map_probe && world_time - p.hunt_probe_at >= kProbeAgain) {
             p.hunt_probe_at = world_time;
             const int field = horde->hunt_reach(cx, cy);
@@ -4597,17 +5303,17 @@ struct Server::Impl {
     }
 
     // The hunter's leap, a leaper's own: the arc the chase takes when
-    // the ground around the person lends it. Two flights and a stand
+    // the ground around the player lends it. Two flights and a stand
     // between them - the flight out to a perch that stands above the
-    // person, the coil upon it that says the pounce is owed, and the
-    // pounce itself, an arc at where the person is going. Every leg is
-    // loud: the perch is plain to see, the coil plainer in its squat,
-    // and both buy the hunted their beat to move.
-    // The coil between the two flights: a squat held half a second
-    // to one, the tuning holds its ceiling and the draw rides
-    // under it - the person earns their beat to read the squat and
-    // move before the pounce takes them, and the pounce owes them
-    // the shorter read a beat that brief buys.
+    // player, the coil upon it that signals the pounce is coming, and
+    // the pounce itself, an arc at where the player is going. Every
+    // phase is visible: the perch is plain to see, the coil plainer in
+    // its squat, and both give the hunted their beat to move.
+    // The coil between the two flights: a squat held half a second at
+    // most, the tuning holds its ceiling and the draw falls under it -
+    // the player earns their beat to read the squat and move before the
+    // pounce takes them, and the pounce gives them the shorter read a
+    // beat that brief buys.
     double coil_hold() {
         const double draw =
             std::uniform_real_distribution<double>(0.0, 1.0)(rng);
@@ -4647,7 +5353,7 @@ struct Server::Impl {
         // The flight steers itself whole: every tick its own line and
         // its own speed, the share of what it still owes - and a lift
         // at the takeoff that thins on the way, so the road reads as
-        // an arc in the air, never a throw of a dice.
+        // an arc in the air, never a random throw.
         // The pounce is a homing one: the person the coil sprang
         // at keeps their feet while the flight is in the air, and a
         // flight aimed only at where they stood lands where they
@@ -4728,7 +5434,7 @@ struct Server::Impl {
             p.leap_until = world_time + coil_hold();
             return;
         }
-        // The country of the pattern: the chase walks the map until
+        // The range of the pattern: the chase walks the map until
         // the person stands about this many blocks off, and only
         // then do the two flights begin - the perch first, the
         // pounce from it.
@@ -4776,7 +5482,7 @@ struct Server::Impl {
                0x10, 0x70, 3, 2);
     }
 
-    // The Boomer: a bladder on legs that walks the wave to the person,
+    // The Boomer: a walking bomb that walks the wave to the person,
     // the wall, or the core, and lights at whichever it meets first.
     // The flare it walks under is a dark orange, and once the wick
     // is lit the skin and the highlight blink a shade against its
@@ -4786,8 +5492,8 @@ struct Server::Impl {
     // is a burst that
     // carves the ground it stood on and bites whatever stands in it,
     // its own side as much as the people's. A wall built to stop it
-    // becomes the very thing it answers for: the wise shoot it while
-    // it is still out among its own.
+    // becomes the very thing it answers for: shoot it while it is
+    // still out among its own.
     void boomer_tick(Player& p) {
         if (p.brute != kBoomer || !tower_defense_mode()) return;
         const int cx = static_cast<int>(std::floor(p.body.pos.x));
@@ -4819,7 +5525,7 @@ struct Server::Impl {
             return;
         }
         if (world_time >= p.bomb_at) {
-            // The burst: it dies on its own word, and the fall says
+            // The burst: it ends on its own clock, and the fall reports
             // the rest.
             kill(p, nullptr, kGrenadeKill);
             return;
@@ -4827,10 +5533,10 @@ struct Server::Impl {
         // The blink, on a beat that quickens as the wick shortens:
         // the shade flips between a colour and its dim mate - plain
         // red once the last stretch begins - and the flag the mark
-        // carries says the head itself, that the skin the player
+        // carries marks the head itself, that the skin the player
         // packs may pulse its skull at the beat and flash the black
         // voxels of its head in the shade. A little smoke at its
-        // feet says the count aloud.
+        // feet reports the count.
         if (world_time >= p.bomb_beat_at) {
             const double rest = p.bomb_at - world_time;
             const double beat = std::max(
@@ -4854,7 +5560,7 @@ struct Server::Impl {
             // The bed at its feet stays, thicker than before, and a
             // column of its own colour rises off its head at every
             // beat: the beats themselves quicken as the wick goes,
-            // so the plume pulses the count out loud.
+            // so the plume pulses the count.
             vapour(0, proto::SmokeStyle::Ground, at, 2,
                    shade_r, shade_g, shade_b, 0x70, 2, 1);
             vapour(1, proto::SmokeStyle::Column, at, 1,
@@ -4894,7 +5600,7 @@ struct Server::Impl {
         if (dug) touched(removed, false);
         // The bite: the grenade's own blast, the same box of reach,
         // the same fall with distance, the same wall between - each
-        // body it sees pays the grenade's own toll, dead side and
+        // body it sees pays the grenade's own toll, zombie side and
         // people alike, and a boomer caught in a boomer's burst goes
         // with it, the chain ending where the sight lines no longer
         // read.
@@ -4911,10 +5617,10 @@ struct Server::Impl {
         // four cells out, and the core standing in them pays.
         if (horde->near_core(bx, by, 4))
             horde->on_core_damaged(boomer_core_hurt);
-        // The say: the rocket's own burst, the one the fork stood
+        // The announcement: the rocket's own burst, the one the fork stood
         // behind - a blast style the client paints at a stroke: the
-        // wide clouds, the light that dies in half a second with
-        // the boom riding it, then the dark smoke that climbs. A
+        // wide clouds, the light that fades in half a second with
+        // the boom on it, then the dark smoke that climbs. A
         // client that knows no blast reads a plain cloud instead.
         const Vec3 at{bx + 0.5f, by + 0.5f, bz + 1.0f};
         vapour(0, proto::SmokeStyle::Blast, at, 4, 0xE0, 0x60, 0x00,
@@ -4928,7 +5634,7 @@ struct Server::Impl {
     // all of it alike, the stair of one as much as the wall, carved at
     // the face, the focus column and its two mates, a cut four high at
     // the walker's own pace of stroke, onto rock only - the air
-    // rides along unharmed and the core holds against every cell, for
+    // is left untouched and the core holds against every cell, for
     // the teeth answer the core standing on its own ground, as they do
     // for any walker that arrives. The charge sprints while the march
     // is long, and walks the line in close. And the line is a siege of
@@ -4994,8 +5700,8 @@ struct Server::Impl {
         if (climb > horde::Config::kWalkClimb) {
             // The flight: the same strips and the same lane the oath
             // cuts, and the same guards - the core holds every cell of
-            // its column, and a voxel that did not come off tells no
-            // lie to the wire and winds no clock.
+            // its column, and a voxel that did not come off reports
+            // nothing to the wire and winds no clock.
             const int gx = fx - cx, gy = fy - cy;
             for (int i = 0; i < kDigFlightDepth; ++i) {
                 const int sx = fx + gx * i;
@@ -5159,16 +5865,16 @@ struct Server::Impl {
             }
             return;
         }
-        // A Spitter rides no pack: the pack pours along its road with
-        // its teeth ahead of it, and a ranged brute carried at a heel
-        // walks clean past the band it was made to keep. Its own hunt
-        // is its road - the stand, the arc, the walk for a riding
-        // line - so it hands the pack on and walks the hunt alone.
-        // The Boomer's short chase: inside the reach the tuning draws,
-        // the person's own ground is its road - the burst is a tooth
-        // of contact, and neither the pack's prints nor the road to
-        // the core hold it out of the wick's way. Outside that reach
-        // it walks the pack's road like any walker of the ramp.
+        // A Spitter follows no pack: the pack pours along its road with its
+        // teeth ahead of it, and a ranged brute carried at a heel walks
+        // clean past the band it was made to keep. Its own hunt is its road
+        // - the stand, the arc, the walk for a line in flight - so it hands
+        // the pack on and walks the hunt alone. The Boomer's short chase:
+        // inside the reach the tuning draws, the player's own ground is its
+        // road - the burst needs the contact, and neither the pack's prints
+        // nor the road to the core hold it out of the wick's way. Outside
+        // that reach it walks the pack's road like any walker of the
+        // ramp.
         const bool boomer_chases =
             p.brute == kBoomer && hunt_focus_ != nullptr &&
             hunt_focus_->alive &&
@@ -5195,24 +5901,22 @@ struct Server::Impl {
             p.brute == kSpitter || p.brute == kBreaker ||
             (p.brute == kLeaper && p.hunts) || boomer_chases
                 ? nullptr : pack_ahead;
-        // The hunt owns its hunter only while the field of it speaks
-        // at the feet: flooded from the person, over ground the legs
-        // themselves can walk, it holds no word about a perch, a
-        // tower, a town the person climbed or sealed beyond the
-        // reach of the walk. And silence is not a standstill the
-        // hunt answers: the press it leaves behind - straight at a
-        // wall the field has no word about - is a wedge no clock of
-        // the hunt opens, for the hunt never rode the mercy and
-        // never drew the spade. So a hunt gone silent hands its
-        // hunter to the road the whole pack walks - to the core,
-        // with the clocks, the spade and the mercy that road has
-        // always kept - and takes the hunter back the moment the
-        // field reads again: a breach the dead open, a step the
-        // person takes down off their perch, and the chase is on
-        // once more. A Spitter keeps its stand even so while its
-        // line rides - the arc crosses what the walk refuses - and
-        // a Leaper mid pattern keeps its two flights: the pattern
-        // owns its own air.
+        // The hunt owns its hunter only while the field of it reads at the
+        // feet: flooded from the player, over ground the legs themselves can
+        // walk, it holds no data about a perch, a tower, a town the player
+        // climbed or sealed beyond the reach of the walk. And silence is
+        // not a standstill the hunt answers: the press it leaves behind -
+        // straight at a wall the field has no data about - is a wedge no
+        // clock of the hunt opens, for the hunt never used the stuck rescue
+        // and never drew the spade. So a hunt gone silent hands its hunter
+        // to the road the whole pack walks - to the core, with the clocks,
+        // the spade and the stuck rescue that road has always kept - and
+        // takes the hunter back the moment the field reads again: a breach
+        // the zombies open, a step the player takes down off their perch,
+        // and the chase is on once more. A Spitter keeps its stand even so
+        // while its line flies - the arc crosses what the walk refuses - and
+        // a Leaper mid pattern keeps its two flights: the pattern owns its
+        // own air.
         const bool hunts_mind = p.brute == kSpitter ||
                                 (p.brute == kLeaper && p.hunts);
         const bool person_live =
@@ -5510,27 +6214,25 @@ struct Server::Impl {
             const int fd =
                 p.body.airborne ? -1 : horde->distance(cx, cy, fz);
             // The score off the field that leads the walker: the legs read
-            // first, and where the legs run silent the spade's own count
-            // stands in - the walker the dig walk leads crosses ground the
-            // legs price no way over, the hill above a sealed room, the wall
-            // a maze turns it against, and its progress is that walk's own
-            // count, never the silence of the field it was never on. And
-            // the silence of BOTH - a leader pacing with its feet nowhere
-            // either walk counts - is scored window by window instead of
-            // excused: the pacing is a standstill to the walk either way,
-            // and only counted windows arm the hop, the fling, the spade's
-            // licence and the line's disband to answer it.
-            // A hunter's standstill is its design only while the
-            // design itself stands: the hold of a Spitter with a
-            // riding line inside its band, and the coil and the
-            // flights of a Leaper mid pattern. Every other step a
-            // hunter takes is walking ground, owed the clocks of any
-            // walker - and scored on the hunt while the hunt speaks,
-            // on the road while the hunter walks it blind, for the
-            // pacing that gains none is the standstill the windows
-            // below are owed by. The hold that keeps a band bounces
-            // on the spot no longer, and the coil no longer springs
-            // on its own perch.
+            // first, and where the legs run silent the spade's own count stands
+            // in - the walker the dig walk leads crosses ground the legs price
+            // no way over, the hill above a sealed room, the wall a maze turns
+            // it against, and its progress is that walk's own count, never the
+            // silence of the field it was never on. And the silence of BOTH - a
+            // leader pacing with its feet nowhere either walk counts - is
+            // scored window by window instead of excused: the pacing is a
+            // standstill to the walk either way, and only counted windows arm
+            // the hop, the fling, the spade's licence and the line's disband to
+            // answer it.
+            // A hunter's standstill is by design only while the design itself
+            // stands: the hold of a Spitter with a line in flight inside its
+            // band, and the coil and the flights of a Leaper mid pattern. Every
+            // other step a hunter takes is walking ground, owed the clocks of
+            // any walker - and scored on the hunt while the hunt reads, on the
+            // road while the hunter walks it blind, for the pacing that gains
+            // nothing is the standstill the windows below answer. The hold that
+            // keeps a band no longer bounces on the spot, and the coil no longer
+            // springs on its own perch.
             bool hunts_on_own = false;
             if (hunts_mind && person_live) {
                 if (p.brute == kLeaper) {
@@ -5602,7 +6304,7 @@ struct Server::Impl {
             if (!hunts_on_own &&
                 (moved < 0.35f ||
                  p.stall_windows >= kZombieYoyoWindows)) {
-                // The probe the map asked for: a window stood still says
+                // The probe the map asked for: a window stood still reports
                 // where the walker is, what each walk reads at its feet,
                 // what the advice hands back, and what every clock of
                 // the pinned has come to - one line a walker, no sooner
@@ -5648,7 +6350,7 @@ struct Server::Impl {
                             // The probe: the pile each member of it can
                             // see the one ahead of stays shelved here,
                             // hop and fling and spade all disarmed - the
-                            // doctor wants the shelving said out loud.
+                            // debug wants the shelving logged.
                             if (map_probe &&
                                 world_time - p.probe_at >= kProbeAgain) {
                                 p.probe_at = world_time;
@@ -5702,9 +6404,9 @@ struct Server::Impl {
             // work on a face holds the line whole, for the breach it
             // opens is the line's own road. But a head gone on -
             // walking free beyond a crossing its heel could not
-            // make - maroons it at a face the line never opened for
+            // make - strands it at a face the line never opened for
             // it: no licence a follower may draw, no mercy a
-            // follower may ride, and the shelving sees the packed
+            // follower may use, and the shelving sees the packed
             // heel to none of the clocks at all. Past the mercy's
             // own patience, and only where the head's spade has
             // been quiet as long, the heel hands the line over and
@@ -5728,27 +6430,24 @@ struct Server::Impl {
                 }
             }
             // The last resort, asked only after the walk's own answers
-            // have all failed the head: the pinned line rides its road
+            // have all failed the head: the pinned line travels its road
             // down (teleport_pinned above, for the prose of it).
             if (p.ahead_id < 0 && p.stuck_at >= 0.0 &&
                 world_time - p.stuck_at >= kStuckTeleport &&
-                // the mercy rides the road to the core: a hunter
-                // wedged on walking ground rides it like any walker,
-                // and only the stands the hunt itself designs stay
-                // off it. The breaker rides it too, once every window
-                // it owns has run out: a carver at its face lands a
-                // stroke every breaker_stroke and refreshes its own
-                // clock, so no stuck watch of this length ever reads
-                // it pinned, where the breaker these windows have
-                // caught has spent its licence, its watch and its
-                // line whole - the digging line's own pace keeps the
-                // carver carving, and the mercy keeps the caught one
-                // moving. The work gate below says it in clock
-                // terms: a stroke that moved blocks has landed within
-                // the mercy's own patience, and a spade eating a wall
-                // owes the mercy nothing - only a walker whose work
-                // has gone silent, no face to stand against or none
-                // its spade can spend, rides the road down.
+                // the stuck rescue follows the road to the core: a hunter wedged on
+                // walking ground travels it like any walker, and only the stands
+                // the hunt itself designs stay off it. The breaker travels it too,
+                // once every window it owns has run out: a carver at its face lands a
+                // stroke every breaker_stroke and refreshes its own clock, so no
+                // stuck watch of this length ever reads it pinned, where the breaker
+                // these windows have caught has spent its licence, its watch and its
+                // line whole - the digging line's own pace keeps the carver carving,
+                // and the stuck rescue keeps the caught one moving. The work gate
+                // below puts it in clock terms: a stroke that moved blocks has
+                // landed within the rescue's own patience, and a spade eating a
+                // wall owes the rescue nothing - only a walker whose work has gone
+                // silent, no face to stand against or none its spade can spend,
+                // travels the road down.
                 world_time - p.spade_at >= kStuckTeleport &&
                 !hunts_on_own)
                 teleport_pinned(p);
@@ -5757,10 +6456,11 @@ struct Server::Impl {
     // The teeth's reach to the core: the cells around it in the plan,
     // AND the walker's own footing in the band of the column's ground -
     // its own level, give or take a pounce and a block stood on. The
-    // plan alone says near on any height, and a grave was dug with it:
-    // a horde walking the hill that roofs the room the core hides in
-    // ate through the rock by standing over it. Now it digs, it comes
-    // down, and the teeth meet the core standing on its own ground.
+    // plan alone reads near on any height, and the core was bitten
+    // once by it: a horde walking the hill that roofs the room the
+    // core hides in ate through the rock by standing over it. Now it
+    // digs, it comes down, and the teeth meet the core standing on
+    // its own ground.
     bool zombie_at_core(int cx, int cy, int fz) const {
         return horde->near_core(cx, cy, 2) && fz > core_ground_z - 3 &&
                fz <= core_ground_z + 1;
@@ -5871,14 +6571,14 @@ struct Server::Impl {
         return Vec3{h.x[oldest], h.y[oldest], h.z[oldest]};
     }
     // The bite of a Spitter is at range: one breath of acid in an arc,
-    // aimed where its person stood lag seconds back, said at most one
+    // aimed where its person stood lag seconds back, sent at most one
     // every `every`. The blob is a grenade the clients fly the flight
     // of themselves, and the landing is the server word alone: a pool
     // painted green that melts, not a crater that blasts. The teeth
     // answer anything too close, as any walker.
     void spitter_tick(Player& p) {
         if (p.brute != kSpitter) return;
-        // The probe of the breath: one line a beat while the debug speaks,
+        // The probe of the breath: one line a beat while the debug runs,
         // the one reading a quiet spitter wants first - the person the
         // spit would land nearest, the band the tuning asks of them, and
         // how long the next spit sits in its clock.
@@ -5906,10 +6606,10 @@ struct Server::Impl {
                     p.id, wait);
         }
         // A second before the breath blows: bright green particles off
-        // the head's origin, that a spit about to fly is said before it
+        // the head's origin, that a spit about to fly is announced before it
         // leaves. Only a person in the band lights it - a spitter whose
         // window closes with nobody to spit at holds its breath and
-        // says nothing.
+        // reports nothing.
         if (!p.spit_warned && world_time >= p.next_spit - 1.0 &&
             world_time < p.next_spit) {
             Player* tw = nullptr;
@@ -5956,34 +6656,34 @@ struct Server::Impl {
         Vec3 aim = was_at(t->id, spitter.lag);
         // The arc is owed the ground the old place stood on, not the
         // head the ring reads: a burst solved onto the head pops in
-        // the open air beside the ears - the pool paints nothing, and
-        // only the splash lands. A still pair of feet was soaking in
-        // a hurt with nothing on the ground to say why. The aim walks
+        // the open air beside the person - the pool paints nothing, and
+        // only the splash lands. A still pair of feet was taking a
+        // hurt with nothing on the ground to explain it. The aim walks
         // down to the block those feet stood on, and the burst meets
-        // it face to face at the end of the ride.
+        // it face to face at the end of the flight.
         const int stand_z = static_cast<int>(std::floor(aim.z + 2.25f));
         aim.z = static_cast<float>(stand_z + 1.5f);
-        // The ride: the stand stands off now, so the arc is the show, slow
+        // The flight: the stand stands off now, so the arc is the show, slow
         // enough to watch and step aside from. The pace asks its own
-        // seconds - thirty blocks at ten a second ride three of them,
-        // and climb for it - and the bounds keep the ride on the map.
+        // seconds - thirty blocks at ten a second fly three of them,
+        // and climb for it - and the bounds keep the flight on the map.
         const float pace = std::max(1.0f, static_cast<float>(spitter.speed));
         const float flight = std::min(kSpitMaxFlight,
                                       std::max(kSpitMinFlight, best / pace));
         const Vec3 src{px, py, p.body.pos.z + 0.4f};
-        // A grenade rides the wire in the nade's own unit of pace, a
+        // A grenade travels the wire in the nade's own unit of pace, a
         // thirty-second of a block a second, and the sim the server
         // flies it through takes the same: the arc that owes R blocks
-        // in T seconds says R over T of them, and the climb the pull
+        // in T seconds reads R over T of them, and the climb the pull
         // asks reads in the unit the gravity takes, its own half of
-        // T. Thirty blocks over three seconds ride at ten blocks a
-        // second and top about thirty-six, the ride the tuning owns.
+        // T. Thirty blocks over three seconds fly at ten blocks a
+        // second and top about thirty-six, the flight the tuning owns.
         Vec3 vel;
         vel.x = (aim.x - src.x) / (flight * nade::kBlocksPerUnit);
         vel.y = (aim.y - src.y) / (flight * nade::kBlocksPerUnit);
         vel.z = (aim.z - src.z) / (flight * nade::kBlocksPerUnit) -
                 0.5f * flight;
-        // The landing is the touch, not a fuse: the bolt rides its
+        // The landing is the touch, not a fuse: the bolt flies its
         // arc and bursts the tick it first meets the world, at the
         // step of the sim itself - the same step every client
         // walks. The face it meets holds the burst: the ground the
@@ -6016,12 +6716,12 @@ struct Server::Impl {
                 break;
             }
         }
-        // A ride that never met the world was aimed at a body mid
+        // A flight that never met the world was aimed at a body mid
         // leap, and no puddle holds in the open sky: the burst owes
         // its paint to the ground it flew over, so the column under
         // it answers and the top of its solid takes the landing the
         // arc just missed by a stride. Sky to the bottom of the map
-        // keeps the pop where it fell, and the paint says nothing.
+        // keeps the pop where it fell, and the paint reports nothing.
         if (!touched) {
             const int gx = static_cast<int>(std::floor(at_pos.x));
             const int gy = static_cast<int>(std::floor(at_pos.y));
@@ -6034,7 +6734,7 @@ struct Server::Impl {
         // The reading written on the landing: the distance it fell
         // from the aim it was owed. Close, the line held, and the
         // stand stands; past kSpitOffShut names the wall on the way,
-        // and the road is owed again until another line rides.
+        // and the road is owed again until another line flies.
         const float ox = at_pos.x - aim.x, oy = at_pos.y - aim.y;
         const float oz = at_pos.z - aim.z;
         p.spit_off = std::sqrt(ox * ox + oy * oy + oz * oz);
@@ -6092,17 +6792,16 @@ struct Server::Impl {
     // reading from its front's own place. While the wave walks, a
     // front's reading begins at the feet of that front's own pack head -
     // its leader that has come nearest the core, on the ground it
-    // stands on: with every beat the trail is re-said from where the
-    // pack has got to, the part behind said no more, and the vapour the
-    // leader has already crossed thins out on its own - the trail looks
-    // less like a plan drawn ahead of time and more like a thing
-    // pouring out of the walker's own feet, live. A front whose pack
-    // has not raised a walker yet - or has none left standing - is read
-    // from its anchor instead, so the way in is said whole while it
-    // waits; and whichever end it is read from, the sealed way in goes
-    // to the spade's own reading, painted the same, that the defenders
-    // see where the fences will be gnawed. Nothing when no front
-    // anchors.
+    // stands on: with every beat the trail is resent from where the
+    // pack has got to, the part behind sent no more, and the vapour the
+    // leader has already crossed thins out on its own - the trail reads
+    // live, traced by the walker's own feet, not a plan drawn ahead of
+    // time. A front whose pack has not spawned a walker yet - or has
+    // none left standing - is read from its anchor instead, so the way
+    // in is sent whole while it waits; and whichever end it is read from,
+    // the sealed way in goes to the spade's own reading, painted the
+    // same, that the defenders see where the fences will be dug
+    // through. Nothing when no front anchors.
     struct FrontRead {
         int corner;                            // the site this way comes in from: its colour
         std::vector<horde::RouteCell> cells;    // the way itself, from the walking end to the doorstep
@@ -6164,37 +6863,38 @@ struct Server::Impl {
         return !fronts.empty();
     }
 
-    // The ways in, said as heavy vapour for the clients that know no
-    // other word for them - a bed of it laid along each front's reading, one bed every
-    // couple of treads so a trail reads unbroken from where it is
-    // walked to the core's doorstep, over the dressed ground and across
-    // the world's bed alike - the legs walk the bedrock as freely as any
-    // ground, and no wave crosses unwarned. A client that claimed the
-    // smoke's second version is handed the way as a path instead, drawn
-    // by itself, and owes these beds nothing. Each bed sits at its
-    // tread's floor, a cloud hardly a block across that pools rather
-    // than climbs, kept coming for its whole stay so the bed stays
-    // fresh. Every front owns a band of ids of its own - a bed's id is
-    // its place in its front's band, the bands stacked one a front - so
-    // a resend lays its vapour over the old in place, and a reading
-    // that no longer walks a place simply stops saying it: the vapour
-    // hung there thins out on its own, no clearing sweep to keep a
-    // stale way in on the air. The bands are the client's own budget of
-    // bed ids split across the fronts the blink says: one front on the
-    // ground takes the whole of it and its trail runs its full length,
-    // while a ten-front wave takes it ten ways and each trail holds
-    // only so many beds - and either way a trail trimmed short keeps
-    // the end the defence reads, the treads by the core, dropping the
-    // far end; what the trail drops, its ping at the site still says.
-    // Within a band the ids count from the doorstep outwards, so the
-    // beds nearest the core keep their ids while a walking trail grows
-    // shorter behind its advancing head. A bed is laid a tread, one
-    // tread one cloud - the full pour, twice the spread: a trail that
-    // reads as one unbroken ribbon of its colour, not beads on a
-    // string. A trail wears its front's own colour, held solid the
-    // whole way: the colour names the front, its ping the same; the one
-    // marker a defender cannot mistake for smoke of their own.
-    // Sound it carries none: a line of hisses is a racket, not a marker.
+    // The ways in, sent as heavy vapour for the clients that know no
+    // other word for them - a bed of it laid along each front's reading,
+    // one bed every couple of treads so a trail reads unbroken from
+    // where it is walked to the core's doorstep, over the dressed ground
+    // and across the world's bed alike - the legs walk the bedrock as
+    // freely as any ground, and no wave crosses unwarned. A client that
+    // claimed the smoke's second version is handed the way as a path
+    // instead, drawn by itself, and owes these beds nothing. Each bed
+    // sits at its tread's floor, a cloud hardly a block across that
+    // pools rather than climbs, kept coming for its whole stay so the
+    // bed stays fresh. Every front owns a band of ids of its own - a
+    // bed's id is its place in its front's band, the bands stacked one a
+    // front - so a resend lays its vapour over the old in place, and a
+    // reading that no longer walks a place simply stops sending it: the
+    // vapour hung there thins out on its own, no clearing sweep to keep
+    // a stale way in on the air. The bands are the client's own budget
+    // of bed ids split across the fronts the blink names: one front on
+    // the ground takes the whole of it and its trail runs its full
+    // length, while a ten-front wave takes it ten ways and each trail
+    // holds only so many beds - and either way a trail trimmed short
+    // keeps the end the defence reads, the treads by the core, dropping
+    // the far end; what the trail drops, its ping at the site still
+    // reports it. Within a band the ids count from the doorstep
+    // outwards, so the beds nearest the core keep their ids while a
+    // walking trail grows shorter behind its advancing head. A bed is
+    // laid a tread, one tread one cloud - the full pour, twice the
+    // spread: a trail that reads as one unbroken ribbon of its colour,
+    // not beads on a string. A trail wears its front's own colour, held
+    // solid the whole way: the colour names the front, its ping the
+    // same; the one marker a defender cannot mistake for smoke of their
+    // own. Sound it carries none: a line of hisses is a racket, not a
+    // marker.
     void smoke_route(const std::vector<FrontRead>& fronts) {
         if (fronts.empty()) return;
         constexpr int kStride = 1;          // a bed a tread: the full pour, twice the spread
@@ -6240,8 +6940,8 @@ struct Server::Impl {
     // of green that breaks open where it struck and thins inside a
     // blink, and a bed of green held over its paint for the whole of
     // the melt - and the healer lays its pale blue at the feet of the
-    // dead it works among. Neither hisses, and both ride bands held
-    // off the top of the client's own bed budget, said to every smoke
+    // zombies it works among. Neither hisses, and both use bands held
+    // off the top of the client's own bed budget, sent to every smoke
     // the client claimed: a way read as paths wears these all the same.
     void vapour(const uint8_t id, const proto::SmokeStyle style,
                 const Vec3& at, const uint8_t radius, const uint8_t red,
@@ -6256,13 +6956,13 @@ struct Server::Impl {
                 o->playing()) send(*o, bw);
     }
 
-    // A reading's turns, and nothing else: a way in is said as the
+    // A reading's turns, and nothing else: a way in is sent as the
     // cells its trace bends on, cut into stays a byte of delta can
     // reach, the level held where the ground holds it - the level a
     // span keeps is the drift it is allowed, and a step that leaves it
     // makes a point of its own, so the line the client draws between
     // the points never swings off the way the walk walks. The turns of
-    // a real route are a couple dozen; a way this long is said in a
+    // a real route are a couple dozen; a way this long is sent in a
     // hundred bytes where its beds were twenty-five packets the blink.
     void compress_waypoints(const std::vector<horde::RouteCell>& cells,
                             std::vector<proto::PathPoint>& out) const {
@@ -6297,12 +6997,12 @@ struct Server::Impl {
         if (out.size() < 255) push(cells.back());
     }
 
-    // The ways in, said as paths - the word the smoke's second version
+    // The ways in, sent as paths - the word the smoke's second version
     // knows: one packet a front, the turns of its way in that front's
     // own colour, drawn whole by the client that reads it. A reading
-    // that has not changed is not said again until the whole set's
+    // that has not changed is not sent again until the whole set's
     // refresh comes due, so a client's screen is not fed its own
-    // history; one that has changed is said at once, so the line
+    // history; one that has changed is sent at once, so the line
     // follows the leader that walks it. The fronts that fell out of
     // the reading - their pack gone down, their corner outranked - are
     // the ones owed an empty path, that the client takes their line
@@ -6364,7 +7064,7 @@ struct Server::Impl {
         }
     }
 
-    // The test bench's broom: every walker of the standing wave put down,
+    // The test bench's sweep: every walker of the standing wave put down,
     // the core mended whole, and a defeat called off with it - the world
     // returns to its waiting, and the next wave comes when the wait is
     // over. The walkers fall where they stand, their slots go back, and
@@ -6379,21 +7079,27 @@ struct Server::Impl {
                 ++down;
             }
         horde->clear_wave(world_time);
+        // The bosses are removed with the wave; boss_tick sends the
+        // empty full packet right after.
+        const int balls_down = static_cast<int>(bosses.bosses.size());
+        bosses.clear();
         if (tower_defense_mode() && !cfg.map_file.empty()) build_core_column();
         char text[96];
         std::snprintf(text, sizeof text, "%d down; the core mends to %d",
                       down, horde->core_hp());
         system_chat(text);
+        if (balls_down > 0)
+            system_chat(balls_down > 1 ? "The balls sweep out with the wave."
+                                       : "The ball sweeps out with the wave.");
         if (defeated)
             system_chat("The defeat is called off; the next wave is coming.");
     }
 
     // The specials a wave stands, drawn at its start from the tuning
-    // tables: one or more brutes queue here and ride the due treads of
-    // the wave, one by one, beside the grunts. The two bullies of the
-    // count, the tank and the healer, stand apart on the waves before
-    // the wave the tuning names: below it the healer keeps the wave
-    // the tank would have walked, and from it on they walk as one.
+    // tables: one or more brutes queue here and take the due treads of
+    // the wave, one by one, beside the grunts. The healer takes no
+    // column's head: it stands for a grunt that is no group's leader,
+    // so the road keeps its own guide and the healer walks a heel.
     void plan_specials() {
         special_due.clear();
         const int wave = horde->wave();
@@ -6443,19 +7149,6 @@ struct Server::Impl {
                         want = s.grows_to;
                 }
             }
-            // The healer holds the tank's waves: below the wave the
-            // tuning names, whenever the healer keeps a wave the tank
-            // walks none, for its place stands taken.
-            if (k == kHealer && want > 0 &&
-                wave < healer_tank_together) {
-                for (size_t i = 0; i < special_due.size();) {
-                    if (special_due[i] == kTank)
-                        special_due.erase(
-                            special_due.begin() + static_cast<long>(i));
-                    else
-                        ++i;
-                }
-            }
             for (int j = 0; j < want; ++j)
                 special_due.push_back(k);
         }
@@ -6464,20 +7157,58 @@ struct Server::Impl {
     // The rounds the boomers own: a wave in every boomer_wave_every
     // from the first, built of their kind alone, and thinned to the
     // scale the tuning stands for what it walks. The word is given
-    // between the waves, while the coming one is still on the cloth.
+    // between the waves, while the coming one is still waiting.
     bool boomer_wave(int wave) const {
         return tower_defense_mode() && boomer_wave_every > 0 &&
                wave >= boomer_wave_first &&
                (wave - boomer_wave_first) % boomer_wave_every == 0;
     }
 
+    // Boss waves: from the twentieth wave, each further wave of ten
+    // stands bosses in place of every walker and special the wave
+    // would otherwise have raised - one at 20, two at 30, three at
+    // 40, one more per ten waves after that.
+    static int ball_wave_count(int wave) {
+        if (wave < 20 || wave % 10 != 0) return 0;
+        return wave / 10 - 1;
+    }
+
     // The wave's announcements, its spawns, and its dead slots given back.
     void horde_tick() {
         if (tower_defense_mode() &&
-            horde->phase() != horde::Phase::Wave)
+            horde->phase() != horde::Phase::Wave) {
             horde->set_wave_scale(boomer_wave(horde->wave() + 1)
                                       ? boomer_wave_scale
                                       : 100);
+            // The boss count of the next wave, set before the wave
+            // spawns, for the spawning itself consumes it: a boss
+            // wave of ten from the twentieth stands bosses alone -
+            // no walker, no special - and the wave is told so while
+            // it waits.
+            horde->ball_wave_next(
+                ball_wave_count(horde->wave() + 1));
+        }
+        // The standing-boss count, published BEFORE the horde reads
+        // it in its tick: a boss wave clears the tick its last boss
+        // dies, and a boss wave just born keeps its hold. A count
+        // published after the tick read the not-yet-spawned bosses
+        // as zero, and the wave cleared under them.
+        if (tower_defense_mode())
+            horde->balls_standing(
+                static_cast<int>(bosses.bosses.size()));
+        // The countdown to wave one stands still until the first player
+        // takes the field; from there it runs its full length.
+        if (tower_defense_mode()) {
+            if (!people_seen_) {
+                for (auto& q : players)
+                    if (q && q->alive && !q->zombie &&
+                        q->team == kPeople) {
+                        people_seen_ = true;
+                        break;
+                    }
+            }
+            horde->hold_prep(!people_seen_);
+        }
         horde->tick(world_time);
         // The focus of the hunt: the person the hunters hold nearest most
         // between them - one name for the one field every hunter walks,
@@ -6524,11 +7255,13 @@ struct Server::Impl {
                 world_time);
         else
             horde->hunt_follow(-1, -1, world_time);
-        // The safety net: the rare wave that neither falls nor wins
-        // would hold the game hostage - once the clock the wave was
-        // born holding runs out, the net takes it here, and the clear
-        // speaks for the rest.
-        if (horde->safety_net_fired()) {
+        // The safety net: a stalled wave would hold the game forever
+        // - when the clock the wave was spawned with runs out, the
+        // net takes it here, and clear_wave() answers for the rest.
+        // A standing boss holds the net: a boss fight is long by
+        // design, and its wave ends when the last boss dies, or on
+        // /clearwave, never here.
+        if (horde->safety_net_fired() && bosses.empty()) {
             system_chat("The safety net takes the wave: it stood too long.");
             clear_wave();
         }
@@ -6546,12 +7279,50 @@ struct Server::Impl {
                             corner_ping_next[k] = 0.0;
                         }
                         route_smoke_next = 0.0;
-                        plan_specials();
+                        // Boss wave spawning: the bosses stand at the
+                        // fronts' anchors, one per front, and no walker
+                        // and no special walks the wave - the wave is
+                        // the bosses' alone.
+                        const int balls = ball_wave_count(horde->wave());
+                        if (balls > 0) {
+                            // no special owed from the last wave walks
+                            // a boss wave: the bosses stand alone
+                            special_due.clear();
+                            const int pool = horde->spawn_pool();
+                            for (int k = 0; k < balls; ++k) {
+                                int ax = -1, ay = -1;
+                                horde->front_anchor(k % pool, ax, ay);
+                                if (ax < 0 || ay < 0) {
+                                    // the scout held no door here: the
+                                    // corner itself stands in
+                                    const int corner =
+                                        horde->ranked_corner(k % pool);
+                                    ax = horde->config().spawn_x[corner];
+                                    ay = horde->config().spawn_y[corner];
+                                }
+                                // z handed to the sky: the spawn itself
+                                // grounds the ball on the column's own
+                                // top surface
+                                const Vec3 at{static_cast<float>(ax) + 0.5F,
+                                              static_cast<float>(ay) + 0.5F,
+                                              0.0F};
+                                bosses.spawn(phys_map, at,
+                                             boss::kDefaultHp);
+                            }
+                            boss_full_next = 0.0;
+                        } else {
+                            plan_specials();
+                        }
                         char text[96];
-                        if (horde->placed() == 0) {
+                        if (balls > 0) {
+                            std::snprintf(text, sizeof text,
+                                          "Wave %d: %d boss%s coming",
+                                          horde->wave(), balls,
+                                          balls > 1 ? "es" : "");
+                        } else if (horde->placed() == 0) {
                             // The walk priced every corner and none of them
                             // stands on it: without a spade there is no way
-                            // in, and saying so beats a wave that clears
+                            // in, and reporting so beats a wave that clears
                             // itself in silence.
                             std::snprintf(text, sizeof text,
                                           "Wave %d: no way in the walk can take",
@@ -6578,14 +7349,18 @@ struct Server::Impl {
                     system_chat(text);
                     // The pay of the wave: a bonus that climbs with it,
                     // every hand still in the world the richer for it.
-                    const int bonus = economy.wave_bonus + horde->wave();
+                    const int bonus = static_cast<int>(
+                        static_cast<float>(economy.wave_bonus +
+                                          horde->wave()) *
+                            difficulty_wave_pay() +
+                        0.5F);
                     for (auto& o : players) {
                         if (!o || o->zombie || o->aim_bot || !o->playing())
                             continue;
                         o->zc += bonus;
-                        // The next wave's pouch rides the same word: topped
-                        // up to the war's allowance, never taken away from,
-                        // and said to the client by the store's own state.
+                        // The next wave's pouch shares the same word: topped
+                        // up to the combat allowance, never taken away from,
+                        // and sent to the client by the store's own state.
                         const int pouch = grenade_allowance(*o);
                         o->grenades = std::max(o->grenades, pouch);
                         system_chat("Wave bonus: +" + std::to_string(bonus) +
@@ -6615,13 +7390,13 @@ struct Server::Impl {
                     break;
             }
         }
-        // The way in said, every blink: the trail on the ground is the one
-        // marker of where the dead walk, so while the world waits for
+        // The way in sent, every blink: the trail on the ground is the one
+        // marker of where the zombies walk, so while the world waits for
         // them and while they walk it alike, the reading is traced and
-        // said again each beat - as beds of vapour to the clients that
+        // sent again each beat - as beds of vapour to the clients that
         // still read them, as paths to those that draw their own lines,
         // cheaper the dozen and whole the length. The world is built
-        // on under the reading's feet, and what is said follows the true
+        // on under the reading's feet, and what is sent follows the true
         // way in, over the dressed ground and across the bedrock the
         // legs walk as freely as any ground.
         const bool waiting = ph == horde::Phase::Prep || ph == horde::Phase::Intermission;
@@ -6657,13 +7432,22 @@ struct Server::Impl {
                 // A brute of the queue stands for a grunt: it takes
                 // this tread itself, the place a grunt was to walk -
                 // a walker of the wave either way, and never a wave
-                // grown fat by its own specials.
+                // grown fat by its own specials. The healer alone
+                // waits a heel: when the tread is a group's leader it
+                // stands for a grunt instead, for the road keeps its
+                // own guide, and the healer joins the pack its shadow
+                // finds.
                 if (!special_due.empty()) {
-                    add_zombie(s, special_due.front());
-                    special_due.erase(special_due.begin());
+                    const int kind = special_due.front();
+                    if (kind == kHealer && s.lead) {
+                        add_zombie(s);
+                    } else {
+                        add_zombie(s, kind);
+                        special_due.erase(special_due.begin());
+                    }
                 } else if (boomer_wave(horde->wave())) {
                     // The round is the boomer's own: each tread a
-                    // bladder, its dead thinned to its own scale.
+                    // boomer, its spawn thinned to its own scale.
                     add_zombie(s, kBoomer);
                 } else {
                     add_zombie(s);
@@ -6901,8 +7685,8 @@ struct Server::Impl {
             keep_stocked(p);
             if (tower_defense_mode() && p.peer && p.alive && !p.zombie)
                 remember_place(p);
-            // A leaper in flight owes the sky its own hand: the arc is
-            // steered here, before the world steps the body.
+            // A leaper in flight is steered server side: the arc is
+            // handled here, before the world steps the body.
             if (p.zombie && (p.leap_stage == 1 || p.leap_stage == 3))
                 leap_fly(p);
             p.input.holding_gun = p.tool == kToolWeapon;
@@ -6916,7 +7700,7 @@ struct Server::Impl {
             p.input.move_scale = move_scale;
             const physics::StepResult r = physics::step(phys_map, p.body, p.input, dt);
             p.input.jump = false;
-            // The fallen have no fear of falling: a cliff on the map's rim is
+            // Zombies take any fall: a cliff on the map's rim is
             // a walk down, not a death.
             if (r.fall_damage > 0 && !p.zombie)
                 set_hp(p, p.hp - r.fall_damage, nullptr, kFallKill, nullptr);
@@ -6935,6 +7719,12 @@ struct Server::Impl {
         } else {
             tutorial_tick();
         }
+        // The boss tick, in whatever mode the world runs in: the boss
+        // does not depend on the tower defense - it rolls wherever a
+        // /boss spawned it, and stops on its own when no boss stands.
+        // In tower defense it is ticked after the horde, whose nav
+        // field it asks its route from.
+        boss_tick();
         for (size_t i = 0; i < grenades.size();) {
             if (world_time >= grenades[i].explode_at) {
                 const Grenade g = grenades[i];
@@ -6947,6 +7737,7 @@ struct Server::Impl {
         acid_melt_tick();
         acid_pool_tick();
         healer_tick();
+        core_mend_tick();
     }
 
     void explode(const Grenade& g) {
@@ -6954,20 +7745,67 @@ struct Server::Impl {
             acid_explode(g);
             return;
         }
+        // The fury's own head spends itself at the landing: a quarter
+        // of the grenade's burst on the people, and of the world only
+        // the builder's guns bitten - the visual is the client's own,
+        // the hurt a quarter of a grenade's, and no hand owns it.
+        if (g.head) {
+            const Vec3& pos = g.pos;
+            if (pos.x < 0 || pos.x > 512 || pos.y < 0 || pos.y > 512 ||
+                pos.z < 0 || pos.z > 63) return;
+            for (auto& pp : players) {
+                if (!pp || !pp->alive || pp->zombie || pp->spectator() ||
+                    pp->team != kPeople)
+                    continue;
+                const float dmg = nade::blast_damage(&phys_map, pos,
+                                                     pp->body.pos, 0.25F);
+                if (static_cast<int>(dmg) <= 0) continue;
+                set_hp(*pp, pp->hp - static_cast<int>(dmg), nullptr,
+                       kFallKill, &pos);
+            }
+            // the burst bites the builder's works too: a gun within
+            // the burst's own reach pays in the blocks it stands on
+            turret_bite(pos, 2.0F);
+            return;
+        }
         Player* owner = players[g.owner].get();
         if (!owner || !owner->named || owner->team != g.team || owner->spectator()) return;
         const Vec3& pos = g.pos;
         if (pos.x < 0 || pos.x > 512 || pos.y < 0 || pos.y > 512 || pos.z < 0 || pos.z > 63) return;
         // The rocket's burst pays one and a half times the grenade's:
-        // the hurt on the people and the bite in the blocks both.
+        // the hurt on the people and the bite in the blocks both. Its
+        // reach, though, is the grenade's own halved: the 1.5 hurt
+        // lands inside a 12-block box, not the 24 that let a rocket
+        // fired thirty blocks off reach back and eat its own thrower.
         const float scale = g.rocket ? 1.5f : 1.0f;
+        const float reach_scale = g.rocket ? 0.5f : 1.0f;
         for (auto& pp : players) {
             if (!pp || !pp->alive) continue;
             if (pp.get() != owner && pp->team == owner->team) continue;
             const float dmg = nade::blast_damage(&phys_map, pos, pp->body.pos,
-                                                 scale);
+                                                 scale, reach_scale);
             if (static_cast<int>(dmg) <= 0) continue;
             set_hp(*pp, pp->hp - static_cast<int>(dmg), owner, kGrenadeKill, &pos);
+        }
+        // The boss pays its share of the burst like any walker: the same
+        // blast the bodies read, no hand on its ledger. Its own bolts are
+        // acid and never come this far.
+        for (const boss::Boss& b : bosses.bosses) {
+            if (!b.alive) continue;
+            const float dmg =
+                nade::blast_damage(&phys_map, pos, b.pos, scale, reach_scale);
+            if (static_cast<int>(dmg) <= 0) continue;
+            bosses.hurt(b.id, static_cast<int>(dmg), world_time, &pos,
+                        g.owner);
+            // The thrower's own number, the guns' own record: the burst's word
+            // on the boss, sent to the hand that threw it alone.
+            if (owner->peer && !owner->loading && owner->ext_smoke &&
+                owner->playing()) {
+                ByteWriter bw;
+                boss::write_damage(bw, b.id,
+                                   static_cast<int>(dmg), b.pos);
+                send(*owner, bw);
+            }
         }
         const int x = static_cast<int>(std::floor(pos.x));
         const int y = static_cast<int>(std::floor(pos.y));
@@ -6977,10 +7815,10 @@ struct Server::Impl {
         // the rocket's one and a half into a rounded pocket - the
         // cells out to one and a half times the cube's own corner,
         // the 5x5x5 span without its heavy corners. The 3x3x3 heart
-        // rides out on the grenade's own packet (every client
+        // travels out on the grenade's own packet (every client
         // unmakes that cube by itself); the ring the rocket adds
-        // beyond it rides out one block at a time, the same word
-        // the horde's spades speak.
+        // beyond it travels out one block at a time, the same word
+        // the horde's spades use.
         const float reach = scale * std::sqrt(3.0f);
         const int span = static_cast<int>(reach);
         std::vector<Cell> ring;
@@ -6992,7 +7830,7 @@ struct Server::Impl {
                     if (d > reach) continue;
                     const int nx = x + dx, ny = y + dy, nz = z + dz;
                     // The ring keeps the floor of the world: the
-                    // bedrock is never said on the wire, for the
+                    // bedrock is never sent on the wire, for the
                     // client takes the word at face value and the
                     // map itself already holds below.
                     if (nz >= 62) continue;
@@ -7032,13 +7870,21 @@ struct Server::Impl {
     // runs out - the bedrock painted too, but booked its own colour
     // back, for the floor of the world is never taken - and a hurt
     // brought only where the spit met a body:
-    // nothing of the grenade blast rides out from the landing any
+    // nothing of the grenade blast travels out from the landing any
     // more, the people hurt are the people the pool holds under their
     // feet or their stand, and a step out of the paint walks the
     // peril off. The core column it does not touch.
     void acid_explode(const Grenade& g) {
-        Player* owner = players[static_cast<size_t>(g.owner)].get();
-        if (!owner || !owner->named || owner->team != g.team) return;
+        // The ball's own bolt: no hand owns it, and the pool uses the
+        // same words the spitter's does - the paint, the melt and the
+        // hurt all report the fall alone.
+        Player* owner = nullptr;
+        if (g.boss) {
+            // nothing: the ledger stays empty
+        } else {
+            owner = players[static_cast<size_t>(g.owner)].get();
+            if (!owner || !owner->named || owner->team != g.team) return;
+        }
         const Vec3& pos = g.pos;
         if (pos.x < 0 || pos.x > 512 || pos.y < 0 || pos.y > 512 ||
             pos.z < 0 || pos.z > 63) return;
@@ -7047,7 +7893,7 @@ struct Server::Impl {
         const int z = static_cast<int>(std::floor(pos.z));
         // The burst opens a cloud of green where the spit struck,
         // thinned inside a blink: the paint may fail it, the vapour
-        // says the mark all the same.
+        // marks the spot all the same.
         const uint8_t bed = static_cast<uint8_t>(
             kAcidBedFirst + acid_smoke_next * 2);
         acid_smoke_next = static_cast<uint8_t>(
@@ -7074,7 +7920,7 @@ struct Server::Impl {
                     if (core_column_cell(cx, cy, cz)) continue;
                     // The marker's ground is off the acid as it is
                     // off the spade: no paint, no melt, the sphere
-                    // the dead walk the last strides of.
+                    // the zombies walk the last strides of.
                     if (core_zone_cell(cx, cy, cz)) continue;
                     pool.push_back(Cell{cx, cy, cz});
                 }
@@ -7127,7 +7973,7 @@ struct Server::Impl {
             map.set(c.x, c.y, c.z, kAcidColour);
             acid_block_painted(c.x, c.y, c.z);
             // A cell a crumble apart once the clock runs out: the
-            // pool falls away one at a time and the ground says so,
+            // pool falls away one at a time and the ground shows it,
             // a crumble a cell, the paint holding its peril whole.
             const double at =
                 world_time + spitter.melt +
@@ -7137,7 +7983,7 @@ struct Server::Impl {
             // The bedrock is painted but never taken: its cell is
             // booked to come back in its own colour at the melt. A
             // second pool over a cell still painted keeps the first
-            // booking - the true colour is already said - and rides
+            // booking - the true colour is already sent - and carries
             // its clock on to the later melt.
             if (c.z >= 62) {
                 bool booked = false;
@@ -7190,7 +8036,7 @@ struct Server::Impl {
         }
         // The paint comes off the bedrock the same cadence the melt
         // works at: the floor is given its own colour back, not taken,
-        // and the repaint is said the way the paint was.
+        // and the repaint is sent the way the paint was.
         for (size_t i = 0; i < restores.size();) {
             if (world_time < restores[i].at) {
                 ++i;
@@ -7248,6 +8094,43 @@ struct Server::Impl {
             if (in_pool)
                 set_hp(*qq, qq->hp - hurt, nullptr, kFallKill,
                        &qq->body.pos);
+        }
+    }
+
+    // The core's own mender: a person standing at its ground holds a
+    // hand on it, and the hand gives the whole of what a restock
+    // holds - health, grenades, blocks and the gun's reserve, the
+    // same word the range's own restock uses, flash and fill and
+    // all, the moment they stand there wanting it. The blink
+    // between hurts stops no mend, for a mend passes through
+    // untouched the way it always did, and the range's own gap keeps
+    // the word from landing twice in a breath.
+    void core_mend_tick() {
+        if (!tower_defense_mode() || !horde) return;
+        for (auto& pp : players) {
+            if (!pp || !pp->alive || pp->zombie || pp->team != kPeople ||
+                pp->spectator() || !pp->playing() || pp->gun.reloading)
+                continue;
+            const int cx = static_cast<int>(std::floor(pp->body.pos.x));
+            const int cy = static_cast<int>(std::floor(pp->body.pos.y));
+            const int fz = static_cast<int>(
+                std::floor(pp->body.pos.z + 2.25f));
+            if (!horde->near_core(cx, cy, 3) || fz <= core_ground_z - 3 ||
+                fz > core_ground_z + 1)
+                continue;
+            const bool wanting = pp->hp < 100 ||
+                                 pp->grenades < grenade_allowance(*pp) ||
+                                 pp->blocks < 50 ||
+                                 pp->gun.stock <= pp->gun.spec().clip;
+            if (!wanting ||
+                world_time - pp->last_restock < kCoreMendGap)
+                continue;
+            pp->last_restock = world_time;
+            refill(*pp);
+            ByteWriter bw;
+            bw.write_u8(static_cast<uint8_t>(PacketId::Restock));
+            bw.write_u8(static_cast<uint8_t>(pp->id));
+            send(*pp, bw);
         }
     }
 
@@ -7346,7 +8229,7 @@ struct Server::Impl {
                 // Offered: kick reasons, Teamplay, the lights (flashlights and
                 // the time of day), message types, the outfits and the smoke -
                 // the smoke at its third version, whose paths draw a way in
-                // whole and whose sentry guns are said over their own blocks,
+                // whole and whose sentry guns are sent over their own blocks,
                 // so a client that knows them is sent neither vapour it does
                 // not need nor a pillar without its works. A horde world adds
                 // the pie menu on top: the wheel the middle button opens is
@@ -7408,24 +8291,28 @@ struct Server::Impl {
                 p.ext_flashlight = fl;
                 const bool po = m.offers(proto::Extension::PlayerOutfit);
                 if (po && !p.ext_outfit) {
-                    // Team 1 wears the walking dead: outfit 64, which its
-                    // holders draw from Models/Player/Custom as the grunts.
-                    // An outfit shows at its player's next spawn, and every
-                    // wave the horde raises is one.
-                    ByteWriter outfits_bytes;
-                    proto::write_team_outfit(outfits_bytes, 1, proto::kOutfitZombie);
-                    // The specials already standing are said again, so a
-                    // latecomer sees the true faces of the wave in progress.
-                    for (auto& z : players) {
-                        if (!z || !z->zombie ||
-                            z->outfit == proto::kOutfitZombie)
-                            continue;
-                        proto::write_set_outfit(
-                            outfits_bytes, static_cast<uint8_t>(z->id),
-                            z->outfit);
+                    // Team 1 wears the zombies in the tower defense
+                    // alone: outfit 64, which its holders draw from
+                    // Models/Player/Custom as the grunts. An outfit shows at
+                    // its player's next spawn, and every wave the horde
+                    // raises is one. The training's targets stand on the
+                    // same team number and stay in the usual parts.
+                    if (tower_defense_mode()) {
+                        ByteWriter outfits_bytes;
+                        proto::write_team_outfit(outfits_bytes, 1, proto::kOutfitZombie);
+                        // The specials already standing are sent again, so a
+                        // latecomer sees the true faces of the wave in progress.
+                        for (auto& z : players) {
+                            if (!z || !z->zombie ||
+                                z->outfit == proto::kOutfitZombie)
+                                continue;
+                            proto::write_set_outfit(
+                                outfits_bytes, static_cast<uint8_t>(z->id),
+                                z->outfit);
+                        }
+                        if (p.loading) p.saved.push_back(outfits_bytes.data);
+                        else send(p, outfits_bytes);
                     }
-                    if (p.loading) p.saved.push_back(outfits_bytes.data);
-                    else send(p, outfits_bytes);
                 }
                 p.ext_outfit = po;
                 // The way in's smoke, whatever phase is running: its columns
@@ -7451,6 +8338,16 @@ struct Server::Impl {
                     proto::write_turrets(guns, turret_state_now());
                     if (p.loading) p.saved.push_back(guns.data);
                     else send(p, guns);
+                }
+                // The boss uses the same extension whatever its version: a client
+                // that claimed the smoke at all is owed the whole of it for the
+                // claim - held for it if it is still loading - pieces and all, and
+                // the same five-second whole keeps it current after.
+                if (!bosses.empty()) {
+                    ByteWriter ball;
+                    boss::write_full(ball, bosses.wire_state());
+                    if (p.loading) p.saved.push_back(ball.data);
+                    else send(p, ball);
                 }
                 // The pie menu: the wheel is the server word now, so it is
                 // owed at once - held with the state for a client still
@@ -7646,8 +8543,8 @@ struct Server::Impl {
             log("%s joined", p.name.c_str());
         }
         set_weapon(p, weapon > 2 ? 0 : weapon);
-        // The dead are announced to a newcomer as fallen, or it draws them
-        // standing about.
+        // Dead zombies are announced to a newcomer as fallen, or the
+        // client draws them standing about.
         for (auto& o : players) {
             if (!o || o.get() == &p || !o->named || o->alive || o->spectator()) continue;
             ByteWriter bw;
@@ -7730,6 +8627,17 @@ struct Server::Impl {
         Vec3 pos = br.read_vec();
         Vec3 vel = br.read_vec();
         if (!std::isfinite(fuse) || !finite3(pos) || !finite3(vel)) return;
+        // The boss ball's own hide, stood in every flight this throw
+        // may take: the same spheres the guns' rays read, so a
+        // grenade bounces off the ball and a rocket bursts on its
+        // skin. The list is the balls' standing at the release - the
+        // word the whole flight is booked by, the same bet the
+        // map itself takes (it may change under a three
+        // second fuse too).
+        std::vector<nade::Ball> balls;
+        for (const boss::Boss& b : bosses.bosses)
+            if (b.alive)
+                balls.push_back(nade::Ball{b.pos, boss::kRadius});
         // A fuse below zero is the wire's word for the RPG's rocket:
         // the client dressed as the rocket launcher sends it on the
         // release of its trigger, the direction in the velocity. The
@@ -7747,7 +8655,8 @@ struct Server::Impl {
                                        + vel.z * vel.z);
             if (len < 0.01f) return;
             const Vec3 dir{vel.x / len, vel.y / len, vel.z / len};
-            const nade::RocketImpact at = nade::rocket_impact(&phys_map, pos, dir);
+            const nade::RocketImpact at =
+                nade::rocket_impact(&phys_map, pos, dir, &balls);
             grenades.push_back(Grenade{p.id, p.team, at.pos,
                                        world_time + at.t, false, true});
             ByteWriter bw;
@@ -7773,7 +8682,8 @@ struct Server::Impl {
         // simulates. The map may change under it in three seconds; pyspades'
         // moving object would see that and this does not, which costs a
         // grenade landing on a block somebody dug out mid-flight.
-        const nade::Impact at = nade::simulate(&phys_map, pos, vel, std::max(fuse, 0.0f));
+        const nade::Impact at =
+            nade::simulate(&phys_map, pos, vel, std::max(fuse, 0.0f), &balls);
         grenades.push_back(Grenade{p.id, p.team, at.pos, world_time + std::max(fuse, 0.0f)});
         ByteWriter bw;
         bw.write_u8(static_cast<uint8_t>(PacketId::GrenadePacket));
@@ -7798,7 +8708,7 @@ struct Server::Impl {
         };
         if (value == kBuildBlock) {
             // The marker's ground is off the builders: the refusal
-            // spends no block, the same word the seal veto speaks.
+            // spends no block, the same word the seal veto uses.
             if (core_zone_cell(x, y, z)) {
                 system_chat("The core's ground takes no brick.", p.id);
                 return;
@@ -7874,7 +8784,7 @@ struct Server::Impl {
             if (map.solid(c.x, c.y, c.z)) continue;
             // The marker's ground is off the builders here too: a
             // line that crosses it is refused whole, the same word
-            // the seal veto speaks for a line.
+            // the seal veto uses for a line.
             if (core_zone_cell(c.x, c.y, c.z)) {
                 system_chat("The core's ground takes no brick.", p.id);
                 return;
@@ -7902,21 +8812,22 @@ struct Server::Impl {
         broadcast(bw, true);
     }
 
-    // --- the pie menu (extension 0x31): the wheel, served whole ----------
+    // --- the pie menu (extension 0x31): the wheel, served whole
     //
-    // The middle button opens a wheel of rings, and a menu a server sends
-    // replaces the client built-in rings entirely, ring for ring - so the
-    // Tower Defense ring is served first, the page the wheel opens on every
-    // time it is opened, and behind it the built-in rings are said again, their
-    // words and their marks, that nothing the wheel always offered is lost
-    // to the server word. A ring is six slices whatever fills them: the
-    // empty ones draw nothing and cannot be chosen. A slice is a chat line
-    // the client speaks as the player picks it, on team chat or the whole
-    // server by its flag: the turret words and the wave word land in the
-    // command own hands, the mark words carry the aimed place as their
-    // first numbers, and the rest are chat as they always were. The context
-    // bits are what the crosshair is on when the wheel opens, as the client
-    // numbers them.
+    // The middle button opens a wheel of rings, and a menu a server
+    // sends replaces the client built-in rings entirely, ring for ring -
+    // so the Tower Defense ring is served first, the page the wheel
+    // opens on every time it is opened, and behind it the built-in rings
+    // are sent again, their words and their marks, that nothing the
+    // wheel always offered is lost to the server word. A ring is six
+    // slices whatever fills them: the empty ones draw nothing and cannot
+    // be chosen. A slice is a chat line the client sends as the player
+    // picks it, on team chat or the whole server by its flag: the
+    // turret words and the wave word land in the command's own hands,
+    // the mark words carry the aimed place as their first numbers, and
+    // the rest are chat as they always were. The context bits are what
+    // the crosshair is on when the wheel opens, as the client numbers
+    // them.
     static constexpr uint8_t kPieBlock = 1 << 0;
     static constexpr uint8_t kPieTeammate = 1 << 1;
     static constexpr uint8_t kPieEnemy = 1 << 2;
@@ -7942,9 +8853,9 @@ struct Server::Impl {
     // dead and spectating with the rest, for the wave word is owed
     // wherever a defender stands. The built-in rings behind it keep the
     // order the client ships them: the pointing ring that marks the
-    // aimed place with a ping the server takes, the words said to
-    // no-one in particular, the warnings and the asking said to the
-    // player under the crosshair alone, the taunt said to the whole
+    // aimed place with a ping the server takes, the words sent to
+    // no-one in particular, the warnings and the asking sent to the
+    // player under the crosshair alone, the taunt sent to the whole
     // server, and the pointing ring again wherever a player is the
     // ground aimed at.
     static const std::vector<PieRingDef>& pie_rings() {
@@ -7959,8 +8870,8 @@ struct Server::Impl {
              false},
             {"/clearwave", "Clear wave",
              "Deactivates score tracking for this run", false},
-            {"/dosh 100", "Dosh 100",
-             "Deactivates score tracking for this run", false}}},
+            {"/tips", "Tips",
+             "raises the mode's own page", false}}},
           {kPieBlock,
            "Point",
            {{"/pingmark %h Enemy Here!", "Enemy Here!", "", false},
@@ -8072,7 +8983,7 @@ struct Server::Impl {
         if (!p.alive || !p.playing()) return;
         if (world_time - p.last_ping < kPingInterval) return;
         std::vector<double> ns;
-        // The word is kept as it was said, case and all: the numbers parse
+        // The word is kept as it was sent, case and all: the numbers parse
         // the same whatever their case, and the words of the reason are
         // the words the wheel drew.
         const std::string cut = trimmed(text.substr(9));
@@ -8120,8 +9031,8 @@ struct Server::Impl {
         }
     }
 
-    // The word said to the one player alone: "/pm #N words", the aimed
-    // player the client names for the %p of its own. The words are spoken
+    // The word sent to the one player alone: "/pm #N words", the aimed
+    // player the client names for the %p of its own. The words are sent
     // as the sender team read, to the named player only - the same line
     // the team reads, word for word, minus everybody else.
     void pm_command(Player& p, const std::string& text) {
@@ -8179,6 +9090,9 @@ struct Server::Impl {
             } else if (tower_defense_mode() &&
                        text.rfind("/dosh", 0) == 0) {
                 dosh_command(p, text);
+            } else if (tower_defense_mode() &&
+                       text.rfind("/difficulty", 0) == 0) {
+                difficulty_command(p, text);
             }
             else if ((text == "/money" || text == "/credits") &&
                      tower_defense_mode())
@@ -8187,7 +9101,9 @@ struct Server::Impl {
                 ping_mark_command(p, text);
             else if (text.rfind("/pm", 0) == 0)
                 pm_command(p, text);
-            else if (tower_defense_mode() &&
+            else if (tower_defense_mode() && text.rfind("/boss", 0) == 0) {
+                boss_command(p, text);
+            } else if (tower_defense_mode() &&
                      (text.rfind("/turret", 0) == 0 || text.rfind("/sentry", 0) == 0)) {
                 turret_command(p, text);
             } else if (tower_defense_mode() &&
@@ -8204,7 +9120,8 @@ struct Server::Impl {
                 map_advance_command(p);
             } else if (tower_defense_mode())
                 system_chat("Commands here: /clearwave, /dosh, /kill, "
-                            "/turret, /core, /money, /va, /brute, /buy",
+                            "/boss, /turret, /core, /money, /va, /brute, "
+                            "/buy, /difficulty",
                             p.id);
             else system_chat(aim_mode() ? "Commands here: /restart, /kill"
                                         : "Commands here: /kill", p.id);
@@ -8242,7 +9159,7 @@ struct Server::Impl {
         proto::FlashlightMsg m;
         if (!p.ext_flashlight || !proto::read_flashlight(br, m)) return;
         if (m.sub != proto::FlashlightSub::Light) return;   // the rest are ours to send
-        // The dead and the spectators carry no lamp; Kill Action puts one out.
+        // Dead players and spectators carry no lamp; Kill Action puts one out.
         if (!p.alive || p.spectator()) return;
         if (p.lamp == m.on) return;
         p.lamp = m.on;
@@ -8429,7 +9346,7 @@ bool Server::start(std::string& err) {
         // again at every start of a tower defense world.
         s.load_turrets_tuning();
         // The store's words for its prices, from the same file the pak
-        // ships: what the shelf says is what the purse pays.
+        // ships: what the shelf lists is what the purse pays.
         s.load_store_items_txt();
         s.build_core_column();
         s.map.to_solid_map(s.phys_map);
@@ -8440,6 +9357,17 @@ bool Server::start(std::string& err) {
     }
     s.map_cache = std::make_shared<const std::vector<uint8_t>>(s.map.save_compressed());
     s.cache_rev = s.map_rev;
+#ifdef ZS_ATYHA_HOST
+    // Friends by room code. The host below is created with a bind address, so the shim attaches
+    // to it: with "webrtc" off it is plain ENet. The room is never listed anywhere.
+    ngnet_set("webrtc", s.cfg.join_code.empty() ? "0" : "1");
+    if (!s.cfg.join_code.empty()) {
+        ngnet_set("master", "-");
+        ngnet_set("unlisted", "1");
+        ngnet_set("join_code", s.cfg.join_code.c_str());
+        s.log("friends can join by the code %s", s.cfg.join_code.c_str());
+    }
+#endif
     ENetAddress addr;
     enet_address_set_host(&addr, "127.0.0.1");
     addr.port = s.cfg.port;
@@ -8463,7 +9391,7 @@ bool Server::start(std::string& err) {
     s.next_network = s.world_time;
     if (s.horde) {
         s.horde->restart(s.world_time);
-        s.system_chat("Build while it is quiet: the first wave comes in twenty seconds.");
+        s.system_chat("Build while it is quiet: the first wave comes twenty seconds after the first player takes the field.");
         s.load_score_book();
         if (s.score_best > 0) {
             char page[96];
