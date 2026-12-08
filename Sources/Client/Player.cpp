@@ -37,6 +37,11 @@
 DEFINE_SPADES_SETTING(cg_orientationSmoothing, "1");
 DEFINE_SPADES_SETTING(cg_classicWeaponRecoil, "1");
 
+// Edit Mode: how far out a block built in the air goes (blocks), and how fast
+// a held button repeats a build or a spade hit (seconds).
+static constexpr float kEditAirReach = 4.0F;
+static constexpr float kEditRepeat = 0.1F;
+
 namespace spades {
 	namespace client {
 
@@ -199,7 +204,7 @@ namespace spades {
 						if (blockCursorDragging) {
 							if (blockCursorActive) {
 								int blocks = world.CubeLineCount(blockCursorDragPos, blockCursorPos);
-								if (blocks <= blockStocks) {
+								if (blocks <= blockStocks || editMode) {
 									if (listener)
 										listener->LocalPlayerCreatedLineBlock(blockCursorDragPos, blockCursorPos);
 								} else {
@@ -222,7 +227,7 @@ namespace spades {
 					if (newInput.primary) {
 						if (!weapInput.primary)
 							lastSingleBlockBuildSeqDone = false;
-						if (blockStocks > 0 && blockCursorActive) {
+						if ((blockStocks > 0 || editMode) && blockCursorActive) {
 							if (listener)
 								listener->LocalPlayerBlockAction(blockCursorPos, BlockActionCreate);
 
@@ -310,7 +315,9 @@ namespace spades {
 			pendingHealth = hp;
 			pendingRestockHealth = true;
 
-			if (world.GetListener())
+			// A SetHP that raises the health is a mend, not a hurt: the hurt's own
+			// signs - the flash, the sound - wait for the health to fall.
+			if (hp < health && world.GetListener())
 				world.GetListener()->LocalPlayerHurt(type, p);
 		}
 
@@ -433,16 +440,14 @@ namespace spades {
 
 			MovePlayer(dt);
 
-			// The walking dead borrow a living player's shape, and the
-			// swing the wire animates in their hands must stay a show:
-			// the block-health trail below is the living digger's own
-			// paper. A remote spade in a zombie's hands cracks the
-			// blocks its facing names - the first of the living's two
-			// hits, never the second, for the destroy is the local
-			// player's alone to send - and the walls all along the
-			// horde's way would read as half-dug forever, cracking and
-			// healing and never breaking. The horde's own strokes are
-			// the server's, block for block, and they need no help here.
+			// Zombies use a living player's shape, and the swing the wire animates
+			// in their hands must stay visual only: the block-health trail below
+			// belongs to living diggers. A remote spade in a zombie's hands would
+			// crack the blocks it faces - the first of the two hits, never the
+			// second, since the destroy command is the local player's alone to
+			// send - and the walls along the horde's path would read as half-dug
+			// forever, cracking and healing and never breaking. The horde's own
+			// digs are the server's, block for block, and they need no help here.
 			if (tool == ToolSpade && (isLocal || !IsZombie())) {
 				if (weapInput.primary) {
 					if (world.GetTime() > nextSpadeTime) {
@@ -464,13 +469,14 @@ namespace spades {
 				const Handle<GameMap>& map = world.GetMap();
 				SPAssert(map);
 
-				int maxDepth = map->GroundDepth();
+				// Edit Mode builds at z 62 too (never 63), and anywhere it points
+				int maxDepth = editMode ? map->GroundDepth() + 1 : map->GroundDepth();
 
 				GameMap::RayCastResult mapResult;
-				mapResult = map->CastRay2(muzzle, dir, 12);
+				mapResult = map->CastRay2(muzzle, dir, editMode ? 160 : 12);
 
 				canPending = false;
-				if (blockCursorDragging) {
+				if (blockCursorDragging && !editMode) {
 					// check the starting point is not floating
 					if (!map->HasNeighbors(blockCursorDragPos)) {
 						if (listener) // cannot build; floating
@@ -489,6 +495,18 @@ namespace spades {
 					// Building is possible, and there's no delayed block placement.
 					blockCursorActive = true;
 					blockCursorPos = mapResult.hitBlock + mapResult.normal;
+				} else if (editMode && !pendingPlaceBlock) {
+					// Edit Mode builds in the air: pointing at nothing (or too
+					// close), the block goes a few blocks out along the aim.
+					const Vector3 at = muzzle + dir * kEditAirReach;
+					const IntVector3 cell = IntVector3::Make(
+					  static_cast<int>(std::floor(at.x)), static_cast<int>(std::floor(at.y)),
+					  static_cast<int>(std::floor(at.z)));
+					blockCursorPos = cell;
+					blockCursorActive = map->IsValidMapCoord(cell.x, cell.y, cell.z) &&
+					                    cell.z >= 0 && cell.z < maxDepth &&
+					                    !map->IsSolid(cell.x, cell.y, cell.z) &&
+					                    !OverlapsWithBlock(cell);
 				} else if (pendingPlaceBlock) {
 					// Delayed Placement: When player attempts to place a block
 					// while jumping and placing block is currently impossible
@@ -952,12 +970,11 @@ namespace spades {
 
 			if (IsLocalPlayer()) {
 				Vector3 const dir = GetToolDirection();
-				// The RPG's tube: press and release fire a rocket, not a
-				// throw. No grenade enters the world here - the listener
-				// sends the word to the server (a fuse below zero means
-				// "rocket" on the wire) and spawns the flying one, and
-				// the server books the burst where the flight ends. The
-				// tube then takes its time to be loaded again.
+				// The RPG's tube: press and release fire a rocket, not a throw. No
+				// grenade enters the world here - the listener tells the server (a fuse
+				// below zero means "rocket" on the wire) and spawns the flying one, and
+				// the server registers the burst where the flight ends. The tube then
+				// takes its time to load again.
 				if (rocketLauncher) {
 					Vector3 const muzzle = GetToolOrigin() + (dir * 1.2F);
 					auto rocket = stmp::make_unique<Grenade>(
@@ -1008,7 +1025,7 @@ namespace spades {
 
 			// first do map raycast
 			GameMap::RayCastResult mapResult;
-			mapResult = map->CastRay2(muzzle, dir, 32);
+			mapResult = map->CastRay2(muzzle, dir, editMode ? 160 : 32);
 
 			stmp::optional<Player&> hitPlayer;
 
@@ -1021,9 +1038,8 @@ namespace spades {
 					Player& other = maybeOther.value();
 					if (!other.IsAlive() || other.IsSpectator())
 						continue; // filter deads/spectators
-					// From the eye, as on a monitor (the spade is in the
-					// hand in VR). The Tower Defense ladder lends the
-					// swing its reach.
+					// From the eye, as on a monitor (the spade is in the hand in VR). The
+					// Tower Defense ladder sets the swing's reach.
 					const float meleeRange = MELEE_DISTANCE * spadeRangeScale;
 					if ((other.GetEye() - GetEye()).GetSquaredLength() >
 					    (meleeRange * meleeRange))
@@ -1047,7 +1063,7 @@ namespace spades {
 			float hitBlockDist = ((dig ? blockF : shiftedPos) - GetEye()).GetChebyshevLength();
 
 			const float digRange = MAX_DIG_DISTANCE * spadeRangeScale;
-			if (mapResult.hit && hitBlockDist < digRange &&
+			if (mapResult.hit && (editMode || hitBlockDist < digRange) &&
 			    (!hitPlayer || dig)) {
 				if (map->IsValidMapCoord(outBlockPos.x, outBlockPos.y, outBlockPos.z)) {
 					SPAssert(map->IsSolid(outBlockPos.x, outBlockPos.y, outBlockPos.z));
@@ -1057,15 +1073,16 @@ namespace spades {
 							mapResult.hitPos, outBlockPos, outBlockNormal);
 
 					// damage block
-					if (outBlockPos.z < map->GroundDepth()) {
+					if (outBlockPos.z < (editMode ? map->GroundDepth() + 1 : map->GroundDepth())) {
 						if (!dig) {
 							uint32_t col = map->GetColor(outBlockPos.x, outBlockPos.y, outBlockPos.z);
-							// The ladder's bite: the stock spade chips
-							// half a block's health a swing, a higher
-							// rung bites deeper.
+							// The ladder's damage: the stock spade chips half a block's health a
+							// swing, a higher rung digs deeper.
 							const int chip =
 								static_cast<int>(50.0F * spadeDamageScale);
-							int health = static_cast<int>(col >> 24) - chip;
+							// Edit Mode: a block goes at the first hit
+							int health =
+								editMode ? 0 : static_cast<int>(col >> 24) - chip;
 							if (health <= 0) {
 								health = 0;
 								if (listener && IsLocalPlayer()) // send destroy cmd for local
@@ -1472,7 +1489,8 @@ namespace spades {
 			SPADES_MARK_FUNCTION_DEBUG();
 			switch (tool) {
 				case ToolSpade: return true;
-				case ToolBlock: return world.GetTime() > nextBlockTime && blockStocks > 0;
+				case ToolBlock:
+					return world.GetTime() > nextBlockTime && (blockStocks > 0 || editMode);
 				case ToolGrenade: return world.GetTime() > nextGrenadeTime && grenades > 0;
 				case ToolWeapon: return weapon->IsReadyToShoot();
 				default: return false;
@@ -1483,7 +1501,7 @@ namespace spades {
 			SPADES_MARK_FUNCTION_DEBUG();
 			switch (type) {
 				case ToolSpade: return true;
-				case ToolBlock: return blockStocks > 0;
+				case ToolBlock: return blockStocks > 0 || editMode;
 				case ToolGrenade: return grenades > 0;
 				case ToolWeapon: return weapon->IsSelectable();
 				default: return false;
@@ -1499,6 +1517,10 @@ namespace spades {
 
 		float Player::GetToolPrimaryDelay(ToolType type) {
 			SPADES_MARK_FUNCTION_DEBUG();
+			// Edit Mode has no delay between builds or spade hits; holding the
+			// button still repeats at ten a second rather than every frame.
+			if (editMode && (type == ToolSpade || type == ToolBlock))
+				return kEditRepeat;
 			switch (type) {
 				case ToolSpade: return 0.2F;
 				case ToolBlock:
@@ -1509,6 +1531,8 @@ namespace spades {
 		}
 		float Player::GetToolSecondaryDelay(ToolType type) {
 			SPADES_MARK_FUNCTION_DEBUG();
+			if (editMode && (type == ToolSpade || type == ToolBlock))
+				return kEditRepeat;
 			switch (type) {
 				case ToolSpade: return 1.0F;
 				case ToolGrenade:
@@ -1658,7 +1682,7 @@ namespace spades {
 		}
 
 		bool Player::InBuildRange(const spades::IntVector3& v) {
-			return GetDistanceToBlock(v) < MAX_BLOCK_DISTANCE;
+			return editMode || GetDistanceToBlock(v) < MAX_BLOCK_DISTANCE;
 		}
 	} // namespace client
 } // namespace spades
