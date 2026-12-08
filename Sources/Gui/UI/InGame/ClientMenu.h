@@ -51,10 +51,13 @@ namespace spades {
 			void OnDisconnect(gui::ui::UIElement& sender);
 			void OnResetHeight(gui::ui::UIElement& sender);
 			void OnControls(gui::ui::UIElement& sender);
+			void OnWeapon(gui::ui::UIElement& sender);
 
 		public:
 			ClientMenu(ClientUI* ui);
 			bool IsForVR() const { return forVR; }
+			/** The Setup screen, as its button opens it (cg_debugOpenSetup) */
+			void OpenSetup() { OnSetup(*this); }
 			void HotKey(const std::string& key) override;
 
 			// IModalMenu implementation (UIElement handles input/drawing)

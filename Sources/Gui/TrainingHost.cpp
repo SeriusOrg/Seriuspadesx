@@ -24,9 +24,11 @@
 #include <atomic>
 #include <cctype>
 #include <mutex>
+#include <random>
 #include <thread>
 
 #include <Core/Debug.h>
+#include <Core/FileManager.h>
 #include <Core/FileManager.h>
 #include <Core/Settings.h>
 #include <Training/Server.h>
@@ -40,6 +42,9 @@ DEFINE_SPADES_SETTING(cg_localPort, "32890");
 DEFINE_SPADES_SETTING(cg_towerDefenseMap, "");
 DEFINE_SPADES_SETTING(cg_towerDefenseCoreX, "256");
 DEFINE_SPADES_SETTING(cg_towerDefenseCoreY, "256");
+// For tests: a .vxl the training server plays on instead of its course (what
+// a map costs in a game, without a server to join)
+DEFINE_SPADES_SETTING(cg_debugTrainingMap, "");
 
 namespace spades {
 	namespace gui {
@@ -48,6 +53,7 @@ namespace spades {
 			std::mutex mutex;
 			State state = State::Stopped;
 			std::string error;
+			std::string joinCode;
 			std::atomic<bool> stop{false};
 			std::thread thread;
 			std::shared_ptr<training::AimShared> aim = std::make_shared<training::AimShared>();
@@ -61,6 +67,11 @@ namespace spades {
 				}
 			}
 		};
+
+		std::string TrainingHost::GetJoinCode() {
+			std::lock_guard<std::mutex> lock(impl->mutex);
+			return impl->state == State::Ready ? impl->joinCode : std::string();
+		}
 
 		TrainingHost& TrainingHost::Get() {
 			static TrainingHost instance;
@@ -189,14 +200,39 @@ namespace spades {
 			const std::vector<std::string> towerDefenseRoster = MapRoster();
 			const int towerDefenseCoreX = (int)cg_towerDefenseCoreX,
 			    towerDefenseCoreY = (int)cg_towerDefenseCoreY;
+			std::string testMap;
+			{
+				const std::string path = cg_debugTrainingMap;
+				if (!path.empty() && FileManager::FileExists(path.c_str())) {
+					try {
+						testMap = FileManager::ReadAllBytes(path.c_str());
+					} catch (const std::exception& ex) {
+						SPLog("cg_debugTrainingMap: %s", ex.what());
+					}
+				}
+			}
 			impl->thread = std::thread([self, listenPort, run, towerDefenseMap,
 			                            towerDefenseRoster, towerDefenseCoreX,
-			                            towerDefenseCoreY]() {
+			                            towerDefenseCoreY, testMap]() {
 				host::HostConfig cfg;
 				cfg.port = static_cast<uint16_t>(listenPort);
 				cfg.mode = run.mode;
 				cfg.scenario = run.scenario;
 				cfg.highlight_targets = run.highlight;
+				if (run.friends) {
+					// Atyha's alphabet: no S, Q, G, I, L, O nor 0, 1, 2, 6, 8
+					static const char alphabet[] = "ABCDEFHJKMNPRTUVWXYZ34579";
+					std::random_device rd;
+					for (int i = 0; i < 8; i++) {
+						if (i == 4)
+							cfg.join_code += '-';
+						cfg.join_code += alphabet[rd() % (sizeof(alphabet) - 1)];
+					}
+				}
+				{
+					std::lock_guard<std::mutex> lock(self->mutex);
+					self->joinCode = cfg.join_code;
+				}
 				cfg.map_file = towerDefenseMap;
 				cfg.map_roster = towerDefenseRoster;
 				cfg.tower_defense = self->tower_defense;
@@ -245,6 +281,7 @@ namespace spades {
 					      " generated course stands in");
 				}
 				cfg.aim = self->aim;
+				cfg.map_vxl = testMap;
 				cfg.log = [](const std::string& line) { SPLog("[Training] %s", line.c_str()); };
 				try {
 					host::Server server(cfg);

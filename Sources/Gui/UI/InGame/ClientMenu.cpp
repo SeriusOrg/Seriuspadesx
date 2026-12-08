@@ -22,6 +22,7 @@
 #include "ModsWindow.h"
 #include "StoreWindow.h"
 #include <Client/Client.h>
+#include "WeaponWindow.h"
 #include <Client/ClientUI.h>
 #include <Client/ClientUIHelper.h>
 #include <Client/Fonts.h>
@@ -79,7 +80,7 @@ namespace spades {
 
 			// In a headset, Controls and Reset Height under Mods.
 			forVR = helper->IsVRActive();
-			const int rows = forVR ? 7 : 5;
+			const int rows = forVR ? 8 : 6;
 			float winW = 180.0F, winH = 32.0F * rows - 2.0F;
 			float winX = (sw - winW) * 0.5F;
 			float winY = (sh - winH) * 0.5F;
@@ -156,6 +157,15 @@ namespace spades {
 				rowY += 32.0F;
 			}
 			{
+				// The sight and aiming options, without digging through Settings
+				Handle<Button> button = Handle<Button>::New(manager);
+				button->caption = _Tr("Client", "Weapon");
+				button->SetBounds(AABB2(winX, rowY, winW, 30.0F));
+				button->activated = [this](UIElement& s) { OnWeapon(s); };
+				AddChild(button.GetPointerOrNull());
+				rowY += 32.0F;
+			}
+			{
 				Handle<Button> button = Handle<Button>::New(manager);
 				button->caption = helper->IsDemoMode() ? _Tr("Client", "Exit Demo")
 				                                       : _Tr("Client", "Disconnect");
@@ -219,6 +229,17 @@ namespace spades {
 		}
 
 		void ClientMenu::OnChatLog(UIElement&) { ui->EnterChatLogWindow(); }
+
+		void ClientMenu::OnWeapon(UIElement&) {
+			if (escHint)
+				escHint->visible = false;
+			Handle<WeaponWindow> window = Handle<WeaponWindow>::New(this, ui, forVR);
+			window->closed = [this](UIElement&) {
+				if (escHint)
+					escHint->visible = true;
+			};
+			window->Run();
+		}
 
 		void ClientMenu::OnDisconnect(UIElement&) { ui->shouldExit = true; }
 
@@ -299,6 +320,14 @@ namespace spades {
 				std::string serverStr = _Tr("Client", "Connected to: {0}", serverName);
 				guiFont.DrawShadow(serverStr, MakeVector2(x, y), 1.0F, white, shadow);
 				y += guiFont.Measure(serverStr).y;
+			}
+
+			// the code friends type to join this match
+			std::string roomCode = helper->GetRoomCode();
+			if (!roomCode.empty()) {
+				std::string roomStr = _Tr("Client", "Room code: {0}", roomCode);
+				guiFont.DrawShadow(roomStr, MakeVector2(x, y), 1.0F, white, shadow);
+				y += guiFont.Measure(roomStr).y;
 			}
 
 			// draw game mode announced by the server list
