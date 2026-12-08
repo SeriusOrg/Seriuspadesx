@@ -55,6 +55,7 @@
 #include "Teamplay.h"
 
 #include "BloodMarks.h"
+#include "ImpactMarks.h"
 #include <Gui/UI/Components/SoftwareCursor.h>
 #include <Gui/UI/Components/LimboMenu.h>
 #include "Corpse.h"
@@ -213,6 +214,15 @@ namespace spades {
 				return;
 
 			scriptedUI->CloseUI();
+			// The table's copy is of the old map (a new one at the same address
+			// passed for it)
+			vrTableModel = nullptr;
+			vrTableModelPrev = nullptr;
+			vrTableBuiltFor = nullptr;
+			// A new map: in a headset it is not shown until frames come steadily
+			vrSettling = w != nullptr && GetVRSystem() != nullptr;
+			vrSettleTime = vrSettleSteady = vrSettleWorst = 0.0F;
+			vrSettleFrames = vrSettleSlow = 0;
 
 			// A held menu belongs to the world it opened in: its aim and its target
 			// mean nothing in the next one.
@@ -358,6 +368,7 @@ namespace spades {
 
 			RemoveAllLocalEntities();
 			bloodMarks.reset();
+			impactMarks.reset();
 
 			renderer->SetGameMap(nullptr);
 			audioDevice->SetGameMap(nullptr);
@@ -389,8 +400,8 @@ namespace spades {
 			renderer->RegisterImage("Gfx/Bullet/7.62mm.png");
 			renderer->RegisterImage("Gfx/Bullet/9mm.png");
 			renderer->RegisterImage("Gfx/Bullet/12gauge.png");
-			renderer->RegisterImage("Gfx/Demo/Pause.png");
-			renderer->RegisterImage("Gfx/Demo/Play.png");
+			renderer->RegisterImage("Gfx/UI/Pause.png");
+			renderer->RegisterImage("Gfx/UI/Play.png");
 			renderer->RegisterImage("Gfx/Hotbar/Block.png");
 			renderer->RegisterImage("Gfx/Hotbar/Grenade.png");
 			renderer->RegisterImage("Gfx/Hotbar/Spade.png");
@@ -414,7 +425,7 @@ namespace spades {
 			renderer->RegisterImage("Gfx/HurtRing.png");
 			renderer->RegisterImage("Gfx/HurtSprite.png");
 			renderer->RegisterImage("Gfx/Glare.png");
-			renderer->RegisterImage("Gfx/ReflexSight.png");
+			renderer->RegisterImage("Gfx/SightReflex.png");
 			renderer->RegisterImage("Gfx/Spotlight.jpg");
 			renderer->RegisterImage("Textures/Fluid.png");
 			renderer->RegisterImage("Textures/WaterExpl.png");
@@ -559,6 +570,7 @@ namespace spades {
 
 			// init blood marks
 			bloodMarks = stmp::make_unique<BloodMarks>(*this);
+			impactMarks = stmp::make_unique<ImpactMarks>(*this);
 
 			// create block cursor model
 			{
@@ -637,7 +649,6 @@ namespace spades {
 			renderer->RegisterModel("Models/Player/UpperArm.kv6");
 			renderer->RegisterModel("Models/Player/UpperArmRight.kv6");
 			renderer->RegisterModel("Models/Player/Headlamp.kv6");
-			renderer->RegisterModel("Models/Weapons/Spade/Pickaxe.kv6");
 			renderer->RegisterModel("Models/Weapons/Spade/Spade.kv6");
 			renderer->RegisterModel("Models/Weapons/Block/Block.kv6");
 			renderer->RegisterModel("Models/Weapons/Grenade/Grenade.kv6");
@@ -882,12 +893,20 @@ namespace spades {
 				return;
 
 			// A blank slice cannot be chosen; anything else is a chat line, an empty
-			// one included. The client reads none of it: servers find a command by
-			// its leading /, on either channel.
+			// one included. The client reads none of it but /tips: that one
+			// raises the mode's own page without reaching the wire, the same
+			// as typing it. Servers find a command by its leading /, on
+			// either channel.
 			if (slice.IsBlank())
 				return;
-			net->SendChatUTF8(ExpandPieText(slice.text, targetPlayerId, pieMenuAim),
-							  slice.global);
+			const std::string text =
+				  ExpandPieText(slice.text, targetPlayerId, pieMenuAim);
+			if (text == "/tips") {
+				if (scriptedUI)
+					scriptedUI->OpenModeIntro();
+				return;
+			}
+			net->SendChatUTF8(text, slice.global);
 		}
 
 		void Client::RunFrame(float dt) {
@@ -895,9 +914,13 @@ namespace spades {
 
 			// The training course is joined at once, with a rifle (its range and
 			// its scope are part of the course): picking a team there is a step
-			// with nothing to choose. The course has one team.
+			// with nothing to choose. The course has one team. The tower
+			// defense keeps the team selection screen: the player picks a
+			// side and a weapon on it, and the mode presentation is raised
+			// there.
 			if (!trainingJoined && world && net && !world->GetLocalPlayer() && time > 1.0F &&
-			    gui::TrainingHost::Get().IsActive()) {
+			    gui::TrainingHost::Get().IsActive() &&
+			    !gui::TrainingHost::Get().IsTowerDefense()) {
 				trainingJoined = true;
 				// The tutorial with a rifle; an aim scenario with the weapon it
 				// was started with.
@@ -1022,6 +1045,22 @@ namespace spades {
 			if (IsLimboViewActive() && !limboMenu->IsActive())
 				limboMenu->Open();
 
+			// The mode presentation stands with the team selection the
+			// match opens on. It is raised once a match, and only on a
+			// tower defense: the training host says so at once, and a
+			// distant server says it with the store's own word, which
+			// only arrives as the player spawns. Raised here rather than
+			// from the store packet's own reading, so no UI is built
+			// while a packet is parsed. /tips raises it again.
+			if (!modeIntroShown && IsLimboViewActive() &&
+			    (gui::TrainingHost::Get().IsTowerDefense() ||
+			     storeState.received)) {
+				SPLog("Mode intro: raised on the team selection screen");
+				modeIntroShown = true;
+				if (scriptedUI)
+					scriptedUI->OpenModeIntro();
+			}
+
 			// The loading screen
 			NetClientStatus currentStatus = activeNet->GetStatus();
 			if (currentStatus == NetClientStatusReceivingMap) {
@@ -1083,9 +1122,12 @@ namespace spades {
 			time += dt;
 		}
 
-		void Client::EnableDemoReplayFollow(const std::string& playerSpec) {
+		void Client::EnableDemoReplayFollow(const std::string& playerSpec, float startTime,
+		                                    bool thirdPerson) {
 			demoReplayFollowPending = true;
 			demoReplayFollowSpec = playerSpec;
+			demoReplayStart = startTime;
+			demoReplayThirdPerson = thirdPerson;
 		}
 
 		int Client::ResolveDemoPlayer(const std::string& spec) {
@@ -1138,6 +1180,27 @@ namespace spades {
 			if (!world || !IsDemoMode() || activeNet->GetStatus() != NetClientStatusConnected)
 				return;
 
+			// --demo-start: to that moment first; the player is found after
+			if (demoReplayStart > 0.0F && demoNet) {
+				SPLog("Demo: starting at %.1f s (--demo-start)", demoReplayStart);
+				demoNet->Seek(demoReplayStart);
+				demoReplayStart = 0.0F;
+				return;
+			}
+
+			// --demo-camera: the free camera, still, where it was put
+			if (demoCamera) {
+				followCameraState.enabled = false;
+				freeCameraState.position = demoCameraAt;
+				freeCameraState.velocity = MakeVector3(0, 0, 0);
+				const Vector3 d = (demoCameraTo - demoCameraAt).Normalize();
+				// as the free camera reads them: front = (-cos p cos y, -cos p sin y, sin p)
+				followAndFreeCameraState.pitch = std::asin(Clamp(d.z, -1.0F, 1.0F));
+				followAndFreeCameraState.yaw = std::atan2(-d.y, -d.x);
+				demoReplayFollowPending = false;
+				return;
+			}
+
 			// Wait until at least one player exists, then follow it. ResolveDemoPlayer
 			// returns -1 while the world has no players, so this stays pending across
 			// the first frames of playback without ever blocking.
@@ -1147,7 +1210,7 @@ namespace spades {
 
 			followedPlayerId = pid;
 			followCameraState.enabled = true;
-			followCameraState.firstPerson = true;
+			followCameraState.firstPerson = !demoReplayThirdPerson;
 			demoReplayFollowPending = false;
 		}
 
@@ -1189,6 +1252,10 @@ namespace spades {
 			int team = LimboTeam();
 			if (team == 2)
 				team = 255;
+			// The tower defense is fought from one side: team 1 is the
+			// horde's own, so a pick of it joins team 0.
+			if (team == 1 && gui::TrainingHost::Get().IsTowerDefense())
+				team = 0;
 
 			stmp::optional<Player&> maybePlayer = world->GetLocalPlayer();
 			if (!maybePlayer || maybePlayer->IsSpectator()) { // join
@@ -1750,6 +1817,15 @@ namespace spades {
 
 			followedPlayerId = nextId;
 			followCameraState.enabled = IsDemoMode() || staffSpectating || (followedPlayerId != localPlayerId);
+		}
+
+		// The Tower Defense store's standing applied whole. The mode
+		// presentation is not raised from here: the team selection
+		// screen raises it once this has been heard, so no UI is
+		// built while a store packet is being read.
+		void Client::ApplyStoreState(const StoreState& state) {
+			storeState = state;
+			ApplyWeaponTiers();
 		}
 
 		// The dress a gun wears: the best upgrade owned for its class.
