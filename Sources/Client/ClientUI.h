@@ -40,13 +40,18 @@ namespace spades {
 		class ChatLogWindow;
 		class ClientChatWindow;
 		class StoreWindow;
+		class ModeIntroWindow;
+		class StoreWindow;
 		class VRControlsWindow;
+		class VRBindingsWindow;
 
 		class ClientUI : public gui::IGameModeUI {
 			friend class ClientUIHelper;
 			friend class ClientMenu;
 			friend class ChatLogWindow;
 			friend class ClientChatWindow;
+			friend class StoreWindow;
+			friend class ModeIntroWindow;
 			friend class StoreWindow;
 
 			Handle<IRenderer> renderer;
@@ -59,6 +64,7 @@ namespace spades {
 
 			Handle<ChatLogWindow> chatLogWindow;
 			Handle<VRControlsWindow> vrControlsWindow;
+			Handle<VRBindingsWindow> vrBindingsWindow;
 			Handle<ClientMenu> clientMenu;
 
 			// The docked chat composer or the peek view while one of them is the active UI.
@@ -75,6 +81,11 @@ namespace spades {
 
 			bool shouldExit = false;
 			float time = -1.0F;
+
+			// The mode presentation: asked for by the limbo trigger or by
+			// /tips, and raised by RunFrame the frame after, so the chat
+			// composer that asked has closed first.
+			bool modeIntroWanted = false;
 
 			// weak reference
 			Client* client;
@@ -136,11 +147,19 @@ namespace spades {
 			void EnterClientMenu();
 			/** Raises the store page over whatever stands under it. */
 			void OpenStoreWindow();
+			void OpenModeIntro();
+			/** The menu's Setup screen, opened as if chosen (for tests:
+			 * cg_debugOpenSetup) */
+			void EnterSetup();
+			/** Raises the store page over whatever stands under it. */
+			void OpenStoreWindow();
 			void EnterGlobalChatWindow();
 			void EnterTeamChatWindow();
 			void EnterChatLogWindow();
 			/** The headset's controls cheat sheet; Back returns to the menu. */
 			void EnterVRControlsWindow();
+			/** Change Buttons (VRBindingsWindow); Back returns to the controls. */
+			void EnterVRBindingsWindow();
 			void CloseUI();
 
 			// lm: so the chat does not have the initial chat key
