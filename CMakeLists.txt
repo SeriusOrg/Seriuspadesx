@@ -19,9 +19,19 @@ set(OPENSPADES_VERSION_PATCH 5)
 
 # ZeroSpades application version (the actual fork build number).
 set(ZEROSPADES_VERSION_MAJOR 0)
-set(ZEROSPADES_VERSION_MINOR 3)
-set(ZEROSPADES_VERSION_PATCH 9)
+set(ZEROSPADES_VERSION_MINOR 5)
+set(ZEROSPADES_VERSION_PATCH 1)
 set(ZEROSPADES_VERSION_FULL "${ZEROSPADES_VERSION_MAJOR}.${ZEROSPADES_VERSION_MINOR}.${ZEROSPADES_VERSION_PATCH}")
+# A beta of that version: its number, or 0 for the release itself. A beta is
+# published as a GitHub pre-release tagged v<version>-beta.<n> (release.yml),
+# which the update check never offers; a beta counts as older than its
+# release, so the release is offered to it. Back to 0 before releasing.
+set(ZEROSPADES_VERSION_BETA 0)
+if(ZEROSPADES_VERSION_BETA)
+	set(ZEROSPADES_VERSION_LABEL "${ZEROSPADES_VERSION_FULL}-beta.${ZEROSPADES_VERSION_BETA}")
+else()
+	set(ZEROSPADES_VERSION_LABEL "${ZEROSPADES_VERSION_FULL}")
+endif()
 
 set(OS_BASE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 
@@ -34,6 +44,16 @@ endif()
 # Prefer GLVND OpenGL
 if(POLICY CMP0072)
 	cmake_policy(SET CMP0072 NEW)
+endif()
+
+# CMP0079: a link may name a target built in another directory - the
+# ATYHA word links Threads::Threads, a target ngnet's own make stands
+# up, into the training test binaries the Training subdirectory built.
+# The 3.10 floor never knew the policy, and the macOS configure reads
+# it OLD and refuses the link; NEW lets the link reach across, which
+# the ATYHA build asks for and every platform takes.
+if(POLICY CMP0079)
+	cmake_policy(SET CMP0079 NEW)
 endif()
 
 # Rendering backend options
@@ -291,6 +311,12 @@ if(USE_INTERNAL_OPENAL)
 	option(ALSOFT_INSTALL_EXAMPLES "Install example programs (alplay, alstream, ...)" OFF)
 	option(ALSOFT_INSTALL_UTILS "Install utility programs (openal-info, alsoft-config, ...)" OFF)
 	add_subdirectory(openal-soft)
+	# OpenAL Soft's bundled fmt must win over a newer one on the system include path
+	# (Homebrew's /opt/homebrew/include, which this file adds for Vulkan, ships fmt 12).
+	if(TARGET OpenAL)
+		target_include_directories(OpenAL BEFORE PRIVATE
+			${CMAKE_CURRENT_SOURCE_DIR}/openal-soft/fmt-11.1.1/include)
+	endif()
 	if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" OR CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 		foreach(OPENAL_TARGET OpenAL alsoft.common alsoft.fmt)
 			if(TARGET ${OPENAL_TARGET})

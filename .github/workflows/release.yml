@@ -1,14 +1,17 @@
 name: Release
 # Started by hand (Actions tab -> Release -> Run workflow) with a version, e.g.
 # v0.3.0: builds every platform through ci.yml (the Quest APK signed with the
-# release key), then tags the commit and publishes "XRS_TD 0.3.0" with
+# release key), then tags the commit and publishes "XRSpades 0.5.0" with
 # every package and their SHA256SUMS. The version must be CMakeLists.txt's
 # ZEROSPADES_VERSION_*: the game and its update checker read that one.
+# A beta is tagged v0.5.0-beta.1 and needs ZEROSPADES_VERSION_BETA 1: it is
+# published as a pre-release, which the game's update check (GitHub's
+# "latest release") never offers; a release needs ZEROSPADES_VERSION_BETA 0.
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release tag, e.g. v0.3.0"
+        description: "Release tag, e.g. v0.3.0, or v0.3.0-beta.1 for a beta (a pre-release)"
         required: true
 
 jobs:
@@ -23,21 +26,36 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: |
-          if ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::the version must look like v0.3.0, not '$VERSION'"
+          if ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[1-9][0-9]*)?$ ]]; then
+            echo "::error::the version must look like v0.3.0 or v0.3.0-beta.1, not '$VERSION'"
             exit 1
           fi
+          base="${VERSION%%-*}"
+          beta=0
+          [[ "$VERSION" == *-beta.* ]] && beta="${VERSION##*-beta.}"
           cmake_version="$(for p in MAJOR MINOR PATCH; do
             sed -n "s/^set(ZEROSPADES_VERSION_$p \([0-9]*\))$/\1/p" CMakeLists.txt
           done | paste -sd.)"
-          if [ "v$cmake_version" != "$VERSION" ]; then
-            echo "::error::CMakeLists.txt says $cmake_version; set ZEROSPADES_VERSION_* to ${VERSION#v} first"
+          if [ "v$cmake_version" != "$base" ]; then
+            echo "::error::CMakeLists.txt says $cmake_version; set ZEROSPADES_VERSION_* to ${base#v} first"
             exit 1
           fi
-          # The release's notes start with its CHANGELOG.md section, which the
-          # game shows when it offers the update
-          if [ -z "$(awk -v v="## ${VERSION#v}" '$0 == v {on=1; next} /^## / {on=0} on && /^- /' CHANGELOG.md)" ]; then
-            echo "::error::CHANGELOG.md has no '## ${VERSION#v}' section with '- ' lines"
+          cmake_beta="$(sed -n 's/^set(ZEROSPADES_VERSION_BETA \([0-9]*\))$/\1/p' CMakeLists.txt)"
+          if [ "$cmake_beta" != "$beta" ]; then
+            echo "::error::CMakeLists.txt has ZEROSPADES_VERSION_BETA ${cmake_beta:-(none)}; $VERSION needs $beta"
+            exit 1
+          fi
+          # The release's notes start with its CHANGELOG.md section (a beta's,
+          # its release's), which the game shows when it offers the update
+          if [ -z "$(awk -v v="## ${base#v}" '$0 == v {on=1; next} /^## / {on=0} on && /^- /' CHANGELOG.md)" ]; then
+            echo "::error::CHANGELOG.md has no '## ${base#v}' section with '- ' lines"
+            exit 1
+          fi
+          # Its first six lines are all an older game's update prompt shows,
+          # each cut at 90 characters: the headline, whole
+          long="$(awk -v v="## ${base#v}" '$0 == v {on=1; next} /^## / {on=0} on && /^- /' CHANGELOG.md | head -n 6 | awk 'length($0) > 92')"
+          if [ -n "$long" ]; then
+            echo "::error::CHANGELOG.md's first six lines for ${base#v} are the update prompt's headline: keep each to 90 characters: $long"
             exit 1
           fi
           if git ls-remote --exit-code --tags origin "refs/tags/$VERSION" >/dev/null; then
@@ -51,6 +69,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       version: ${{ inputs.version }}
+      macos_soft: true
     secrets: inherit
 
   publish:
@@ -82,14 +101,14 @@ jobs:
 
           list=""
           while IFS=$'\t' read -r name id; do
-            platform="${name#ZeroSpadesX-}"
-            if [ "$name" = "ZeroSpadesX-quest3-apk" ]; then
+            platform="${name#XRSpades-}"
+            if [ "$name" = "XRSpades-quest3-apk" ]; then
               gh api "repos/${{ github.repository }}/actions/artifacts/${id}/zip" > apk.zip
-              unzip -p apk.zip ZeroSpadesX-quest3.apk > "release-assets/XRS_TD-${VERSION}-quest3.apk"
-              list+="* **XRS_TD-${VERSION}-quest3.apk**: for Meta Quest 3, standalone (sideload; installs over earlier builds and keeps your settings)."$'\n'
+              unzip -p apk.zip XRSpades-quest3.apk > "release-assets/XRSpades-${VERSION}-quest3.apk"
+              list+="* **XRSpades-${VERSION}-quest3.apk**: for Meta Quest 3, standalone (sideload; installs over earlier builds, ZeroSpades X's too, and keeps your settings)."$'\n'
               continue
             fi
-            asset="XRS_TD-${VERSION}-${platform}.zip"
+            asset="XRSpades-${VERSION}-${platform}.zip"
             gh api "repos/${{ github.repository }}/actions/artifacts/${id}/zip" > "release-assets/${asset}"
 
             # Fail now rather than publish a package whose launcher cannot run
@@ -117,12 +136,22 @@ jobs:
               *) desc="binary package." ;;
             esac
             list+="* **${asset}**: ${desc}"$'\n'
-          done < artifacts.tsv
 
-          for want in windows-x64 windows-x86 macos-arm64 macos-intel linux-x64 linux-nix; do
-            [ -f "release-assets/XRS_TD-${VERSION}-${want}.zip" ] || { echo "::error::no ${want} package"; exit 1; }
+            # The same package under the name ZeroSpades X (XRSpades before its
+            # rename) looks for, so those installed still update themselves.
+            # Drop once nobody plays ZeroSpades X any more.
+            cp "release-assets/${asset}" "release-assets/ZeroSpadesX-${VERSION}-${platform}.zip"
+          done < artifacts.tsv
+          list+="The **ZeroSpadesX-${VERSION}-...** files are the same packages, for ZeroSpades X's self-updater: XRSpades was called ZeroSpades X."$'\n'
+
+          # macos-arm64 is optional: GitHub's macOS arm64 runner pool is
+          # unreliable, and a release publishes without the arm64 package
+          # when that build could not run; it is listed above when it built.
+          for want in windows-x64 windows-x86 macos-intel linux-x64 linux-nix; do
+            [ -f "release-assets/XRSpades-${VERSION}-${want}.zip" ] || { echo "::error::no ${want} package"; exit 1; }
+            [ -f "release-assets/ZeroSpadesX-${VERSION}-${want}.zip" ] || { echo "::error::no ${want} package under its old name"; exit 1; }
           done
-          [ -s "release-assets/XRS_TD-${VERSION}-quest3.apk" ] || { echo "::error::no Quest APK"; exit 1; }
+          [ -s "release-assets/XRSpades-${VERSION}-quest3.apk" ] || { echo "::error::no Quest APK"; exit 1; }
 
           (cd release-assets && sha256sum * > SHA256SUMS)
 
@@ -140,8 +169,11 @@ jobs:
           rm -f signing.pub
           [ "$built_in" = "$signing" ] || { echo "::error::UPDATE_SIGNING_KEY is not the key built into the game"; exit 1; }
           # What's new first: the game shows these lines when it offers the update
-          changes="$(awk -v v="## ${VERSION#v}" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md | sed '/^[[:space:]]*$/d')"
-          printf "## What's new\n%s\n\n## Downloads\n%s\nChecksums are in SHA256SUMS, signed in SHA256SUMS.sig by the release key.\n" "$changes" "$list" > notes.md
+          base="${VERSION%%-*}"
+          changes="$(awk -v v="## ${base#v}" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md | sed '/^[[:space:]]*$/d')"
+          intro=""
+          [[ "$VERSION" == *-beta.* ]] && intro="**A beta, for testing.** The game won't offer it as an update: download and install it by hand. When ${base#v} itself is released, the game offers it to this beta as usual."$'\n\n'
+          printf "%s## What's new\n%s\n\n## Downloads\n%s\nChecksums are in SHA256SUMS, signed in SHA256SUMS.sig by the release key.\n" "$intro" "$changes" "$list" > notes.md
           cat notes.md
 
       - name: Publish
@@ -149,9 +181,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
         run: |
+          # A beta: a pre-release, never the latest, so no game offers it
+          kind=()
+          title="XRSpades ${VERSION#v}"
+          if [[ "$VERSION" == *-beta.* ]]; then
+            kind=(--prerelease --latest=false)
+            title="XRSpades ${VERSION%%-*} beta ${VERSION##*-beta.}"
+            title="${title/XRSpades v/XRSpades }"
+          fi
           gh release create "$VERSION" \
+            "${kind[@]}" \
             --repo "${{ github.repository }}" \
-            --title "XRS_TD ${VERSION#v}" \
+            --title "$title" \
             --target "${{ github.sha }}" \
             --generate-notes \
             --notes-file notes.md \
