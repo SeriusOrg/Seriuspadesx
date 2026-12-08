@@ -288,15 +288,6 @@ namespace spades {
 			modeIntroWanted = true;
 		}
 
-		void ClientUI::OpenStoreWindow() {
-			// The store page rides over the gameplay the way the pie menu
-			// does: raised on the middle click by the core, and it gives
-			// the world back whatever stood under it when it closes.
-			auto window =
-				Handle<StoreWindow>::New(activeUI.GetPointerOrNull(), this);
-			window->Run();
-		}
-
 		void ClientUI::EnterGlobalChatWindow() {
 			Handle<ClientChatWindow> wnd =
 			    Handle<ClientChatWindow>::New(this, false, ChatWindowMode::Docked);

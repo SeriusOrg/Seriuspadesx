@@ -151,8 +151,6 @@ namespace spades {
 			/** The menu's Setup screen, opened as if chosen (for tests:
 			 * cg_debugOpenSetup) */
 			void EnterSetup();
-			/** Raises the store page over whatever stands under it. */
-			void OpenStoreWindow();
 			void EnterGlobalChatWindow();
 			void EnterTeamChatWindow();
 			void EnterChatLogWindow();
