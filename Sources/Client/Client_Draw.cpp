@@ -2017,6 +2017,11 @@ namespace spades {
 					clipNum = stockNum = p.GetNumGrenades();
 					clipSize = stockMax = 3;
 					break;
+				case Player::ToolFists:
+					// the bare hands carry nothing (the loot mode)
+					clipNum = stockNum = 0;
+					clipSize = stockMax = 1;
+					break;
 				case Player::ToolWeapon: {
 					switch (curWeaponType) {
 						case RIFLE_WEAPON:
@@ -2262,8 +2267,8 @@ namespace spades {
 				return;
 			}
 
-			// draw remaining ammo counter
-			{
+			// draw remaining ammo counter (the bare hands carry nothing)
+			if (curToolType != Player::ToolFists) {
 				bool drawIcon = (int)cg_hudAmmoStyle < 1;
 
 				float per = Clamp((float)clipNum / (float)(clipSize / 3), 0.0F, 1.0F);
