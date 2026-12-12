@@ -26,6 +26,9 @@ namespace host {
 
 struct HostConfig {
     uint16_t port = 32887;
+    // The address the server listens on: the loopback alone, or every
+    // interface ("0.0.0.0") when the LAN is to join in.
+    std::string bind = "127.0.0.1";
     // World updates a second.
     int update_rate = 60;
     // Midnight, through the Daytime and Weather extension: a client that

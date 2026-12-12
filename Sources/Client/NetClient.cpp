@@ -698,6 +698,7 @@ namespace spades {
 				case ExtensionTypeVRPresence: return "VR Presence";
 				case ExtensionTypeCompactWorldUpdate: return "Compact World Update";
 				case ExtensionTypeSmoke: return "Smoke";
+				case ExtensionTypeStalkah: return "Stalkah";
 				case ExtensionTypeEditMode: return "Edit Mode";
 				default: return _Tr("NetClient", "Unknown (ID {0})", ToString(id));
 			}

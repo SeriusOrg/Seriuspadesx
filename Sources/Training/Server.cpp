@@ -495,6 +495,11 @@ struct Server::Impl final : public World {
     bool tower_defense_mode() const {
         return cfg.mode == training::Mode::TowerDefense;
     }
+    // Stalkah: the loot mode. No waves and no course; a rise comes up
+    // empty-handed in the starting zone.
+    bool stalkah_mode() const {
+        return cfg.mode == training::Mode::Stalkah;
+    }
     // The war lets no stock run out: rounds, grenades and bricks are
     // refilled without a word (the range restocks its own, with one).
     // The waves are what make a war of the world.
@@ -699,6 +704,15 @@ struct Server::Impl final : public World {
 
     void refill(Player& p) {
         p.hp = 100;
+        // Stalkah: a rise comes up empty-handed. The gun, its rounds, the
+        // grenades and the bricks are all loot's to give.
+        if (stalkah_mode()) {
+            p.grenades = 0;
+            p.blocks = 0;
+            p.gun.ammo = 0;
+            p.gun.stock = 0;
+            return;
+        }
         p.grenades = grenade_allowance(p);
         p.blocks = 50;
         p.gun.restock();
@@ -802,6 +816,16 @@ struct Server::Impl final : public World {
     Vec3 spawn_location(Player& p) {
         if (p.zombie && p.has_spawn_at) return p.spawn_at;
         if (p.aim_bot && p.has_spawn_at) return p.spawn_at;
+        // Stalkah's starting zone: a cell of land around the zone's
+        // centre, the same ground everyone rises from.
+        if (stalkah_mode() && !p.zombie) {
+            const int r = training::kStalkahSpawnRadius;
+            const int x1 = std::max(1, training::kStalkahSpawnX - r);
+            const int y1 = std::max(1, training::kStalkahSpawnY - r);
+            const int x2 = std::min(510, training::kStalkahSpawnX + r);
+            const int y2 = std::min(510, training::kStalkahSpawnY + r);
+            return random_location(x1, y1, x2, y2);
+        }
         if (zone) {
             if (!p.zombie) return defender_spawn();
             return random_location(horde_cfg.core_x - 2, horde_cfg.core_y - 2,
@@ -856,7 +880,9 @@ struct Server::Impl final : public World {
             p.hurt_at = -1.0;   // a fresh spawn starts without the blink
             p.alive = true;
             p.tool = kToolWeapon;
-            if (p.zombie) p.tool = kToolSpade;   // it never fires a shot
+            // The walker never fires a shot, and Stalkah's rise comes up
+            // with the spade alone: the gun is loot's to give.
+            if (p.zombie || stalkah_mode()) p.tool = kToolSpade;
             p.gun.type = p.weapon;
             p.gun.tier = gun_tier(p, p.weapon);
             p.gun.reset();
@@ -1728,6 +1754,13 @@ struct Server::Impl final : public World {
             case PacketId::ExtensionInfo: {
                 proto::ExtensionInfoMsg m;
                 if (!proto::read_extension_info(br, m)) break;
+                // Stalkah's gate: the mode plays only with the clients
+                // that speak it; any other is turned away at once.
+                if (stalkah_mode() && !m.offers(proto::Extension::Stalkah)) {
+                    log("a client was turned away: no Stalkah extension");
+                    enet_peer_disconnect(p.peer, kErrorWrongVersion);
+                    break;
+                }
                 const bool tp = m.offers(proto::Extension::Teamplay);
                 if (tp && !p.ext_teamplay) {
                     ByteWriter bw;
@@ -1824,6 +1857,12 @@ struct Server::Impl final : public World {
                 br.read_u8();
                 const int w = br.read_u8();
                 if (w > 2) break;
+                // Stalkah: nothing to switch to. A held gun is loot's to
+                // give; until then the spade is the whole kit.
+                if (stalkah_mode()) {
+                    system_chat("In Stalkah you carry what you loot.", p.id);
+                    break;
+                }
                 // A gun the store has not sold is not a gun this player may
                 // hold: the rifle is always theirs, and the rest are bought
                 // with Zedcreds one way or another.
@@ -2662,6 +2701,9 @@ bool Server::start(std::string& err) {
         s.zone->build_core_column();
         s.map.to_solid_map(s.phys_map);
         s.horde = std::make_unique<horde::Horde>(s.phys_map, s.horde_cfg);
+    } else if (s.stalkah_mode()) {
+        // Stalkah: the map as it stands, no course and no war; the
+        // starting zone is all the mode's own ground so far.
     } else {
         s.add_targets();
         s.bot_count = training::kLaneCount;
@@ -2669,11 +2711,12 @@ bool Server::start(std::string& err) {
     s.map_cache = std::make_shared<const std::vector<uint8_t>>(s.map.save_compressed());
     s.cache_rev = s.map_rev;
     ENetAddress addr;
-    enet_address_set_host(&addr, "127.0.0.1");
+    enet_address_set_host(&addr, s.cfg.bind.c_str());
     addr.port = s.cfg.port;
     s.host = enet_host_create(&addr, s.cfg.max_players + 2, 1, 0, 0);
     if (!s.host) {
-        err = "cannot listen on 127.0.0.1:" + std::to_string(s.cfg.port) + " (is something already using it?)";
+        err = "cannot listen on " + s.cfg.bind + ":" +
+              std::to_string(s.cfg.port) + " (is something already using it?)";
         return false;
     }
     // The range coder on the way in only. Clients compress what they send and
@@ -2701,8 +2744,9 @@ bool Server::start(std::string& err) {
             s.system_chat(page);
         }
     }
-    s.log("training course on 127.0.0.1:%u, %d world updates a second",
-          static_cast<unsigned>(s.cfg.port), s.cfg.update_rate);
+    s.log("training course on %s:%u, %d world updates a second",
+          s.cfg.bind.c_str(), static_cast<unsigned>(s.cfg.port),
+          s.cfg.update_rate);
     return true;
 }
 

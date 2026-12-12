@@ -109,6 +109,7 @@ namespace spades {
 			ExtensionTypeCompactWorldUpdate = 0x3E, // past ZeroSpades' range (to 0x33) by ten
 			ExtensionTypeVRPresence = 58,
 			ExtensionTypeSmoke = 0x3F,
+			ExtensionTypeStalkah = 0x40, // the loot mode's gate, claimed by its clients
 			ExtensionTypePlayerLimit = 192,
 			ExtensionTypeMessageTypes = 193,
 			ExtensionTypeKickReason = 194,

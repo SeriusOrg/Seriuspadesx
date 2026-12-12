@@ -229,6 +229,11 @@ namespace spades {
 				cfg.tower_defense = self->tower_defense;
 				cfg.core_x = towerDefenseCoreX;
 				cfg.core_y = towerDefenseCoreY;
+				// Stalkah alone opens to the LAN for now; the other modes
+				// stay on the loopback.
+				cfg.bind = run.mode == training::Mode::Stalkah && run.lan
+				             ? "0.0.0.0"
+				             : "127.0.0.1";
 				// A map the Maps folder carries is played as a resource, read
 				// the same way every other asset is read - its settings .txt
 				// beside it too, and the server logs it by name. The setting
@@ -236,8 +241,12 @@ namespace spades {
 				// to map_file above, and a world with neither of them still
 				// stands the old road: the course, shipped in the paks, and
 				// behind it the generated one.
+				// Stalkah plays the same maps the tower defense plays, its
+				// map chosen the same way.
+				const bool map_mode = run.mode == training::Mode::TowerDefense ||
+				                      run.mode == training::Mode::Stalkah;
 				try {
-					if (run.mode == training::Mode::TowerDefense &&
+					if (map_mode &&
 					    !towerDefenseMap.empty() &&
 					    spades::FileManager::FileExists(towerDefenseMap.c_str())) {
 						cfg.map_data =
@@ -254,7 +263,7 @@ namespace spades {
 							    spades::FileManager::ReadAllBytes(side.c_str());
 						SPLog("[Training] the named map %s rides the game files",
 						      towerDefenseMap.c_str());
-					} else if (run.mode == training::Mode::TowerDefense &&
+					} else if (map_mode &&
 					    towerDefenseMap.empty() &&
 					    spades::FileManager::FileExists("Maps/Termina_FieldsTD.vxl")) {
 						cfg.map_data = spades::FileManager::ReadAllBytes("Maps/Termina_FieldsTD.vxl");
@@ -262,8 +271,7 @@ namespace spades {
 							cfg.map_settings =
 							    spades::FileManager::ReadAllBytes("Maps/Termina_FieldsTD.txt");
 						SPLog("[Training] the tower defense plays the shipped Termina Fields");
-					} else if (run.mode == training::Mode::TowerDefense &&
-					    towerDefenseMap.empty()) {
+					} else if (map_mode && towerDefenseMap.empty()) {
 						// The paks carry the course with the game (Resources/mkpak
 						// packs Maps into pak005); an install whose paks are stale
 						// says so here instead of quietly standing the generated

@@ -49,6 +49,8 @@ namespace spades {
 			training::Scenario scenario = training::Scenario::Gridshot;
 			int weapon = 0;
 			bool highlight = false;
+			// Stalkah: listen on every interface, so the LAN can join.
+			bool lan = false;
 		};
 
 		class TrainingHost {
@@ -67,6 +69,7 @@ namespace spades {
 			const Launch& GetLaunch() const { return launch; }
 			bool IsAim() { return IsActive() && launch.mode == training::Mode::Aim; }
 			bool IsTowerDefense() { return IsActive() && launch.mode == training::Mode::TowerDefense; }
+			bool IsStalkah() { return IsActive() && launch.mode == training::Mode::Stalkah; }
 
 			/** The aim run as the server has it now. */
 			training::AimStatus GetAimStatus();

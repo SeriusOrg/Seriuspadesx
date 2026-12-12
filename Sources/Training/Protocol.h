@@ -178,6 +178,9 @@ enum class Extension : uint8_t {
     PlayerOutfit = 0x35,
     // A smoke the server puts in the world, in a colour, for a time.
     Smoke = 0x3F,
+    // The Stalkah mode's own gate: a server playing that mode takes only
+    // the clients that claim it.
+    Stalkah = 0x40,
     // Player ids past 31.
     PlayerLimit = 192,
     // Chat types sent as they are, for the centre-screen lines and banners.

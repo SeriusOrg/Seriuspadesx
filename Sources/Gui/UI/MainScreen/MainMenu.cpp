@@ -68,6 +68,9 @@ DEFINE_SPADES_SETTING(cg_aimHighlight, "0");
 // tutorial, aim...), which the page opens on; empty opens the tutorial.
 DEFINE_SPADES_SETTING(cg_aimScenario, "0");
 DEFINE_SPADES_SETTING(cg_singleplayerMode, "");
+// Stalkah's "Open to LAN" option: the local server binds to every
+// interface so a second client can join over the network.
+DEFINE_SPADES_SETTING(cg_stalkahLan, "0");
 // For tests: -1, or an aim scenario to start the first time the menu shows.
 DEFINE_SPADES_SETTING(cg_debugStartAim, "-1");
 // For tests: a singleplayer mode (tutorial, aim, towerdefense) whose page to open the first
@@ -1156,6 +1159,57 @@ namespace spades {
 				m.play = [this] { StartTowerDefense(); };
 				spModes.push_back(std::move(m));
 			}
+
+			// Stalkah: spawn empty-handed, survive, carry what you
+			// loot. Early build; it shares the map choice with tower
+			// defense.
+			{
+				SingleplayerMode m;
+				m.key = "stalkah";
+				m.name = _Tr("MainScreen", "Stalkah");
+				m.description = _Tr("MainScreen",
+				                    "Spawn empty-handed and survive. Early build.");
+				const std::vector<std::string> roster = TrainingHost::MapRoster();
+				m.variants.push_back(_Tr("MainScreen", "Termina Fields"));
+				m.variantNames.push_back("Termina_FieldsTD");
+				for (const std::string& map : roster) {
+					m.variants.push_back(TowerDefenseMapName(map));
+					m.variantNames.push_back(TowerDefenseMapName(map));
+				}
+				m.getVariant = [roster] {
+					const std::string current = TrainingHost::GetTowerDefenseMap();
+					for (int i = 0; i < (int)roster.size(); i++)
+						if (roster[i] == current)
+							return i + 1;
+					return 0;
+				};
+				m.setVariant = [roster](int v) {
+					if (v <= 0)
+						TrainingHost::SetTowerDefenseMap("");
+					else if (v - 1 < (int)roster.size())
+						TrainingHost::SetTowerDefenseMap(roster[v - 1]);
+				};
+				m.status = [roster] {
+					return _Tr("MainScreen", "{0} maps", (int)roster.size() + 1);
+				};
+				m.detail = [] {
+					const std::string map = TrainingHost::GetTowerDefenseMap();
+					const std::string name =
+					  map.empty() ? _Tr("MainScreen", "Termina Fields")
+					              : TowerDefenseMapName(map);
+					return _Tr("MainScreen", "Current map : ") + name;
+				};
+				{
+					SingleplayerSetting st;
+					st.label = _Tr("MainScreen", "Open to LAN");
+					st.options = {_Tr("MainScreen", "Off"), _Tr("MainScreen", "On")};
+					st.get = [] { return (int)cg_stalkahLan ? 1 : 0; };
+					st.set = [](int o) { cg_stalkahLan = o; };
+					m.settings.push_back(std::move(st));
+				}
+				m.play = [this] { StartStalkah(); };
+				spModes.push_back(std::move(m));
+			}
 		}
 
 		void MainScreenMainMenu::ShowTraining() {
@@ -1235,6 +1289,13 @@ namespace spades {
 		void MainScreenMainMenu::StartTowerDefense() {
 			TrainingHost::Launch launch;
 			launch.mode = training::Mode::TowerDefense;
+			StartTraining(launch);
+		}
+
+		void MainScreenMainMenu::StartStalkah() {
+			TrainingHost::Launch launch;
+			launch.mode = training::Mode::Stalkah;
+			launch.lan = (int)cg_stalkahLan != 0;
 			StartTraining(launch);
 		}
 

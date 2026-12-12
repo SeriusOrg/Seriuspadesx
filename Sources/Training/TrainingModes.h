@@ -12,8 +12,9 @@
 namespace training {
 
 // Tower defense: waves of the walking dead against a core (Horde.h holds the
-// brain), the map everywhere flat outside the course's corridor.
-enum class Mode { Tutorial = 0, Aim = 1, TowerDefense = 2 };
+// brain), the map everywhere flat outside the course's corridor. Stalkah:
+// the loot mode - empty hands, and the map's own ground to survive on.
+enum class Mode { Tutorial = 0, Aim = 1, TowerDefense = 2, Stalkah = 3 };
 
 enum class Scenario {
     Gridshot = 0,  // three still targets on stands; each one shot is replaced
@@ -98,6 +99,11 @@ struct AimShared {
     AimStatus status;
     bool restart = false;     // the client asks for another run
 };
+
+// Stalkah: the starting zone every rise comes from, the map's own middle for
+// now (a cell of land this many blocks either side of it).
+constexpr int kStalkahSpawnX = 256, kStalkahSpawnY = 256;
+constexpr int kStalkahSpawnRadius = 12;
 
 // Tower defense: same sharing, for the map the mode plays next. The
 // server side arms /va (the map after this one); the menu thread reads

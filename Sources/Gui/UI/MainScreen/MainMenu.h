@@ -216,6 +216,7 @@ namespace spades {
 			void RefreshTrainingPanel();
 			void StartAimScenario(int scenario);
 			void StartTowerDefense();
+			void StartStalkah();
 			/** Joins the course once its server listens, or says why it did not. */
 			void PollTraining();
 			ui::SimpleTabStrip* tabStrip = nullptr;
