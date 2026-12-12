@@ -75,8 +75,9 @@ namespace spades {
 		}
 
 		void AddToScene() {
-			// View space: x right, y forward, z down. The hands sit
-			// about where a held tool would, split into two fists.
+			// View space: x left, y forward, z down - the C++ pairs
+			// each hand with its own shoulder on that axis. The hands
+			// sit about where a held tool would, one fist per side.
 			float sprint = baseSprintSpring.position;
 			float putdown = baseRaiseSpring.position;
 			float per = sprint + putdown - sprint * putdown;
@@ -92,8 +93,8 @@ namespace spades {
 			base.z += per * 0.4F;
 			base.x *= 1.0F - per * 0.5F;
 
-			Vector3 right = base + Vector3(0.18F, 0.0F, -0.02F);
-			Vector3 left = base + Vector3(-0.28F, 0.0F, 0.03F);
+			Vector3 right = base + Vector3(-0.28F, 0.0F, -0.02F);
+			Vector3 left = base + Vector3(0.18F, 0.0F, 0.03F);
 
 			if (punch > 0.001F) {
 				if (rightPunches) {
@@ -101,25 +102,21 @@ namespace spades {
 					// left holds its ground, drawn back a little.
 					right.y += punch * 0.5F;
 					right.z -= punch * 0.1F;
-					right.x -= punch * 0.08F;
+					right.x += punch * 0.08F;
 					left.y -= punch * 0.08F;
 					left.z += punch * 0.04F;
 				} else {
 					left.y += punch * 0.5F;
 					left.z -= punch * 0.1F;
-					left.x += punch * 0.08F;
+					left.x -= punch * 0.08F;
 					right.y -= punch * 0.08F;
 					right.z += punch * 0.04F;
 				}
 			}
 
-			// apply handedness: the hands swap sides
-			float weapSide = GetWeaponSide();
-			if (weapSide < 0.0F) {
-				float x = right.x;
-				right.x = -left.x;
-				left.x = -x;
-			}
+			// Handedness is the C++'s word to say (the skin rides
+			// no IViewToolSkin2): it swaps the hands and mirrors them
+			// whole when the weapon side is left.
 
 			leftHand = left;
 			rightHand = right;
