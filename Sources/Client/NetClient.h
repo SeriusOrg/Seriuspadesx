@@ -128,7 +128,7 @@ namespace spades {
 			  // the paths, version 1 the beds.
 			  {ExtensionTypeSmoke, 4},
 			  // The loot mode's gate, so its servers take this client.
-			  {ExtensionTypeStalkah, 1},
+			  {ExtensionTypeZtalkah, 1},
 			  {ExtensionTypePlayerLimit, 1},
 			  {ExtensionTypeMessageTypes, 1},
 			  {ExtensionTypeKickReason, 1}};

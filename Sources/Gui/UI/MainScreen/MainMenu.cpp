@@ -68,9 +68,9 @@ DEFINE_SPADES_SETTING(cg_aimHighlight, "0");
 // tutorial, aim...), which the page opens on; empty opens the tutorial.
 DEFINE_SPADES_SETTING(cg_aimScenario, "0");
 DEFINE_SPADES_SETTING(cg_singleplayerMode, "");
-// Stalkah's "Open to LAN" option: the local server binds to every
+// Ztalkah's "Open to LAN" option: the local server binds to every
 // interface so a second client can join over the network.
-DEFINE_SPADES_SETTING(cg_stalkahLan, "0");
+DEFINE_SPADES_SETTING(cg_ztalkahLan, "0");
 // For tests: -1, or an aim scenario to start the first time the menu shows.
 DEFINE_SPADES_SETTING(cg_debugStartAim, "-1");
 // For tests: a singleplayer mode (tutorial, aim, towerdefense) whose page to open the first
@@ -1160,12 +1160,12 @@ namespace spades {
 				spModes.push_back(std::move(m));
 			}
 
-			// Stalkah: spawn empty-handed, survive, carry what you
+			// Ztalkah: spawn empty-handed, survive, carry what you
 			// loot. Early build; it shares the map choice with tower
 			// defense.
 			{
 				SingleplayerMode m;
-				m.key = "stalkah";
+				m.key = "ztalkah";
 				m.name = _Tr("MainScreen", "Ztalkah");
 				m.description = _Tr("MainScreen",
 				                    "Spawn empty-handed and survive. Early build.");
@@ -1203,11 +1203,11 @@ namespace spades {
 					SingleplayerSetting st;
 					st.label = _Tr("MainScreen", "Open to LAN");
 					st.options = {_Tr("MainScreen", "Off"), _Tr("MainScreen", "On")};
-					st.get = [] { return (int)cg_stalkahLan ? 1 : 0; };
-					st.set = [](int o) { cg_stalkahLan = o; };
+					st.get = [] { return (int)cg_ztalkahLan ? 1 : 0; };
+					st.set = [](int o) { cg_ztalkahLan = o; };
 					m.settings.push_back(std::move(st));
 				}
-				m.play = [this] { StartStalkah(); };
+				m.play = [this] { StartZtalkah(); };
 				spModes.push_back(std::move(m));
 			}
 		}
@@ -1292,10 +1292,10 @@ namespace spades {
 			StartTraining(launch);
 		}
 
-		void MainScreenMainMenu::StartStalkah() {
+		void MainScreenMainMenu::StartZtalkah() {
 			TrainingHost::Launch launch;
-			launch.mode = training::Mode::Stalkah;
-			launch.lan = (int)cg_stalkahLan != 0;
+			launch.mode = training::Mode::Ztalkah;
+			launch.lan = (int)cg_ztalkahLan != 0;
 			StartTraining(launch);
 		}
 

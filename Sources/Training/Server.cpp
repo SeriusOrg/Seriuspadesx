@@ -495,15 +495,15 @@ struct Server::Impl final : public World {
     bool tower_defense_mode() const {
         return cfg.mode == training::Mode::TowerDefense;
     }
-    // Stalkah: the loot mode. No waves and no course; a rise comes up
+    // Ztalkah: the loot mode. No waves and no course; a rise comes up
     // empty-handed in the starting zone.
-    bool stalkah_mode() const {
-        return cfg.mode == training::Mode::Stalkah;
+    bool ztalkah_mode() const {
+        return cfg.mode == training::Mode::Ztalkah;
     }
     // The modes that play one of the roster's whole maps: the tower
     // defense and the loot mode share the maps the menu offers.
     bool map_mode() const {
-        return tower_defense_mode() || stalkah_mode();
+        return tower_defense_mode() || ztalkah_mode();
     }
     // The war lets no stock run out: rounds, grenades and bricks are
     // refilled without a word (the range restocks its own, with one).
@@ -709,9 +709,9 @@ struct Server::Impl final : public World {
 
     void refill(Player& p) {
         p.hp = 100;
-        // Stalkah: a rise comes up empty-handed. The gun, its rounds, the
+        // Ztalkah: a rise comes up empty-handed. The gun, its rounds, the
         // grenades and the bricks are all loot's to give.
-        if (stalkah_mode()) {
+        if (ztalkah_mode()) {
             p.grenades = 0;
             p.blocks = 0;
             p.gun.ammo = 0;
@@ -821,14 +821,14 @@ struct Server::Impl final : public World {
     Vec3 spawn_location(Player& p) {
         if (p.zombie && p.has_spawn_at) return p.spawn_at;
         if (p.aim_bot && p.has_spawn_at) return p.spawn_at;
-        // Stalkah's starting zone: a cell of land around the zone's
+        // Ztalkah's starting zone: a cell of land around the zone's
         // centre, the same ground everyone rises from.
-        if (stalkah_mode() && !p.zombie) {
-            const int r = training::kStalkahSpawnRadius;
-            const int x1 = std::max(1, training::kStalkahSpawnX - r);
-            const int y1 = std::max(1, training::kStalkahSpawnY - r);
-            const int x2 = std::min(510, training::kStalkahSpawnX + r);
-            const int y2 = std::min(510, training::kStalkahSpawnY + r);
+        if (ztalkah_mode() && !p.zombie) {
+            const int r = training::kZtalkahSpawnRadius;
+            const int x1 = std::max(1, training::kZtalkahSpawnX - r);
+            const int y1 = std::max(1, training::kZtalkahSpawnY - r);
+            const int x2 = std::min(510, training::kZtalkahSpawnX + r);
+            const int y2 = std::min(510, training::kZtalkahSpawnY + r);
             return random_location(x1, y1, x2, y2);
         }
         if (zone) {
@@ -885,9 +885,9 @@ struct Server::Impl final : public World {
             p.hurt_at = -1.0;   // a fresh spawn starts without the blink
             p.alive = true;
             p.tool = kToolWeapon;
-            // The walker never fires a shot, and Stalkah's rise comes up
+            // The walker never fires a shot, and Ztalkah's rise comes up
             // with the spade alone: the gun is loot's to give.
-            if (p.zombie || stalkah_mode()) p.tool = kToolSpade;
+            if (p.zombie || ztalkah_mode()) p.tool = kToolSpade;
             p.gun.type = p.weapon;
             p.gun.tier = gun_tier(p, p.weapon);
             p.gun.reset();
@@ -1728,13 +1728,13 @@ struct Server::Impl final : public World {
                 bw.write_u8(static_cast<uint8_t>(PacketId::ExtensionInfo));
                 // What is offered follows the features the mode added: the
                 // wheel with the Shop, the outfit with the Zombies, the
-                // smoke with any feature that draws in it, and Stalkah's
+                // smoke with any feature that draws in it, and Ztalkah's
                 // own gate - a client that speaks the mode claims it back,
                 // and one that stays silent is turned away.
                 const bool smoky = sentries || waves || zombies;
                 bw.write_u8(static_cast<uint8_t>(5 + (shop ? 1 : 0) + (zombies ? 1 : 0) +
                                                  (smoky ? 1 : 0) +
-                                                 (stalkah_mode() ? 1 : 0)));
+                                                 (ztalkah_mode() ? 1 : 0)));
                 if (shop) {
                     bw.write_u8(static_cast<uint8_t>(proto::Extension::PieMenu));
                     bw.write_u8(1);
@@ -1757,8 +1757,8 @@ struct Server::Impl final : public World {
                     bw.write_u8(static_cast<uint8_t>(proto::Extension::Smoke));
                     bw.write_u8(3);   // paths that draw a way in, sentry guns over their blocks
                 }
-                if (stalkah_mode()) {
-                    bw.write_u8(static_cast<uint8_t>(proto::Extension::Stalkah));
+                if (ztalkah_mode()) {
+                    bw.write_u8(static_cast<uint8_t>(proto::Extension::Ztalkah));
                     bw.write_u8(1);   // the loot mode's gate, claimed to pass it
                 }
                 send(p, bw);
@@ -1766,9 +1766,9 @@ struct Server::Impl final : public World {
             case PacketId::ExtensionInfo: {
                 proto::ExtensionInfoMsg m;
                 if (!proto::read_extension_info(br, m)) break;
-                // Stalkah's gate: the mode plays only with the clients
+                // Ztalkah's gate: the mode plays only with the clients
                 // that speak it; any other is turned away at once.
-                if (stalkah_mode() && !m.offers(proto::Extension::Stalkah)) {
+                if (ztalkah_mode() && !m.offers(proto::Extension::Ztalkah)) {
                     log("a client was turned away: no Ztalkah extension");
                     enet_peer_disconnect(p.peer, kErrorWrongVersion);
                     break;
@@ -1869,9 +1869,9 @@ struct Server::Impl final : public World {
                 br.read_u8();
                 const int w = br.read_u8();
                 if (w > 2) break;
-                // Stalkah: nothing to switch to. A held gun is loot's to
+                // Ztalkah: nothing to switch to. A held gun is loot's to
                 // give; until then the spade is the whole kit.
-                if (stalkah_mode()) {
+                if (ztalkah_mode()) {
                     system_chat("In Ztalkah you carry what you loot.", p.id);
                     break;
                 }
@@ -2713,8 +2713,8 @@ bool Server::start(std::string& err) {
         s.zone->build_core_column();
         s.map.to_solid_map(s.phys_map);
         s.horde = std::make_unique<horde::Horde>(s.phys_map, s.horde_cfg);
-    } else if (s.stalkah_mode()) {
-        // Stalkah: the map as it stands, no course and no war; the
+    } else if (s.ztalkah_mode()) {
+        // Ztalkah: the map as it stands, no course and no war; the
         // starting zone is all the mode's own ground so far.
     } else {
         s.add_targets();

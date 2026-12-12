@@ -229,9 +229,9 @@ namespace spades {
 				cfg.tower_defense = self->tower_defense;
 				cfg.core_x = towerDefenseCoreX;
 				cfg.core_y = towerDefenseCoreY;
-				// Stalkah alone opens to the LAN for now; the other modes
+				// Ztalkah alone opens to the LAN for now; the other modes
 				// stay on the loopback.
-				cfg.bind = run.mode == training::Mode::Stalkah && run.lan
+				cfg.bind = run.mode == training::Mode::Ztalkah && run.lan
 				             ? "0.0.0.0"
 				             : "127.0.0.1";
 				// A map the Maps folder carries is played as a resource, read
@@ -241,10 +241,10 @@ namespace spades {
 				// to map_file above, and a world with neither of them still
 				// stands the old road: the course, shipped in the paks, and
 				// behind it the generated one.
-				// Stalkah plays the same maps the tower defense plays, its
+				// Ztalkah plays the same maps the tower defense plays, its
 				// map chosen the same way.
 				const bool map_mode = run.mode == training::Mode::TowerDefense ||
-				                      run.mode == training::Mode::Stalkah;
+				                      run.mode == training::Mode::Ztalkah;
 				try {
 					if (map_mode &&
 					    !towerDefenseMap.empty() &&
