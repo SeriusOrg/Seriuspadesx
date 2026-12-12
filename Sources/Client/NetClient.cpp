@@ -123,6 +123,7 @@ namespace spades {
 					case 1: return Player::ToolBlock;
 					case 2: return Player::ToolWeapon;
 					case 3: return Player::ToolGrenade;
+					case 4: return Player::ToolFists;   // Ztalkah's bare hands
 					default: SPRaise("Received invalid tool: %d", tool);
 				}
 			}
@@ -132,6 +133,7 @@ namespace spades {
 					case Player::ToolBlock: return 1;
 					case Player::ToolWeapon: return 2;
 					case Player::ToolGrenade: return 3;
+					case Player::ToolFists: return 4;
 					default: SPInvalidEnum("tool", type);
 				}
 			}

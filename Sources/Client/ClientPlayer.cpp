@@ -567,9 +567,20 @@ namespace spades {
 			  "ISpadeSkin@ CreateThirdPersonSpadeSkin(Renderer@, AudioDevice@)");
 			spadeSkin = initScriptFactory(spadeFactory, renderer, audio);
 
+			// The bare hands draw no held thing; the view skin is where
+			// the punches live, and the third person one holds the state
+			// the body's own arms swing to.
+			static ScriptFunction fistsFactory(
+			  "ISpadeSkin@ CreateThirdPersonFistsSkin(Renderer@, AudioDevice@)");
+			fistsSkin = initScriptFactory(fistsFactory, renderer, audio);
+
 			static ScriptFunction spadeViewFactory(
 			  "ISpadeSkin@ CreateViewSpadeSkin(Renderer@, AudioDevice@)");
 			spadeViewSkin = initScriptFactory(spadeViewFactory, renderer, audio);
+
+			static ScriptFunction fistsViewFactory(
+			  "ISpadeSkin@ CreateViewFistsSkin(Renderer@, AudioDevice@)");
+			fistsViewSkin = initScriptFactory(fistsViewFactory, renderer, audio);
 
 			static ScriptFunction blockFactory(
 			  "IBlockSkin@ CreateThirdPersonBlockSkin(Renderer@, AudioDevice@)");
@@ -620,11 +631,13 @@ namespace spades {
 			blockSkin->Release();
 			weaponSkin->Release();
 			grenadeSkin->Release();
+			fistsSkin->Release();
 
 			spadeViewSkin->Release();
 			blockViewSkin->Release();
 			weaponViewSkin->Release();
 			grenadeViewSkin->Release();
+			fistsViewSkin->Release();
 		}
 
 		asIScriptObject* ClientPlayer::initScriptFactory(ScriptFunction& creator,
@@ -747,6 +760,7 @@ namespace spades {
 						Handle<IAudioChunk> c;
 						switch (currentTool) {
 							case Player::ToolSpade:
+							case Player::ToolFists:
 								c = audioDevice.RegisterSound("Sounds/Weapons/Spade/RaiseLocal.opus");
 								break;
 							case Player::ToolBlock:
@@ -937,6 +951,21 @@ namespace spades {
 						interface.SetActionProgress(0.0F);
 					}
 				} break;
+				case Player::ToolFists: {
+					ScriptISpadeSkin interface(skin);
+
+					// The punches ride the spade's own clock, and the skin
+					// tells the hands apart - a right, then a left. The
+					// fists never dig: no second word exists for them.
+					const float nextSpadeTime = p.GetTimeToNextSpade();
+					if (nextSpadeTime > 0.0F) {
+						interface.SetActionType(SpadeActionTypeBash);
+						interface.SetActionProgress(1.0F - (nextSpadeTime / primaryDelay));
+					} else {
+						interface.SetActionType(SpadeActionTypeIdle);
+						interface.SetActionProgress(0.0F);
+					}
+					} break;
 				case Player::ToolBlock: {
 					ScriptIBlockSkin interface(skin);
 					interface.SetReadyState(1.0F - (p.GetTimeToNextBlock() / primaryDelay));
@@ -966,6 +995,7 @@ namespace spades {
 				case Player::ToolBlock: return viewSkin ? blockViewSkin : blockSkin; break;
 				case Player::ToolWeapon: return viewSkin ? weaponViewSkin : weaponSkin; break;
 				case Player::ToolGrenade: return viewSkin ? grenadeViewSkin : grenadeSkin; break;
+				case Player::ToolFists: return viewSkin ? fistsViewSkin : fistsSkin; break;
 				default: SPInvalidEnum("currentTool", currentTool);
 			}
 		}
@@ -1327,6 +1357,12 @@ namespace spades {
 					} break;
 				}
 
+				// The bare hands hold nothing: no model stands in
+				// the classic view, and the arms below stay home too
+				// (the classic view never drew them anyway).
+				if (currentTool == Player::ToolFists)
+					return;
+
 				trans += Vector3(-0.33F, 0.66F, 0.4F);
 				trans += 0.015F; // adjust to match voxlap
 				trans.x *= fabsf(weapSide);
@@ -1650,12 +1686,15 @@ namespace spades {
 			const float primaryDelay = p.GetToolPrimaryDelay(currentTool);
 			const float secondaryDelay = p.GetToolSecondaryDelay(currentTool);
 
-			if (currentTool == Player::ToolSpade) {
+			// The spade's swing and Ztalkah's punches share the arm: the
+			// pitch drops through the cooldown and comes back. The dig
+			// word is the spade's alone - the fists never speak it.
+			if (currentTool == Player::ToolSpade || currentTool == Player::ToolFists) {
 				const float nextSpadeTime = p.GetTimeToNextSpade();
 				const float nextDigTime = p.GetTimeToNextDig();
 				if (nextSpadeTime > 0.0F)
 					armPitch -= (nextSpadeTime / primaryDelay);
-				else if (actualWeapInput.secondary && nextDigTime > 0.0F)
+				else if (currentTool == Player::ToolSpade && actualWeapInput.secondary && nextDigTime > 0.0F)
 					armPitch -= 1.0F - (nextDigTime / secondaryDelay);
 			} else if (currentTool == Player::ToolBlock) {
 				const float nextBlockTime = p.GetTimeToNextBlock();

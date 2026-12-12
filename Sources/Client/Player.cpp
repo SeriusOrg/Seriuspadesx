@@ -454,13 +454,15 @@ namespace spades {
 			// send - and the walls along the horde's path would read as half-dug
 			// forever, cracking and healing and never breaking. The horde's own
 			// digs are the server's, block for block, and they need no help here.
-			if (tool == ToolSpade && (isLocal || !IsZombie())) {
+			// Ztalkah's bare hands swing on the spade's own clock, right fist
+			// then left, and touch no block at all (UseSpade knows why).
+			if (tool == ToolFists || (tool == ToolSpade && (isLocal || !IsZombie()))) {
 				if (weapInput.primary) {
 					if (world.GetTime() > nextSpadeTime) {
 						UseSpade(false);
 						nextSpadeTime = world.GetTime() + primaryDelay;
 					}
-				} else if (weapInput.secondary) {
+				} else if (tool == ToolSpade && weapInput.secondary) {
 					if (world.GetTime() > nextDigTime) {
 						UseSpade(true);
 						firstDig = false;
@@ -1029,6 +1031,11 @@ namespace spades {
 			const Handle<GameMap>& map = world.GetMap();
 			SPAssert(map);
 
+			// The bare hands come to shove, not to work: a punch lands on a
+			// player alone, and the ground under it keeps every brick it
+			// stands. Everything the spade does to the map is skipped whole.
+			const bool fists = tool == ToolFists;
+
 			// first do map raycast
 			GameMap::RayCastResult mapResult;
 			mapResult = map->CastRay2(muzzle, dir, editMode ? 160 : 32);
@@ -1069,7 +1076,7 @@ namespace spades {
 			float hitBlockDist = ((dig ? blockF : shiftedPos) - GetEye()).GetChebyshevLength();
 
 			const float digRange = MAX_DIG_DISTANCE * spadeRangeScale;
-			if (mapResult.hit && (editMode || hitBlockDist < digRange) &&
+			if (mapResult.hit && !fists && (editMode || hitBlockDist < digRange) &&
 			    (!hitPlayer || dig)) {
 				if (map->IsValidMapCoord(outBlockPos.x, outBlockPos.y, outBlockPos.z)) {
 					SPAssert(map->IsSolid(outBlockPos.x, outBlockPos.y, outBlockPos.z));
@@ -1514,6 +1521,7 @@ namespace spades {
 			SPADES_MARK_FUNCTION_DEBUG();
 			switch (type) {
 				case ToolSpade: return true;
+				case ToolFists: return true;   // the bare hands, once the server puts them in
 				case ToolBlock: return blockStocks > 0 || editMode;
 				case ToolGrenade: return grenades > 0;
 				case ToolWeapon: return weapon->IsSelectable();
@@ -1535,7 +1543,8 @@ namespace spades {
 			if (editMode && (type == ToolSpade || type == ToolBlock))
 				return kEditRepeat;
 			switch (type) {
-				case ToolSpade: return 0.2F;
+				case ToolSpade:
+				case ToolFists: return 0.2F;
 				case ToolBlock:
 				case ToolGrenade: return 0.5F;
 				case ToolWeapon: return weapon->GetDelay();
@@ -1547,7 +1556,8 @@ namespace spades {
 			if (editMode && (type == ToolSpade || type == ToolBlock))
 				return kEditRepeat;
 			switch (type) {
-				case ToolSpade: return 1.0F;
+				case ToolSpade:
+				case ToolFists: return 1.0F;
 				case ToolGrenade:
 				case ToolWeapon:
 				case ToolBlock: return GetToolPrimaryDelay(type);

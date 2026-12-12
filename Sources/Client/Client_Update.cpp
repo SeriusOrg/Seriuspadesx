@@ -226,6 +226,13 @@ namespace spades {
 		}
 
 		void Client::SetSelectedTool(Player::ToolType type, bool quiet) {
+			// Ztalkah's bare hands are the whole kit until loot says otherwise:
+			// every key and the scroll are told no, and the hands stay what the
+			// server put in them.
+			if (world->GetLocalPlayer() &&
+			    world->GetLocalPlayer()->GetTool() == Player::ToolFists &&
+			    type != Player::ToolFists)
+				return;
 			if (type == world->GetLocalPlayer()->GetTool())
 				return;
 			lastTool = world->GetLocalPlayer()->GetTool();

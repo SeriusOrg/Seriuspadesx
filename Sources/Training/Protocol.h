@@ -85,8 +85,9 @@ enum class PacketId : uint8_t {
 enum class Gun : uint8_t { Rifle = 0, SMG = 1, Shotgun = 2 };
 
 // The tools, as SetTool carries them. The server puts the gun in a player's
-// hands on every spawn, so that is what a round starts from.
-enum class Tool : uint8_t { Spade = 0, Block = 1, Gun = 2, Grenade = 3 };
+// hands on every spawn, so that is what a round starts from. The fists are
+// Ztalkah's own: a bare rise, and everything else is loot's to give.
+enum class Tool : uint8_t { Spade = 0, Block = 1, Gun = 2, Grenade = 3, Fists = 4 };
 
 // Where a HitPacket says it landed. Torso and head are what a gun reports;
 // melee takes a different path through the server - no ammunition test, no

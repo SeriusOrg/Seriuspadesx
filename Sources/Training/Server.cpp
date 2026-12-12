@@ -886,8 +886,10 @@ struct Server::Impl final : public World {
             p.alive = true;
             p.tool = kToolWeapon;
             // The walker never fires a shot, and Ztalkah's rise comes up
-            // with the spade alone: the gun is loot's to give.
-            if (p.zombie || ztalkah_mode()) p.tool = kToolSpade;
+            // with bare hands: the gun and the spade alike are loot's
+            // to give.
+            if (p.zombie) p.tool = kToolSpade;
+            if (ztalkah_mode()) p.tool = kToolFists;
             p.gun.type = p.weapon;
             p.gun.tier = gun_tier(p, p.weapon);
             p.gun.reset();
@@ -938,6 +940,14 @@ struct Server::Impl final : public World {
             // dies with the body, the slot free for the next walker.
             if (p.brute >= 0 && zombies)
                 send_mark(p, feature::Zombies::brute_flare(p.brute), 1);
+        } else if (ztalkah_mode()) {
+            // The rise stands empty-handed, and everyone - the risen one
+            // first - is told so: the bare hands draw the arms alone.
+            ByteWriter tool;
+            tool.write_u8(static_cast<uint8_t>(PacketId::SetTool));
+            tool.write_u8(static_cast<uint8_t>(p.id));
+            tool.write_u8(static_cast<uint8_t>(kToolFists));
+            broadcast(tool, true);
         }
     }
 
@@ -1988,7 +1998,12 @@ struct Server::Impl final : public World {
                 if (!br.can_read(2) || !p.named) break;
                 br.read_u8();
                 const int tool = br.read_u8();
-                if (tool > 3) break;
+                // Ztalkah's hands stay bare: nothing else is carried, so
+                // nothing else is given. The word is dropped without a
+                // reply - the hands were told at the spawn already.
+                if (ztalkah_mode()) {
+                    if (tool != kToolFists) break;
+                } else if (tool > 3) break;
                 if (p.tool == kToolWeapon) p.gun.set_shoot(false, now);
                 p.tool = tool;
                 if (tool == kToolWeapon) p.gun.set_shoot(p.primary, now);
@@ -2088,15 +2103,25 @@ struct Server::Impl final : public World {
         const bool melee = value == kMelee;
         int amount;
         if (melee) {
-            if (p.tool != kToolSpade && p.tool != kToolWeapon) return;
-            // The spade's own ladder: the reach of the swing and
-            // what it does to what stands in it.
-            const training::tiers::SpadeSpec& sp =
-                training::tiers::kSpade[gun_tier(p, 3)];
-            if (!near3(p.body.pos, victim.body.pos,
-                       kMeleeDistance * sp.range))
-                return;
-            amount = sp.melee_damage;
+            if (p.tool == kToolFists) {
+                // The bare hands: the swing's own reach, half its word.
+                const training::tiers::SpadeSpec& sp =
+                    training::tiers::kSpade[gun_tier(p, 3)];
+                if (!near3(p.body.pos, victim.body.pos,
+                           kMeleeDistance * sp.range))
+                    return;
+                amount = sp.melee_damage / 2;
+            } else {
+                if (p.tool != kToolSpade && p.tool != kToolWeapon) return;
+                // The spade's own ladder: the reach of the swing and
+                // what it does to what stands in it.
+                const training::tiers::SpadeSpec& sp =
+                    training::tiers::kSpade[gun_tier(p, 3)];
+                if (!near3(p.body.pos, victim.body.pos,
+                           kMeleeDistance * sp.range))
+                    return;
+                amount = sp.melee_damage;
+            }
         } else {
             if (p.tool != kToolWeapon || p.gun.is_empty(world_time)) return;
             // The damage bands the store sold, paid one shot at a time.
@@ -2203,6 +2228,9 @@ struct Server::Impl final : public World {
         const int x = c.x, y = c.y, z = c.z;
         if (value == kGrenadeDestroy || value > kGrenadeDestroy) return;
         if (z >= 62 || !VoxelMap::valid(x, y, z)) return;
+        // The bare hands move no brick and dig no ground: everything a
+        // block action says is a word the fists do not have.
+        if (p.tool == kToolFists) return;
         const Vec3& pos = p.body.pos;
         auto within = [&](float d) {
             return std::fabs(pos.x - x) < d && std::fabs(pos.y - y) < d && std::fabs(pos.z - z) < d;

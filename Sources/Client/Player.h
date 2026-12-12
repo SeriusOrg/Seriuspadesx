@@ -60,7 +60,7 @@ namespace spades {
 
 		class Player {
 		public:
-			enum ToolType { ToolSpade = 0, ToolBlock, ToolWeapon, ToolGrenade };
+			enum ToolType { ToolSpade = 0, ToolBlock, ToolWeapon, ToolGrenade, ToolFists = 4 };
 			struct HitBoxes {
 				OBB3 torso;
 				OBB3 limbs[3];
@@ -250,6 +250,8 @@ namespace spades {
 			bool IsToolBlock() { return tool == ToolBlock; }
 			bool IsToolWeapon() { return tool == ToolWeapon; }
 			bool IsToolGrenade() { return tool == ToolGrenade; }
+			/** Ztalkah's bare hands: the whole kit until loot says otherwise. */
+			bool IsToolFists() { return tool == ToolFists; }
 
 			/**
 			 * Whether this player's flashlight is lit.

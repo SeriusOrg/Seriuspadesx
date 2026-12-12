@@ -88,11 +88,15 @@ namespace spades {
 			asIScriptObject* blockSkin;
 			asIScriptObject* weaponSkin;
 			asIScriptObject* grenadeSkin;
+			// Ztalkah's bare hands: a skin that holds nothing, the arms
+			// alone. Speaks the spade's interface, swings on its clock.
+			asIScriptObject* fistsSkin;
 
 			asIScriptObject* spadeViewSkin;
 			asIScriptObject* blockViewSkin;
 			asIScriptObject* weaponViewSkin;
 			asIScriptObject* grenadeViewSkin;
+			asIScriptObject* fistsViewSkin;
 
 			// ScriptManager::GetGeneration() of the module the skins come from.
 			std::uint64_t skinScriptGeneration;

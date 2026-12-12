@@ -40,6 +40,7 @@
 #include "BasicViewTool.as"
 #include "Spade/ThirdPerson.as"
 #include "Spade/View.as"
+#include "Fists/View.as"
 #include "Block/ThirdPerson.as"
 #include "Block/View.as"
 #include "Grenade/ThirdPerson.as"
