@@ -185,7 +185,7 @@ struct Server::Impl final : public World {
     // map calls its own is read beside whichever of the two it was;
     // the maps of the mode ship their parameters in it.
     bool load_map(std::string& err) {
-        if (tower_defense_mode() && !cfg.map_data.empty()) {
+        if (map_mode() && !cfg.map_data.empty()) {
             if (!map.load_vxl(reinterpret_cast<const uint8_t*>(cfg.map_data.data()),
                               cfg.map_data.size(), err))
                 return false;
@@ -196,7 +196,7 @@ struct Server::Impl final : public World {
             map.to_solid_map(phys_map);
             return true;
         }
-        if (tower_defense_mode() && !cfg.map_file.empty()) {
+        if (map_mode() && !cfg.map_file.empty()) {
             std::ifstream in(cfg.map_file, std::ios::binary);
             if (!in) {
                 err = "cannot open the map file: " + cfg.map_file;
@@ -499,6 +499,11 @@ struct Server::Impl final : public World {
     // empty-handed in the starting zone.
     bool stalkah_mode() const {
         return cfg.mode == training::Mode::Stalkah;
+    }
+    // The modes that play one of the roster's whole maps: the tower
+    // defense and the loot mode share the maps the menu offers.
+    bool map_mode() const {
+        return tower_defense_mode() || stalkah_mode();
     }
     // The war lets no stock run out: rounds, grenades and bricks are
     // refilled without a word (the range restocks its own, with one).
@@ -1723,10 +1728,13 @@ struct Server::Impl final : public World {
                 bw.write_u8(static_cast<uint8_t>(PacketId::ExtensionInfo));
                 // What is offered follows the features the mode added: the
                 // wheel with the Shop, the outfit with the Zombies, the
-                // smoke with any feature that draws in it.
+                // smoke with any feature that draws in it, and Stalkah's
+                // own gate - a client that speaks the mode claims it back,
+                // and one that stays silent is turned away.
                 const bool smoky = sentries || waves || zombies;
                 bw.write_u8(static_cast<uint8_t>(5 + (shop ? 1 : 0) + (zombies ? 1 : 0) +
-                                                 (smoky ? 1 : 0)));
+                                                 (smoky ? 1 : 0) +
+                                                 (stalkah_mode() ? 1 : 0)));
                 if (shop) {
                     bw.write_u8(static_cast<uint8_t>(proto::Extension::PieMenu));
                     bw.write_u8(1);
@@ -1748,6 +1756,10 @@ struct Server::Impl final : public World {
                 if (smoky) {
                     bw.write_u8(static_cast<uint8_t>(proto::Extension::Smoke));
                     bw.write_u8(3);   // paths that draw a way in, sentry guns over their blocks
+                }
+                if (stalkah_mode()) {
+                    bw.write_u8(static_cast<uint8_t>(proto::Extension::Stalkah));
+                    bw.write_u8(1);   // the loot mode's gate, claimed to pass it
                 }
                 send(p, bw);
             } break;
