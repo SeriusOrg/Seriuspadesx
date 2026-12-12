@@ -1166,7 +1166,7 @@ namespace spades {
 			{
 				SingleplayerMode m;
 				m.key = "stalkah";
-				m.name = _Tr("MainScreen", "Stalkah");
+				m.name = _Tr("MainScreen", "Ztalkah");
 				m.description = _Tr("MainScreen",
 				                    "Spawn empty-handed and survive. Early build.");
 				const std::vector<std::string> roster = TrainingHost::MapRoster();

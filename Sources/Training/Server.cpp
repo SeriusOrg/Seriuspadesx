@@ -1769,7 +1769,7 @@ struct Server::Impl final : public World {
                 // Stalkah's gate: the mode plays only with the clients
                 // that speak it; any other is turned away at once.
                 if (stalkah_mode() && !m.offers(proto::Extension::Stalkah)) {
-                    log("a client was turned away: no Stalkah extension");
+                    log("a client was turned away: no Ztalkah extension");
                     enet_peer_disconnect(p.peer, kErrorWrongVersion);
                     break;
                 }
@@ -1872,7 +1872,7 @@ struct Server::Impl final : public World {
                 // Stalkah: nothing to switch to. A held gun is loot's to
                 // give; until then the spade is the whole kit.
                 if (stalkah_mode()) {
-                    system_chat("In Stalkah you carry what you loot.", p.id);
+                    system_chat("In Ztalkah you carry what you loot.", p.id);
                     break;
                 }
                 // A gun the store has not sold is not a gun this player may
