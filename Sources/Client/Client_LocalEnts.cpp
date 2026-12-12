@@ -39,6 +39,7 @@
 #include "ParticleSpriteEntity.h"
 #include "SmokeSpriteEntity.h"
 #include "HeadBurstEntity.h"
+#include "HeadBurstEntity.h"
 
 #include "GameMap.h"
 #include "Weapon.h"
@@ -137,6 +138,10 @@ namespace spades {
 			soundFeedbackIndicators.clear();
 			localEntities.clear();
 			smokes.Clear(SmokeParams::kAnonymous);
+			// A path, unlike a smoke, does not burn out on its own: it
+			// belongs to the world that was sent it, and is owed its
+			// clear when that world is replaced.
+			trails.ForgetAll();
 			// A path, unlike a smoke, does not burn out on its own: it
 			// belongs to the world that was sent it, and is owed its
 			// clear when that world is replaced.
@@ -395,6 +400,12 @@ namespace spades {
 			SPADES_MARK_FUNCTION();
 			if (!world)
 				return; // before the map: the server sends it again once it is in
+			// A blast goes off at a stroke, not poured for a duration:
+			// the clouds, the light and the boom, the dark climb.
+			if (params.style == SmokeParams::Blast) {
+				SpawnBlast(params.origin);
+				return;
+			}
 			// A blast goes off at a stroke, not poured for a duration:
 			// the clouds, the light and the boom, the dark climb.
 			if (params.style == SmokeParams::Blast) {

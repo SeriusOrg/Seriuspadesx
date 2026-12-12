@@ -782,6 +782,10 @@ namespace spades {
 						// core, and the pie menu keeps it everywhere else.
 						if (!localPlayerIsSpectating && OpenStoreNearCore())
 							return;
+						// The store page keeps the middle click for itself by the
+						// core, and the pie menu keeps it everywhere else.
+						if (!localPlayerIsSpectating && OpenStoreNearCore())
+							return;
 						if (OpenPieMenu() || !localPlayerIsSpectating)
 							return;
 					} else if (!down && pieMenuView->IsOpen()) {

@@ -216,6 +216,15 @@ On an Intel Mac, use `-D VCPKG_TARGET_TRIPLET=x64-osx` and
 * **Changed a setting or installed a package and it still fails?** Delete
   the `build` folder and configure again.
 
+### Everything at once (Windows)
+
+After the first configure above, one command from the repo root rebuilds
+the game and the paks together and installs both beside the fresh exe,
+the portable way (settings and paks live beside the exe, nothing in
+AppData):
+
+    build-all.cmd
+
 ### Tests
 The VR unit tests and the Training server's test, under CTest (no GPU or
 headset needed):

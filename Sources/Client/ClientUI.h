@@ -44,6 +44,7 @@ namespace spades {
 		class ClientChatWindow;
 		class StoreWindow;
 		class ModeIntroWindow;
+		class StoreWindow;
 		class VRControlsWindow;
 		class VRBindingsWindow;
 
@@ -54,6 +55,7 @@ namespace spades {
 			friend class ClientChatWindow;
 			friend class StoreWindow;
 			friend class ModeIntroWindow;
+			friend class StoreWindow;
 
 			Handle<IRenderer> renderer;
 			Handle<IAudioDevice> audioDevice;
