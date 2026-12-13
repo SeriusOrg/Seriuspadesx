@@ -238,19 +238,22 @@ namespace spades {
 					if (item == lastClickItem && panel == lastClickPanel &&
 				    now - lastClickTime < 0.5F) {
 						// The double: a box's row is taken; a backpack's
-						// row is handed back to a named box, and with
-						// no box named its gun is worn and its goods
+						// gun is worn at its own word, its goods are handed
+						// back to a named box, and with no box named they
 						// are used.
 						if (panel == 0) {
 							SayTake(item);
-						} else {
+						} else if (LootIsGun(item)) {
+							// A gun the pockets keep is worn at the double's
+							// own word, whatever box stands named; the Send word
+							// hands it to a box.
+							SayWear(item);
+							} else {
 							Client* c = ui->client;
 							if (c != nullptr) {
 								const int box = c->GetLootContainerIndex();
 								if (box >= 0)
 									SayPut(box, item);
-								else if (LootIsGun(item))
-									c->SetSelectedTool(Player::ToolWeapon);
 								else
 									SayUse(item);
 							}
@@ -364,6 +367,11 @@ namespace spades {
 
 		void LootWindow::SayUse(std::uint8_t item) {
 			ui->GetHelper().SayGlobal("/loot use " +
+			                          std::to_string(item));
+		}
+
+		void LootWindow::SayWear(std::uint8_t item) {
+			ui->GetHelper().SayGlobal("/loot wear " +
 			                          std::to_string(item));
 		}
 
@@ -486,9 +494,18 @@ namespace spades {
 			std::vector<std::pair<std::uint8_t, int>> slot(
 			  slots, std::make_pair(static_cast<std::uint8_t>(0), 0));
 			int next_case = 1;
+			bool gun_slot_taken = false;
 			for (std::uint8_t item : items) {
 				if (LootIsGun(item)) {
-					slot[0] = std::make_pair(item, 1);
+					// The first gun the pockets keep is the one the
+					// body wears; a spare one fills a case of its own.
+					if (!gun_slot_taken) {
+						slot[0] = std::make_pair(item, 1);
+						gun_slot_taken = true;
+					} else if (next_case < slots) {
+						slot[next_case] = std::make_pair(item, 1);
+						++next_case;
+					}
 				} else if (next_case < slots) {
 					int at = -1;
 					for (int s = 1; s < next_case; ++s)
@@ -611,14 +628,12 @@ namespace spades {
 								boxItems.push_back(item);
 					}
 				}
-				// The pockets: the one worn gun, then the cases the
-				// backpack's own level says they carry.
-				for (std::uint8_t item : loot.pockets) {
-					if (LootIsGun(item)) {
-						packItems.push_back(item);
-						break;
-					}
-				}
+				// The pockets: the guns - the worn one first, the
+				// wire's own order, a spare one a case - then the
+				// cases the backpack's own level says they carry.
+				for (std::uint8_t item : loot.pockets)
+				if (LootIsGun(item))
+				packItems.push_back(item);
 				for (std::uint8_t item : loot.pockets)
 					if (LootIsEquipment(item))
 						packItems.push_back(item);

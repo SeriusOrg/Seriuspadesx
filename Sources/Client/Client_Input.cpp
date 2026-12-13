@@ -1004,10 +1004,22 @@ namespace spades {
 					}
 				} else if (CheckKey(cg_keyToolWeapon, name) && down) {
 					if (!localPlayerIsSpectator && localPlayerIsAlive) {
-						if (p.IsToolSelectable(Player::ToolWeapon))
+						// Ztalkah: the weapon word on an already worn
+						// gun turns the pockets' spare ones, one a
+						// press, when the loot's own word says the
+						// body carries more than one.
+						int guns = 0;
+						if (lootState.received)
+							for (std::uint8_t held : lootState.pockets)
+								if (LootIsGun(held))
+									++guns;
+						if (p.IsToolWeapon() && guns >= 2) {
+							scriptedUI->GetHelper().SayGlobal("/loot swap");
+						} else if (p.IsToolSelectable(Player::ToolWeapon)) {
 							SetSelectedTool(Player::ToolWeapon);
-						else
+						} else {
 							ShowAlert(_Tr("Client", "Out of Ammo"), AlertType::Error);
+						}
 					}
 				} else if (CheckKey(cg_keyToolGrenade, name) && down) {
 					if (!localPlayerIsSpectator && localPlayerIsAlive) {

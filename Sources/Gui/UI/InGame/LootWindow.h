@@ -103,11 +103,12 @@ namespace spades {
 			              std::uint8_t level, std::vector<Row>& rows,
 			              float& offset, std::uint8_t& pending);
 			// The words the buttons and the doubles send: a take, a put
-			// back, a drop for good, a use.
+			// back, a drop for good, a use, a wearing.
 			void SayTake(std::uint8_t item);
 			void SayPut(int box, std::uint8_t item);
 			void SayDrop(std::uint8_t item);
 			void SayUse(std::uint8_t item);
+			void SayWear(std::uint8_t item);
 
 		public:
 			LootWindow(gui::ui::UIElement* owner, ClientUI* ui);
