@@ -133,7 +133,7 @@ namespace spades {
 			{
 				auto button = Handle<Button>::New(manager);
 				button->caption = "-";
-				button->SetBounds(AABB2(contents.min.x + 140.0F,
+				button->SetBounds(AABB2(contents.max.x - 312.0F,
 				                        contents.max.y - 44.0F, 150.0F, 30.0F));
 				// The same button two ways: beside a named box it hands a
 				// picked thing back to it; with no box named it says the
