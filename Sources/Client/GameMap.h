@@ -93,6 +93,28 @@ namespace spades {
 			}
 			void SetHidden(int x, int y, int z, bool hidden);
 
+			/**
+			 * An extra solid cell: solid to the world's movers - a
+			 * player's step, the ways ClipBox and ClipWorld ask -
+			 * although the map itself is air there. The Ztalkah
+			 * containers stand on these: a collision box with no
+			 * block of the map behind it. The rays still see the map
+			 * alone (CastRay2, the weapon raycasts), so no dig ever
+			 * names these cells: nothing marks them, nothing
+			 * destroys them, and a word of the wire replaces the
+			 * whole set at once. The map's renderer never draws
+			 * them and is never told they changed.
+			 */
+			inline uint64_t GetExtraSolidMap(int x, int y) const {
+				return extraSolidMap[x][y];
+			}
+			inline bool IsExtraSolid(int x, int y, int z) const {
+				SPAssert(IsValidMapCoord(x, y, z));
+				return ((GetExtraSolidMap(x, y) >> (uint64_t)z) & 1ULL) != 0ULL;
+			}
+			void SetExtraSolid(int x, int y, int z, bool solid);
+			void ClearExtraSolids();
+
 			inline bool IsSolid(int x, int y, int z) const {
 				SPAssert(IsValidMapCoord(x, y, z));
 				return ((GetSolidMap(x, y) >> (uint64_t)z) & 1ULL) != 0;
@@ -246,6 +268,8 @@ namespace spades {
 			uint64_t solidMap[DefaultWidth][DefaultHeight];
 			// one bit per z of the column: see IsHidden
 			uint64_t hiddenMap[DefaultWidth][DefaultHeight];
+			// one bit per z of the column: see IsExtraSolid
+			uint64_t extraSolidMap[DefaultWidth][DefaultHeight];
 			uint32_t colorMap[DefaultWidth][DefaultHeight][DefaultDepth];
 			std::list<IGameMapListener*> listeners;
 			std::mutex listenersMutex;

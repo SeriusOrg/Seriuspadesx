@@ -58,7 +58,7 @@ public:
     // standing on the map, and how many the mode scatters.
     std::vector<ContainerKind> kinds;
     std::vector<StandingContainer> standing;
-    int count = 40;
+    int count = 200;
 
 private:
     // One cell found for one kind, on the ground the kind asks of;

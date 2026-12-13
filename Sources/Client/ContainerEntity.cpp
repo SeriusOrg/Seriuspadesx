@@ -24,8 +24,10 @@
 #include "ContainerEntity.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "Client.h"
+#include "GameMap.h"
 #include "IModel.h"
 #include "IRenderer.h"
 #include <Core/Debug.h>
@@ -62,8 +64,15 @@ namespace spades {
 			if (!model)
 				return;
 			ModelRenderParam param;
-			param.matrix = Matrix4::Translate(position) *
-			               Matrix4::Scale(scale);
+			// The kv6 pivot is the file's own (the crate's sits at the
+			// box's centre, not its feet), so the draw anchors on the
+			// mesh's bounding box instead: the box's bottom edge
+			// (z-down: its max) drops onto the ground plane, and the
+			// model stands however its pivot was placed.
+			AABB3 bb = model->GetBoundingBox();
+			param.matrix =
+			  Matrix4::Translate(position - MakeVector3(0.f, 0.f, bb.max.z) * scale) *
+			  Matrix4::Scale(scale);
 			client.GetRenderer().RenderModel(*model, param);
 		}
 
@@ -74,6 +83,12 @@ namespace spades {
 			// missed.
 			if (!cli.GetWorld())
 				return;
+			auto map = cli.GetWorld()->GetMap();
+			// The collision follows the word as one: every cell the old
+			// word lent comes back, and the new word's own stand in
+			// their place.
+			if (map)
+				map->ClearExtraSolids();
 
 			// What the word does not name is not standing: every live
 			// container comes down, and the word's own stand in its
@@ -95,6 +110,32 @@ namespace spades {
 				const Vector3 pos(static_cast<float>(c.x) + 0.5F,
 				                  static_cast<float>(c.y) + 0.5F,
 				                  static_cast<float>(c.z));
+				// The collision box: the model's own box, seated on the
+				// ground plane the same way the draw seats it. A model
+				// that never loaded lends no cells: an invisible
+				// container is no wall. The rays never see these cells,
+				// so nothing digs them and nothing destroys them: the
+				// crate stands as long as the word names it.
+				if (model && map) {
+					const AABB3 bb = model->GetBoundingBox();
+					const float scale = word.models[c.model].scale;
+					const float hw = (bb.max.x - bb.min.x) * 0.5F * scale;
+					const float hh = (bb.max.y - bb.min.y) * 0.5F * scale;
+					const float ht = (bb.max.z - bb.min.z) * scale;
+					const float px = static_cast<float>(c.x) + 0.5F;
+					const float py = static_cast<float>(c.y) + 0.5F;
+					const int x0 = (int)std::floor(px - hw);
+					const int x1 = (int)std::floor(px + hw);
+					const int y0 = (int)std::floor(py - hh);
+					const int y1 = (int)std::floor(py + hh);
+					const int zTop =
+					  (int)std::floor(static_cast<float>(c.z) - ht);
+					for (int bx = x0; bx <= x1; ++bx)
+						for (int by = y0; by <= y1; ++by)
+							for (int bz = zTop; bz < (int)c.z; ++bz)
+								if (bx >= 0 && by >= 0 && bz >= 0)
+									map->SetExtraSolid(bx, by, bz, true);
+				}
 				cli.AddLocalEntity(stmp::make_unique<ContainerEntity>(
 					cli, std::move(model), pos,
 					word.models[c.model].scale));

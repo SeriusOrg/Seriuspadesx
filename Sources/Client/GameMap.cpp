@@ -46,6 +46,7 @@ namespace spades {
 			for (int y = 0; y < DefaultHeight; y++) {
 				solidMap[x][y] = 1; // ground only
 				hiddenMap[x][y] = 0;
+				extraSolidMap[x][y] = 0;
 				for (int z = 0; z < DefaultDepth; z++) {
 					uint32_t col = GetDirtColor(x, y, z);
 					colorMap[x][y][z] = swapColorMap(col);
@@ -59,6 +60,7 @@ namespace spades {
 			memcpy(copy->solidMap, solidMap, sizeof(solidMap));
 			memcpy(copy->colorMap, colorMap, sizeof(colorMap));
 			memcpy(copy->hiddenMap, hiddenMap, sizeof(hiddenMap));
+			memcpy(copy->extraSolidMap, extraSolidMap, sizeof(extraSolidMap));
 			return copy;
 		}
 
@@ -85,6 +87,24 @@ namespace spades {
 			std::lock_guard<std::mutex> guard{listenersMutex};
 			for (auto* l : listeners)
 				l->GameMapChanged(x, y, z, this);
+		}
+
+		// The extra solids are told to no listener: the renderer never
+		// draws them and no chunk of the map changes when one lands.
+		void GameMap::SetExtraSolid(int x, int y, int z, bool solid) {
+			SPAssert(IsValidMapCoord(x, y, z));
+
+			uint64_t mask = 1ULL << z;
+			if (solid)
+				extraSolidMap[x][y] |= mask;
+			else
+				extraSolidMap[x][y] &= ~mask;
+		}
+
+		void GameMap::ClearExtraSolids() {
+			for (int x = 0; x < DefaultWidth; x++)
+			for (int y = 0; y < DefaultHeight; y++)
+				extraSolidMap[x][y] = 0;
 		}
 
 		void GameMap::AddListener(spades::client::IGameMapListener* l) {
@@ -195,7 +215,8 @@ namespace spades {
 				sz = DefaultDepth - 2;
 			else if (sz >= DefaultDepth)
 				return true;
-			return IsSolid((int)x, (int)y, sz);
+			// the containers' own cells stand here too: see IsExtraSolid
+			return IsSolid((int)x, (int)y, sz) || IsExtraSolid((int)x, (int)y, sz);
 		}
 
 		bool GameMap::ClipWorld(int x, int y, int z) const {
@@ -208,7 +229,8 @@ namespace spades {
 				return 1;
 			else if (sz < 0)
 				return 0;
-			return IsSolid((int)x, (int)y, sz);
+			// the containers' own cells stand here too: see IsExtraSolid
+			return IsSolid((int)x, (int)y, sz) || IsExtraSolid((int)x, (int)y, sz);
 		}
 
 		bool GameMap::ClipBox(float x, float y, float z) const {

@@ -5,7 +5,7 @@
 
 # How many containers the mode scatters over the map.
 [containers]
-count = 40
+count = 200
 
 # One kind of container a section. name: what the interface says.
 # model: the kv6 the clients draw, a path as the paks carry it.
