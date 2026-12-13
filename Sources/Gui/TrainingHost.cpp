@@ -241,18 +241,22 @@ namespace spades {
 				// to map_file above, and a world with neither of them still
 				// stands the old road: the course, shipped in the paks, and
 				// behind it the generated one.
-				// Ztalkah plays the same maps the tower defense plays, its
-				// map chosen the same way.
+				// Ztalkah stands on Ghost Town, the menu's own map, whatever
+				// the tower defense's setting says: the modes' grounds are
+				// their own, and the tower defense's roster stays untouched.
 				const bool map_mode = run.mode == training::Mode::TowerDefense ||
 				                      run.mode == training::Mode::Ztalkah;
+				const std::string modeMap = run.mode == training::Mode::Ztalkah
+				                              ? std::string("Maps/Menu/GhostTown.vxl")
+				                              : towerDefenseMap;
 				try {
 					if (map_mode &&
-					    !towerDefenseMap.empty() &&
-					    spades::FileManager::FileExists(towerDefenseMap.c_str())) {
+					    !modeMap.empty() &&
+					    spades::FileManager::FileExists(modeMap.c_str())) {
 						cfg.map_data =
-						    spades::FileManager::ReadAllBytes(towerDefenseMap.c_str());
-						cfg.map_name = towerDefenseMap;
-						std::string side = towerDefenseMap;
+						    spades::FileManager::ReadAllBytes(modeMap.c_str());
+						cfg.map_name = modeMap;
+						std::string side = modeMap;
 						const size_t slash = side.rfind('/');
 						const size_t dot = side.rfind('.');
 						if (dot != std::string::npos &&
@@ -262,16 +266,16 @@ namespace spades {
 							cfg.map_settings =
 							    spades::FileManager::ReadAllBytes(side.c_str());
 						SPLog("[Training] the named map %s rides the game files",
-						      towerDefenseMap.c_str());
-					} else if (map_mode &&
-					    towerDefenseMap.empty() &&
+						      modeMap.c_str());
+					} else if (run.mode == training::Mode::TowerDefense &&
+					    modeMap.empty() &&
 					    spades::FileManager::FileExists("Maps/Termina_FieldsTD.vxl")) {
 						cfg.map_data = spades::FileManager::ReadAllBytes("Maps/Termina_FieldsTD.vxl");
 						if (spades::FileManager::FileExists("Maps/Termina_FieldsTD.txt"))
 							cfg.map_settings =
 							    spades::FileManager::ReadAllBytes("Maps/Termina_FieldsTD.txt");
 						SPLog("[Training] the tower defense plays the shipped Termina Fields");
-					} else if (map_mode && towerDefenseMap.empty()) {
+					} else if (run.mode == training::Mode::TowerDefense && modeMap.empty()) {
 						// The paks carry the course with the game (Resources/mkpak
 						// packs Maps into pak005); an install whose paks are stale
 						// says so here instead of quietly standing the generated
@@ -279,6 +283,13 @@ namespace spades {
 						SPLog("[Training] no shipped Termina Fields in the game's"
 						      " files: rebuild the paks (Resources/mkpak) or the"
 						      " generated course stands in");
+					} else if (run.mode == training::Mode::Ztalkah) {
+						// Ghost Town missing from the game's files: say so here
+						// instead of quietly standing the generated course in
+						// for the loot mode's own ground.
+						SPLog("[Training] no Ghost Town in the game's files: "
+						      "rebuild the paks (Resources/mkpak) or the "
+						      "generated course stands in");
 					}
 					if (run.mode == training::Mode::TowerDefense) {
 						// The mode's own tuning and store words come through the
