@@ -35,6 +35,7 @@ namespace spades {
 
 	namespace client {
 		class ClientUI;
+		class IFont;
 		class IImage;
 		class IRenderer;
 
@@ -89,6 +90,18 @@ namespace spades {
 			              const std::vector<std::uint8_t>& items,
 			              std::vector<Row>& rows, float& offset,
 			              std::uint8_t& pending);
+			// One drawn row: the picture, the name, and a stack's own
+			// number on the picture.
+			void DrawRow(client::IFont* font, IRenderer& r,
+			              const AABB2& rect, std::uint8_t item,
+			              int count, bool picked);
+			// The backpack's own panel: its slots stand drawn, filled
+			// or not - the gun's own first, then a case for every
+			// level the backpack carries, an empty one saying itself.
+			void DrawSlots(IRenderer&, const AABB2& panel,
+			              const std::vector<std::uint8_t>& items,
+			              std::uint8_t level, std::vector<Row>& rows,
+			              float& offset, std::uint8_t& pending);
 			// The words the buttons and the doubles send: a take, a put
 			// back, a drop for good, a use.
 			void SayTake(std::uint8_t item);

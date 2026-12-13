@@ -361,6 +361,48 @@ namespace spades {
 			                          std::to_string(item));
 		}
 
+		void LootWindow::DrawRow(client::IFont* font, IRenderer& r,
+		                         const AABB2& rect, std::uint8_t item,
+		                         int count, bool picked) {
+			SetColorNP(r, picked
+			             ? MakeVector4(0.42F, 0.46F, 0.55F, 0.95F)
+			             : MakeVector4(0.3F, 0.3F, 0.3F, 0.85F));
+			r.DrawImage(nullptr, rect);
+			SetColorNP(r, MakeVector4(0.7F, 0.7F, 0.7F, 0.45F));
+			r.DrawOutlinedRect(rect.min.x, rect.min.y,
+			                   rect.max.x, rect.max.y);
+			Handle<IImage> img = ItemImage(r, item);
+			if (img) {
+				SetColorNP(r, MakeVector4(1, 1, 1, 1));
+				r.DrawImage(img, AABB2(rect.min.x + 3.0F,
+				                       rect.min.y + 3.0F, 36.0F, 36.0F));
+			}
+			if (font == nullptr)
+				return;
+			const char* n = LootItemName(item);
+			const std::string text = n != nullptr ? n : "?";
+			const float textH = font->Measure(text).y * 0.9F;
+			font->DrawShadow(
+			  text,
+			  MakeVector2(rect.min.x + 46.0F,
+			              rect.min.y + (42.0F - textH) * 0.5F),
+			  0.9F, MakeVector4(1, 1, 1, 1),
+			  MakeVector4(0, 0, 0, 0.4F));
+			// A stack's own number sits on its picture, a quarter of the
+			// picture's own size, at its near corner.
+			if (count > 1) {
+				const std::string number = std::to_string(count);
+				const float scale = 0.45F;
+				const Vector2 size = font->Measure(number) * scale;
+				font->DrawShadow(
+				  number,
+				  MakeVector2(rect.min.x + 39.0F - size.x,
+				              rect.min.y + 39.0F - size.y),
+				  scale, MakeVector4(1, 1, 1, 1),
+				  MakeVector4(0, 0, 0, 0.6F));
+			}
+		}
+
 		void LootWindow::DrawRows(IRenderer& r, const AABB2& panel,
 		                         const std::vector<std::uint8_t>& items,
 		                         std::vector<Row>& rows, float& offset,
@@ -374,46 +416,127 @@ namespace spades {
 			                   panel.max.x, panel.max.y);
 
 			rows.clear();
+			// The goods that pile stand as one row with their own
+			// number: the bandages and the two ammos stack, the rest
+			// stand each on their own line.
+			std::vector<std::pair<std::uint8_t, int>> shown;
+			for (std::uint8_t item : items) {
+				if (item == kLootItemBandage ||
+				    item == kLootItemLightAmmo ||
+				    item == kLootItemHeavyAmmo) {
+					bool piled = false;
+					for (auto& s : shown) {
+						if (s.first == item) {
+							++s.second;
+							piled = true;
+							break;
+						}
+					}
+					if (!piled)
+						shown.push_back(std::make_pair(item, 1));
+				} else {
+					shown.push_back(std::make_pair(item, 1));
+				}
+			}
+
 			const float stride = 48.0F;
 			const float innerTop = panel.min.y + 30.0F;
 			const float innerH = panel.max.y - 8.0F - innerTop;
 			const float maxOffset =
-			  std::max(0.0F, items.size() * stride - innerH);
+			  std::max(0.0F, shown.size() * stride - innerH);
 			offset = std::min(std::max(0.0F, offset), maxOffset);
 
 			auto* font = GetFont();
-			for (std::size_t k = 0; k < items.size(); ++k) {
+			for (std::size_t k = 0; k < shown.size(); ++k) {
 				const float y = innerTop + k * stride - offset;
 				if (y > panel.max.y - 8.0F - 42.0F)
 					break;
 				const AABB2 rect(panel.min.x + 10.0F, y,
 				                 panel.GetWidth() - 20.0F, 42.0F);
-				rows.push_back(Row{rect, items[k]});
-				const bool picked = pending != 0 && pending == items[k];
-				SetColorNP(r, picked
-				             ? MakeVector4(0.42F, 0.46F, 0.55F, 0.95F)
-				             : MakeVector4(0.3F, 0.3F, 0.3F, 0.85F));
-				r.DrawImage(nullptr, rect);
-				SetColorNP(r, MakeVector4(0.7F, 0.7F, 0.7F, 0.45F));
-				r.DrawOutlinedRect(rect.min.x, rect.min.y,
-				                   rect.max.x, rect.max.y);
-				Handle<IImage> img = ItemImage(r, items[k]);
-				if (img) {
-					SetColorNP(r, MakeVector4(1, 1, 1, 1));
-					r.DrawImage(img, AABB2(rect.min.x + 3.0F, y + 3.0F,
-				                       36.0F, 36.0F));
+				rows.push_back(Row{rect, shown[k].first});
+				DrawRow(font, r, rect, shown[k].first, shown[k].second,
+				         pending != 0 && pending == shown[k].first);
+			}
+		}
+
+		void LootWindow::DrawSlots(IRenderer& r, const AABB2& panel,
+		                         const std::vector<std::uint8_t>& items,
+		                         std::uint8_t level,
+		                         std::vector<Row>& rows, float& offset,
+		                         std::uint8_t& pending) {
+			// The panel's own slate, as the shelves' one.
+			SetColorNP(r, MakeVector4(0.13F, 0.13F, 0.13F, 0.9F));
+			r.DrawImage(nullptr, panel);
+			SetColorNP(r, MakeVector4(0.6F, 0.6F, 0.6F, 0.4F));
+			r.DrawOutlinedRect(panel.min.x, panel.min.y,
+			                   panel.max.x, panel.max.y);
+
+			rows.clear();
+			// The gun's own slot first, then a case for every level the
+			// backpack carries; the goods that pile share one case.
+			const int slots = 1 + static_cast<int>(level);
+			std::vector<std::pair<std::uint8_t, int>> slot(
+			  slots, std::make_pair(static_cast<std::uint8_t>(0), 0));
+			int next_case = 1;
+			for (std::uint8_t item : items) {
+				if (LootIsGun(item)) {
+					slot[0] = std::make_pair(item, 1);
+				} else if (next_case < slots) {
+					int at = -1;
+					for (int s = 1; s < next_case; ++s)
+						if (slot[s].first == item) {
+							at = s;
+							break;
+						}
+					if (at >= 0) {
+						++slot[at].second;
+					} else {
+						slot[next_case] = std::make_pair(item, 1);
+						++next_case;
+					}
 				}
-				if (font != nullptr) {
-					const char* n = LootItemName(items[k]);
-					const std::string text = n != nullptr ? n : "?";
-					const float textH = font->Measure(text).y * 0.9F;
-					font->DrawShadow(
-					  text,
-					  MakeVector2(rect.min.x + 46.0F,
-					              y + (42.0F - textH) * 0.5F),
-					  0.9F, MakeVector4(1, 1, 1, 1),
-					  MakeVector4(0, 0, 0, 0.4F));
+			}
+
+			const float stride = 48.0F;
+			const float innerTop = panel.min.y + 30.0F;
+			const float innerH = panel.max.y - 8.0F - innerTop;
+			const float maxOffset =
+			  std::max(0.0F, slots * stride - innerH);
+			offset = std::min(std::max(0.0F, offset), maxOffset);
+
+			auto* font = GetFont();
+			for (int k = 0; k < slots; ++k) {
+				const float y = innerTop + k * stride - offset;
+				if (y > panel.max.y - 8.0F - 42.0F)
+					break;
+				const AABB2 rect(panel.min.x + 10.0F, y,
+				                 panel.GetWidth() - 20.0F, 42.0F);
+				if (slot[k].first == 0) {
+					// An empty slot stands drawn and dim, saying itself:
+					// the player reads what the backpack still has room
+					// for.
+					SetColorNP(r, MakeVector4(0.18F, 0.18F, 0.18F, 0.5F));
+					r.DrawImage(nullptr, rect);
+					SetColorNP(r,
+					             MakeVector4(0.45F, 0.45F, 0.45F, 0.35F));
+					r.DrawOutlinedRect(rect.min.x, rect.min.y,
+					                   rect.max.x, rect.max.y);
+					if (font != nullptr) {
+						const Vector2 size =
+						  font->Measure("Empty") * 0.8F;
+						font->DrawShadow(
+						  "Empty",
+						  MakeVector2(
+						    rect.min.x + (rect.GetWidth() - size.x) * 0.5F,
+						    y + (42.0F - size.y) * 0.5F),
+						  0.8F, MakeVector4(0.55F, 0.55F, 0.55F, 0.8F),
+						  MakeVector4(0, 0, 0, 0.4F));
+					}
+					continue;
 				}
+				rows.push_back(Row{rect, slot[k].first});
+				DrawRow(font, r, rect, slot[k].first, slot[k].second,
+				         pending != 0 && pending == slot[k].first);
 			}
 		}
 
@@ -492,8 +615,8 @@ namespace spades {
 
 			DrawRows(r, boxPanel, boxItems, boxRows, boxOffset,
 			         pendingItem);
-			DrawRows(r, packPanel, packItems, packRows, packOffset,
-			         pendingPackItem);
+			DrawSlots(r, packPanel, packItems, level, packRows,
+			           packOffset, pendingPackItem);
 			take_button->caption = pendingItem != 0 ? "Take" : "-";
 			send_button->caption =
 			  pendingPackItem != 0
