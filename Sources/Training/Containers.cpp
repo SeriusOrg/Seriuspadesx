@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <cstring>
 
 #include "ContainerFootprint.h"
 
@@ -342,11 +343,35 @@ bool Containers::holds_item(int player, uint8_t item) const {
 
 bool Containers::on_chat(Host&, int player, const std::string& text) {
     // /loot <box> <item>: the pie menu's tile and the loot window both
-    // send it, and a hand that types it works the same. Anything else is
-    // not this feature's word.
+    // send it, and a hand that types it works the same. The window's
+    //    own buttons add their words on top: " put" hands a thing to a
+    // box, " drop" says a thing is gone for good, " use" empties a
+    // pocket's own case. Anything else is not this feature's word.
     if (text.rfind("/loot", 0) != 0) return false;
+    const char* args = text.c_str() + 5;
     char* end = nullptr;
-    const long box = std::strtol(text.c_str() + 5, &end, 10);
+    if (std::strncmp(args, " put ", 5) == 0) {
+        const long box = std::strtol(args + 5, &end, 10);
+        const long item = std::strtol(end, nullptr, 10);
+        if (box >= 0 && box < static_cast<long>(standing.size()) &&
+            item > 0 && item <= 255)
+            put(player, static_cast<int>(box),
+                static_cast<uint8_t>(item));
+        return true;
+    }
+    if (std::strncmp(args, " drop ", 6) == 0) {
+        const long item = std::strtol(args + 6, nullptr, 10);
+        if (item > 0 && item <= 255)
+            drop(player, static_cast<uint8_t>(item));
+        return true;
+    }
+    if (std::strncmp(args, " use ", 5) == 0) {
+        const long item = std::strtol(args + 5, nullptr, 10);
+        if (item > 0 && item <= 255)
+            use(player, static_cast<uint8_t>(item));
+        return true;
+    }
+    const long box = std::strtol(args, &end, 10);
     const long item = std::strtol(end, nullptr, 10);
     // A word gone wrong is consumed all the same: it never runs down the
     // chat as a shout, and the take simply finds nothing to take.
@@ -395,25 +420,17 @@ bool Containers::take(int player, int box, uint8_t item) {
             w.broadcast(tool, true);
         }
     } else if (proto::loot_is_gun(item)) {
-        // A body wears one gun: the worn one goes back to the box, its
-        // own shelf lending the place - an exchange, never a second
-        // gun on one back. A shelf with no place left lends nothing.
+        // A body wears one gun: the worn one goes back to the box - an
+        // exchange, never a second gun on one back. A full box's own
+        // shelves are no barrier: the tier fills them once, at the
+        // opening, and an exchange always finds its place back.
         uint8_t worn = 0;
         for (uint8_t held : pockets[player])
             if (proto::loot_is_gun(held)) {
                 worn = held;
                 break;
             }
-        if (worn != 0) {
-            const ContainerKind& k = kinds[standing[box].kind];
-            int shelves = 0;
-            for (uint8_t held : box_items)
-                if (proto::loot_on_weapon_shelf(held)) ++shelves;
-            if (shelves >= k.weapon_slots) {
-                w.system_chat("That box's weapon shelves are full.",
-                              p.id);
-                return false;
-            }
+        if (worn != 0)
             box_items.push_back(worn);
             pockets[player].erase(std::find(pockets[player].begin(),
                                              pockets[player].end(),
@@ -475,6 +492,72 @@ bool Containers::take(int player, int box, uint8_t item) {
         return false;
     }
     say_contents();
+    say_inventory(player);
+    return true;
+}
+
+bool Containers::take_off(int player, uint8_t item) {
+    if (player < 0 || player >= static_cast<int>(pockets.size()))
+        return false;
+    if (!w.players[player]) return false;
+    Player& p = *w.players[player];
+    if (!p.playing() || p.zombie || !p.alive) return false;
+    auto& pk = pockets[player];
+    const auto it = std::find(pk.begin(), pk.end(), item);
+    if (it == pk.end()) return false;
+    pk.erase(it);
+    // The hands hold what the pockets keep: a gun first, the spade
+    // when no gun is kept, bare fists when neither is. Only a hand
+    // that wore the thing changes.
+    const bool was_the_tool =
+      (item == proto::kLootSpade && p.tool == kToolSpade) ||
+      (proto::loot_is_gun(item) && p.tool == kToolWeapon);
+    if (was_the_tool) {
+        uint8_t has_spade = 0, has_gun = 0;
+        for (uint8_t held : pk) {
+            if (held == proto::kLootSpade) has_spade = 1;
+            if (proto::loot_is_gun(held)) has_gun = 1;
+        }
+        const int tool =
+          has_gun ? kToolWeapon : (has_spade ? kToolSpade : kToolFists);
+        if (p.tool == kToolWeapon) p.gun.set_shoot(false, w.world_time);
+        p.tool = tool;
+        ByteWriter word;
+        word.write_u8(static_cast<uint8_t>(PacketId::SetTool));
+        word.write_u8(static_cast<uint8_t>(p.id));
+        word.write_u8(static_cast<uint8_t>(tool));
+        w.broadcast(word, true);
+    }
+    return true;
+}
+
+bool Containers::put(int player, int box, uint8_t item) {
+    if (box < 0 || box >= static_cast<int>(standing.size()))
+        return false;
+    if (!take_off(player, item)) return false;
+    // The tier fills a box's shelves once, at the opening; what a
+    // hand hands back always finds its place, however full they
+    // stand.
+    holds[box].push_back(item);
+    say_contents();
+    say_inventory(player);
+    return true;
+}
+
+bool Containers::drop(int player, uint8_t item) {
+    if (!take_off(player, item)) return false;
+    // The ground's own drop is a later word; this one only says
+    // the thing is gone from the pockets, for good.
+    say_inventory(player);
+    return true;
+}
+
+bool Containers::use(int player, uint8_t item) {
+    // Only a pocket's own goods are used: the guns and the spade
+    // are worn, not used. The goods' own effects are a later
+    // word; this one empties the case.
+    if (!proto::loot_is_equipment(item)) return false;
+    if (!take_off(player, item)) return false;
     say_inventory(player);
     return true;
 }

@@ -130,6 +130,25 @@ private:
     // fills a pocket, consumed when it is a bigger backpack. False
     // when the word asked for what is not there to take.
     bool take(int player, int box, uint8_t item);
+    // One item out of the pockets and back on one box's shelves: the
+    // tier fills them once, at the opening, and a hand's own handing
+    // back always finds its place, however full they stand. The worn
+    // gun and the worn spade come off the hands when they leave.
+    // False when the pockets did not hold the item.
+    bool put(int player, int box, uint8_t item);
+    // One item out of the pockets and gone for good: the ground's own
+    // drop is a later word, and this one only says the thing is no
+    // longer anyone's. False when the pockets did not hold the item.
+    bool drop(int player, uint8_t item);
+    // One equipment out of its case and used: the goods' own effects
+    // are a later word, this one empties the case. False when the id
+    // is no equipment, or the pockets did not hold it.
+    bool use(int player, uint8_t item);
+    // Takes one item out of the pockets and stands the hands on what
+    // they still hold: a gun first, the spade when no gun is kept,
+    // bare fists when neither is. False when the pockets did not hold
+    // the item.
+    bool take_off(int player, uint8_t item);
 
     World& w;
     double resend_next = 0.0;  // when the word is said again
