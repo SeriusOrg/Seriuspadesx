@@ -430,7 +430,7 @@ bool Containers::take(int player, int box, uint8_t item) {
                 worn = held;
                 break;
             }
-        if (worn != 0)
+        if (worn != 0) {
             box_items.push_back(worn);
             pockets[player].erase(std::find(pockets[player].begin(),
                                              pockets[player].end(),
