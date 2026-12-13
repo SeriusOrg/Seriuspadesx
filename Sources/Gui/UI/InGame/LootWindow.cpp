@@ -381,25 +381,28 @@ namespace spades {
 				return;
 			const char* n = LootItemName(item);
 			const std::string text = n != nullptr ? n : "?";
-			const float textH = font->Measure(text).y * 0.9F;
-			font->DrawShadow(
-			  text,
-			  MakeVector2(rect.min.x + 46.0F,
-			              rect.min.y + (42.0F - textH) * 0.5F),
-			  0.9F, MakeVector4(1, 1, 1, 1),
-			  MakeVector4(0, 0, 0, 0.4F));
-			// A stack's own number sits on its picture, a quarter of the
-			// picture's own size, at its near corner.
+			const float scale = 0.9F;
+			const Vector2 textSize = font->Measure(text) * scale;
+			float x = rect.min.x + 46.0F;
+			// A stack's own count stands between the picture and the
+			// name, the name's own size.
 			if (count > 1) {
-				const std::string number = std::to_string(count);
-				const float scale = 0.45F;
-				const Vector2 size = font->Measure(number) * scale;
+				const std::string number = "x" + std::to_string(count);
+				const Vector2 numberSize = font->Measure(number) * scale;
 				font->DrawShadow(
 				  number,
-				  MakeVector2(rect.min.x + 39.0F - size.x,
-				              rect.min.y + 39.0F - size.y),
+				  MakeVector2(
+				    x, rect.min.y + (42.0F - numberSize.y) * 0.5F),
 				  scale, MakeVector4(1, 1, 1, 1),
-				  MakeVector4(0, 0, 0, 0.6F));
+				  MakeVector4(0, 0, 0, 0.4F));
+				x += numberSize.x + 10.0F;
+			}
+			font->DrawShadow(
+			  text,
+			  MakeVector2(x,
+			              rect.min.y + (42.0F - textSize.y) * 0.5F),
+			  scale, MakeVector4(1, 1, 1, 1),
+			  MakeVector4(0, 0, 0, 0.4F));
 			}
 		}
 
@@ -497,16 +500,23 @@ namespace spades {
 				}
 			}
 
-			const float stride = 48.0F;
 			const float innerTop = panel.min.y + 30.0F;
 			const float innerH = panel.max.y - 8.0F - innerTop;
-			const float maxOffset =
-			  std::max(0.0F, slots * stride - innerH);
+			// The gun's own slot stands apart from the cases, and the
+			// cases pack tight: a slot a case, no space between them.
+			const float weaponGap = 20.0F;
+			const float totalH =
+			  42.0F + weaponGap + (slots - 1) * 42.0F;
+			const float maxOffset = std::max(0.0F, totalH - innerH);
 			offset = std::min(std::max(0.0F, offset), maxOffset);
 
 			auto* font = GetFont();
 			for (int k = 0; k < slots; ++k) {
-				const float y = innerTop + k * stride - offset;
+				const float y =
+				  (k == 0 ? innerTop
+				           : innerTop + 42.0F + weaponGap +
+				                 (k - 1) * 42.0F) -
+				  offset;
 				if (y > panel.max.y - 8.0F - 42.0F)
 					break;
 				const AABB2 rect(panel.min.x + 10.0F, y,
