@@ -75,6 +75,12 @@ public:
     // pie menu's tile and the loot window both send it.
     bool on_chat(Host& h, int player, const std::string& text) override;
 
+    // The ground a box rests on can be dug from under it: the box falls
+    // a block at a time until the map takes it again - the bottom of a
+    // shaft, another box's roof - and the wire says the standing set
+    // anew. The server calls it after every edit the map took.
+    void settle();
+
     // The kinds the file named (or the defaults), the containers
     // standing on the map, and how many the mode scatters.
     std::vector<ContainerKind> kinds;

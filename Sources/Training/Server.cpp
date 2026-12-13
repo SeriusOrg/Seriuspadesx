@@ -551,6 +551,9 @@ struct Server::Impl final : public World {
         if (cells.empty()) return;
         ++map_rev;
         if (horde) horde->on_map_edited();   // the field follows every edit
+        // The loot's boxes follow their own ground: dug from under,
+        // a box falls to whatever the map keeps below it.
+        if (containers) containers->settle();
     }
 
     // pyspades get_random_location: a land column in the box, on its top.

@@ -343,5 +343,63 @@ void Containers::on_tick(Host&) {
         if (o && o->peer) say_inventory(o->id);
 }
 
+
+void Containers::settle() {
+    // A box stands while any cell of its ground plane holds; dug from
+    // under, it falls a block at a time until something takes it again
+    // - the bottom of a shaft, another box's roof, whatever the map
+    // keeps lower - and only the map's own air is on the way. A pass
+    // that moved a box asks for another: a box that rode a box down
+    // has not fallen yet, and its own turn comes the pass after. The
+    // shaft a box lands in keeps it: a crate can be buried by its own
+    // fall, and the digger who wants it back digs it out.
+    bool fell = false;
+    bool moved_any = true;
+    while (moved_any) {
+        moved_any = false;
+        for (StandingContainer& s : standing) {
+            const ContainerKind& k = kinds[s.kind];
+            if (k.vox_x < 1 || k.vox_y < 1 || k.vox_z < 1) continue;
+            const int old_z = s.z;
+            while (s.z < SolidMap::SIZE_Z - 2) {
+                const training::ContainerFootprint f =
+                    training::container_footprint(k.vox_x, k.vox_y,
+                                                   k.vox_z, k.scale,
+                                                   s.x, s.y, s.z);
+                bool held = false;
+                for (int cx = f.x0; cx <= f.x1 && !held; ++cx)
+                    for (int cy = f.y0; cy <= f.y1 && !held; ++cy)
+                        if (w.phys_map.solid(cx, cy, s.z)) held = true;
+                if (held) break;
+                ++s.z;
+            }
+            if (s.z == old_z) continue;
+            // The cells the box owned at its old seat go back to the
+            // map, and the ones it owns at its new seat are taken - a
+            // cell the map itself keeps solid stays the map's own,
+            // whichever way the box moved through it.
+            const training::ContainerFootprint was =
+                training::container_footprint(k.vox_x, k.vox_y, k.vox_z,
+                                               k.scale, s.x, s.y, old_z);
+            for (int cx = was.x0; cx <= was.x1; ++cx)
+                for (int cy = was.y0; cy <= was.y1; ++cy)
+                    for (int cz = was.z_top; cz < old_z; ++cz)
+                        if (!w.map.solid(cx, cy, cz))
+                            w.phys_map.set_block(cx, cy, cz, false);
+            const training::ContainerFootprint rests =
+                training::container_footprint(k.vox_x, k.vox_y, k.vox_z,
+                                               k.scale, s.x, s.y, s.z);
+            for (int cx = rests.x0; cx <= rests.x1; ++cx)
+                for (int cy = rests.y0; cy <= rests.y1; ++cy)
+                    for (int cz = rests.z_top; cz < s.z; ++cz)
+                        if (!w.map.solid(cx, cy, cz))
+                            w.phys_map.set_block(cx, cy, cz, true);
+            moved_any = true;
+            fell = true;
+        }
+    }
+    if (fell) say();
+}
+
 }  // namespace feature
 }  // namespace host
