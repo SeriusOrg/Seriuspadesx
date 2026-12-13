@@ -122,6 +122,7 @@ namespace spades {
 			if (br.can_read(1))
 				return false;
 			items = std::move(s.items);
+			level = s.level;
 			return true;
 		}
 
