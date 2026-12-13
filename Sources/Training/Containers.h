@@ -8,11 +8,11 @@
 //
 // The kinds are stalkah.toml's words, one [container.*] section each:
 // the model the clients draw, the name the interface will say, the
-// ground the kind stands on (outside under open sky, or inside under a
-// cover with four blocks of air beneath it), the share of the count
-// the kind fills and the scale the clients draw it at. No file at
-// all: the two placeholders stand on their own defaults, and the world
-// plays the same game.
+// grounds the kind stands on (outside under open sky, inside under a
+// cover with four blocks of air beneath it, or both), the share of
+// the count the kind fills and the scale the clients draw it at. No
+// file at all: the two placeholders stand on their own defaults, and
+// the world plays the same game.
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -24,11 +24,17 @@
 namespace host {
 namespace feature {
 
+// Where a kind stands: bits, so one kind may ask both grounds at
+// once - a crate takes the open sky and a covered floor both, a
+// cabinet only the covered floor.
+constexpr int kStandInside = 1;    // a cover with four blocks of air
+constexpr int kStandOutside = 2;  // the open sky
+
 // One kind of container, as the [container.*] sections name them.
 struct ContainerKind {
     std::string name;     // the name the interface shows
     std::string model;    // the kv6 the clients draw
-    bool inside = false;  // a cover above, or the open sky
+    int stand = kStandOutside;  // the ground(s) the kind asks of the map
     int weight = 1;       // the share of the count this kind fills
     float scale = 0.25F;  // the draw scale, blocks per model voxel
 };
@@ -58,12 +64,15 @@ public:
     // standing on the map, and how many the mode scatters.
     std::vector<ContainerKind> kinds;
     std::vector<StandingContainer> standing;
-    int count = 200;
+    int count = 400;
 
 private:
-    // One cell found for one kind, on the ground the kind asks of;
-    // false when the map gave none this round.
-    bool place_one(size_t kind_index, StandingContainer& out);
+    // One cell found for one kind, on one of the grounds it asks
+    // of; false when the map gave none this round.
+    bool place_one(size_t kind_index, int ground, StandingContainer& out);
+    // The kind's own grounds, in a coin's order when it asks both;
+    // false when none of them gave the kind a cell.
+    bool place_kind(size_t kind_index, StandingContainer& out);
     // The wire's whole word, to every player the mode can reach.
     void say();
 

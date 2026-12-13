@@ -348,10 +348,10 @@ void write_containers(ByteWriter& bw, const ContainerState& state) {
         bw.write_cstring(state.models[k].model);
         bw.write_f32(state.models[k].scale);
     }
-    const uint8_t count = static_cast<uint8_t>(
-        state.standing.size() > 255 ? 255 : state.standing.size());
-    bw.write_u8(count);
-    for (uint8_t k = 0; k < count; ++k) {
+    const uint16_t count = static_cast<uint16_t>(
+        state.standing.size() > 65535 ? 65535 : state.standing.size());
+    bw.write_u16(count);
+    for (uint16_t k = 0; k < count; ++k) {
         bw.write_u8(state.standing[k].model);
         bw.write_u16(state.standing[k].x);
         bw.write_u16(state.standing[k].y);
@@ -376,10 +376,10 @@ bool read_containers_body(ByteReader& br, ContainerState& state) {
         if (!(m.scale > 0.0F) || m.scale > 8.0F) return false;
         made.models.push_back(std::move(m));
     }
-    if (!br.can_read(1)) return false;
-    const uint8_t count = br.read_u8();
+    if (!br.can_read(2)) return false;
+    const uint16_t count = br.read_u16();
     if (!br.can_read(static_cast<size_t>(count) * 6)) return false;
-    for (uint8_t k = 0; k < count; ++k) {
+    for (uint16_t k = 0; k < count; ++k) {
         ContainerState::Standing s;
         s.model = br.read_u8();
         s.x = br.read_u16();

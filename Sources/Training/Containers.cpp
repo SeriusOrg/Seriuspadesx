@@ -21,7 +21,7 @@ constexpr double kResend = 5.0;
 
 void Containers::load_tuning(const Toml& toml) {
     if (const Toml::Value* v = toml.find("containers", "count"))
-        if (v->number >= 1 && v->number <= 255)
+        if (v->number >= 1 && v->number <= 1000)
             count = static_cast<int>(v->number);
     kinds.clear();
     for (const auto& sec : toml.sections()) {
@@ -32,8 +32,16 @@ void Containers::load_tuning(const Toml& toml) {
                 k.name = e.second.text;
             else if (e.first == "model")
                 k.model = e.second.text;
-            else if (e.first == "category")
-                k.inside = e.second.text == "inside";
+            else if (e.first == "category") {
+                // outside (the file's own default), inside, or both:
+                // the grounds this kind asks of the map
+                if (e.second.text == "inside")
+                    k.stand = kStandInside;
+                else if (e.second.text == "both")
+                    k.stand = kStandInside | kStandOutside;
+                else
+                    k.stand = kStandOutside;
+            }
             else if (e.first == "scale" && e.second.number > 0)
                 k.scale = e.second.number > 8
                               ? 8
@@ -59,14 +67,14 @@ void Containers::on_start(Host& h) {
         ContainerKind crate;
         crate.name = "Wooden crate";
         crate.model = "Models/MapObjects/Containers/WoodenCrate.kv6";
-        crate.inside = false;
+        crate.stand = kStandInside | kStandOutside;
         crate.scale = 0.085F;  // the cut that reads on Ghost Town
         crate.weight = 3;
         kinds.push_back(std::move(crate));
         ContainerKind cabinet;
         cabinet.name = "Metal cabinet";
         cabinet.model = "Models/MapObjects/Containers/MetalCabinet.kv6";
-        cabinet.inside = true;
+        cabinet.stand = kStandInside;
         cabinet.weight = 2;
         kinds.push_back(std::move(cabinet));
     }
@@ -88,13 +96,17 @@ void Containers::on_start(Host& h) {
             }
         }
         StandingContainer s;
-        if (place_one(chosen, s)) {
+        if (place_kind(chosen, s)) {
             standing.push_back(s);
             continue;
         }
+        // The map may give the kind no ground it asks of, and then
+        // any other kind's own ground will do for this one - but
+        // never a ground that kind itself never stands on: a cabinet
+        // is never found under the open sky.
         for (size_t i = 0; i < kinds.size(); ++i) {
             if (i == chosen) continue;
-            if (place_one(i, s)) {
+            if (place_kind(i, s)) {
                 standing.push_back(s);
                 break;
             }
@@ -105,7 +117,29 @@ void Containers::on_start(Host& h) {
     resend_next = 0.0;
 }
 
-bool Containers::place_one(size_t kind_index, StandingContainer& out) {
+bool Containers::place_kind(size_t kind_index, StandingContainer& out) {
+    // The grounds the kind asks of, in a coin's order when it asks
+    // both: a crate takes the open sky and a covered floor with no
+    // preference between them.
+    int grounds[2];
+    int n = 0;
+    if (kinds[kind_index].stand & kStandInside)
+        grounds[n++] = kStandInside;
+    if (kinds[kind_index].stand & kStandOutside)
+        grounds[n++] = kStandOutside;
+    if (n == 2 && std::uniform_int_distribution<int>(0, 1)(w.rng) != 0) {
+        const int t = grounds[0];
+        grounds[0] = grounds[1];
+        grounds[1] = t;
+    }
+    for (int g = 0; g < n; ++g)
+        if (place_one(kind_index, grounds[g], out))
+            return true;
+    return false;
+}
+
+bool Containers::place_one(size_t kind_index, int ground,
+                           StandingContainer& out) {
     const ContainerKind& kind = kinds[kind_index];
     std::uniform_int_distribution<int> anywhere(2, 509);
     for (int attempt = 0; attempt < kPlaceAttempts; ++attempt) {
@@ -132,7 +166,7 @@ bool Containers::place_one(size_t kind_index, StandingContainer& out) {
         // and a floor under those - the highest such room the column
         // carries - and stands on the room's floor.
         int z = -1;
-        if (kind.inside) {
+        if (ground == kStandInside) {
             for (int f = 6; f <= 61; ++f)
                 if (((col >> (f - 5)) & 0x3Full) == 0x21ull) {
                     z = f;

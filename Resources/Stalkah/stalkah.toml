@@ -5,18 +5,26 @@
 
 # How many containers the mode scatters over the map.
 [containers]
-count = 200
+count = 400
 
 # One kind of container a section. name: what the interface says.
 # model: the kv6 the clients draw, a path as the paks carry it.
-# category: outside stands under open sky, inside under a cover with
-# four blocks of air beneath it. weight: the share of the count.
+# category: outside stands under open sky, inside under a cover
+# with four blocks of air beneath it, both stands on either.
+# weight: the share of the count.
 # scale: how big the clients draw the model, blocks per model voxel.
 [container.wooden-crate]
 name = Wooden crate
 model = Models/MapObjects/Containers/WoodenCrate.kv6
-category = outside
+category = both
 scale = 0.085
+weight = 3
+
+[container.metal-crate]
+name = Metal crate
+model = Models/MapObjects/Containers/MetalCrate.kv6
+category = both
+scale = 0.25
 weight = 3
 
 [container.metal-cabinet]
