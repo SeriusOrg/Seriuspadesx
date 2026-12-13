@@ -93,7 +93,7 @@ namespace spades {
 				// game down.
 				Handle<IModel> model;
 				try {
-					model = cli.GetRenderer().RegisterModel(word.models[c.model].path);
+					model = cli.GetRenderer().RegisterModel(word.models[c.model].path.c_str());
 				} catch (...) {
 				}
 				const Vector3 pos(static_cast<float>(c.x) + 0.5F,
