@@ -344,7 +344,7 @@ bool Containers::holds_item(int player, uint8_t item) const {
 bool Containers::on_chat(Host&, int player, const std::string& text) {
     // /loot <box> <item>: the pie menu's tile and the loot window both
     // send it, and a hand that types it works the same. The window's
-    //    own buttons add their words on top: " put" hands a thing to a
+    // own buttons add their words on top: " put" hands a thing to a
     // box, " drop" says a thing is gone for good, " use" empties a
     // pocket's own case. Anything else is not this feature's word.
     if (text.rfind("/loot", 0) != 0) return false;
