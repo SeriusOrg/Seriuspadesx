@@ -134,7 +134,9 @@ namespace spades {
 				button->caption = "-";
 				button->SetBounds(AABB2(contents.min.x + 16.0F,
 				                        contents.max.y - 88.0F, 110.0F, 30.0F));
-				button->activated = [this](UIElement&) {
+				// The lambda borrows the constructor's own ui, not the
+				// member behind it: a capture says so before it does.
+				button->activated = [this, ui](UIElement&) {
 					if (pendingSlot < 0)
 						return;
 					const int slot = pendingSlot;
