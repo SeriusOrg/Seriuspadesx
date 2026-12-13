@@ -22,9 +22,11 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include <Core/Math.h>
 #include <Core/RefCountedObject.h>
+#include <Client/LootState.h>
 #include <Gui/UI/Framework/UIElement.h>
 #include <Gui/UI/Widgets/Button.h>
 #include <Gui/UI/Widgets/Label.h>
@@ -32,8 +34,9 @@
 namespace spades {
 
 	namespace client {
-		class Client;
 		class ClientUI;
+		class IImage;
+		class IRenderer;
 
 		/**
 		 * The Ztalkah loot window: the pie menu's top tile opens it on
@@ -43,7 +46,8 @@ namespace spades {
 		 * come back (the mode's own sub packets) repaint both panels
 		 * while the window stands. It holds no loot of its own: the
 		 * wire is the only writer, the window only what the wire last
-		 * said.
+		 * said. The wheel turns each panel on its own, the panel the
+		 * cursor stands over; an empty shelf is not drawn at all.
 		 */
 		class LootWindow : public gui::ui::UIElement {
 			ClientUI* ui;
@@ -52,21 +56,40 @@ namespace spades {
 			Handle<gui::ui::Label> status_label;
 			Handle<gui::ui::Label> box_header;
 			Handle<gui::ui::Label> pack_header;
-			Handle<gui::ui::Button> item_button[4];
-			Handle<gui::ui::Label> pocket_label[5];
 			Handle<gui::ui::Button> take_button;
-			Handle<gui::ui::Button> leave_button;
 			Handle<gui::ui::Button> back_button;
-			// The shelf the mouse picked, -1 for none; and the items the
-			// last frame read, so a click knows what it clicked.
-			int pendingSlot = -1;
-			std::uint8_t slotItems[4] = {0, 0, 0, 0};
+
+			// The item the mouse picked, 0 for none.
+			std::uint8_t pendingItem = 0;
+
+			/** One row, said afresh every frame: where it stands and
+			 * what it holds. A click reads what the last frame wrote. */
+			struct Row {
+				AABB2 rect;
+				std::uint8_t item;
+			};
+			std::vector<Row> boxRows, packRows;
+			AABB2 boxPanel, packPanel;
+			float boxOffset = 0.0F, packOffset = 0.0F;
+
+			// Every item's own drawn stand, asked for once and kept.
+			Handle<IImage> itemImage[kLootItemBackpack3 + 1];
+			bool itemImageTried[kLootItemBackpack3 + 1] = {};
+
+			Handle<IImage> ItemImage(IRenderer&, std::uint8_t item);
+			void DrawRows(IRenderer&, const AABB2& panel,
+			              const std::vector<std::uint8_t>& items,
+			              std::vector<Row>& rows, float& offset,
+			              bool selectable);
 
 		public:
 			LootWindow(gui::ui::UIElement* owner, ClientUI* ui);
 			void Run();
 			void Close();
 			void HotKey(const std::string& key) override;
+			void MouseWheel(float delta) override;
+			void MouseDown(gui::ui::MouseButton button,
+			               Vector2 clientPosition) override;
 			void Render() override;
 		};
 	} // namespace client

@@ -21,22 +21,31 @@
 // The Ztalkah loot's own page: the pie menu's tile names the box, the
 // window says what it holds and what the pockets do, and /loot asks the
 // server to move a thing between the two. The wire repaints both panels
-// at every word; the window asks nothing itself.
+// at every word; the window asks nothing itself. Every item wears its
+// own picture: the guns their skins, everything else the dev block lit
+// in the tint that says what it is. An empty shelf draws nothing.
 
 #include "LootWindow.h"
 
 #include <algorithm>
+#include <memory>
 #include <string>
+#include <vector>
 
+#include <Core/Bitmap.h>
+#include <Core/Debug.h>
+#include <Core/FileManager.h>
+#include <Core/VoxelModel.h>
+#include <Gui/SkinPreviewScene.h>
 #include <Gui/UI/Framework/UIManager.h>
 #include <Gui/UI/Widgets/Button.h>
 #include <Gui/UI/Widgets/DrawUtils.h>
 #include <Gui/UI/Widgets/Label.h>
+#include <Gui/UI/Widgets/VoxelModelPreview.h>
 
 #include <Client/Client.h>
 #include <Client/ClientUI.h>
 #include <Client/ClientUIHelper.h>
-#include <Client/Fonts.h>
 #include <Client/IFont.h>
 #include <Client/IRenderer.h>
 
@@ -57,10 +66,15 @@ namespace spades {
 			SetBounds(manager->GetRootElement().GetBounds());
 			isMouseInteractive = true;
 
-			const float w = std::min(manager->screenWidth - 32.0F, 640.0F);
-			const float h = std::min(manager->screenHeight - 48.0F, 420.0F);
+			const float w =
+			  std::min(manager->screenWidth - 32.0F, 950.0F);
+			const float h =
+			  std::min(manager->screenHeight - 48.0F, 610.0F);
 			const AABB2 contents((manager->screenWidth - w) * 0.5F,
 			                     (manager->screenHeight - h) * 0.5F, w, h);
+			const float gap = 48.0F;
+			const float panelW = (w - 40.0F - gap) * 0.5F;
+			const float panelY = contents.min.y + 64.0F;
 			{
 				auto title = Handle<gui::ui::Label>::New(manager);
 				title->text = "Loot";
@@ -74,7 +88,7 @@ namespace spades {
 				// The box the tile named, said under the title the store
 				// page's own status line's way.
 				auto line = Handle<gui::ui::Label>::New(manager);
-				line->text = "Container";
+				line->text = "Backpack";
 				line->shadowColor = MakeVector4(0, 0, 0, 0.4F);
 				line->textScale = 0.9F;
 				line->alignment = MakeVector2(0.5F, 0.0F);
@@ -82,13 +96,11 @@ namespace spades {
 				status_label = line.GetPointerOrNull();
 				AddChild(status_label.GetPointerOrNull());
 			}
-			const float panelY = contents.min.y + 72.0F;
-			const float panelW = (w - 48.0F) * 0.5F;
 			{
 				auto line = Handle<gui::ui::Label>::New(manager);
-				line->text = "Container";
+				line->text = "-";
 				line->shadowColor = MakeVector4(0, 0, 0, 0.4F);
-				line->SetBounds(AABB2(contents.min.x + 16.0F, panelY,
+				line->SetBounds(AABB2(contents.min.x + 20.0F, panelY,
 				                      panelW, 20));
 				box_header = line.GetPointerOrNull();
 				AddChild(box_header.GetPointerOrNull());
@@ -97,57 +109,29 @@ namespace spades {
 				auto line = Handle<gui::ui::Label>::New(manager);
 				line->text = "Backpack";
 				line->shadowColor = MakeVector4(0, 0, 0, 0.4F);
-				line->SetBounds(AABB2(contents.min.x + 32.0F + panelW, panelY,
-				                      panelW, 20));
+				line->SetBounds(AABB2(contents.min.x + 20.0F + panelW + gap,
+				                      panelY, panelW, 20));
 				pack_header = line.GetPointerOrNull();
 				AddChild(pack_header.GetPointerOrNull());
 			}
-			// The box's four shelves: what stands on them the loot's own
-			// word says, read afresh every frame the window draws.
-			for (int k = 0; k < 4; ++k) {
-				auto button = Handle<gui::ui::Button>::New(manager);
-				button->caption = "-";
-				button->SetBounds(AABB2(contents.min.x + 16.0F,
-				                        panelY + 26.0F + k * 44.0F,
-				                        panelW, 36.0F));
-				button->activated = [this, k](UIElement&) {
-					if (pendingSlot < 0 && slotItems[k] != 0)
-						pendingSlot = k;
-				};
-				item_button[k] = button.GetPointerOrNull();
-				AddChild(item_button[k].GetPointerOrNull());
-			}
-			// The pockets: two hands a weapon may fill, three green
-			// cases the rest. Words the wire says, never the window's own.
-			for (int k = 0; k < 5; ++k) {
-				auto line = Handle<gui::ui::Label>::New(manager);
-				line->text = "-";
-				line->shadowColor = MakeVector4(0, 0, 0, 0.4F);
-				line->SetBounds(AABB2(contents.min.x + 32.0F + panelW,
-				                      panelY + 30.0F + k * 34.0F,
-				                      panelW, 26.0F));
-				pocket_label[k] = line.GetPointerOrNull();
-				AddChild(pocket_label[k].GetPointerOrNull());
-			}
 			{
-				auto button = Handle<gui::ui::Button>::New(manager);
+				auto button = Handle<Button>::New(manager);
 				button->caption = "-";
-				button->SetBounds(AABB2(contents.min.x + 16.0F,
-				                        contents.max.y - 88.0F, 110.0F, 30.0F));
+				button->SetBounds(AABB2(contents.min.x + 20.0F,
+				                        contents.max.y - 44.0F, 110.0F, 30.0F));
 				// The lambda borrows the constructor's own ui, not the
 				// member behind it: a capture says so before it does.
 				button->activated = [this, ui](UIElement&) {
-					if (pendingSlot < 0)
+					if (pendingItem == 0)
 						return;
-					const int slot = pendingSlot;
-					pendingSlot = -1;
 					Client* c = ui->client;
 					if (c == nullptr)
 						return;
 					const int box = c->GetLootContainerIndex();
-					const std::uint8_t item = slotItems[slot];
-					if (box < 0 || item == 0)
+					if (box < 0)
 						return;
+					const std::uint8_t item = pendingItem;
+					pendingItem = 0;
 					ui->GetHelper().SayGlobal("/loot " + std::to_string(box) +
 					                          " " + std::to_string(item));
 				};
@@ -155,22 +139,14 @@ namespace spades {
 				AddChild(take_button.GetPointerOrNull());
 			}
 			{
-				auto button = Handle<gui::ui::Button>::New(manager);
-				button->caption = "-";
-				button->SetBounds(AABB2(contents.min.x + 134.0F,
-				                        contents.max.y - 88.0F, 110.0F, 30.0F));
-				button->activated = [this](UIElement&) { pendingSlot = -1; };
-				leave_button = button.GetPointerOrNull();
-				AddChild(leave_button.GetPointerOrNull());
-			}
-			{
-				auto button = Handle<gui::ui::Button>::New(manager);
+				auto button = Handle<Button>::New(manager);
 				button->caption = "Back";
 				button->hotKeyText = "[Esc]";
-				button->SetBounds(AABB2(contents.max.x - 132,
-				                        contents.max.y - 44, 116, 30));
+				button->SetBounds(AABB2(contents.max.x - 150,
+				                        contents.max.y - 44, 130, 30));
 				button->activated = [this](UIElement&) { Close(); };
-				AddChild(button.GetPointerOrNull());
+				back_button = button.GetPointerOrNull();
+				AddChild(back_button.GetPointerOrNull());
 			}
 		}
 
@@ -189,85 +165,236 @@ namespace spades {
 			if (IsEnabled() && key == "Escape") {
 				// A picked shelf comes back first; only a bare Escape
 				// leaves the box.
-				if (pendingSlot >= 0)
-					pendingSlot = -1;
+				if (pendingItem != 0)
+					pendingItem = 0;
 				else
 					Close();
 			} else {
-				UIElement::HotKey(key);
+					UIElement::HotKey(key);
+			}
+		}
+
+		void LootWindow::MouseWheel(float delta) {
+			// The panel the cursor stands over is the one the wheel
+			// turns; the two shelves scroll each on its own.
+			const float x = GetManager().mouseCursorPosition.x;
+			float& offset = x < packPanel.min.x ? boxOffset : packOffset;
+			offset = std::max(0.0F, offset - delta * 48.0F);
+		}
+
+		void LootWindow::MouseDown(gui::ui::MouseButton button,
+		                           Vector2 clientPosition) {
+			if (button == gui::ui::MouseButton::Left) {
+				// A click on a row picks the item it holds; a click on
+				// bare panel puts a picked one back.
+				for (const Row& row : boxRows) {
+					if (row.rect.Contains(clientPosition)) {
+						pendingItem = row.item;
+						return;
+					}
+				}
+				pendingItem = 0;
+			}
+			UIElement::MouseDown(button, clientPosition);
+		}
+
+		Handle<IImage> LootWindow::ItemImage(IRenderer& r,
+		                                     std::uint8_t item) {
+			if (item == 0 || item > kLootItemBackpack3)
+				return nullptr;
+			if (itemImageTried[item])
+				return itemImage[item];
+			itemImageTried[item] = true;
+			try {
+				std::unique_ptr<gui::ui::VoxelModelPreview> preview;
+				const char* model_path = LootItemModel(item);
+				if (model_path != nullptr) {
+					// A gun wears its own skin, the store page's way.
+					auto stream = FileManager::OpenForReading(model_path);
+					if (stream) {
+						auto model = VoxelModel::LoadKV6(*stream);
+						stream.reset();
+						if (model)
+							preview =
+							  std::make_unique<gui::ui::VoxelModelPreview>(*model);
+					}
+				} else {
+					// Everything else wears the dev block: a cube the
+					// tint lights, white the bandages, green the medkit,
+					// yellow and red the ammo, blue the backpacks.
+					auto model = Handle<VoxelModel>::New(10, 10, 10);
+					for (int y = 0; y < 10; ++y)
+						for (int x = 0; x < 10; ++x)
+							model->GetSolidBitsAt(x, y) = 0x3FFULL;
+					// The constructor leaves the colours unread: every
+					// voxel is written, for the tint only lights the ones
+					// that stand at black.
+					for (int z = 0; z < 10; ++z)
+						for (int y = 0; y < 10; ++y)
+							for (int x = 0; x < 10; ++x)
+								model->GetColor(x, y, z) = 0;
+					Vector3 tint;
+					if (LootItemTint(item, tint)) {
+						gui::SkinPreviewScene scene;
+						gui::SkinPreviewPart part;
+						part.model = model;
+						part.customColor = tint;
+						scene.parts.push_back(part);
+						preview =
+						  std::make_unique<gui::ui::VoxelModelPreview>(scene);
+					}
+				}
+				if (preview && !preview->IsEmpty()) {
+					auto pixels = preview->Rasterize(64, 64, 0.8F);
+					auto bitmap =
+					  Handle<Bitmap>::New(pixels.data(), 64, 64);
+					itemImage[item] = r.CreateImage(*bitmap);
+				}
+			} catch (const std::exception& e) {
+				// A picture that cannot be drawn must not block the
+				// shelf; said once, for this runs every frame.
+				static bool complained = false;
+				if (!complained) {
+					complained = true;
+					SPLog("Ztalkah: a loot picture could not be built: %s",
+				      e.what());
+				}
+			}
+			return itemImage[item];
+		}
+
+		void LootWindow::DrawRows(IRenderer& r, const AABB2& panel,
+		                         const std::vector<std::uint8_t>& items,
+		                         std::vector<Row>& rows, float& offset,
+		                         bool selectable) {
+			// The panel's own slate, a shade under the window's grey,
+			// so the two shelves read as two things apart.
+			SetColorNP(r, MakeVector4(0.13F, 0.13F, 0.13F, 0.9F));
+			r.DrawImage(nullptr, panel);
+			SetColorNP(r, MakeVector4(0.6F, 0.6F, 0.6F, 0.4F));
+			r.DrawOutlinedRect(panel.min.x, panel.min.y,
+			                   panel.max.x, panel.max.y);
+
+			rows.clear();
+			const float stride = 48.0F;
+			const float innerTop = panel.min.y + 30.0F;
+			const float innerH = panel.max.y - 8.0F - innerTop;
+			const float maxOffset =
+			  std::max(0.0F, items.size() * stride - innerH);
+			offset = std::min(std::max(0.0F, offset), maxOffset);
+
+			auto* font = GetFont();
+			for (std::size_t k = 0; k < items.size(); ++k) {
+				const float y = innerTop + k * stride - offset;
+				if (y > panel.max.y - 8.0F - 42.0F)
+					break;
+				const AABB2 rect(panel.min.x + 10.0F, y,
+				                 panel.GetWidth() - 20.0F, 42.0F);
+				rows.push_back(Row{rect, items[k]});
+				const bool picked = selectable && pendingItem == items[k];
+				SetColorNP(r, picked
+				             ? MakeVector4(0.42F, 0.46F, 0.55F, 0.95F)
+				             : MakeVector4(0.3F, 0.3F, 0.3F, 0.85F));
+				r.DrawImage(nullptr, rect);
+				SetColorNP(r, MakeVector4(0.7F, 0.7F, 0.7F, 0.45F));
+				r.DrawOutlinedRect(rect.min.x, rect.min.y,
+				                   rect.max.x, rect.max.y);
+				Handle<IImage> img = ItemImage(r, items[k]);
+				if (img) {
+					SetColorNP(r, MakeVector4(1, 1, 1, 1));
+					r.DrawImage(img, AABB2(rect.min.x + 3.0F, y + 3.0F,
+				                       36.0F, 36.0F));
+				}
+				if (font != nullptr) {
+					const char* n = LootItemName(items[k]);
+					const std::string text = n != nullptr ? n : "?";
+					const float textH = font->Measure(text).y * 0.9F;
+					font->DrawShadow(
+					  text,
+					  MakeVector2(rect.min.x + 46.0F,
+					              y + (42.0F - textH) * 0.5F),
+					  0.9F, MakeVector4(1, 1, 1, 1),
+					  MakeVector4(0, 0, 0, 0.4F));
+				}
 			}
 		}
 
 		void LootWindow::Render() {
 			auto& r = GetManager().GetRenderer();
-			// The same overlay and panel the store page uses, rather than
-			// a chrome of this window's own.
-			const float sw = GetManager().screenWidth, sh = GetManager().screenHeight;
-			SetColorNP(r, MakeVector4(0, 0, 0, 0.7F));
+			const float sw = GetManager().screenWidth,
+			          sh = GetManager().screenHeight;
+			SetColorNP(r, MakeVector4(0, 0, 0, 0.55F));
 			r.DrawImage(nullptr, AABB2(0, 0, sw, sh));
-			const float w = std::min(GetManager().screenWidth - 32.0F, 640.0F);
-			const float h = std::min(GetManager().screenHeight - 48.0F, 420.0F);
+			const float w = std::min(sw - 32.0F, 950.0F);
+			const float h = std::min(sh - 48.0F, 610.0F);
 			const AABB2 contents((sw - w) * 0.5F, (sh - h) * 0.5F, w, h);
-			SetColorNP(r, MakeVector4(0, 0, 0, 0.5F));
+			// Dark grey, not black: the page stands as a thing of its
+			// own over the veil, and the panels a shade under it.
+			SetColorNP(r, MakeVector4(0.22F, 0.22F, 0.22F, 0.92F));
 			r.DrawImage(nullptr, contents);
+			SetColorNP(r, MakeVector4(0.85F, 0.85F, 0.85F, 0.5F));
+			r.DrawOutlinedRect(contents.min.x, contents.min.y,
+			                   contents.max.x, contents.max.y);
+
+			const float gap = 48.0F;
+			const float panelW = (w - 40.0F - gap) * 0.5F;
+			const float panelY = contents.min.y + 64.0F;
+			const float panelH = contents.max.y - 52.0F - panelY;
+			boxPanel = AABB2(contents.min.x + 20.0F, panelY, panelW, panelH);
+			packPanel = AABB2(contents.min.x + 20.0F + panelW + gap,
+			                  panelY, panelW, panelH);
 
 			// Both panels read the loot's own words afresh every frame:
 			// the wire's answer repaints the window without its asking.
-			for (int k = 0; k < 4; ++k)
-				slotItems[k] = 0;
+			std::vector<std::uint8_t> boxItems, packItems;
 			std::string status = "Backpack";
-			std::string header = "-";
-			std::string items[4] = {"-", "-", "-", "-"};
-			std::string pockets[5] = {"-", "-", "-", "-", "-"};
+			std::string boxHead = "-";
+			std::uint8_t level = 1;
 			const Client* c = ui->client;
 			if (c != nullptr) {
 				const LootState& loot = c->GetLootState();
+				level = loot.level;
 				const int box = c->GetLootContainerIndex();
-				if (box < 0) {
-					// The backpack alone: no box named, the shelves stay
-					// empty and the pockets are the page.
-					status = "Backpack";
-				} else {
+				if (box >= 0) {
 					std::string name = c->GetLootContainerName();
 					if (name.empty())
 						name = "container";
 					status = "Container: " + name;
-					header = "Container";
+					boxHead = "Container";
 					if (loot.contentsReceived &&
 					    box < static_cast<int>(loot.held.size())) {
 						const std::vector<std::uint8_t>& held = loot.held[box];
-						for (int k = 0;
-						     k < 4 && k < static_cast<int>(held.size()); ++k) {
-							slotItems[k] = held[k];
-							const char* n = LootItemName(held[k]);
-							items[k] = n != nullptr ? n : "?";
-						}
+						// The box's own shelves: the weapons' first, the
+						// equipment's under them, every order the wire
+						// said kept.
+						for (std::uint8_t item : held)
+							if (LootIsWeaponShelf(item))
+								boxItems.push_back(item);
+						for (std::uint8_t item : held)
+							if (LootIsEquipment(item))
+								boxItems.push_back(item);
 					}
 				}
-				// The pockets: the spade fills a hand first, the rest the
-				// green cases.
-				int hands = 0, cases = 0;
+				// The pockets: the one worn gun, then the cases the
+				// backpack's own level says they carry.
 				for (std::uint8_t item : loot.pockets) {
-					const char* n = LootItemName(item);
-					const std::string text = n != nullptr ? n : "?";
-					if (item == kLootItemSpade && hands < 2) {
-						pockets[hands] = text;
-						++hands;
-					} else if (cases < 3) {
-						pockets[2 + cases] = text;
-						++cases;
+					if (LootIsGun(item)) {
+						packItems.push_back(item);
+						break;
 					}
 				}
+				for (std::uint8_t item : loot.pockets)
+					if (LootIsEquipment(item))
+						packItems.push_back(item);
 			}
 			status_label->text = status;
-			box_header->text = header;
-			for (int k = 0; k < 4; ++k)
-				item_button[k]->caption =
-				  pendingSlot == k ? "> " + items[k] : items[k];
-			for (int k = 0; k < 5; ++k)
-				pocket_label[k]->text = pockets[k];
-			take_button->caption = pendingSlot >= 0 ? "Take" : "-";
-			leave_button->caption = pendingSlot >= 0 ? "Leave" : "-";
+			box_header->text = boxHead;
+			pack_header->text =
+			  "Backpack (level " + std::to_string(level) + ")";
+
+			DrawRows(r, boxPanel, boxItems, boxRows, boxOffset, true);
+			DrawRows(r, packPanel, packItems, packRows, packOffset, false);
+			take_button->caption = pendingItem != 0 ? "Take" : "-";
 			UIElement::Render();
 		}
 
