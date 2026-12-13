@@ -403,7 +403,6 @@ namespace spades {
 			              rect.min.y + (42.0F - textSize.y) * 0.5F),
 			  scale, MakeVector4(1, 1, 1, 1),
 			  MakeVector4(0, 0, 0, 0.4F));
-			}
 		}
 
 		void LootWindow::DrawRows(IRenderer& r, const AABB2& panel,
