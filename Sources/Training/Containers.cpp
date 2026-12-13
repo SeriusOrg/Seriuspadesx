@@ -2,6 +2,8 @@
 
 #include <cstdlib>
 
+#include "ContainerFootprint.h"
+
 namespace host {
 namespace feature {
 
@@ -78,6 +80,18 @@ void Containers::on_start(Host& h) {
         cabinet.weight = 2;
         kinds.push_back(std::move(cabinet));
     }
+    // The game read each model's own header; a kind whose model the
+    // files carried keeps the voxels it said. A kind whose model they
+    // did not owns no cells below: the server gives no wall a client
+    // will not draw.
+    for (ContainerKind& k : kinds)
+        for (const host::ModelSize& m : model_sizes)
+            if (m.path == k.model) {
+                k.vox_x = m.x;
+                k.vox_y = m.y;
+                k.vox_z = m.z;
+                break;
+            }
     standing.clear();
     int total = 0;
     for (const ContainerKind& k : kinds) total += k.weight;
@@ -111,6 +125,22 @@ void Containers::on_start(Host& h) {
                 break;
             }
         }
+    }
+    // The boxes own their cells on the server's own map as well: the
+    // server walks every player itself, and a box it does not know is
+    // a box the player dies standing on - the fall the client never
+    // showed, paid at the landing. The cells are the ones the client
+    // walks its own copy of the player against (ContainerFootprint.h,
+    // the one arithmetic both sides share).
+    for (const StandingContainer& s : standing) {
+        const ContainerKind& k = kinds[s.kind];
+        if (k.vox_x < 1 || k.vox_y < 1 || k.vox_z < 1) continue;
+        const training::ContainerFootprint f = training::container_footprint(
+            k.vox_x, k.vox_y, k.vox_z, k.scale, s.x, s.y, s.z);
+        for (int cx = f.x0; cx <= f.x1; ++cx)
+            for (int cy = f.y0; cy <= f.y1; ++cy)
+                for (int cz = f.z_top; cz < static_cast<int>(s.z); ++cz)
+                    w.phys_map.set_block(cx, cy, cz, true);
     }
     h.note("stalkah: " + std::to_string(standing.size()) + " of " +
            std::to_string(count) + " containers standing");
@@ -149,11 +179,12 @@ bool Containers::place_one(size_t kind_index, int ground,
         if (std::abs(x - training::kZtalkahSpawnX) <= kSpawnClear &&
             std::abs(y - training::kZtalkahSpawnY) <= kSpawnClear)
             continue;
-        // no two containers share a cell, or touch
+        // no two containers share a cell, or lean on one another's:
+        // the wide kinds own cells a step off their own
         bool close = false;
         for (const StandingContainer& s : standing)
-            if (std::abs(static_cast<int>(s.x) - x) <= 1 &&
-                std::abs(static_cast<int>(s.y) - y) <= 1) {
+            if (std::abs(static_cast<int>(s.x) - x) <= 2 &&
+                std::abs(static_cast<int>(s.y) - y) <= 2) {
                 close = true;
                 break;
             }
@@ -167,8 +198,14 @@ bool Containers::place_one(size_t kind_index, int ground,
         // carries - and stands on the room's floor.
         int z = -1;
         if (ground == kStandInside) {
+            // A floor with at least four blocks of air over it and a
+            // cover somewhere above the air: the cabinet asks no
+            // ceiling at any one height, only that the room have its
+            // four and a roof.
             for (int f = 6; f <= 61; ++f)
-                if (((col >> (f - 5)) & 0x3Full) == 0x21ull) {
+                if (((col >> f) & 1ull) != 0ull &&
+                    ((col >> (f - 4)) & 0xFull) == 0ull &&
+                    (col & ((1ull << (f - 5)) - 1ull)) != 0ull) {
                     z = f;
                     break;
                 }

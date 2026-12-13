@@ -1289,6 +1289,10 @@ struct Server::Impl final : public World {
     // all stands the placeholders' own defaults.
     void add_ztalkah_features() {
         containers = &features.add<feature::Containers>(*this);
+        // The models' own voxels come the words' way too: the game read
+        // the kv6 headers, and the server stands the boxes on its own
+        // map with them.
+        containers->load_sizes(std::move(cfg.model_sizes));
         if (cfg.stalkah_toml.empty()) {
             log("no stalkah.toml found: the containers stand on their own defaults");
             return;

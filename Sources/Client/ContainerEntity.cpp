@@ -33,6 +33,7 @@
 #include "IRenderer.h"
 #include <Core/Debug.h>
 #include <Core/TMPUtils.h>
+#include <Training/ContainerFootprint.h>
 
 namespace spades {
 
@@ -109,39 +110,36 @@ namespace spades {
 					model = cli.GetRenderer().RegisterModel(word.models[c.model].path.c_str());
 				} catch (...) {
 				}
-				const Vector3 pos(static_cast<float>(c.x) + 0.5F,
-				                  static_cast<float>(c.y) + 0.5F,
-				                  static_cast<float>(c.z));
-				// The collision box: the model's own box, seated on the
-				// ground plane the same way the draw seats it. A model
-				// that never loaded lends no cells: an invisible
-				// container is no wall. The rays never see these cells,
-				// so nothing digs them and nothing destroys them: the
-				// crate stands as long as the word names it.
+				// The anchor the draw sits on and the cells the box owns are
+				// one arithmetic with the server's own (ContainerFootprint.h):
+				// the server walks its own copy of the player against the same
+				// cells, and the two simulations stay in step only by
+				// computing them alike.
 				IModel *m = model.GetPointerOrNull();
-				if (m && map) {
-					const AABB3 bb = m->GetBoundingBox();
-					const float scale = word.models[c.model].scale;
-					const float hw = (bb.max.x - bb.min.x) * 0.5F * scale;
-					const float hh = (bb.max.y - bb.min.y) * 0.5F * scale;
-					const float ht = (bb.max.z - bb.min.z) * scale;
-					const float px = static_cast<float>(c.x) + 0.5F;
-					const float py = static_cast<float>(c.y) + 0.5F;
-					const int x0 = (int)std::floor(px - hw);
-					const int x1 = (int)std::floor(px + hw);
-					const int y0 = (int)std::floor(py - hh);
-					const int y1 = (int)std::floor(py + hh);
-					const int zTop =
-					  (int)std::floor(static_cast<float>(c.z) - ht);
-					for (int bx = x0; bx <= x1; ++bx)
-						for (int by = y0; by <= y1; ++by)
-							for (int bz = zTop; bz < (int)c.z; ++bz)
-								if (bx >= 0 && by >= 0 && bz >= 0)
+				IntVector3 dims;
+				if (m)
+					dims = m->GetDimensions();
+				const ServerContainerWorld::Model &word_model =
+				  word.models[c.model];
+				const training::ContainerFootprint f =
+				  training::container_footprint(dims.x, dims.y, dims.z,
+				                                word_model.scale, c.x, c.y, c.z);
+				const Vector3 pos(f.anchor_x, f.anchor_y,
+				                  static_cast<float>(c.z));
+				// The collision follows the word as one: a model that never
+				// loaded lends no cells - an invisible container is no wall -
+				// and the rays never see these cells besides, so nothing digs
+				// them and nothing destroys them: the box stands as long as
+				// the word names it.
+				if (m && map)
+					for (int bx = f.x0; bx <= f.x1; ++bx)
+						for (int by = f.y0; by <= f.y1; ++by)
+							for (int bz = f.z_top; bz < (int)c.z; ++bz)
+								if (bx >= 0 && bx < 512 && by >= 0 && by < 512 &&
+								    bz >= 0 && bz < 64)
 									map->SetExtraSolid(bx, by, bz, true);
-				}
 				cli.AddLocalEntity(stmp::make_unique<ContainerEntity>(
-					cli, std::move(model), pos,
-					word.models[c.model].scale));
+					cli, std::move(model), pos, word_model.scale));
 			}
 			SPLog("Ztalkah: %d containers standing, %d kinds",
 			      static_cast<int>(word.containers.size()),

@@ -24,6 +24,14 @@
 
 namespace host {
 
+// The voxel size of one kv6, as the model's own header says it (the
+// path the toml's model key names). Only the game reads the paks, so
+// it reads the headers and the world only carries the numbers.
+struct ModelSize {
+    std::string path;
+    int x = 0, y = 0, z = 0;
+};
+
 struct HostConfig {
     uint16_t port = 32887;
     // The address the server listens on: the loopback alone, or every
@@ -72,6 +80,12 @@ struct HostConfig {
     // Ztalkah's words: the containers' kinds, as stalkah.toml says them
     // (the game reads the file; the world only carries it).
     std::string stalkah_toml;
+    // Ztalkah: the voxel size of each kv6 the containers draw, as the
+    // models' own headers say it - read by the game through its file
+    // manager, for the server stands the boxes on its own map and asks
+    // their size of its own physics. A model the list does not name
+    // owns no cells: the server gives no wall a client will not draw.
+    std::vector<ModelSize> model_sizes;
     // Tower defense's record book: the best wave of each map, a map name to
     // its wave. The game keeps it in the user's folder; the server asks for
     // it as a world opens and hands the whole book back when it changes. Both

@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "Feature.h"
+#include "Server.h"
 #include "Tuning.h"
 #include "ServerWorld.h"
 
@@ -37,6 +38,7 @@ struct ContainerKind {
     int stand = kStandOutside;  // the ground(s) the kind asks of the map
     int weight = 1;       // the share of the count this kind fills
     float scale = 0.25F;  // the draw scale, blocks per model voxel
+    int vox_x = 0, vox_y = 0, vox_z = 0;  // the model's own voxels
 };
 
 // One container standing in the world.
@@ -53,7 +55,14 @@ public:
     const char* name() const override { return "containers"; }
     // The [containers] and [container.*] sections of stalkah.toml.
     void load_tuning(const Toml& toml);
-    // A world opens: the containers take their places on the map.
+    // The models' own voxel sizes, as the game read them from the kv6
+    // headers (the paks; the server reads no files), taken when the
+    // world opens - after the defaults stand in, so they name them too.
+    void load_sizes(std::vector<host::ModelSize> sizes) {
+        model_sizes = std::move(sizes);
+    }
+    // A world opens: the containers take their places on the map,
+    // and lend it the cells their boxes own.
     void on_start(Host& h) override;
     // The whole standing word again every five seconds, so a client
     // that finishes loading mid-game, or joined late, is paid its
@@ -78,6 +87,7 @@ private:
 
     World& w;
     double resend_next = 0.0;  // when the word is said again
+    std::vector<host::ModelSize> model_sizes;  // the game's own reading
 };
 
 }  // namespace feature
