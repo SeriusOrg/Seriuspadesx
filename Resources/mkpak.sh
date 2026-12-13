@@ -33,6 +33,12 @@ pushd TowerDefense > /dev/null
 zip -r "$OUTPUT_DIR/pak006-TowerDefense.pak" towerdefense.toml Maps Models Sounds Store WeaponMods > "$LOG_FILE"
 popd > /dev/null
 
+# Stalkah rides a pak of its own too, packed the same way: the tree
+# inside mirrors the paths the game mounts.
+pushd Stalkah > /dev/null
+zip -r "$OUTPUT_DIR/pak008-Stalkah.pak" Models > "$LOG_FILE"
+popd > /dev/null
+
 # The boss rides a pak of its own: every file its module asks for
 # stands in the Boss folder, so the ball is carried whole into any
 # mode, owed nothing by the paks around it.
