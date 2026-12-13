@@ -346,6 +346,7 @@ void write_containers(ByteWriter& bw, const ContainerState& state) {
     for (uint8_t k = 0; k < model_count; ++k) {
         bw.write_cstring(state.models[k].name);
         bw.write_cstring(state.models[k].model);
+        bw.write_f32(state.models[k].scale);
     }
     const uint8_t count = static_cast<uint8_t>(
         state.standing.size() > 255 ? 255 : state.standing.size());
@@ -367,8 +368,12 @@ bool read_containers_body(ByteReader& br, ContainerState& state) {
         ContainerState::Model m;
         m.name = br.read_cstring();
         m.model = br.read_cstring();
-        // A model with no name and nothing to draw is not a model.
+        if (!br.can_read(4)) return false;  // the scale's four bytes
+        m.scale = br.read_f32();
+        // A model with no name and nothing to draw is not a model,
+        // and a scale past eight blocks a voxel would be a giant.
         if (m.name.empty() || m.model.empty()) return false;
+        if (!(m.scale > 0.0F) || m.scale > 8.0F) return false;
         made.models.push_back(std::move(m));
     }
     if (!br.can_read(1)) return false;

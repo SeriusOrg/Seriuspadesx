@@ -35,19 +35,15 @@ namespace spades {
 
 	namespace client {
 
-		// The containers' render scale: the placeholder models are twelve
-		// and ten voxels across, drawn at a quarter of their voxels, so a
-		// crate reads three blocks across and a cabinet two and a half.
-		static constexpr float kContainerScale = 0.25F;
-
 		std::vector<ContainerEntity *> &ContainerEntity::Registry() {
 			static std::vector<ContainerEntity *> live;
 			return live;
 		}
 
 		ContainerEntity::ContainerEntity(Client &client, Handle<IModel> model,
-		                                  Vector3 position)
-		    : client(client), model(std::move(model)), position(position) {
+		                                  Vector3 position, float scale)
+		    : client(client), model(std::move(model)), position(position),
+		      scale(scale) {
 			Registry().push_back(this);
 		}
 
@@ -67,7 +63,7 @@ namespace spades {
 				return;
 			ModelRenderParam param;
 			param.matrix = Matrix4::Translate(position) *
-			               Matrix4::Scale(kContainerScale);
+			               Matrix4::Scale(scale);
 			client.GetRenderer().RenderModel(*model, param);
 		}
 
@@ -100,7 +96,8 @@ namespace spades {
 				                  static_cast<float>(c.y) + 0.5F,
 				                  static_cast<float>(c.z));
 				cli.AddLocalEntity(stmp::make_unique<ContainerEntity>(
-					cli, std::move(model), pos));
+					cli, std::move(model), pos,
+					word.models[c.model].scale));
 			}
 			SPLog("Ztalkah: %d containers standing, %d kinds",
 			      static_cast<int>(word.containers.size()),

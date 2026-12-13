@@ -11,14 +11,17 @@ count = 40
 # model: the kv6 the clients draw, a path as the paks carry it.
 # category: outside stands under open sky, inside under a cover with
 # four blocks of air beneath it. weight: the share of the count.
+# scale: how big the clients draw the model, blocks per model voxel.
 [container.wooden-crate]
 name = Wooden crate
 model = Models/MapObjects/Containers/WoodenCrate.kv6
 category = outside
+scale = 0.085
 weight = 3
 
 [container.metal-cabinet]
 name = Metal cabinet
 model = Models/MapObjects/Containers/MetalCabinet.kv6
 category = inside
+scale = 0.25
 weight = 2

@@ -34,6 +34,10 @@ void Containers::load_tuning(const Toml& toml) {
                 k.model = e.second.text;
             else if (e.first == "category")
                 k.inside = e.second.text == "inside";
+            else if (e.first == "scale" && e.second.number > 0)
+                k.scale = e.second.number > 8
+                              ? 8
+                              : static_cast<float>(e.second.number);
             else if (e.first == "weight" && e.second.number >= 1)
                 k.weight = e.second.number > 100
                                ? 100
@@ -56,6 +60,7 @@ void Containers::on_start(Host& h) {
         crate.name = "Wooden crate";
         crate.model = "Models/MapObjects/Containers/WoodenCrate.kv6";
         crate.inside = false;
+        crate.scale = 0.085F;  // the cut that reads on Ghost Town
         crate.weight = 3;
         kinds.push_back(std::move(crate));
         ContainerKind cabinet;
@@ -154,7 +159,7 @@ void Containers::say() {
     if (kinds.empty()) return;
     proto::ContainerState word;
     for (const ContainerKind& k : kinds)
-        word.models.push_back({k.name, k.model});
+        word.models.push_back({k.name, k.model, k.scale});
     for (const StandingContainer& s : standing)
         word.standing.push_back({s.kind, s.x, s.y, s.z});
     ByteWriter bw;

@@ -46,11 +46,12 @@ namespace spades {
 		};
 
 		/** The word as a whole: the models once (the name the interface
-		 *  will say, the path the renderer draws), then every container
-		 *  standing. */
+		 *  will say, the path the renderer draws and the scale it draws
+		 *  it at), then every container standing. */
 		struct ServerContainerWorld {
 			struct Model {
 				std::string name, path;
+				float scale = 0.25F;  // the scale the word carries
 			};
 			std::vector<Model> models;
 			std::vector<ServerContainer> containers;
@@ -66,10 +67,12 @@ namespace spades {
 			Client &client;
 			Handle<IModel> model;  // may be null when the file is absent
 			Vector3 position;
+			float scale = 0.25F;
 			bool dead = false;
 
 		public:
-			ContainerEntity(Client &client, Handle<IModel> model, Vector3 position);
+			ContainerEntity(Client &client, Handle<IModel> model, Vector3 position,
+			                 float scale);
 			~ContainerEntity();
 
 			bool Update(float dt) override;

@@ -65,6 +65,7 @@ namespace spades {
 				ServerContainerWorld::Model out;
 				out.name = m.name;
 				out.path = m.model;
+				out.scale = m.scale;
 				made.models.push_back(std::move(out));
 			}
 			for (const auto &c : s.standing) {

@@ -1161,44 +1161,14 @@ namespace spades {
 			}
 
 			// Ztalkah: spawn empty-handed, survive, carry what you
-			// loot. Early build; it shares the map choice with tower
-			// defense.
+			// loot. Early build; the mode stands on Ghost Town, its own
+			// ground, and takes no map choice here.
 			{
 				SingleplayerMode m;
 				m.key = "ztalkah";
 				m.name = _Tr("MainScreen", "Ztalkah");
 				m.description = _Tr("MainScreen",
 				                    "Spawn empty-handed and survive. Early build.");
-				const std::vector<std::string> roster = TrainingHost::MapRoster();
-				m.variants.push_back(_Tr("MainScreen", "Termina Fields"));
-				m.variantNames.push_back("Termina_FieldsTD");
-				for (const std::string& map : roster) {
-					m.variants.push_back(TowerDefenseMapName(map));
-					m.variantNames.push_back(TowerDefenseMapName(map));
-				}
-				m.getVariant = [roster] {
-					const std::string current = TrainingHost::GetTowerDefenseMap();
-					for (int i = 0; i < (int)roster.size(); i++)
-						if (roster[i] == current)
-							return i + 1;
-					return 0;
-				};
-				m.setVariant = [roster](int v) {
-					if (v <= 0)
-						TrainingHost::SetTowerDefenseMap("");
-					else if (v - 1 < (int)roster.size())
-						TrainingHost::SetTowerDefenseMap(roster[v - 1]);
-				};
-				m.status = [roster] {
-					return _Tr("MainScreen", "{0} maps", (int)roster.size() + 1);
-				};
-				m.detail = [] {
-					const std::string map = TrainingHost::GetTowerDefenseMap();
-					const std::string name =
-					  map.empty() ? _Tr("MainScreen", "Termina Fields")
-					              : TowerDefenseMapName(map);
-					return _Tr("MainScreen", "Current map : ") + name;
-				};
 				{
 					SingleplayerSetting st;
 					st.label = _Tr("MainScreen", "Open to LAN");

@@ -385,7 +385,8 @@ void write_core(ByteWriter& bw, uint16_t x, uint16_t y, uint8_t z);
 // The loot mode's world of containers: the whole standing set at once,
 // and again every five seconds, so a client that finishes loading
 // mid-game recovers its containers too. The models ride the word once -
-// the name the interface will say and the kv6 path the client draws -
+// the name the interface will say, the kv6 path the client draws and
+// the scale it draws it at -
 // then every standing container as the model it wears and the cell it
 // rests on, z the ground plane in the map's own measure (0 the sky, 63
 // the bottom, the way the solid map numbers its bits). A word replaces
@@ -398,6 +399,7 @@ struct ContainerState {
     struct Model {
         std::string name;   // the name the interface says
         std::string model;  // the kv6 the clients draw
+        float scale = 0.25F;  // the draw scale, blocks per model voxel
     };
     struct Standing {
         uint8_t model = 0;  // an index into the word's own models
