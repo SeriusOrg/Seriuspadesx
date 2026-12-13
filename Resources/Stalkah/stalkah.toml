@@ -17,19 +17,19 @@ count = 400
 name = Wooden crate
 model = Models/MapObjects/Containers/WoodenCrate.kv6
 category = both
-scale = 0.085
+scale = 0.0714
 weight = 3
 
 [container.metal-crate]
 name = Metal crate
 model = Models/MapObjects/Containers/MetalCrate.kv6
 category = both
-scale = 0.25
+scale = 0.0625
 weight = 3
 
 [container.metal-cabinet]
 name = Metal cabinet
 model = Models/MapObjects/Containers/MetalCabinet.kv6
 category = inside
-scale = 0.25
+scale = 0.1154
 weight = 2

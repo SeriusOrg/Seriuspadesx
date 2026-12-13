@@ -68,7 +68,7 @@ void Containers::on_start(Host& h) {
         crate.name = "Wooden crate";
         crate.model = "Models/MapObjects/Containers/WoodenCrate.kv6";
         crate.stand = kStandInside | kStandOutside;
-        crate.scale = 0.085F;  // the cut that reads on Ghost Town
+        crate.scale = 0.0714F;  // two blocks a side on Ghost Town
         crate.weight = 3;
         kinds.push_back(std::move(crate));
         ContainerKind cabinet;
