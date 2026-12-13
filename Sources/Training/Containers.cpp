@@ -152,13 +152,13 @@ bool Containers::place_one(size_t kind_index, StandingContainer& out) {
 
 void Containers::say() {
     if (kinds.empty()) return;
-    ContainerState word;
+    proto::ContainerState word;
     for (const ContainerKind& k : kinds)
         word.models.push_back({k.name, k.model});
     for (const StandingContainer& s : standing)
         word.standing.push_back({s.kind, s.x, s.y, s.z});
     ByteWriter bw;
-    write_containers(bw, word);
+    proto::write_containers(bw, word);
     for (auto& o : w.players)
         if (o && o->peer && !o->loading && o->playing()) w.send(*o, bw);
 }
