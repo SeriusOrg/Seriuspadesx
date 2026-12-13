@@ -1526,7 +1526,8 @@ namespace spades {
 				case ToolFists: return true;   // the bare hands, once the server puts them in
 				case ToolBlock: return blockStocks > 0 || editMode;
 				case ToolGrenade: return grenades > 0;
-				case ToolWeapon: return weapon->IsSelectable();
+				// Ztalkah: no gun is worn until a box hands one over.
+				case ToolWeapon: return weaponHeld && weapon->IsSelectable();
 				default: return false;
 			}
 		}

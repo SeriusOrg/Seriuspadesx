@@ -102,6 +102,9 @@ namespace spades {
 			// loot mode's rise starts bare-handed and the spade is the
 			// loot's to give; every other world owns it from the start.
 			bool spadeHeld = true;
+			// The same for a looted gun: none is worn until a box hands
+			// one over; every other world owns one from the start.
+			bool weaponHeld = true;
 			int playerId;
 			int teamId;
 
@@ -193,6 +196,9 @@ namespace spades {
 			/** Ztalkah: whether a spade is carried at all. The loot's
 			 * own word sets it; every other world leaves it true. */
 			void SetSpadeHeld(bool held) { spadeHeld = held; }
+			/** Ztalkah: whether a looted gun is worn. The loot's own word
+			 * sets it; every other world leaves it true. */
+			void SetWeaponHeld(bool held) { weaponHeld = held; }
 			/** True when this player's grenade tool is dressed as the
 			 * RPG and fires rockets (the local player only). */
 			void SetRocketLauncher(bool rocket) { rocketLauncher = rocket; }

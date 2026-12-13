@@ -129,10 +129,14 @@ namespace spades {
 			// bought gun's magazine.
 			p.GetWeapon().Reset();
 			// Ztalkah: the body is reborn bare-handed unless the loot's
-			// word already gave this player a spade. A body born before
-			// the word arrives must not wear one it never looted.
+			// word already gave this player a spade, and a gun besides. A
+			// body born before the word arrives must not wear one it
+			// never looted.
 			p.SetSpadeHeld(lootState.received
 			                 ? lootState.has(kLootItemSpade)
+			                 : !gui::TrainingHost::Get().IsZtalkah());
+			p.SetWeaponHeld(lootState.received
+			                 ? lootState.hasWeapon()
 			                 : !gui::TrainingHost::Get().IsZtalkah());
 		}
 

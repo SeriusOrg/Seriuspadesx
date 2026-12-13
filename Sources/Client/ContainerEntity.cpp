@@ -198,15 +198,20 @@ namespace spades {
 			lootState.contentsReceived = true;
 		}
 
-		void Client::ApplyLootInventory(std::vector<std::uint8_t> items) {
+		void Client::ApplyLootInventory(std::vector<std::uint8_t> items,
+		                                std::uint8_t level) {
 			lootState.pockets = std::move(items);
+			lootState.level = level;
 			lootState.received = true;
-			// The spade's gate follows the pockets at once: a looted
-			// spade is worn, and the wire's word is what the hand obeys.
+			// The gates follow the pockets at once: a looted spade is
+			// worn, a looted gun is, and the wire's word is what the hand
+			// obeys.
 			if (world) {
 				auto p = world->GetLocalPlayer();
-				if (p)
+				if (p) {
 					p.value().SetSpadeHeld(lootState.has(kLootItemSpade));
+					p.value().SetWeaponHeld(lootState.hasWeapon());
+				}
 			}
 		}
 

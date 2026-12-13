@@ -1158,11 +1158,12 @@ namespace spades {
 			  reinterpret_cast<const std::uint8_t *>(r.GetData().data()) + from;
 			const std::size_t body_len = r.GetNumRemainingBytes();
 			std::vector<std::uint8_t> items;
-			if (!ParseInventoryBody(body, body_len, items)) {
+			std::uint8_t level = 1;
+			if (!ParseInventoryBody(body, body_len, items, level)) {
 				SPLog("Dropped an Inventory word the client could not read");
 				return;
 			}
-			client->ApplyLootInventory(std::move(items));
+			client->ApplyLootInventory(std::move(items), level);
 		}
 	}
 
