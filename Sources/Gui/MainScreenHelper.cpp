@@ -768,14 +768,14 @@ namespace spades {
 			if (mainScreen == NULL) {
 				return "mainScreen == NULL";
 			}
-			// The Tower Defense server plays the stock skins as game
-			// mechanics, so no mod may cover them; every other game plays
-			// the saved sets.
-			{
-				std::string modError;
+			// The Tower Defense and Ztalkah servers play the stock
+			// weapons and skins as game mechanics, so no mod may
+			// cover them; every other game plays the saved sets.
+		{
+			std::string modError;
 				ModOverlay::SetStockOnly(
-				  TrainingHost::Get().IsActive() &&
-				    TrainingHost::Get().GetLaunch().mode == training::Mode::TowerDefense,
+				  TrainingHost::Get().IsTowerDefense() ||
+				    TrainingHost::Get().IsZtalkah(),
 				  *mainScreen->renderer, *mainScreen->audioDevice, modError);
 				if (!modError.empty())
 					SPLog("Stock-only skins: %s", modError.c_str());

@@ -470,6 +470,10 @@ bool Containers::take(int player, int box, uint8_t item) {
             // erase from.
             box_items.erase(it);
             pockets[player].push_back(item);
+            // The word says the spare found room, for the
+            // shelves alone may leave the reading unsure.
+            w.system_chat("The backpack carries the spare gun.",
+                          p.id);
             say_contents();
             say_inventory(player);
             return true;

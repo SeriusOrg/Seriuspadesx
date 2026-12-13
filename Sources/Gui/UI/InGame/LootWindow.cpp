@@ -237,27 +237,24 @@ namespace spades {
 				if (panel >= 0) {
 					if (item == lastClickItem && panel == lastClickPanel &&
 				    now - lastClickTime < 0.5F) {
-						// The double: a box's row is taken; a backpack's
-						// gun is worn at its own word, its goods are handed
-						// back to a named box, and with no box named they
-						// are used.
-						if (panel == 0) {
-							SayTake(item);
-						} else if (LootIsGun(item)) {
-							// A gun the pockets keep is worn at the double's
-							// own word, whatever box stands named; the Send word
-							// hands it to a box.
-							SayWear(item);
-							} else {
-							Client* c = ui->client;
-							if (c != nullptr) {
-								const int box = c->GetLootContainerIndex();
-								if (box >= 0)
-									SayPut(box, item);
-								else
-									SayUse(item);
-							}
+					// The double: a box's row is taken; a backpack's
+					// row is handed back to the box the loot stands on,
+					// and with no box named a gun is worn at its own
+					// word and the goods are used.
+					if (panel == 0) {
+						SayTake(item);
+					} else {
+						Client* c = ui->client;
+						if (c != nullptr) {
+							const int box = c->GetLootContainerIndex();
+							if (box >= 0)
+								SayPut(box, item);
+							else if (LootIsGun(item))
+								SayWear(item);
+							else
+								SayUse(item);
 						}
+					}
 						pendingItem = 0;
 						pendingPackItem = 0;
 					} else if (panel == 0) {
@@ -556,28 +553,57 @@ namespace spades {
 			  (panel.GetWidth() - 20.0F - caseGap) * 0.5F;
 			const float casesH =
 			  ((cases.size() + 1) / 2) * stride - caseGap;
+			// The weapon's own slot stands drawn even bare: the
+			// window says what the body still has room to wear.
+			const std::size_t gunSlots =
+			  guns.empty() ? std::size_t(1) : guns.size();
 			const float totalH =
-			  guns.size() * 42.0F +
-			  (guns.empty() || cases.empty() ? 0.0F : zoneGap) +
+			  gunSlots * 42.0F +
+			  (cases.empty() ? 0.0F : zoneGap) +
 			  casesH;
 			const float maxOffset = std::max(0.0F, totalH - innerH);
 			offset = std::min(std::max(0.0F, offset), maxOffset);
 
 			auto* font = GetFont();
 			float y = innerTop - offset;
-			for (std::uint8_t gun : guns) {
+			for (std::size_t k = 0; k < gunSlots; ++k) {
 				if (y > panel.max.y - 8.0F - 42.0F)
 					break;
 				const AABB2 rect(panel.min.x + 10.0F, y,
 				                 panel.GetWidth() - 20.0F, 42.0F);
+				if (k >= guns.size()) {
+					// The bare weapon slot, drawn and dim as the
+					// empty cases, saying itself.
+					SetColorNP(r,
+					             MakeVector4(0.18F, 0.18F, 0.18F, 0.5F));
+					r.DrawImage(nullptr, rect);
+					SetColorNP(r,
+					             MakeVector4(0.45F, 0.45F, 0.45F, 0.35F));
+					r.DrawOutlinedRect(rect.min.x, rect.min.y,
+					                   rect.max.x, rect.max.y);
+					if (font != nullptr) {
+						const Vector2 size =
+						  font->Measure("Empty") * 0.8F;
+						font->DrawShadow(
+						  "Empty",
+						  MakeVector2(
+						    rect.min.x +
+						      (rect.GetWidth() - size.x) * 0.5F,
+						    y + (42.0F - size.y) * 0.5F),
+						  0.8F, MakeVector4(0.55F, 0.55F, 0.55F, 0.8F),
+						  MakeVector4(0, 0, 0, 0.4F));
+					}
+					y += 42.0F;
+					continue;
+				}
+				const std::uint8_t gun = guns[k];
 				rows.push_back(Row{rect, gun});
 				DrawRow(font, r, rect, gun, 1,
 				         pending != 0 && pending == gun);
 				y += 42.0F;
 			}
 			if (!cases.empty()) {
-				if (!guns.empty())
-					y += zoneGap;
+				y += zoneGap;
 				for (std::size_t k = 0; k < cases.size(); ++k) {
 					const float cy = y + (k / 2) * stride;
 					if (cy > panel.max.y - 8.0F - 42.0F)
