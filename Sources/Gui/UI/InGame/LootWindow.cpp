@@ -432,46 +432,75 @@ namespace spades {
 			                   panel.max.x, panel.max.y);
 
 			rows.clear();
-			// The goods that pile stand as one row with their own
-			// number: the bandages and the two ammos stack, the rest
-			// stand each on their own line.
-			std::vector<std::pair<std::uint8_t, int>> shown;
+			// The shelves stand apart: the weapons' own first, each
+			// on a whole line of its own and no space between them,
+			// then the goods two a line, half tiles with a breath
+			// between them; the goods that pile share one tile with
+			// their own number.
+			std::vector<std::pair<std::uint8_t, int>> weapons, goods;
 			for (std::uint8_t item : items) {
-				if (item == kLootItemBandage ||
-				    item == kLootItemLightAmmo ||
-				    item == kLootItemHeavyAmmo) {
-					bool piled = false;
-					for (auto& s : shown) {
-						if (s.first == item) {
-							++s.second;
-							piled = true;
-							break;
-						}
-					}
-					if (!piled)
-						shown.push_back(std::make_pair(item, 1));
-				} else {
-					shown.push_back(std::make_pair(item, 1));
+				if (LootIsWeaponShelf(item)) {
+					weapons.push_back(std::make_pair(item, 1));
+					continue;
 				}
+				bool piled = false;
+				for (auto& s : goods) {
+					if (s.first == item) {
+						++s.second;
+						piled = true;
+						break;
+					}
+				}
+				if (!piled)
+					goods.push_back(std::make_pair(item, 1));
 			}
 
-			const float stride = 48.0F;
+			const float caseGap = 6.0F;
+			const float zoneGap = 20.0F;
+			const float stride = 42.0F + caseGap;
 			const float innerTop = panel.min.y + 30.0F;
 			const float innerH = panel.max.y - 8.0F - innerTop;
-			const float maxOffset =
-			  std::max(0.0F, shown.size() * stride - innerH);
+			const float caseW =
+			  (panel.GetWidth() - 20.0F - caseGap) * 0.5F;
+			const float goodsH =
+			  goods.empty()
+			    ? 0.0F
+			    : (goods.size() + 1) / 2 * stride - caseGap;
+			const float totalH =
+			  weapons.size() * 42.0F +
+			  (weapons.empty() || goods.empty() ? 0.0F : zoneGap) +
+			  goodsH;
+			const float maxOffset = std::max(0.0F, totalH - innerH);
 			offset = std::min(std::max(0.0F, offset), maxOffset);
 
 			auto* font = GetFont();
-			for (std::size_t k = 0; k < shown.size(); ++k) {
-				const float y = innerTop + k * stride - offset;
+			float y = innerTop - offset;
+			for (const auto& slot : weapons) {
 				if (y > panel.max.y - 8.0F - 42.0F)
 					break;
 				const AABB2 rect(panel.min.x + 10.0F, y,
 				                 panel.GetWidth() - 20.0F, 42.0F);
-				rows.push_back(Row{rect, shown[k].first});
-				DrawRow(font, r, rect, shown[k].first, shown[k].second,
-				         pending != 0 && pending == shown[k].first);
+				rows.push_back(Row{rect, slot.first});
+				DrawRow(font, r, rect, slot.first, slot.second,
+				         pending != 0 && pending == slot.first);
+				y += 42.0F;
+			}
+			if (!goods.empty()) {
+				if (!weapons.empty())
+					y += zoneGap;
+				for (std::size_t k = 0; k < goods.size(); ++k) {
+					const float gy = y + (k / 2) * stride;
+					if (gy > panel.max.y - 8.0F - 42.0F)
+						break;
+					const AABB2 rect(
+					  panel.min.x + 10.0F +
+					    (k % 2) * (caseW + caseGap),
+					  gy, caseW, 42.0F);
+					rows.push_back(Row{rect, goods[k].first});
+					DrawRow(font, r, rect, goods[k].first,
+					         goods[k].second,
+					         pending != 0 && pending == goods[k].first);
+				}
 			}
 		}
 
@@ -488,87 +517,105 @@ namespace spades {
 			                   panel.max.x, panel.max.y);
 
 			rows.clear();
-			// The gun's own slot first, then a case for every level the
-			// backpack carries; the goods that pile share one case.
-			const int slots = 1 + static_cast<int>(level);
-			std::vector<std::pair<std::uint8_t, int>> slot(
-			  slots, std::make_pair(static_cast<std::uint8_t>(0), 0));
-			int next_case = 1;
-			bool gun_slot_taken = false;
+			// A gun the pockets keep stands on a whole line of its
+			// own, the worn one first and no space between them; the
+			// cases the backpack carries stand two a line, half
+			// tiles; the goods that pile share one case.
+			std::vector<std::uint8_t> guns;
+			std::vector<std::pair<std::uint8_t, int>> cases(
+			  level, std::make_pair(static_cast<std::uint8_t>(0), 0));
+			int next_case = 0;
 			for (std::uint8_t item : items) {
 				if (LootIsGun(item)) {
-					// The first gun the pockets keep is the one the
-					// body wears; a spare one fills a case of its own.
-					if (!gun_slot_taken) {
-						slot[0] = std::make_pair(item, 1);
-						gun_slot_taken = true;
-					} else if (next_case < slots) {
-						slot[next_case] = std::make_pair(item, 1);
-						++next_case;
-					}
-				} else if (next_case < slots) {
+					guns.push_back(item);
+				} else if (next_case < static_cast<int>(cases.size())) {
 					int at = -1;
-					for (int s = 1; s < next_case; ++s)
-						if (slot[s].first == item) {
+					for (int s = 0; s < next_case; ++s)
+						if (cases[s].first == item) {
 							at = s;
 							break;
 						}
 					if (at >= 0) {
-						++slot[at].second;
+						++cases[at].second;
 					} else {
-						slot[next_case] = std::make_pair(item, 1);
+						cases[next_case] = std::make_pair(item, 1);
 						++next_case;
 					}
 				}
 			}
 
+			// The guns' own zone stands first, the cases' under it a
+			// wider gap apart; the guns pack tight, the cases two a
+			// line with a breath between them.
+			const float caseGap = 6.0F;
+			const float zoneGap = 20.0F;
+			const float stride = 42.0F + caseGap;
 			const float innerTop = panel.min.y + 30.0F;
 			const float innerH = panel.max.y - 8.0F - innerTop;
-			// The gun's own slot stands apart from the cases, and the
-			// cases pack tight: a slot a case, no space between them.
-			const float weaponGap = 20.0F;
+			const float caseW =
+			  (panel.GetWidth() - 20.0F - caseGap) * 0.5F;
+			const float casesH =
+			  ((cases.size() + 1) / 2) * stride - caseGap;
 			const float totalH =
-			  42.0F + weaponGap + (slots - 1) * 42.0F;
+			  guns.size() * 42.0F +
+			  (guns.empty() || cases.empty() ? 0.0F : zoneGap) +
+			  casesH;
 			const float maxOffset = std::max(0.0F, totalH - innerH);
 			offset = std::min(std::max(0.0F, offset), maxOffset);
 
 			auto* font = GetFont();
-			for (int k = 0; k < slots; ++k) {
-				const float y =
-				  (k == 0 ? innerTop
-				           : innerTop + 42.0F + weaponGap +
-				                 (k - 1) * 42.0F) -
-				  offset;
+			float y = innerTop - offset;
+			for (std::uint8_t gun : guns) {
 				if (y > panel.max.y - 8.0F - 42.0F)
 					break;
 				const AABB2 rect(panel.min.x + 10.0F, y,
 				                 panel.GetWidth() - 20.0F, 42.0F);
-				if (slot[k].first == 0) {
-					// An empty slot stands drawn and dim, saying itself:
-					// the player reads what the backpack still has room
-					// for.
-					SetColorNP(r, MakeVector4(0.18F, 0.18F, 0.18F, 0.5F));
-					r.DrawImage(nullptr, rect);
-					SetColorNP(r,
-					             MakeVector4(0.45F, 0.45F, 0.45F, 0.35F));
-					r.DrawOutlinedRect(rect.min.x, rect.min.y,
-					                   rect.max.x, rect.max.y);
-					if (font != nullptr) {
-						const Vector2 size =
-						  font->Measure("Empty") * 0.8F;
-						font->DrawShadow(
-						  "Empty",
-						  MakeVector2(
-						    rect.min.x + (rect.GetWidth() - size.x) * 0.5F,
-						    y + (42.0F - size.y) * 0.5F),
-						  0.8F, MakeVector4(0.55F, 0.55F, 0.55F, 0.8F),
-						  MakeVector4(0, 0, 0, 0.4F));
+				rows.push_back(Row{rect, gun});
+				DrawRow(font, r, rect, gun, 1,
+				         pending != 0 && pending == gun);
+				y += 42.0F;
+			}
+			if (!cases.empty()) {
+				if (!guns.empty())
+					y += zoneGap;
+				for (std::size_t k = 0; k < cases.size(); ++k) {
+					const float cy = y + (k / 2) * stride;
+					if (cy > panel.max.y - 8.0F - 42.0F)
+						break;
+					const AABB2 rect(
+					  panel.min.x + 10.0F +
+					    (k % 2) * (caseW + caseGap),
+					  cy, caseW, 42.0F);
+					if (cases[k].first == 0) {
+						// An empty case stands drawn and dim, saying
+						// itself: the player reads what the backpack
+						// still has room for.
+						SetColorNP(r,
+						             MakeVector4(0.18F, 0.18F, 0.18F, 0.5F));
+						r.DrawImage(nullptr, rect);
+						SetColorNP(r,
+						             MakeVector4(0.45F, 0.45F, 0.45F, 0.35F));
+						r.DrawOutlinedRect(rect.min.x, rect.min.y,
+						                   rect.max.x, rect.max.y);
+						if (font != nullptr) {
+							const Vector2 size =
+							  font->Measure("Empty") * 0.8F;
+							font->DrawShadow(
+							  "Empty",
+							  MakeVector2(
+							    rect.min.x +
+							      (rect.GetWidth() - size.x) * 0.5F,
+							    cy + (42.0F - size.y) * 0.5F),
+							  0.8F, MakeVector4(0.55F, 0.55F, 0.55F, 0.8F),
+							  MakeVector4(0, 0, 0, 0.4F));
+						}
+						continue;
 					}
-					continue;
+					rows.push_back(Row{rect, cases[k].first});
+					DrawRow(font, r, rect, cases[k].first,
+					         cases[k].second,
+					         pending != 0 && pending == cases[k].first);
 				}
-				rows.push_back(Row{rect, slot[k].first});
-				DrawRow(font, r, rect, slot[k].first, slot[k].second,
-				         pending != 0 && pending == slot[k].first);
 			}
 		}
 

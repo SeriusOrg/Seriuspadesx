@@ -96,8 +96,8 @@ namespace spades {
 			              const AABB2& rect, std::uint8_t item,
 			              int count, bool picked);
 			// The backpack's own panel: its slots stand drawn, filled
-			// or not - the gun's own first, then a case for every
-			// level the backpack carries, an empty one saying itself.
+			// or not - the guns' own first, one a line, then the
+			// cases two a line, an empty one saying itself.
 			void DrawSlots(IRenderer&, const AABB2& panel,
 			              const std::vector<std::uint8_t>& items,
 			              std::uint8_t level, std::vector<Row>& rows,
