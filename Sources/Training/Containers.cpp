@@ -53,12 +53,33 @@ void Containers::load_tuning(const Toml& toml) {
                 k.weight = e.second.number > 100
                                ? 100
                                : static_cast<int>(e.second.number);
+            else if (e.first == "weapons" && e.second.number >= 0)
+                k.weapon_slots = e.second.number > 10
+                                     ? 10
+                                     : static_cast<int>(e.second.number);
+            else if (e.first == "equipment" && e.second.number >= 0)
+                k.equipment_slots = e.second.number > 16
+                                        ? 16
+                                        : static_cast<int>(e.second.number);
         }
         // A kind with nothing to draw is no kind at all; the section's
         // own tail names the ones the file leaves unnamed.
         if (k.model.empty()) continue;
         if (k.name.empty()) k.name = sec.first.substr(10);
         if (k.weight < 1) k.weight = 1;
+        // The tiers the interface knows by name, the words' own
+        // defaults: a file that says no counts keeps the named box's
+        // own shelves, whichever words its boxes came by.
+        if (k.name == "Wooden crate") {
+            k.weapon_slots = 1;
+            k.equipment_slots = 2;
+        } else if (k.name == "Metal cabinet") {
+            k.weapon_slots = 2;
+            k.equipment_slots = 4;
+        } else if (k.name == "Metal crate") {
+            k.weapon_slots = 3;
+            k.equipment_slots = 6;
+        }
         kinds.push_back(std::move(k));
     }
 }
@@ -143,12 +164,41 @@ void Containers::on_start(Host& h) {
                 for (int cz = f.z_top; cz < static_cast<int>(s.z); ++cz)
                     w.phys_map.set_block(cx, cy, cz, true);
     }
-    // The first milestone's loot table: one spade a box, plain to test.
-    // A world re-opened stands its boxes anew, and the pockets come
-    // back empty with them.
-    holds.assign(standing.size(),
-                 std::vector<uint8_t>{proto::kLootSpade});
+    // The second milestone's loot table: every shelf the tier carries
+    // fills when the world opens, the pools' own draw. A weapon shelf
+    // draws from the hands' table - the spade, the three guns, the
+    // bigger backpacks - and a case draws the pockets' own goods. A
+    // world re-opened stands its boxes anew, and the pockets come
+    // back empty with them, the rise's first backpack on every back.
+    {
+        // The pools, weights their own words: the spade outnumbers the
+        // guns (a rise without one digs nothing), and the backpacks
+        // ride the shelves least of all.
+        static constexpr uint8_t kWeaponPool[]{
+            proto::kLootSpade, proto::kLootSpade, proto::kLootSpade,
+            proto::kLootRifle, proto::kLootRifle,
+            proto::kLootSMG, proto::kLootSMG,
+            proto::kLootShotgun, proto::kLootShotgun,
+            proto::kLootBackpack2, proto::kLootBackpack3};
+        static constexpr uint8_t kEquipmentPool[]{
+            proto::kLootBandage, proto::kLootMedkit,
+            proto::kLootLightAmmo, proto::kLootHeavyAmmo};
+        std::uniform_int_distribution<size_t> weapon_pick(
+            0, sizeof kWeaponPool / sizeof kWeaponPool[0] - 1);
+        std::uniform_int_distribution<size_t> equipment_pick(
+            0, sizeof kEquipmentPool / sizeof kEquipmentPool[0] - 1);
+        holds.assign(standing.size(), {});
+        for (size_t i = 0; i < standing.size(); ++i) {
+            const ContainerKind& k = kinds[standing[i].kind];
+            for (int s = 0; s < k.weapon_slots; ++s)
+                holds[i].push_back(kWeaponPool[weapon_pick(w.rng)]);
+            for (int s = 0; s < k.equipment_slots; ++s)
+                holds[i].push_back(
+                    kEquipmentPool[equipment_pick(w.rng)]);
+        }
+    }
     pockets.assign(kSlots, {});
+    levels.assign(kSlots, 1);
     h.note("stalkah: " + std::to_string(standing.size()) + " of " +
            std::to_string(count) + " containers standing");
     resend_next = 0.0;
@@ -267,10 +317,19 @@ void Containers::say_inventory(int player) {
     auto& p = w.players[player];
     if (!p || !p->peer || p->loading || !p->playing()) return;
     proto::InventoryState word;
+    word.level = levels[player];
     word.items = pockets[player];
     ByteWriter bw;
     proto::write_inventory(bw, word);
     w.send(*p, bw);
+}
+
+bool Containers::holds_gun(int player) const {
+    if (player < 0 || player >= static_cast<int>(pockets.size()))
+        return false;
+    for (uint8_t held : pockets[player])
+        if (proto::loot_is_gun(held)) return true;
+    return false;
 }
 
 bool Containers::holds_item(int player, uint8_t item) const {
@@ -299,9 +358,11 @@ bool Containers::on_chat(Host&, int player, const std::string& text) {
 
 void Containers::on_join(Host&, int player) {
     if (player < 0 || player >= static_cast<int>(pockets.size())) return;
-    // The slot's new occupant starts empty; the word says so when it can
-    // reach them, and the five-seconds word would besides.
+    // The slot's new occupant starts empty, the rise's own first
+    // backpack on their back; the word says so when it can reach them,
+    // and the five-seconds word would besides.
     pockets[player].clear();
+    levels[player] = 1;
     say_inventory(player);
 }
 
@@ -315,19 +376,103 @@ bool Containers::take(int player, int box, uint8_t item) {
     auto& box_items = holds[box];
     auto it = std::find(box_items.begin(), box_items.end(), item);
     if (it == box_items.end()) return false;
-    box_items.erase(it);
-    pockets[player].push_back(item);
-    // A looted spade is worn at once, the server's own word to everyone:
-    // the hands were bare until the box gave them this, and the client
-    // draws what the server carries.
-    if (item == proto::kLootSpade && p.tool != kToolSpade) {
-        if (p.tool == kToolWeapon) p.gun.set_shoot(false, w.world_time);
-        p.tool = kToolSpade;
-        ByteWriter tool;
-        tool.write_u8(static_cast<uint8_t>(proto::PacketId::SetTool));
-        tool.write_u8(static_cast<uint8_t>(p.id));
-        tool.write_u8(static_cast<uint8_t>(kToolSpade));
-        w.broadcast(tool, true);
+    // The item's own category says what the taking does: a spade is
+    // worn, a gun is worn and the worn one goes back, a backpack is
+    // consumed as the level it carries, a case fills a pocket.
+    if (item == proto::kLootSpade) {
+        box_items.erase(it);
+        pockets[player].push_back(item);
+        // A looted spade is worn at once, the server's own word to
+        // everyone: the hands were bare until the box gave them this,
+        // and the client draws what the server carries.
+        if (p.tool != kToolSpade) {
+            if (p.tool == kToolWeapon) p.gun.set_shoot(false, w.world_time);
+            p.tool = kToolSpade;
+            ByteWriter tool;
+            tool.write_u8(static_cast<uint8_t>(proto::PacketId::SetTool));
+            tool.write_u8(static_cast<uint8_t>(p.id));
+            tool.write_u8(static_cast<uint8_t>(kToolSpade));
+            w.broadcast(tool, true);
+        }
+    } else if (proto::loot_is_gun(item)) {
+        // A body wears one gun: the worn one goes back to the box, its
+        // own shelf lending the place - an exchange, never a second
+        // gun on one back. A shelf with no place left lends nothing.
+        uint8_t worn = 0;
+        for (uint8_t held : pockets[player])
+            if (proto::loot_is_gun(held)) {
+                worn = held;
+                break;
+            }
+        if (worn != 0) {
+            const ContainerKind& k = kinds[standing[box].kind];
+            int shelves = 0;
+            for (uint8_t held : box_items)
+                if (proto::loot_on_weapon_shelf(held)) ++shelves;
+            if (shelves >= k.weapon_slots) {
+                w.system_chat("That box's weapon shelves are full.",
+                              p.id);
+                return false;
+            }
+            box_items.push_back(worn);
+            pockets[player].erase(std::find(pockets[player].begin(),
+                                             pockets[player].end(),
+                                             worn));
+        }
+        box_items.erase(it);
+        pockets[player].push_back(item);
+        // The body wears the gun it looted, and the gun it fires is
+        // the one the box gave: the weapon's own word to everyone.
+        const int type = item == proto::kLootRifle
+                            ? 0
+                            : (item == proto::kLootSMG ? 1 : 2);
+        w.set_weapon(p, type);
+        {
+            ByteWriter change;
+            change.write_u8(
+                static_cast<uint8_t>(proto::PacketId::ChangeWeapon));
+            change.write_u8(static_cast<uint8_t>(p.id));
+            change.write_u8(static_cast<uint8_t>(type));
+            w.broadcast(change, true);
+        }
+        w.send_gun_state(p);
+        if (p.tool != kToolWeapon) {
+            p.tool = kToolWeapon;
+            ByteWriter tool;
+            tool.write_u8(static_cast<uint8_t>(proto::PacketId::SetTool));
+            tool.write_u8(static_cast<uint8_t>(p.id));
+            tool.write_u8(static_cast<uint8_t>(kToolWeapon));
+            w.broadcast(tool, true);
+        }
+    } else if (item == proto::kLootBackpack2 ||
+               item == proto::kLootBackpack3) {
+        // A backpack is worn the moment it is looted, and the item is
+        // the level it carries: the pockets widen, and nothing lies
+        // in a slot. A smaller bag than the one worn lends nothing.
+        const uint8_t item_level =
+            item == proto::kLootBackpack3 ? 3 : 2;
+        if (levels[player] >= item_level) {
+            w.system_chat("The backpack worn already carries as much.",
+                          p.id);
+            return false;
+        }
+        levels[player] = item_level;
+        box_items.erase(it);
+    } else if (proto::loot_is_equipment(item)) {
+        // A case fills a pocket, and the pockets the backpack has say
+        // how many cases fit: a full backpack lends nothing.
+        int cases = 0;
+        for (uint8_t held : pockets[player])
+            if (proto::loot_is_equipment(held)) ++cases;
+        if (cases >= static_cast<int>(levels[player])) {
+            w.system_chat("The backpack is full.", p.id);
+            return false;
+        }
+        box_items.erase(it);
+        pockets[player].push_back(item);
+    } else {
+        // An id the table does not name is no item to take.
+        return false;
     }
     say_contents();
     say_inventory(player);

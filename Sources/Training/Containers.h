@@ -39,6 +39,11 @@ struct ContainerKind {
     int weight = 1;       // the share of the count this kind fills
     float scale = 0.25F;  // the draw scale, blocks per model voxel
     int vox_x = 0, vox_y = 0, vox_z = 0;  // the model's own voxels
+    // The tier's own shelves: how many weapon slots and equipment
+    // slots a box of this kind fills when the world opens, and how
+    // many the exchange may lend back.
+    int weapon_slots = 1;
+    int equipment_slots = 2;
 };
 
 // One container standing in the world.
@@ -88,16 +93,22 @@ public:
     int count = 400;
 
     // What each box holds, in the order it was put in, aligned with
-    // `standing` by index. The first milestone's table is one spade a
-    // box, so the loop has something plain to be tested with.
+    // `standing` by index. The shelves fill by the kind's own tier
+    // when the world opens, the pools' own draw.
     std::vector<std::vector<uint8_t>> holds;
     // Each player's pockets, by slot (kSlots of them): what they looted
     // and have not spent. A slot's new occupant starts empty, the Shop's
     // account's way.
     std::vector<std::vector<uint8_t>> pockets;
+    // Each player's backpack level, 1 the rise's own: how many cases
+    // the pockets carry, a looted backpack's own word.
+    std::vector<uint8_t> levels;
     // Whether this player's pockets hold the item: the SetTool gate's
     // own question, asked of the feature by the server.
     bool holds_item(int player, uint8_t item) const;
+    // Whether this player wears a looted gun: the weapon tool's own
+    // gate, the spade's question asked of the guns.
+    bool holds_gun(int player) const;
 
 private:
     // One cell found for one kind, on one of the grounds it asks
@@ -114,9 +125,10 @@ private:
     // One player's pockets alone (sub 2), for nobody else's are theirs
     // to read.
     void say_inventory(int player);
-    // One item out of one box and into one player's pockets, worn at
-    // once when the item is the spade. False when the word asked for
-    // what is not there to take.
+    // One item out of one box and into one player's pockets: worn at
+    // once when it is a hand's own (the spade, a gun), kept when it
+    // fills a pocket, consumed when it is a bigger backpack. False
+    // when the word asked for what is not there to take.
     bool take(int player, int box, uint8_t item);
 
     World& w;

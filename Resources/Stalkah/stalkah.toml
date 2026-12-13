@@ -19,6 +19,9 @@ model = Models/MapObjects/Containers/WoodenCrate.kv6
 category = both
 scale = 0.0714
 weight = 3
+# The tier's shelves: weapon slots, then equipment slots.
+weapons = 1
+equipment = 2
 
 [container.metal-crate]
 name = Metal crate
@@ -26,6 +29,8 @@ model = Models/MapObjects/Containers/MetalCrate.kv6
 category = both
 scale = 0.0625
 weight = 3
+weapons = 3
+equipment = 6
 
 [container.metal-cabinet]
 name = Metal cabinet
@@ -33,3 +38,5 @@ model = Models/MapObjects/Containers/MetalCabinet.kv6
 category = inside
 scale = 0.1154
 weight = 2
+weapons = 2
+equipment = 4

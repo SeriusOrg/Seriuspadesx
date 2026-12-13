@@ -392,8 +392,37 @@ void write_core(ByteWriter& bw, uint16_t x, uint16_t y, uint8_t z);
 // the bottom, the way the solid map numbers its bits). A word replaces
 // everything before it: what it does not name is not standing.
 // The item ids the loot's words carry. Zero is no item, an empty slot's
-// own stand-in; the first milestone's table is one spade a box.
+// own stand-in. The table the second milestone fills: the spade, the
+// cases the pockets take, the guns a box hands over, and the backpacks
+// that carry more. LootState.h says the same ids, their names and their
+// pictures, on the client; the two must stay in step.
 constexpr uint8_t kLootSpade = 1;
+constexpr uint8_t kLootBandage = 2;     // white: the bandages
+constexpr uint8_t kLootMedkit = 3;      // green: the medkit
+constexpr uint8_t kLootLightAmmo = 4;   // yellow: the light ammo
+constexpr uint8_t kLootHeavyAmmo = 5;   // red: the heavy ammo
+constexpr uint8_t kLootRifle = 6;
+constexpr uint8_t kLootSMG = 7;
+constexpr uint8_t kLootShotgun = 8;
+constexpr uint8_t kLootBackpack2 = 9;   // blue: the second backpack
+constexpr uint8_t kLootBackpack3 = 10;  // blue: the third backpack
+
+// Which shelf an id lies on: a box's weapon shelf (the spade, the guns,
+// the backpacks a bigger bag comes as) or its equipment case.
+constexpr bool loot_on_weapon_shelf(uint8_t item) {
+    return item == kLootSpade || item == kLootRifle || item == kLootSMG ||
+           item == kLootShotgun || item == kLootBackpack2 ||
+           item == kLootBackpack3;
+}
+// The guns a body wears, one at a time: the exchange's own question.
+constexpr bool loot_is_gun(uint8_t item) {
+    return item == kLootRifle || item == kLootSMG || item == kLootShotgun;
+}
+// The cases a backpack's pockets count.
+constexpr bool loot_is_equipment(uint8_t item) {
+    return item == kLootBandage || item == kLootMedkit ||
+           item == kLootLightAmmo || item == kLootHeavyAmmo;
+}
 
 enum class ZtalkahSub : uint8_t {
     Containers = 0,  // the whole standing set
@@ -439,8 +468,10 @@ void write_contents(ByteWriter& bw, const ContentsState& state);
 bool read_contents_body(ByteReader& br, ContentsState& state);
 
 // One player's pockets: the items this player looted. A looted spade is
-// worn at once, so a pocket's word and a hand's are one.
+// worn at once, so a pocket's word and a hand's are one, and the word
+// carries the backpack's own level besides - the pockets it gives.
 struct InventoryState {
+    uint8_t level = 1;  // the backpack's level: its pockets' own count
     std::vector<uint8_t> items;
 };
 void write_inventory(ByteWriter& bw, const InventoryState& state);

@@ -2030,6 +2030,9 @@ struct Server::Impl final : public World {
                                containers->holds_item(p.id,
                                                       proto::kLootSpade)) {
                         // a looted spade is carried
+                    } else if (tool == kToolWeapon && containers &&
+                               containers->holds_gun(p.id)) {
+                        // a looted gun is worn
                     } else {
                         break;
                     }

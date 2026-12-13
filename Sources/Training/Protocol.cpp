@@ -438,6 +438,7 @@ bool read_contents_body(ByteReader& br, ContentsState& state) {
 void write_inventory(ByteWriter& bw, const InventoryState& state) {
     bw.write_u8(static_cast<uint8_t>(PacketId::Ztalkah));
     bw.write_u8(static_cast<uint8_t>(ZtalkahSub::Inventory));
+    bw.write_u8(state.level);
     const uint8_t count = static_cast<uint8_t>(
         state.items.size() > 255 ? 255 : state.items.size());
     bw.write_u8(count);
@@ -446,11 +447,14 @@ void write_inventory(ByteWriter& bw, const InventoryState& state) {
 }
 
 bool read_inventory_body(ByteReader& br, InventoryState& state) {
-    if (!br.can_read(1)) return false;
+    if (!br.can_read(2)) return false;
+    InventoryState made;
+    made.level = br.read_u8();
+    // The backpack has three steps of its own, and none below the first.
+    if (made.level < 1 || made.level > 3) return false;
     const uint8_t count = br.read_u8();
     // Pockets may hold nothing at all: the rise starts bare-handed.
     if (!br.can_read(count)) return false;
-    InventoryState made;
     for (uint8_t k = 0; k < count; ++k) {
         const uint8_t item = br.read_u8();
         if (item == 0) return false;  // zero is no item
