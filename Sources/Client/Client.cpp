@@ -858,12 +858,21 @@ namespace spades {
 			if (pies.empty())
 				return false;
 
-			// Ztalkah's own page stands first when a box is under the
-			// eye: one slice, the box named on it. The rings the server
-			// word or the client's own built follow as pages after it,
-			// the store's own way of standing its page ahead of theirs.
+			// Ztalkah's own pie: the mode's page first, the words' page
+			// second, and no other. The pointing rings and the war's
+			// tactics are a battlefield's, not a loot's; the chat page
+			// alone stays behind the mode's.
 			if (gui::TrainingHost::Get().IsZtalkah() && lp.IsAlive() &&
 			    !pieMenuSpectating) {
+				std::vector<Pie> kept;
+				for (Pie& p : pies)
+					if (p.theme == "Social")
+						kept.push_back(std::move(p));
+				pies = std::move(kept);
+				Pie loot;
+				loot.contexts = context;
+				loot.theme = "Loot";
+				// The top tile names the box under the eye, when one is.
 				const int aimed = ContainerEntity::AimedContainer(
 				  pieMenuAim.origin, pieMenuAim.direction,
 				  ContainerEntity::kLootReach);
@@ -871,13 +880,14 @@ namespace spades {
 					std::string name = ContainerEntity::ContainerName(aimed);
 					if (name.empty())
 						name = "container";
-					Pie loot;
-					loot.contexts = context;
-					loot.theme = "Loot";
 					loot.slices[0].text = "/loot";
 					loot.slices[0].label = "Loot " + name;
-					pies.insert(pies.begin(), std::move(loot));
 				}
+				// The bottom tile opens the backpack whatever the eye
+				// is on.
+				loot.slices[3].text = "/backpack";
+				loot.slices[3].label = "Backpack";
+				pies.insert(pies.begin(), std::move(loot));
 			}
 
 			pieMenuView->Open(std::move(pies), targetId);
@@ -967,6 +977,15 @@ namespace spades {
 					if (scriptedUI)
 						scriptedUI->OpenLootWindow();
 				}
+				return;
+			}
+			if (text == "/backpack") {
+				// The tile never reaches the chat either: it opens the
+				// loot page on the backpack alone, no box named.
+				lootContainerIndex = -1;
+				lootContainerName.clear();
+				if (scriptedUI)
+					scriptedUI->OpenLootWindow();
 				return;
 			}
 			net->SendChatUTF8(text, slice.global);

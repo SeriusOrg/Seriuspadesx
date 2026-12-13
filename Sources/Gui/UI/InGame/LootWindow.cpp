@@ -213,25 +213,33 @@ namespace spades {
 			// the wire's answer repaints the window without its asking.
 			for (int k = 0; k < 4; ++k)
 				slotItems[k] = 0;
-			std::string status = "Container";
+			std::string status = "Backpack";
+			std::string header = "-";
 			std::string items[4] = {"-", "-", "-", "-"};
 			std::string pockets[5] = {"-", "-", "-", "-", "-"};
 			const Client* c = ui->client;
 			if (c != nullptr) {
 				const LootState& loot = c->GetLootState();
 				const int box = c->GetLootContainerIndex();
-				std::string name = c->GetLootContainerName();
-				if (name.empty())
-					name = "container";
-				status = "Container: " + name;
-				if (loot.contentsReceived && box >= 0 &&
-				    box < static_cast<int>(loot.held.size())) {
-					const std::vector<std::uint8_t>& held = loot.held[box];
-					for (int k = 0; k < 4 && k < static_cast<int>(held.size());
-					     ++k) {
-						slotItems[k] = held[k];
-						const char* n = LootItemName(held[k]);
-						items[k] = n != nullptr ? n : "?";
+				if (box < 0) {
+					// The backpack alone: no box named, the shelves stay
+					// empty and the pockets are the page.
+					status = "Backpack";
+				} else {
+					std::string name = c->GetLootContainerName();
+					if (name.empty())
+						name = "container";
+					status = "Container: " + name;
+					header = "Container";
+					if (loot.contentsReceived &&
+					    box < static_cast<int>(loot.held.size())) {
+						const std::vector<std::uint8_t>& held = loot.held[box];
+						for (int k = 0;
+						     k < 4 && k < static_cast<int>(held.size()); ++k) {
+							slotItems[k] = held[k];
+							const char* n = LootItemName(held[k]);
+							items[k] = n != nullptr ? n : "?";
+						}
 					}
 				}
 				// The pockets: the spade fills a hand first, the rest the
@@ -250,6 +258,7 @@ namespace spades {
 				}
 			}
 			status_label->text = status;
+			box_header->text = header;
 			for (int k = 0; k < 4; ++k)
 				item_button[k]->caption =
 				  pendingSlot == k ? "> " + items[k] : items[k];

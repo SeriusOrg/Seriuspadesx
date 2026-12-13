@@ -168,7 +168,7 @@ namespace spades {
 				// The box's heart, a block above the plane it rests on.
 				const Vector3 to =
 				  e->position + MakeVector3(0.0F, 0.0F, -1.0F) - eye;
-				const float along = Dot(to, front);
+				const float along = Vector3::Dot(to, front);
 				if (along <= 0.5F || along > reach)
 					continue;
 				const float off = std::sqrt(std::max(
