@@ -2016,11 +2016,20 @@ struct Server::Impl final : public World {
                 if (!br.can_read(2) || !p.named) break;
                 br.read_u8();
                 const int tool = br.read_u8();
-                // Ztalkah's hands stay bare: nothing else is carried, so
-                // nothing else is given. The word is dropped without a
-                // reply - the hands were told at the spawn already.
+                // Ztalkah's hands stay bare until a box fills them: the
+                // fists are everyone's own rise, the spade is the loot's
+                // to give. Anything else is dropped without a reply -
+                // the hands were told at the spawn already.
                 if (ztalkah_mode()) {
-                    if (tool != kToolFists) break;
+                    if (tool == kToolFists) {
+                        // the bare hands are everyone's own
+                    } else if (tool == kToolSpade && containers &&
+                               containers->holds_item(p.id,
+                                                      proto::kLootSpade)) {
+                        // a looted spade is carried
+                    } else {
+                        break;
+                    }
                 } else if (tool > 3) break;
                 if (p.tool == kToolWeapon) p.gun.set_shoot(false, now);
                 p.tool = tool;

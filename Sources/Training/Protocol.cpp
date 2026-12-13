@@ -393,6 +393,74 @@ bool read_containers_body(ByteReader& br, ContainerState& state) {
     state = std::move(made);
     return true;
 }
+void write_contents(ByteWriter& bw, const ContentsState& state) {
+    bw.write_u8(static_cast<uint8_t>(PacketId::Ztalkah));
+    bw.write_u8(static_cast<uint8_t>(ZtalkahSub::Contents));
+    const uint16_t entries = static_cast<uint16_t>(
+        state.held.size() > 65535 ? 65535 : state.held.size());
+    bw.write_u16(entries);
+    for (uint16_t k = 0; k < entries; ++k) {
+        bw.write_u16(state.held[k].container);
+        const uint8_t items = static_cast<uint8_t>(
+            state.held[k].items.size() > 255 ? 255 : state.held[k].items.size());
+        bw.write_u8(items);
+        for (uint8_t j = 0; j < items; ++j)
+            bw.write_u8(state.held[k].items[j]);
+    }
+}
+
+bool read_contents_body(ByteReader& br, ContentsState& state) {
+    if (!br.can_read(2)) return false;
+    const uint16_t entries = br.read_u16();
+    ContentsState made;
+    for (uint16_t k = 0; k < entries; ++k) {
+        if (!br.can_read(3)) return false;
+        ContentsState::Held h;
+        h.container = br.read_u16();
+        const uint8_t items = br.read_u8();
+        // An entry is a box that holds something: an empty one is not
+        // said at all, and zero is no item.
+        if (items < 1) return false;
+        if (!br.can_read(items)) return false;
+        for (uint8_t j = 0; j < items; ++j) {
+            const uint8_t item = br.read_u8();
+            if (item == 0) return false;
+            h.items.push_back(item);
+        }
+        made.held.push_back(std::move(h));
+    }
+    // The body is exactly as long as it says: nothing may follow.
+    if (br.can_read(1)) return false;
+    state = std::move(made);
+    return true;
+}
+
+void write_inventory(ByteWriter& bw, const InventoryState& state) {
+    bw.write_u8(static_cast<uint8_t>(PacketId::Ztalkah));
+    bw.write_u8(static_cast<uint8_t>(ZtalkahSub::Inventory));
+    const uint8_t count = static_cast<uint8_t>(
+        state.items.size() > 255 ? 255 : state.items.size());
+    bw.write_u8(count);
+    for (uint8_t k = 0; k < count; ++k)
+        bw.write_u8(state.items[k]);
+}
+
+bool read_inventory_body(ByteReader& br, InventoryState& state) {
+    if (!br.can_read(1)) return false;
+    const uint8_t count = br.read_u8();
+    // Pockets may hold nothing at all: the rise starts bare-handed.
+    if (!br.can_read(count)) return false;
+    InventoryState made;
+    for (uint8_t k = 0; k < count; ++k) {
+        const uint8_t item = br.read_u8();
+        if (item == 0) return false;  // zero is no item
+        made.items.push_back(item);
+    }
+    // The body is exactly as long as it says: nothing may follow.
+    if (br.can_read(1)) return false;
+    state = std::move(made);
+    return true;
+}
 
 void write_store(ByteWriter& bw, const StoreState& state) {
     bw.write_u8(static_cast<uint8_t>(PacketId::Smoke));

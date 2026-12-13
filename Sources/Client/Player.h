@@ -98,6 +98,10 @@ namespace spades {
 			// rocket instead of throwing a grenade. Set from the
 			// store's word with the tiers, in ApplyWeaponTiers.
 			bool rocketLauncher = false;
+			// Ztalkah: whether this player carries a spade at all. The
+			// loot mode's rise starts bare-handed and the spade is the
+			// loot's to give; every other world owns it from the start.
+			bool spadeHeld = true;
 			int playerId;
 			int teamId;
 
@@ -186,6 +190,9 @@ namespace spades {
 				spadeRangeScale = range;
 				spadeDamageScale = damage;
 			}
+			/** Ztalkah: whether a spade is carried at all. The loot's
+			 * own word sets it; every other world leaves it true. */
+			void SetSpadeHeld(bool held) { spadeHeld = held; }
 			/** True when this player's grenade tool is dressed as the
 			 * RPG and fires rockets (the local player only). */
 			void SetRocketLauncher(bool rocket) { rocketLauncher = rocket; }

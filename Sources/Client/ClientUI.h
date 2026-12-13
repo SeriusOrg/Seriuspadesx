@@ -47,6 +47,7 @@ namespace spades {
 		class StoreWindow;
 		class VRControlsWindow;
 		class VRBindingsWindow;
+		class LootWindow;
 
 		class ClientUI : public gui::IGameModeUI {
 			friend class ClientUIHelper;
@@ -55,6 +56,7 @@ namespace spades {
 			friend class ClientChatWindow;
 			friend class StoreWindow;
 			friend class ModeIntroWindow;
+			friend class LootWindow;
 			friend class StoreWindow;
 
 			Handle<IRenderer> renderer;
@@ -153,6 +155,8 @@ namespace spades {
 			void EnterClientMenu();
 			/** Raises the store page over whatever stands under it. */
 			void OpenStoreWindow();
+		/** Raises the loot page on the box the pie tile named. */
+		void OpenLootWindow();
 			void OpenModeIntro();
 			/** The menu's Setup screen, opened as if chosen (for tests:
 			 * cg_debugOpenSetup) */

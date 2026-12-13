@@ -391,8 +391,14 @@ void write_core(ByteWriter& bw, uint16_t x, uint16_t y, uint8_t z);
 // rests on, z the ground plane in the map's own measure (0 the sky, 63
 // the bottom, the way the solid map numbers its bits). A word replaces
 // everything before it: what it does not name is not standing.
+// The item ids the loot's words carry. Zero is no item, an empty slot's
+// own stand-in; the first milestone's table is one spade a box.
+constexpr uint8_t kLootSpade = 1;
+
 enum class ZtalkahSub : uint8_t {
     Containers = 0,  // the whole standing set
+    Contents = 1,    // what every box holds, box by box
+    Inventory = 2,   // one player's pockets, to that player alone
 };
 
 struct ContainerState {
@@ -413,6 +419,32 @@ void write_containers(ByteWriter& bw, const ContainerState& state);
 // The body past the packet id and the sub byte. False when the bytes are
 // not a word this reader knows; `state` is untouched then.
 bool read_containers_body(ByteReader& br, ContainerState& state);
+
+// --- Ztalkah contents and inventory (subs 1 and 2) --------------------------
+// What the boxes hold and what one player carries. The contents word is
+// said to everyone the standing set's way, with it every five seconds;
+// the inventory word is each player's alone, for nobody else's pockets
+// are theirs to read. An entry is a box that holds something: a box the
+// word does not name holds nothing, and zero is no item.
+struct ContentsState {
+    struct Held {
+        uint16_t container = 0;       // the box's index in the standing set
+        std::vector<uint8_t> items;  // what it holds, in the order it lies
+    };
+    std::vector<Held> held;
+};
+void write_contents(ByteWriter& bw, const ContentsState& state);
+// The body past the packet id and the sub byte, the containers' reader's
+// way: `state` untouched on a false return.
+bool read_contents_body(ByteReader& br, ContentsState& state);
+
+// One player's pockets: the items this player looted. A looted spade is
+// worn at once, so a pocket's word and a hand's are one.
+struct InventoryState {
+    std::vector<uint8_t> items;
+};
+void write_inventory(ByteWriter& bw, const InventoryState& state);
+bool read_inventory_body(ByteReader& br, InventoryState& state);
 
 // --- Store state (Smoke sub 6) ---------------------------------------------
 // One player's view of the Tower Defense store. Sent to EACH player on its

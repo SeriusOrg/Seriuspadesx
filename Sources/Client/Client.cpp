@@ -46,6 +46,7 @@
 #include "ChatWindow.h"
 #include "ClientPlayer.h"
 #include "ClientUI.h"
+#include "ContainerEntity.h"
 #include "HurtRingView.h"
 #include "LimboView.h"
 #include "MapView.h"
@@ -857,6 +858,28 @@ namespace spades {
 			if (pies.empty())
 				return false;
 
+			// Ztalkah's own page stands first when a box is under the
+			// eye: one slice, the box named on it. The rings the server
+			// word or the client's own built follow as pages after it,
+			// the store's own way of standing its page ahead of theirs.
+			if (gui::TrainingHost::Get().IsZtalkah() && lp.IsAlive() &&
+			    !pieMenuSpectating) {
+				const int aimed = ContainerEntity::AimedContainer(
+				  pieMenuAim.origin, pieMenuAim.direction,
+				  ContainerEntity::kLootReach);
+				if (aimed >= 0) {
+					std::string name = ContainerEntity::ContainerName(aimed);
+					if (name.empty())
+						name = "container";
+					Pie loot;
+					loot.contexts = context;
+					loot.theme = "Loot";
+					loot.slices[0].text = "/loot";
+					loot.slices[0].label = "Loot " + name;
+					pies.insert(pies.begin(), std::move(loot));
+				}
+			}
+
 			pieMenuView->Open(std::move(pies), targetId);
 			return true;
 		}
@@ -930,6 +953,20 @@ namespace spades {
 			if (text == "/tips") {
 				if (scriptedUI)
 					scriptedUI->OpenModeIntro();
+				return;
+			}
+			if (text == "/loot") {
+				// The tile never reaches the chat: it opens the loot
+				// window on the box the eye was on when the menu opened.
+				const int aimed = ContainerEntity::AimedContainer(
+				  pieMenuAim.origin, pieMenuAim.direction,
+				  ContainerEntity::kLootReach);
+				if (aimed >= 0) {
+					lootContainerIndex = aimed;
+					lootContainerName = ContainerEntity::ContainerName(aimed);
+					if (scriptedUI)
+						scriptedUI->OpenLootWindow();
+				}
 				return;
 			}
 			net->SendChatUTF8(text, slice.global);

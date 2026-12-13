@@ -68,12 +68,30 @@ public:
     // that finishes loading mid-game, or joined late, is paid its
     // containers too.
     void on_tick(Host& h) override;
+    // A player slot gets a new occupant: the pockets come back empty,
+    // and the word says so.
+    void on_join(Host& h, int player) override;
+    // A chat line; /loot <box> <item> is this feature's own word, the
+    // pie menu's tile and the loot window both send it.
+    bool on_chat(Host& h, int player, const std::string& text) override;
 
     // The kinds the file named (or the defaults), the containers
     // standing on the map, and how many the mode scatters.
     std::vector<ContainerKind> kinds;
     std::vector<StandingContainer> standing;
     int count = 400;
+
+    // What each box holds, in the order it was put in, aligned with
+    // `standing` by index. The first milestone's table is one spade a
+    // box, so the loop has something plain to be tested with.
+    std::vector<std::vector<uint8_t>> holds;
+    // Each player's pockets, by slot (kSlots of them): what they looted
+    // and have not spent. A slot's new occupant starts empty, the Shop's
+    // account's way.
+    std::vector<std::vector<uint8_t>> pockets;
+    // Whether this player's pockets hold the item: the SetTool gate's
+    // own question, asked of the feature by the server.
+    bool holds_item(int player, uint8_t item) const;
 
 private:
     // One cell found for one kind, on one of the grounds it asks
@@ -84,6 +102,16 @@ private:
     bool place_kind(size_t kind_index, StandingContainer& out);
     // The wire's whole word, to every player the mode can reach.
     void say();
+    // The boxes' whole word (sub 1), to every player the mode can
+    // reach, the standing set's own pace.
+    void say_contents();
+    // One player's pockets alone (sub 2), for nobody else's are theirs
+    // to read.
+    void say_inventory(int player);
+    // One item out of one box and into one player's pockets, worn at
+    // once when the item is the spade. False when the word asked for
+    // what is not there to take.
+    bool take(int player, int box, uint8_t item);
 
     World& w;
     double resend_next = 0.0;  // when the word is said again

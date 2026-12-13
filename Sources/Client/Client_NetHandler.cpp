@@ -22,6 +22,7 @@
 #include <cstdlib>
 
 #include "Client.h"
+#include <Gui/TrainingHost.h>
 
 #include <Core/Settings.h>
 #include <Core/Strings.h>
@@ -127,6 +128,12 @@ namespace spades {
 			// respawn starts the round with the stock gun's rounds in a
 			// bought gun's magazine.
 			p.GetWeapon().Reset();
+			// Ztalkah: the body is reborn bare-handed unless the loot's
+			// word already gave this player a spade. A body born before
+			// the word arrives must not wear one it never looted.
+			p.SetSpadeHeld(lootState.received
+			                 ? lootState.has(kLootItemSpade)
+			                 : !gui::TrainingHost::Get().IsZtalkah());
 		}
 
 		void Client::JoinedGame() {

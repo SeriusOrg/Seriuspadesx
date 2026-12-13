@@ -1520,7 +1520,9 @@ namespace spades {
 		bool Player::IsToolSelectable(ToolType type) {
 			SPADES_MARK_FUNCTION_DEBUG();
 			switch (type) {
-				case ToolSpade: return true;
+				// Ztalkah: the spade is the loot's to give. Until a box
+				// hands one over, the key finds nothing in the pocket.
+				case ToolSpade: return spadeHeld;
 				case ToolFists: return true;   // the bare hands, once the server puts them in
 				case ToolBlock: return blockStocks > 0 || editMode;
 				case ToolGrenade: return grenades > 0;

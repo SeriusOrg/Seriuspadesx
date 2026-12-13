@@ -37,6 +37,7 @@
 #include <Gui/UI/InGame/VRControlsWindow.h>
 #include <Gui/UI/InGame/StoreWindow.h>
 #include <Gui/UI/InGame/ModeIntroWindow.h>
+#include <Gui/UI/InGame/LootWindow.h>
 #include <Gui/UI/InGame/VRBindingsWindow.h>
 #include <Gui/UI/InGame/StoreWindow.h>
 #include <Gui/UI/InGame/ClientMenu.h>
@@ -294,6 +295,14 @@ namespace spades {
 			// stood under it when it closes.
 			auto window =
 				Handle<StoreWindow>::New(activeUI.GetPointerOrNull(), this);
+			window->Run();
+		}
+
+		void ClientUI::OpenLootWindow() {
+			// The loot page the pie menu's tile opens on the box it named,
+			// standing over the gameplay the store's own way.
+			auto window =
+				Handle<LootWindow>::New(activeUI.GetPointerOrNull(), this);
 			window->Run();
 		}
 

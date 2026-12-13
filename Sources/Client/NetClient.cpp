@@ -1137,6 +1137,32 @@ namespace spades {
 				return;
 			}
 			client->ApplyContainers(std::move(word));
+		} else if (sub == kZtalkahSubContents) {
+			// What every box holds, said the standing set's way: the same
+			// extraction, for the body is what is left past the two bytes
+			// every word of this packet starts with.
+			const std::size_t from = r.GetPosition();
+			const std::uint8_t *body =
+			  reinterpret_cast<const std::uint8_t *>(r.GetData().data()) + from;
+			const std::size_t body_len = r.GetNumRemainingBytes();
+			std::vector<std::vector<std::uint8_t>> held;
+			if (!ParseContentsBody(body, body_len, held)) {
+				SPLog("Dropped a Contents word the client could not read");
+				return;
+			}
+			client->ApplyLootContents(std::move(held));
+		} else if (sub == kZtalkahSubInventory) {
+			// This player's pockets, said to this player alone.
+			const std::size_t from = r.GetPosition();
+			const std::uint8_t *body =
+			  reinterpret_cast<const std::uint8_t *>(r.GetData().data()) + from;
+			const std::size_t body_len = r.GetNumRemainingBytes();
+			std::vector<std::uint8_t> items;
+			if (!ParseInventoryBody(body, body_len, items)) {
+				SPLog("Dropped an Inventory word the client could not read");
+				return;
+			}
+			client->ApplyLootInventory(std::move(items));
 		}
 	}
 

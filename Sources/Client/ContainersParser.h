@@ -42,8 +42,11 @@ namespace spades {
 	namespace client {
 
 		/** The Ztalkah packet's sub ids, as the client reads them: the
-		 *  whole standing set of containers. */
+		 *  whole standing set of containers, what every box holds, and
+		 *  what this player's pockets do. */
 		constexpr std::uint8_t kZtalkahSubContainers = 0;
+		constexpr std::uint8_t kZtalkahSubContents = 1;
+		constexpr std::uint8_t kZtalkahSubInventory = 2;
 
 		/** Reads the body of a Containers word - the bytes after the
 		 *  packet id and the sub packet byte - into `world`, and says
@@ -77,6 +80,46 @@ namespace spades {
 				made.containers.push_back(cont);
 			}
 			world = std::move(made);
+			return true;
+		}
+
+		/** Reads the body of a Contents word - the bytes after the
+		 *  packet id and the sub packet byte - into `held`: what each
+		 *  box holds, by the box's index in the standing word. False
+		 *  when the bytes are not a word this reader knows. */
+		inline bool ParseContentsBody(const std::uint8_t *data, std::size_t len,
+		                              std::vector<std::vector<std::uint8_t>> &held) {
+			proto::ByteReader br(data, len);
+			proto::ContentsState s;
+			if (!proto::read_contents_body(br, s))
+				return false;
+			// Nothing may be left over: the body is exactly as long as
+			// it says.
+			if (br.can_read(1))
+				return false;
+			std::vector<std::vector<std::uint8_t>> made;
+			for (const auto &entry : s.held) {
+				// A box the word does not name holds nothing; a box said
+				// twice keeps the last word.
+				if (entry.container >= made.size())
+					made.resize(entry.container + 1);
+				made[entry.container] = entry.items;
+			}
+			held = std::move(made);
+			return true;
+		}
+
+		/** Reads the body of an Inventory word the same way, into
+		 *  `items`: this player's own pockets. */
+		inline bool ParseInventoryBody(const std::uint8_t *data, std::size_t len,
+		                               std::vector<std::uint8_t> &items) {
+			proto::ByteReader br(data, len);
+			proto::InventoryState s;
+			if (!proto::read_inventory_body(br, s))
+				return false;
+			if (br.can_read(1))
+				return false;
+			items = std::move(s.items);
 			return true;
 		}
 

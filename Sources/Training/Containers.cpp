@@ -1,5 +1,6 @@
 #include "Containers.h"
 
+#include <algorithm>
 #include <cstdlib>
 
 #include "ContainerFootprint.h"
@@ -142,6 +143,12 @@ void Containers::on_start(Host& h) {
                 for (int cz = f.z_top; cz < static_cast<int>(s.z); ++cz)
                     w.phys_map.set_block(cx, cy, cz, true);
     }
+    // The first milestone's loot table: one spade a box, plain to test.
+    // A world re-opened stands its boxes anew, and the pockets come
+    // back empty with them.
+    holds.assign(standing.size(),
+                 std::vector<uint8_t>{proto::kLootSpade});
+    pockets.assign(kSlots, {});
     h.note("stalkah: " + std::to_string(standing.size()) + " of " +
            std::to_string(count) + " containers standing");
     resend_next = 0.0;
@@ -239,10 +246,96 @@ void Containers::say() {
         if (o && o->peer && !o->loading && o->playing()) w.send(*o, bw);
 }
 
+void Containers::say_contents() {
+    proto::ContentsState word;
+    for (size_t i = 0; i < holds.size() && i < standing.size(); ++i)
+        if (!holds[i].empty())
+            word.held.push_back({static_cast<uint16_t>(i), holds[i]});
+    ByteWriter bw;
+    proto::write_contents(bw, word);
+    for (auto& o : w.players)
+        if (o && o->peer && !o->loading && o->playing()) w.send(*o, bw);
+}
+
+void Containers::say_inventory(int player) {
+    if (player < 0 || player >= static_cast<int>(pockets.size())) return;
+    auto& p = w.players[player];
+    if (!p || !p->peer || p->loading || !p->playing()) return;
+    proto::InventoryState word;
+    word.items = pockets[player];
+    ByteWriter bw;
+    proto::write_inventory(bw, word);
+    w.send(*p, bw);
+}
+
+bool Containers::holds_item(int player, uint8_t item) const {
+    if (player < 0 || player >= static_cast<int>(pockets.size()))
+        return false;
+    for (uint8_t held : pockets[player])
+        if (held == item) return true;
+    return false;
+}
+
+bool Containers::on_chat(Host&, int player, const std::string& text) {
+    // /loot <box> <item>: the pie menu's tile and the loot window both
+    // send it, and a hand that types it works the same. Anything else is
+    // not this feature's word.
+    if (text.rfind("/loot", 0) != 0) return false;
+    char* end = nullptr;
+    const long box = std::strtol(text.c_str() + 5, &end, 10);
+    const long item = std::strtol(end, nullptr, 10);
+    // A word gone wrong is consumed all the same: it never runs down the
+    // chat as a shout, and the take simply finds nothing to take.
+    if (box >= 0 && box < static_cast<long>(standing.size()) && item > 0 &&
+        item <= 255)
+        take(player, static_cast<int>(box), static_cast<uint8_t>(item));
+    return true;
+}
+
+void Containers::on_join(Host&, int player) {
+    if (player < 0 || player >= static_cast<int>(pockets.size())) return;
+    // The slot's new occupant starts empty; the word says so when it can
+    // reach them, and the five-seconds word would besides.
+    pockets[player].clear();
+    say_inventory(player);
+}
+
+bool Containers::take(int player, int box, uint8_t item) {
+    if (player < 0 || player >= static_cast<int>(pockets.size()))
+        return false;
+    if (!w.players[player]) return false;
+    Player& p = *w.players[player];
+    if (!p.playing() || p.zombie || !p.alive) return false;
+    if (box < 0 || box >= static_cast<int>(holds.size())) return false;
+    auto& box_items = holds[box];
+    auto it = std::find(box_items.begin(), box_items.end(), item);
+    if (it == box_items.end()) return false;
+    box_items.erase(it);
+    pockets[player].push_back(item);
+    // A looted spade is worn at once, the server's own word to everyone:
+    // the hands were bare until the box gave them this, and the client
+    // draws what the server carries.
+    if (item == proto::kLootSpade && p.tool != kToolSpade) {
+        if (p.tool == kToolWeapon) p.gun.set_shoot(false, w.world_time);
+        p.tool = kToolSpade;
+        ByteWriter tool;
+        tool.write_u8(static_cast<uint8_t>(proto::PacketId::SetTool));
+        tool.write_u8(static_cast<uint8_t>(p.id));
+        tool.write_u8(static_cast<uint8_t>(kToolSpade));
+        w.broadcast(tool, true);
+    }
+    say_contents();
+    say_inventory(player);
+    return true;
+}
+
 void Containers::on_tick(Host&) {
     if (w.world_time < resend_next) return;
     resend_next = w.world_time + kResend;
     say();
+    say_contents();
+    for (auto& o : w.players)
+        if (o && o->peer) say_inventory(o->id);
 }
 
 }  // namespace feature

@@ -68,11 +68,13 @@ namespace spades {
 			Handle<IModel> model;  // may be null when the file is absent
 			Vector3 position;
 			float scale = 0.25F;
+			int index = -1;        // the box's place in the standing word
+			std::string name;      // the name the interface says
 			bool dead = false;
 
 		public:
 			ContainerEntity(Client &client, Handle<IModel> model, Vector3 position,
-			                 float scale);
+			                 float scale, int index, const std::string &name);
 			~ContainerEntity();
 
 			bool Update(float dt) override;
@@ -83,6 +85,20 @@ namespace spades {
 			 *  not standing. */
 			static void ApplyServerContainers(Client &client,
 			                                   const ServerContainerWorld &word);
+
+			/** The box the eye looks at within `reach` blocks, measured
+			 *  to the standing registry alone - the rays never see a
+			 *  container's cells, so the aim is taken to the box itself.
+			 *  -1 when no box is looked at. */
+			static int AimedContainer(const Vector3 &eye, const Vector3 &front,
+			                          float reach);
+			/** The box's own name, or the empty string when no box of
+			 *  that index stands. */
+			static std::string ContainerName(int index);
+			// How far the loot's eye reaches (blocks), and how wide a box
+			// it catches: the aim's own measure, the pie menu's tile's.
+			static constexpr float kLootReach = 4.5F;
+			static constexpr float kLootAimRadius = 1.8F;
 
 		private:
 			// the live entities, so the whole word can replace them

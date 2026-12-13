@@ -45,9 +45,10 @@ namespace spades {
 		}
 
 		ContainerEntity::ContainerEntity(Client &client, Handle<IModel> model,
-		                                  Vector3 position, float scale)
+		                                  Vector3 position, float scale,
+		                                  int index, const std::string &name)
 		    : client(client), model(std::move(model)), position(position),
-		      scale(scale) {
+		      scale(scale), index(index), name(name) {
 			Registry().push_back(this);
 		}
 
@@ -99,7 +100,8 @@ namespace spades {
 			for (ContainerEntity *ent : Registry())
 				ent->dead = true;
 
-			for (const ServerContainer &c : word.containers) {
+			for (std::size_t i = 0; i < word.containers.size(); ++i) {
+				const ServerContainer &c = word.containers[i];
 				if (c.model >= word.models.size())
 					continue;
 				// RegisterModel throws when the file is missing; the
@@ -139,7 +141,8 @@ namespace spades {
 								    bz >= 0 && bz < 64)
 									map->SetExtraSolid(bx, by, bz, true);
 				cli.AddLocalEntity(stmp::make_unique<ContainerEntity>(
-					cli, std::move(model), pos, word_model.scale));
+					cli, std::move(model), pos, word_model.scale,
+					static_cast<int>(i), word_model.name));
 			}
 			SPLog("Ztalkah: %d containers standing, %d kinds",
 			      static_cast<int>(word.containers.size()),
@@ -148,6 +151,63 @@ namespace spades {
 
 		void Client::ApplyContainers(ServerContainerWorld word) {
 			ContainerEntity::ApplyServerContainers(*this, word);
+		}
+
+		int ContainerEntity::AimedContainer(const Vector3 &eye,
+		                                    const Vector3 &front,
+		                                    float reach) {
+			// The aim is measured to the boxes themselves, not the map:
+			// the rays never see a container's cells, so the standing
+			// registry is the only thing that knows where a box is.
+			int best = -1;
+			float best_off = 0.0F;
+			float best_along = 0.0F;
+			for (const ContainerEntity *e : Registry()) {
+				if (e->dead)
+					continue;
+				// The box's heart, a block above the plane it rests on.
+				const Vector3 to =
+				  e->position + MakeVector3(0.0F, 0.0F, -1.0F) - eye;
+				const float along = Dot(to, front);
+				if (along <= 0.5F || along > reach)
+					continue;
+				const float off = std::sqrt(std::max(
+				  0.0F, to.GetSquaredLength() - along * along));
+				if (off > kLootAimRadius)
+					continue;
+				if (best < 0 || off < best_off ||
+				    (off == best_off && along < best_along)) {
+					best = e->index;
+					best_off = off;
+					best_along = along;
+				}
+			}
+			return best;
+		}
+
+		std::string ContainerEntity::ContainerName(int index) {
+			for (const ContainerEntity *e : Registry())
+				if (!e->dead && e->index == index)
+					return e->name;
+			return {};
+		}
+
+		void Client::ApplyLootContents(
+		  std::vector<std::vector<std::uint8_t>> held) {
+			lootState.held = std::move(held);
+			lootState.contentsReceived = true;
+		}
+
+		void Client::ApplyLootInventory(std::vector<std::uint8_t> items) {
+			lootState.pockets = std::move(items);
+			lootState.received = true;
+			// The spade's gate follows the pockets at once: a looted
+			// spade is worn, and the wire's word is what the hand obeys.
+			if (world) {
+				auto p = world->GetLocalPlayer();
+				if (p)
+					p.value().SetSpadeHeld(lootState.has(kLootItemSpade));
+			}
 		}
 
 	} // namespace client

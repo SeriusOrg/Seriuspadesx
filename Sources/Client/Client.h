@@ -47,6 +47,7 @@
 #include "PieMenuView.h"
 #include "PlayerOutfit.h"
 #include "Smoke.h"
+#include "LootState.h"
 #include "StoreState.h"
 #include <ScriptBindings/WeaponDress.h>
 #include "Trail.h"
@@ -253,6 +254,15 @@ namespace spades {
 			 * core, and which upgrades this player already owns. Stays empty
 			 * (`received` false) on any server that does not speak the store. */
 			StoreState storeState;
+			/** The Ztalkah loot's own words: what every box holds and
+			 *  what this player's pockets do, as the mode's packet said
+			 *  them last. Stays empty on any server that does not speak
+			 *  the loot. */
+			LootState lootState;
+			// The box the last loot slice named, and the name it goes by:
+			// the window the slice opens stands on them.
+			int lootContainerIndex = -1;
+			std::string lootContainerName;
 			// the mode presentation was raised this match: the team
 			// selection screen raises it once the store is heard
 			bool modeIntroShown = false;
@@ -1456,6 +1466,19 @@ namespace spades {
 			 *  server's own. Defined in ContainerEntity.cpp, like the
 			 *  sentries' half of theirs. */
 			void ApplyContainers(ServerContainerWorld word);
+
+			/** The loot's own two words: what every box holds, and what
+			 *  this player's pockets do. Defined in ContainerEntity.cpp,
+			 *  beside the containers' half of the loot. */
+			void ApplyLootContents(std::vector<std::vector<std::uint8_t>>);
+			void ApplyLootInventory(std::vector<std::uint8_t>);
+			const LootState& GetLootState() const { return lootState; }
+			/** The box the last loot slice named (an index into the
+			 *  standing word) and the name it goes by. */
+			int GetLootContainerIndex() const { return lootContainerIndex; }
+			const std::string& GetLootContainerName() const {
+				return lootContainerName;
+			}
 
 			/** One ball's hurt, said to the shooter alone over the Smoke
 			 * wire: the damage number's own source - the server's word
