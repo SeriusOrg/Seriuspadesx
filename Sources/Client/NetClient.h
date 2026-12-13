@@ -319,6 +319,10 @@ namespace spades {
 			 * using the *Flashlight* extension. */
 			bool IsFlashlightSynchronized() const { return HasExtension(ExtensionTypeFlashlight); }
 			const FlashlightBeams& GetFlashlightBeams() override { return flashlightBeams; }
+			/** Whether the server negotiated the Ztalkah loot extension:
+			 * the wire's own word that this is a loot server, true for a
+			 * second client over the LAN where no training host runs. */
+			bool IsZtalkahServer() const { return HasExtension(ExtensionTypeZtalkah); }
 
 			stmp::optional<TimeOfDay> GetTimeOfDay() override { return timeOfDay; }
 

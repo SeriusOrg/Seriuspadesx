@@ -201,21 +201,26 @@ bool Containers::place_one(size_t kind_index, int ground,
         // The map's own measure: z 0 the sky, 63 the bottom, a bit set
         // where the voxel is solid. Outside stands on the column's own
         // top; inside asks a cover with four blocks of air beneath it
-        // and a floor under those - the highest such room the column
-        // carries - and stands on the room's floor.
+        // and a floor under those - any such room the column carries,
+        // taken by lot among them - and stands on the room's floor.
         int z = -1;
         if (ground == kStandInside) {
             // A floor with at least four blocks of air over it and a
             // cover somewhere above the air: the cabinet asks no
             // ceiling at any one height, only that the room have its
-            // four and a roof.
+            // four and a roof. One column may carry a room a storey,
+            // and the box takes its pick among them: every floor of
+            // the building has a say, not the top one alone.
+            int floors[64];
+            int room_count = 0;
             for (int f = 6; f <= 61; ++f)
                 if (((col >> f) & 1ull) != 0ull &&
                     ((col >> (f - 4)) & 0xFull) == 0ull &&
-                    (col & ((1ull << (f - 5)) - 1ull)) != 0ull) {
-                    z = f;
-                    break;
-                }
+                    (col & ((1ull << (f - 5)) - 1ull)) != 0ull)
+                    floors[room_count++] = f;
+            if (room_count > 0)
+                z = floors[std::uniform_int_distribution<int>(
+                    0, room_count - 1)(w.rng)];
         } else {
             for (int b = 1; b <= 61; ++b)
                 if ((col >> b) & 1ull) {

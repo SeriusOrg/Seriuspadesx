@@ -861,9 +861,12 @@ namespace spades {
 			// Ztalkah's own pie: the mode's page first, the words' page
 			// second, and no other. The pointing rings and the war's
 			// tactics are a battlefield's, not a loot's; the chat page
-			// alone stays behind the mode's.
-			if (gui::TrainingHost::Get().IsZtalkah() && lp.IsAlive() &&
-			    !pieMenuSpectating) {
+			// alone stays behind the mode's. The wire says the mode too,
+			// for a second client over the LAN where no training host
+			// runs; the host alone says it before the handshake does.
+			const bool ztalkah = gui::TrainingHost::Get().IsZtalkah() ||
+			                      (net && net->IsZtalkahServer());
+			if (ztalkah && lp.IsAlive() && !pieMenuSpectating) {
 				std::vector<Pie> kept;
 				for (Pie& p : pies)
 					if (p.theme == "Social")
@@ -876,6 +879,7 @@ namespace spades {
 				const int aimed = ContainerEntity::AimedContainer(
 				  pieMenuAim.origin, pieMenuAim.direction,
 				  ContainerEntity::kLootReach);
+				SPLog("Ztalkah: pie page, aimed=%d", aimed);
 				if (aimed >= 0) {
 					std::string name = ContainerEntity::ContainerName(aimed);
 					if (name.empty())
