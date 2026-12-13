@@ -430,13 +430,17 @@ bool Containers::take(int player, int box, uint8_t item) {
                 worn = held;
                 break;
             }
+        // The looted gun leaves the shelf before the worn one
+        // takes its place on it: a push may move the shelf's own
+        // memory, and an iterator the box no longer keeps is no
+        // place to erase from.
+        box_items.erase(it);
         if (worn != 0) {
             box_items.push_back(worn);
             pockets[player].erase(std::find(pockets[player].begin(),
                                              pockets[player].end(),
                                              worn));
         }
-        box_items.erase(it);
         pockets[player].push_back(item);
         // The body wears the gun it looted, and the gun it fires is
         // the one the box gave: the weapon's own word to everyone.
