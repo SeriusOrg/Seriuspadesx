@@ -31,6 +31,7 @@
 
 #include "ChatWindow.h"
 #include "ClientUI.h"
+#include "ClientUIHelper.h"
 #include "Corpse.h"
 #include "GameProperties.h"
 #include "LimboView.h"
