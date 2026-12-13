@@ -405,6 +405,15 @@ bool Containers::take(int player, int box, uint8_t item) {
     // worn, a gun is worn and the worn one goes back, a backpack is
     // consumed as the level it carries, a case fills a pocket.
     if (item == proto::kLootSpade) {
+        // A pair of hands wears one spade: a box's spare lends nothing
+        // to a hand that already holds one, and the word says so
+        // rather than letting one hand hoard spades.
+        for (uint8_t held : pockets[player])
+            if (held == proto::kLootSpade) {
+                w.system_chat("The hands already hold a spade.",
+                              p.id);
+                return false;
+            }
         box_items.erase(it);
         pockets[player].push_back(item);
         // A looted spade is worn at once, the server's own word to
