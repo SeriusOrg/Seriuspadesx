@@ -16,6 +16,7 @@
 #include "TrainingCourse.h"
 #include "TrainingModes.h"
 #include "Tuning.h"
+#include "Containers.h"
 #include "Turrets.h"
 #include "Waves.h"
 #include "Zombies.h"
@@ -1280,6 +1281,19 @@ struct Server::Impl final : public World {
         // The store's words for its prices, from the same file the pak
         // ships: what the shelf says is what the purse pays.
         shop->load_store_items_txt(cfg.store_items);
+    }
+
+    // Ztalkah's own feature: the loot containers. The words come the
+    // tower defense's way - the game reads stalkah.toml through its
+    // file manager and the world only carries the text; no file at
+    // all stands the placeholders' own defaults.
+    void add_ztalkah_features() {
+        containers = &features.add<feature::Containers>(*this);
+        if (cfg.stalkah_toml.empty()) {
+            log("no stalkah.toml found: the containers stand on their own defaults");
+            return;
+        }
+        containers->load_tuning(feature::Toml::parse(cfg.stalkah_toml));
     }
 
     // One block's worth of the pillar, aired to the clients as the work of
@@ -2743,7 +2757,12 @@ bool Server::start(std::string& err) {
         s.horde = std::make_unique<horde::Horde>(s.phys_map, s.horde_cfg);
     } else if (s.ztalkah_mode()) {
         // Ztalkah: the map as it stands, no course and no war; the
-        // starting zone is all the mode's own ground so far.
+        // starting zone is all the mode's own ground so far. The loot
+        // stands on the map's own ground: the solid half of it the
+        // containers' placement asks of, then the feature that stands
+        // them there.
+        s.map.to_solid_map(s.phys_map);
+        s.add_ztalkah_features();
     } else {
         s.add_targets();
         s.bot_count = training::kLaneCount;
@@ -2783,6 +2802,10 @@ bool Server::start(std::string& err) {
                           s.scores->best());
             s.system_chat(page);
         }
+    } else if (s.ztalkah_mode()) {
+        // The loot mode's features start their own world: the containers
+        // take their places on the map.
+        s.features.start(s);
     }
     s.log("training course on %s:%u, %d world updates a second",
           s.cfg.bind.c_str(), static_cast<unsigned>(s.cfg.port),

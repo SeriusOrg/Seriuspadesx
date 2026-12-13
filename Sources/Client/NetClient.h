@@ -181,6 +181,7 @@ namespace spades {
 			void HandleVRPresencePacket(NetPacketReader&);
 			void HandleFlashlightPacket(NetPacketReader&);
 			void HandleSmokePacket(spades::client::NetPacketReader&);
+			void HandleZtalkahPacket(spades::client::NetPacketReader&);
 			void HandleEditModePacket(spades::client::NetPacketReader&);
 			/** Each player id's Edit Mode, kept here: it outlives the Player, which
 			 * is made again at every respawn, and may come before the player. */

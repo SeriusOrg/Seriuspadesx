@@ -1,0 +1,73 @@
+#pragma once
+// --- the loot mode's containers -------------------------------------------
+// Ztalkah's ground loot: containers scattered over the map when the
+// world opens, drawn by the clients that claimed the mode's extension.
+// The server owns where they stand (and, in later milestones, what they
+// hold); the wire says the whole standing set at once, and again every
+// five seconds, so a client that finishes loading mid-game hears it too.
+//
+// The kinds are stalkah.toml's words, one [container.*] section each:
+// the model the clients draw, the name the interface will say, the
+// ground the kind stands on (outside under open sky, or inside under a
+// cover with four blocks of air beneath it) and the share of the count
+// the kind fills. No file at all: the two placeholders stand on their
+// own defaults, and the world plays the same game.
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "Feature.h"
+#include "Tuning.h"
+#include "ServerWorld.h"
+
+namespace host {
+namespace feature {
+
+// One kind of container, as the [container.*] sections name them.
+struct ContainerKind {
+    std::string name;     // the name the interface shows
+    std::string model;    // the kv6 the clients draw
+    bool inside = false;  // a cover above, or the open sky
+    int weight = 1;       // the share of the count this kind fills
+};
+
+// One container standing in the world.
+struct StandingContainer {
+    uint8_t kind = 0;      // an index into the kinds
+    uint16_t x = 0, y = 0;
+    uint8_t z = 0;        // the ground plane it rests on
+};
+
+class Containers : public Feature {
+public:
+    explicit Containers(World& w) : w(w) {}
+
+    const char* name() const override { return "containers"; }
+    // The [containers] and [container.*] sections of stalkah.toml.
+    void load_tuning(const Toml& toml);
+    // A world opens: the containers take their places on the map.
+    void on_start(Host& h) override;
+    // The whole standing word again every five seconds, so a client
+    // that finishes loading mid-game, or joined late, is paid its
+    // containers too.
+    void on_tick(Host& h) override;
+
+    // The kinds the file named (or the defaults), the containers
+    // standing on the map, and how many the mode scatters.
+    std::vector<ContainerKind> kinds;
+    std::vector<StandingContainer> standing;
+    int count = 40;
+
+private:
+    // One cell found for one kind, on the ground the kind asks of;
+    // false when the map gave none this round.
+    bool place_one(size_t kind_index, StandingContainer& out);
+    // The wire's whole word, to every player the mode can reach.
+    void say();
+
+    World& w;
+    double resend_next = 0.0;  // when the word is said again
+};
+
+}  // namespace feature
+}  // namespace host

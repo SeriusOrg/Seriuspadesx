@@ -69,6 +69,8 @@ namespace spades {
 		class IRenderer;
 		struct SceneDefinition;
 		struct ServerTurret; // SentryEntity.h: the wire's own sentry gun
+		struct ServerContainer; // ContainerEntity.h: the wire's own container
+		struct ServerContainerWorld; // the same word's models and standing set
 		class GameMap;
 		class GameMapWrapper;
 		class World;
@@ -1447,6 +1449,13 @@ namespace spades {
 			 * SentryEntity.cpp, like StartSmoke's half of this. */
 			void ApplyTurrets(std::vector<ServerTurret> guns);
 			void ServerTurretFired(std::uint8_t id);
+
+			/** The Ztalkah extension's own word: the loot mode's containers
+			 *  applied whole - what the word does not name is not standing.
+			 *  Only drawn; where they stand and what they hold is the
+			 *  server's own. Defined in ContainerEntity.cpp, like the
+			 *  sentries' half of theirs. */
+			void ApplyContainers(ServerContainerWorld word);
 
 			/** One ball's hurt, said to the shooter alone over the Smoke
 			 * wire: the damage number's own source - the server's word

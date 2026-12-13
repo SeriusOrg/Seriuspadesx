@@ -28,6 +28,13 @@ public:
     const std::vector<Entry>& section(const std::string& name) const;
     // The last value a key was given in a section, or null.
     const Value* find(const std::string& section, const std::string& key) const;
+    // Every section in file order, its name and its lines. A feature that
+    // owns a family of sections - the containers' [container.*] - walks
+    // them all by name, where section() and find() answer a single one.
+    const std::vector<std::pair<std::string, std::vector<Entry>>>&
+    sections() const {
+        return sections_;
+    }
     bool empty() const { return sections_.empty(); }
 
 private:

@@ -1,0 +1,83 @@
+/*
+ Copyright (c) 2013 yvt
+
+ This file is part of OpenSpades.
+
+ OpenSpades is free software: you can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+
+ OpenSpades is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ GNU General Public License for more details.
+
+ You should have received a copy of the GNU General Public License
+ along with OpenSpades.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+// The client's reading of the loot mode's containers, in one place.
+//
+// The Ztalkah packet carries the containers as its first sub packet. By
+// the time the client gets there, the packet id and the sub packet byte
+// have both been eaten already - the dispatcher took the id, the switch
+// took the sub - so what is left is the containers' body, and that is
+// what is read. Asking for the whole packet there instead made the
+// reader look at the body's first bytes and call them a packet id (the
+// store's own lesson, StoreParser.h): every word arrived and every word
+// was dropped.
+//
+// Kept inline in one shape, so the handler and the word cannot drift.
+
+#include <cstddef>
+#include <cstdint>
+
+#include <Training/Protocol.h>
+
+#include "ContainerEntity.h"
+
+namespace spades {
+	namespace client {
+
+		/** The Ztalkah packet's sub ids, as the client reads them: the
+		 *  whole standing set of containers. */
+		constexpr std::uint8_t kZtalkahSubContainers = 0;
+
+		/** Reads the body of a Containers word - the bytes after the
+		 *  packet id and the sub packet byte - into `world`, and says
+		 *  whether it was one. False when the bytes are not a word this
+		 *  reader knows, in which case `world` is untouched. */
+		inline bool ParseContainersBody(const std::uint8_t *data, std::size_t len,
+		                                ServerContainerWorld &world) {
+			proto::ByteReader br(data, len);
+			proto::ContainerState s;
+			if (!proto::read_containers_body(br, s))
+				return false;
+			// Nothing may be left over: the body is exactly as long as
+			// it says.
+			if (br.can_read(1))
+				return false;
+
+			ServerContainerWorld made;
+			for (const auto &m : s.models) {
+				ServerContainerWorld::Model out;
+				out.name = m.name;
+				out.path = m.model;
+				made.models.push_back(std::move(out));
+			}
+			for (const auto &c : s.standing) {
+				ServerContainer cont;
+				cont.model = c.model;
+				cont.x = c.x;
+				cont.y = c.y;
+				cont.z = c.z;
+				made.containers.push_back(cont);
+			}
+			world = std::move(made);
+			return true;
+		}
+
+	} // namespace client
+} // namespace spades

@@ -93,6 +93,7 @@ namespace spades {
 			PacketTypeEditMode = 118,       // S2C (Block Batch C2S2P), extension id 0x36
 			PacketTypeVRPresence = 122, // C2S2P, extension id 58; see VRNetProtocol.h
 			PacketTypeSmoke = 127, // S2C, extension id 0x3F (`64 + extension id`); see Smoke.h
+		PacketTypeZtalkah = 128, // S2C, extension id 0x40: the loot mode's own word; see ContainerEntity.h
 			PacketTypeCompactWorldUpdate = 126, // S2C, extension id 0x3E; see ReadCompactWorldEntry
 		};
 

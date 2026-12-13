@@ -337,6 +337,58 @@ void write_core(ByteWriter& bw, uint16_t x, uint16_t y, uint8_t z) {
     bw.write_u8(z);
 }
 
+void write_containers(ByteWriter& bw, const ContainerState& state) {
+    bw.write_u8(static_cast<uint8_t>(PacketId::Ztalkah));
+    bw.write_u8(static_cast<uint8_t>(ZtalkahSub::Containers));
+    const uint8_t model_count = static_cast<uint8_t>(
+        state.models.size() > 255 ? 255 : state.models.size());
+    bw.write_u8(model_count);
+    for (uint8_t k = 0; k < model_count; ++k) {
+        bw.write_cstring(state.models[k].name);
+        bw.write_cstring(state.models[k].model);
+    }
+    const uint8_t count = static_cast<uint8_t>(
+        state.standing.size() > 255 ? 255 : state.standing.size());
+    bw.write_u8(count);
+    for (uint8_t k = 0; k < count; ++k) {
+        bw.write_u8(state.standing[k].model);
+        bw.write_u16(state.standing[k].x);
+        bw.write_u16(state.standing[k].y);
+        bw.write_u8(state.standing[k].z);
+    }
+}
+
+bool read_containers_body(ByteReader& br, ContainerState& state) {
+    if (!br.can_read(1)) return false;
+    const uint8_t model_count = br.read_u8();
+    ContainerState made;
+    for (uint8_t k = 0; k < model_count; ++k) {
+        if (!br.can_read(1)) return false;  // even one byte of a name
+        ContainerState::Model m;
+        m.name = br.read_cstring();
+        m.model = br.read_cstring();
+        // A model with no name and nothing to draw is not a model.
+        if (m.name.empty() || m.model.empty()) return false;
+        made.models.push_back(std::move(m));
+    }
+    if (!br.can_read(1)) return false;
+    const uint8_t count = br.read_u8();
+    if (!br.can_read(static_cast<size_t>(count) * 6)) return false;
+    for (uint8_t k = 0; k < count; ++k) {
+        ContainerState::Standing s;
+        s.model = br.read_u8();
+        s.x = br.read_u16();
+        s.y = br.read_u16();
+        s.z = br.read_u8();
+        if (s.model >= model_count) return false;
+        made.standing.push_back(s);
+    }
+    // The body is exactly as long as it says: nothing may follow.
+    if (br.can_read(1)) return false;
+    state = std::move(made);
+    return true;
+}
+
 void write_store(ByteWriter& bw, const StoreState& state) {
     bw.write_u8(static_cast<uint8_t>(PacketId::Smoke));
     bw.write_u8(static_cast<uint8_t>(SmokeSub::Store));

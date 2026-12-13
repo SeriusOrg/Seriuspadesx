@@ -69,6 +69,9 @@ struct HostConfig {
     // folder winning), so the server touches no file of its own. Empty: the
     // defaults stand.
     std::string tuning_toml, store_items;
+    // Ztalkah's words: the containers' kinds, as stalkah.toml says them
+    // (the game reads the file; the world only carries it).
+    std::string stalkah_toml;
     // Tower defense's record book: the best wave of each map, a map name to
     // its wave. The game keeps it in the user's folder; the server asks for
     // it as a world opens and hands the whole book back when it changes. Both

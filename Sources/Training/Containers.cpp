@@ -1,0 +1,173 @@
+#include "Containers.h"
+
+#include <cstdlib>
+
+namespace host {
+namespace feature {
+
+namespace {
+
+// The starting zone's wider keep: no container stands this close to the
+// zone's centre, either side of it, so a rise never blocks the ground
+// everyone rises from.
+constexpr int kSpawnClear = 24;
+// One kind asks the map this many cells before it gives the kind up.
+constexpr int kPlaceAttempts = 600;
+// The wire's whole word again every so often (seconds), the same pace
+// the sentries' state keeps.
+constexpr double kResend = 5.0;
+
+}  // namespace
+
+void Containers::load_tuning(const Toml& toml) {
+    if (const Toml::Value* v = toml.find("containers", "count"))
+        if (v->number >= 1 && v->number <= 255)
+            count = static_cast<int>(v->number);
+    kinds.clear();
+    for (const auto& sec : toml.sections()) {
+        if (sec.first.rfind("container.", 0) != 0) continue;
+        ContainerKind k;
+        for (const Toml::Entry& e : sec.second) {
+            if (e.first == "name")
+                k.name = e.second.text;
+            else if (e.first == "model")
+                k.model = e.second.text;
+            else if (e.first == "category")
+                k.inside = e.second.text == "inside";
+            else if (e.first == "weight" && e.second.number >= 1)
+                k.weight = e.second.number > 100
+                               ? 100
+                               : static_cast<int>(e.second.number);
+        }
+        // A kind with nothing to draw is no kind at all; the section's
+        // own tail names the ones the file leaves unnamed.
+        if (k.model.empty()) continue;
+        if (k.name.empty()) k.name = sec.first.substr(10);
+        if (k.weight < 1) k.weight = 1;
+        kinds.push_back(std::move(k));
+    }
+}
+
+void Containers::on_start(Host& h) {
+    if (kinds.empty()) {
+        // No words, or none the file said: the two placeholders the
+        // mode was built around stand anyway.
+        ContainerKind crate;
+        crate.name = "Wooden crate";
+        crate.model = "Models/MapObjects/Containers/WoodenCrate.kv6";
+        crate.inside = false;
+        crate.weight = 3;
+        kinds.push_back(std::move(crate));
+        ContainerKind cabinet;
+        cabinet.name = "Metal cabinet";
+        cabinet.model = "Models/MapObjects/Containers/MetalCabinet.kv6";
+        cabinet.inside = true;
+        cabinet.weight = 2;
+        kinds.push_back(std::move(cabinet));
+    }
+    standing.clear();
+    int total = 0;
+    for (const ContainerKind& k : kinds) total += k.weight;
+    std::uniform_int_distribution<int> pick(0, total - 1);
+    int rounds = count * 8;
+    while (standing.size() < static_cast<size_t>(count) && rounds-- > 0) {
+        // The kind the dice named; the map may still give it no ground,
+        // and then any other kind's ground will do for this one.
+        int roll = pick(w.rng);
+        size_t chosen = kinds.size() - 1;
+        for (size_t i = 0; i < kinds.size(); ++i) {
+            roll -= kinds[i].weight;
+            if (roll < 0) {
+                chosen = i;
+                break;
+            }
+        }
+        StandingContainer s;
+        if (place_one(chosen, s)) {
+            standing.push_back(s);
+            continue;
+        }
+        for (size_t i = 0; i < kinds.size(); ++i) {
+            if (i == chosen) continue;
+            if (place_one(i, s)) {
+                standing.push_back(s);
+                break;
+            }
+        }
+    }
+    h.note("stalkah: " + std::to_string(standing.size()) + " of " +
+           std::to_string(count) + " containers standing");
+    resend_next = 0.0;
+}
+
+bool Containers::place_one(size_t kind_index, StandingContainer& out) {
+    const ContainerKind& kind = kinds[kind_index];
+    std::uniform_int_distribution<int> anywhere(2, 509);
+    for (int attempt = 0; attempt < kPlaceAttempts; ++attempt) {
+        const int x = anywhere(w.rng);
+        const int y = anywhere(w.rng);
+        // the starting zone's own ground: no container stands in it
+        if (std::abs(x - training::kZtalkahSpawnX) <= kSpawnClear &&
+            std::abs(y - training::kZtalkahSpawnY) <= kSpawnClear)
+            continue;
+        // no two containers share a cell, or touch
+        bool close = false;
+        for (const StandingContainer& s : standing)
+            if (std::abs(static_cast<int>(s.x) - x) <= 1 &&
+                std::abs(static_cast<int>(s.y) - y) <= 1) {
+                close = true;
+                break;
+            }
+        if (close) continue;
+        const uint64_t col = w.phys_map.column(x, y);
+        if (!col) continue;
+        // The map's own measure: z 0 the sky, 63 the bottom, a bit set
+        // where the voxel is solid. Outside stands on the column's own
+        // top; inside asks a cover with four blocks of air beneath it
+        // and a floor under those - the highest such room the column
+        // carries - and stands on the room's floor.
+        int z = -1;
+        if (kind.inside) {
+            for (int f = 6; f <= 61; ++f)
+                if (((col >> (f - 5)) & 0x3Full) == 0x21ull) {
+                    z = f;
+                    break;
+                }
+        } else {
+            for (int b = 1; b <= 61; ++b)
+                if ((col >> b) & 1ull) {
+                    z = b;
+                    break;
+                }
+        }
+        if (z < 1) continue;
+        out.kind = static_cast<uint8_t>(kind_index);
+        out.x = static_cast<uint16_t>(x);
+        out.y = static_cast<uint16_t>(y);
+        out.z = static_cast<uint8_t>(z);
+        return true;
+    }
+    return false;
+}
+
+void Containers::say() {
+    if (kinds.empty()) return;
+    ContainerState word;
+    for (const ContainerKind& k : kinds)
+        word.models.push_back({k.name, k.model});
+    for (const StandingContainer& s : standing)
+        word.standing.push_back({s.kind, s.x, s.y, s.z});
+    ByteWriter bw;
+    write_containers(bw, word);
+    for (auto& o : w.players)
+        if (o && o->peer && !o->loading && o->playing()) w.send(*o, bw);
+}
+
+void Containers::on_tick(Host&) {
+    if (w.world_time < resend_next) return;
+    resend_next = w.world_time + kResend;
+    say();
+}
+
+}  // namespace feature
+}  // namespace host

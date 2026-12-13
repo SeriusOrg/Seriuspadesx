@@ -302,6 +302,20 @@ namespace spades {
 						  [](const std::vector<std::pair<std::string, int>>& book) {
 							  client::Client::WriteTowerDefenseBests(book);
 						  };
+					} else if (run.mode == training::Mode::Ztalkah) {
+						// The loot mode's words come through the file manager the
+						// same way: the pak carries stalkah.toml, and a copy in
+						// the user's resource folder wins as it does for any file.
+						auto text = [](const char* name) {
+							try {
+								if (spades::FileManager::FileExists(name))
+										return spades::FileManager::ReadAllBytes(name);
+								} catch (const std::exception& ex) {
+									SPLog("[Training] cannot read %s: %s", name, ex.what());
+							}
+							return std::string();
+						};
+						cfg.stalkah_toml = text("stalkah.toml");
 					}
 					cfg.aim = self->aim;
 					cfg.map_vxl = testMap;

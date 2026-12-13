@@ -1,0 +1,24 @@
+# Stalkah's own words, read by the game through its file manager: the
+# pak carries this file, and a copy in the user's resource folder wins
+# over it, as it does for any file the game reads. A new run takes new
+# words in. Comments run from # or ; to the end of the line.
+
+# How many containers the mode scatters over the map.
+[containers]
+count = 40
+
+# One kind of container a section. name: what the interface says.
+# model: the kv6 the clients draw, a path as the paks carry it.
+# category: outside stands under open sky, inside under a cover with
+# four blocks of air beneath it. weight: the share of the count.
+[container.wooden-crate]
+name = Wooden crate
+model = Models/MapObjects/Containers/WoodenCrate.kv6
+category = outside
+weight = 3
+
+[container.metal-cabinet]
+name = Metal cabinet
+model = Models/MapObjects/Containers/MetalCabinet.kv6
+category = inside
+weight = 2

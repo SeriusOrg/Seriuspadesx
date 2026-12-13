@@ -77,6 +77,8 @@ enum class PacketId : uint8_t {
     // Smoke (extension 0x3F): a smoke the server puts in the world.
     // The horde path trail is drawn with it; see the section below.
     Smoke            = 127,
+    Ztalkah          = 128,  // the loot mode's own packet: the sub byte
+                             // that follows says the word it carries
 };
 
 // The three guns. The protocol calls this field the gun and the packets that
@@ -378,6 +380,37 @@ void write_turret_shot(ByteWriter& bw, uint8_t turret_id);
 // same cell StateData would name, so a client that heard it and a
 // client that joined after draw the one flag.
 void write_core(ByteWriter& bw, uint16_t x, uint16_t y, uint8_t z);
+
+// --- Ztalkah containers (sub 0 of the Ztalkah packet) -----------------------
+// The loot mode's world of containers: the whole standing set at once,
+// and again every five seconds, so a client that finishes loading
+// mid-game recovers its containers too. The models ride the word once -
+// the name the interface will say and the kv6 path the client draws -
+// then every standing container as the model it wears and the cell it
+// rests on, z the ground plane in the map's own measure (0 the sky, 63
+// the bottom, the way the solid map numbers its bits). A word replaces
+// everything before it: what it does not name is not standing.
+enum class ZtalkahSub : uint8_t {
+    Containers = 0,  // the whole standing set
+};
+
+struct ContainerState {
+    struct Model {
+        std::string name;   // the name the interface says
+        std::string model;  // the kv6 the clients draw
+    };
+    struct Standing {
+        uint8_t model = 0;  // an index into the word's own models
+        uint16_t x = 0, y = 0;
+        uint8_t z = 0;      // the ground plane it rests on
+    };
+    std::vector<Model> models;
+    std::vector<Standing> standing;
+};
+void write_containers(ByteWriter& bw, const ContainerState& state);
+// The body past the packet id and the sub byte. False when the bytes are
+// not a word this reader knows; `state` is untouched then.
+bool read_containers_body(ByteReader& br, ContainerState& state);
 
 // --- Store state (Smoke sub 6) ---------------------------------------------
 // One player's view of the Tower Defense store. Sent to EACH player on its

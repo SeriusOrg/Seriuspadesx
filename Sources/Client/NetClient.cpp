@@ -42,6 +42,8 @@
 #include "Teamplay.h"
 #include "PlayerOutfit.h"
 #include "PieMenuView.h"
+#include "ContainerEntity.h"
+#include "ContainersParser.h"
 #include "SentryEntity.h"
 #include "Weapon.h"
 #include "World.h"
@@ -1108,7 +1110,37 @@ namespace spades {
 			ApplySmokePacket(r, *client);
 		}
 
-		void NetClient::HandlePlayerOutfitPacket(spades::client::NetPacketReader& r) {
+		void NetClient::HandleZtalkahPacket(spades::client::NetPacketReader& r) {
+		SPADES_MARK_FUNCTION();
+
+		if (!HasExtension(ExtensionTypeZtalkah)) {
+			SPLog("Ignoring a Ztalkah packet from a server that did not negotiate "
+			      "the extension");
+			return;
+		}
+		if (r.GetNumRemainingBytes() < 1)
+			return;
+		const int sub = r.ReadByte();
+		if (sub == kZtalkahSubContainers) {
+			// The containers' whole word. The packet id and this sub packet
+			// byte have both been eaten already - the dispatcher took the
+			// id, and this switch took the sub - so what is left is the
+			// word's body, and that is what is read (the store's own
+			// lesson, Smoke.cpp).
+			const std::size_t from = r.GetPosition();
+			const std::uint8_t *body =
+			  reinterpret_cast<const std::uint8_t *>(r.GetData().data()) + from;
+			const std::size_t body_len = r.GetNumRemainingBytes();
+			ServerContainerWorld word;
+			if (!ParseContainersBody(body, body_len, word)) {
+				SPLog("Dropped a Containers word the client could not read");
+				return;
+			}
+			client->ApplyContainers(std::move(word));
+		}
+	}
+
+	void NetClient::HandlePlayerOutfitPacket(spades::client::NetPacketReader& r) {
 			SPADES_MARK_FUNCTION();
 
 			if (!HasExtension(ExtensionTypePlayerOutfit)) {
@@ -1196,6 +1228,7 @@ namespace spades {
 				case PacketTypeVRPresence: HandleVRPresencePacket(r); break;
 				case PacketTypeFlashlight: HandleFlashlightPacket(r); break;
 				case PacketTypeSmoke: HandleSmokePacket(r); break;
+				case PacketTypeZtalkah: HandleZtalkahPacket(r); break;
 				case PacketTypeEditMode: HandleEditModePacket(r); break;
 				case PacketTypePositionData: {
 					Player& p = GetLocalPlayer();

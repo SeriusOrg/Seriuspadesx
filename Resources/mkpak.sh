@@ -36,7 +36,7 @@ popd > /dev/null
 # Stalkah rides a pak of its own too, packed the same way: the tree
 # inside mirrors the paths the game mounts.
 pushd Stalkah > /dev/null
-zip -r "$OUTPUT_DIR/pak008-Stalkah.pak" Models > "$LOG_FILE"
+zip -r "$OUTPUT_DIR/pak008-Stalkah.pak" Models stalkah.toml > "$LOG_FILE"
 popd > /dev/null
 
 # The boss rides a pak of its own: every file its module asks for

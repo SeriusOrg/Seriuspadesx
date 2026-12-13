@@ -885,6 +885,7 @@ class Shop;
 class Waves;
 class Zombies;
 class Bosses;
+class Containers;
 }
 
 // What the server shares with its features: the state more than one of
@@ -903,6 +904,8 @@ struct World : feature::Host {
     feature::Waves* waves = nullptr;
     feature::Zombies* zombies = nullptr;
     feature::Bosses* bosses = nullptr;
+    // Ztalkah: the loot mode's containers.
+    feature::Containers* containers = nullptr;
 
     HostConfig cfg;
     std::vector<Grenade> grenades;
