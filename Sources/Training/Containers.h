@@ -103,6 +103,10 @@ public:
     // Each player's backpack level, 1 the rise's own: how many cases
     // the pockets carry, a looted backpack's own word.
     std::vector<uint8_t> levels;
+    // Each player's worn gun, the weapon slot's own rider: the
+    // first gun their pockets keep, whatever the cases carry.
+    // Zero is no gun worn.
+    std::vector<uint8_t> worn_gun;
     // Whether this player's pockets hold the item: the SetTool gate's
     // own question, asked of the feature by the server.
     bool holds_item(int player, uint8_t item) const;
@@ -144,6 +148,15 @@ private:
     // are a later word, this one empties the case. False when the id
     // is no equipment, or the pockets did not hold it.
     bool use(int player, uint8_t item);
+    // One gun the pockets keep, worn: the weapon's own word to
+    // everyone, and the pockets stand it first among their guns.
+    // False when the id is no gun, or the pockets did not hold it.
+    bool wear(int player, uint8_t item);
+
+    // The pockets' guns turn, one a word: the next after the worn
+    // one wears, and the last wraps to the first. False when the
+    // pockets keep fewer than two.
+    bool swap(int player);
     // Takes one item out of the pockets and stands the hands on what
     // they still hold: a gun first, the spade when no gun is kept,
     // bare fists when neither is. False when the pockets did not hold

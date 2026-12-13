@@ -200,6 +200,7 @@ void Containers::on_start(Host& h) {
     }
     pockets.assign(kSlots, {});
     levels.assign(kSlots, 1);
+    worn_gun.assign(kSlots, 0);
     h.note("stalkah: " + std::to_string(standing.size()) + " of " +
            std::to_string(count) + " containers standing");
     resend_next = 0.0;
@@ -371,6 +372,17 @@ bool Containers::on_chat(Host&, int player, const std::string& text) {
             use(player, static_cast<uint8_t>(item));
         return true;
     }
+
+    if (std::strncmp(args, " swap", 5) == 0) {
+        swap(player);
+        return true;
+    }
+    if (std::strncmp(args, " wear ", 6) == 0) {
+        const long item = std::strtol(args + 6, nullptr, 10);
+        if (item > 0 && item <= 255)
+            wear(player, static_cast<uint8_t>(item));
+        return true;
+    }
     const long box = std::strtol(args, &end, 10);
     const long item = std::strtol(end, nullptr, 10);
     // A word gone wrong is consumed all the same: it never runs down the
@@ -388,6 +400,7 @@ void Containers::on_join(Host&, int player) {
     // and the five-seconds word would besides.
     pockets[player].clear();
     levels[player] = 1;
+    worn_gun[player] = 0;
     say_inventory(player);
 }
 
@@ -429,28 +442,41 @@ bool Containers::take(int player, int box, uint8_t item) {
             w.broadcast(tool, true);
         }
     } else if (proto::loot_is_gun(item)) {
-        // A body wears one gun: the worn one goes back to the box - an
-        // exchange, never a second gun on one back. A full box's own
-        // shelves are no barrier: the tier fills them once, at the
-        // opening, and an exchange always finds its place back.
+        // A body wears one gun and the cases may carry more: a
+        // spare gun fills a case, and a full backpack lends
+        // nothing. The worn one keeps the weapon's own slot.
         uint8_t worn = 0;
         for (uint8_t held : pockets[player])
             if (proto::loot_is_gun(held)) {
                 worn = held;
                 break;
             }
-        // The looted gun leaves the shelf before the worn one
-        // takes its place on it: a push may move the shelf's own
-        // memory, and an iterator the box no longer keeps is no
-        // place to erase from.
-        box_items.erase(it);
         if (worn != 0) {
-            box_items.push_back(worn);
-            pockets[player].erase(std::find(pockets[player].begin(),
-                                             pockets[player].end(),
-                                             worn));
+            int cases = 0;
+            for (uint8_t held : pockets[player])
+                if (proto::loot_is_equipment(held) ||
+                    proto::loot_is_gun(held))
+                    ++cases;
+            // The worn gun rides no case: only the goods and the
+            // spare guns fill them.
+            --cases;
+            if (cases >= static_cast<int>(levels[player])) {
+                w.system_chat("The backpack is full.", p.id);
+                return false;
+            }
+            // The gun leaves the shelf before the pockets keep
+            // it: a push may move the shelf's own memory, and an
+            // iterator the box no longer keeps is no place to
+            // erase from.
+            box_items.erase(it);
+            pockets[player].push_back(item);
+            say_contents();
+            say_inventory(player);
+            return true;
         }
+        box_items.erase(it);
         pockets[player].push_back(item);
+        worn_gun[player] = item;
         // The body wears the gun it looted, and the gun it fires is
         // the one the box gave: the weapon's own word to everyone.
         const int type = item == proto::kLootRifle
@@ -518,21 +544,29 @@ bool Containers::take_off(int player, uint8_t item) {
     auto& pk = pockets[player];
     const auto it = std::find(pk.begin(), pk.end(), item);
     if (it == pk.end()) return false;
+    // A gun the pockets keep leaves either the weapon's own
+    // slot - when it is the one the body wears - or the case
+    // that carried it, and only the first changes the hands.
+    const bool worn_leaves =
+      proto::loot_is_gun(item) && worn_gun[player] == item;
     pk.erase(it);
+    if (worn_leaves)
+        worn_gun[player] = 0;
     // The hands hold what the pockets keep: a gun first, the spade
     // when no gun is kept, bare fists when neither is. Only a hand
     // that wore the thing changes.
     const bool was_the_tool =
       (item == proto::kLootSpade && p.tool == kToolSpade) ||
-      (proto::loot_is_gun(item) && p.tool == kToolWeapon);
+      (worn_leaves && p.tool == kToolWeapon);
     if (was_the_tool) {
-        uint8_t has_spade = 0, has_gun = 0;
+        uint8_t has_spade = 0, next_gun = 0;
         for (uint8_t held : pk) {
             if (held == proto::kLootSpade) has_spade = 1;
-            if (proto::loot_is_gun(held)) has_gun = 1;
+            if (proto::loot_is_gun(held) && next_gun == 0)
+                next_gun = held;
         }
         const int tool =
-          has_gun ? kToolWeapon : (has_spade ? kToolSpade : kToolFists);
+          next_gun ? kToolWeapon : (has_spade ? kToolSpade : kToolFists);
         if (p.tool == kToolWeapon) p.gun.set_shoot(false, w.world_time);
         p.tool = tool;
         ByteWriter word;
@@ -540,7 +574,96 @@ bool Containers::take_off(int player, uint8_t item) {
         word.write_u8(static_cast<uint8_t>(p.id));
         word.write_u8(static_cast<uint8_t>(tool));
         w.broadcast(word, true);
+        if (next_gun != 0) {
+            // The next gun the pockets keep wears at once: the
+            // pockets stand it first among their guns already -
+            // the worn one always first - and the wire says the
+            // type to everyone, the exchange's own way.
+            worn_gun[player] = next_gun;
+            const int type = next_gun == proto::kLootRifle
+                               ? 0
+                               : (next_gun == proto::kLootSMG ? 1 : 2);
+            w.set_weapon(p, type);
+            ByteWriter change;
+            change.write_u8(
+                static_cast<uint8_t>(proto::PacketId::ChangeWeapon));
+            change.write_u8(static_cast<uint8_t>(p.id));
+            change.write_u8(static_cast<uint8_t>(type));
+            w.broadcast(change, true);
+            w.send_gun_state(p);
+        }
     }
+    return true;
+}
+
+bool Containers::wear(int player, uint8_t item) {
+    if (player < 0 || player >= static_cast<int>(pockets.size()))
+        return false;
+    if (!w.players[player]) return false;
+    Player& p = *w.players[player];
+    if (!p.playing() || p.zombie || !p.alive) return false;
+    if (!proto::loot_is_gun(item)) return false;
+    auto& pk = pockets[player];
+    const auto it = std::find(pk.begin(), pk.end(), item);
+    if (it == pk.end()) return false;
+    // The gun stands first among the pockets' guns - the window's
+    // own weapon slot reads the first one - wherever the pockets
+    // kept it, and the body wears it: the weapon's own word to
+    // everyone, the exchange's own way.
+    pk.erase(it);
+    size_t at = pk.size();
+    for (size_t k = 0; k < pk.size(); ++k)
+        if (proto::loot_is_gun(pk[k])) {
+            at = k;
+            break;
+        }
+    pk.insert(pk.begin() + at, item);
+    worn_gun[player] = item;
+    const int type = item == proto::kLootRifle
+                       ? 0
+                       : (item == proto::kLootSMG ? 1 : 2);
+    w.set_weapon(p, type);
+    {
+        ByteWriter change;
+        change.write_u8(
+            static_cast<uint8_t>(proto::PacketId::ChangeWeapon));
+        change.write_u8(static_cast<uint8_t>(p.id));
+        change.write_u8(static_cast<uint8_t>(type));
+        w.broadcast(change, true);
+    }
+    w.send_gun_state(p);
+    if (p.tool != kToolWeapon) {
+        p.tool = kToolWeapon;
+        ByteWriter tool;
+        tool.write_u8(static_cast<uint8_t>(proto::PacketId::SetTool));
+        tool.write_u8(static_cast<uint8_t>(p.id));
+        tool.write_u8(static_cast<uint8_t>(kToolWeapon));
+        w.broadcast(tool, true);
+    }
+    say_inventory(player);
+    return true;
+}
+
+bool Containers::swap(int player) {
+    if (player < 0 || player >= static_cast<int>(pockets.size()))
+        return false;
+    if (!w.players[player]) return false;
+    Player& p = *w.players[player];
+    if (!p.playing() || p.zombie || !p.alive) return false;
+    // The pockets' guns in their own order; fewer than two is
+    // nothing to turn. The next after the worn one wears, and
+    // the last wraps around to the first.
+    std::vector<uint8_t> guns;
+    for (uint8_t held : pockets[player])
+        if (proto::loot_is_gun(held)) guns.push_back(held);
+    if (guns.size() < 2) return false;
+    size_t at = 0;
+    for (size_t k = 0; k < guns.size(); ++k)
+        if (guns[k] == worn_gun[player]) {
+            at = k;
+            break;
+        }
+    wear(player, guns[(at + 1) % guns.size()]);
     return true;
 }
 
