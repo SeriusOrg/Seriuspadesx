@@ -422,8 +422,6 @@ namespace spades {
 			/** Retrieves `ClientPlayer` for the local player, or `{}` if it does not exist. */
 			stmp::optional<ClientPlayer&> GetLocalClientPlayer();
 
-			void SetSelectedTool(Player::ToolType, bool quiet = false);
-
 			// view
 			SceneDefinition lastSceneDef;
 			/** Derived from `lastSceneDef`. */
@@ -1479,6 +1477,9 @@ namespace spades {
 			const std::string& GetLootContainerName() const {
 				return lootContainerName;
 			}
+			/** Puts a tool in the local player's hands, the keys' own way: the
+			 * loot page's double wears the gun the pockets keep. */
+			void SetSelectedTool(Player::ToolType, bool quiet = false);
 
 			/** One ball's hurt, said to the shooter alone over the Smoke
 			 * wire: the damage number's own source - the server's word
