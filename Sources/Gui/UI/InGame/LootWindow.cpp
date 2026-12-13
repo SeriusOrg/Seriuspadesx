@@ -205,6 +205,12 @@ namespace spades {
 
 		void LootWindow::MouseDown(gui::ui::MouseButton button,
 		                           Vector2 clientPosition) {
+			if (button == gui::ui::MouseButton::Right) {
+				// The right hand's own word leaves the loot the
+				// same way the Back word does.
+				Close();
+				return;
+			}
 			if (button == gui::ui::MouseButton::Left) {
 				// One row a panel: a click picks its item, and a second
 				// click on it, soon, is the double, the mouse's own
