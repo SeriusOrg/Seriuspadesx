@@ -57,10 +57,18 @@ namespace spades {
 			Handle<gui::ui::Label> box_header;
 			Handle<gui::ui::Label> pack_header;
 			Handle<gui::ui::Button> take_button;
+			Handle<gui::ui::Button> send_button;
 			Handle<gui::ui::Button> back_button;
 
-			// The item the mouse picked, 0 for none.
+			// The items the mouse picked, one a panel, 0 for none.
 			std::uint8_t pendingItem = 0;
+			std::uint8_t pendingPackItem = 0;
+			// The last click's own row and moment: a second click on it,
+			// soon, is the mouse's own word for take, put back, use or
+			// wear.
+			std::uint8_t lastClickItem = 0;
+			int lastClickPanel = -1;
+			float lastClickTime = -10.0F;
 
 			/** One row, said afresh every frame: where it stands and
 			 * what it holds. A click reads what the last frame wrote. */
@@ -80,7 +88,13 @@ namespace spades {
 			void DrawRows(IRenderer&, const AABB2& panel,
 			              const std::vector<std::uint8_t>& items,
 			              std::vector<Row>& rows, float& offset,
-			              bool selectable);
+			              std::uint8_t& pending);
+			// The words the buttons and the doubles send: a take, a put
+			// back, a drop for good, a use.
+			void SayTake(std::uint8_t item);
+			void SayPut(int box, std::uint8_t item);
+			void SayDrop(std::uint8_t item);
+			void SayUse(std::uint8_t item);
 
 		public:
 			LootWindow(gui::ui::UIElement* owner, ClientUI* ui);

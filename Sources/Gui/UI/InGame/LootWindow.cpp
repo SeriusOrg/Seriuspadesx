@@ -120,24 +120,42 @@ namespace spades {
 				button->caption = "-";
 				button->SetBounds(AABB2(contents.min.x + 20.0F,
 				                        contents.max.y - 44.0F, 110.0F, 30.0F));
-				// The lambda borrows the constructor's own ui, not the
-				// member behind it: a capture says so before it does.
-				button->activated = [this, ui](UIElement&) {
+				button->activated = [this](UIElement&) {
 					if (pendingItem == 0)
+						return;
+					const std::uint8_t item = pendingItem;
+					pendingItem = 0;
+					SayTake(item);
+				};
+				take_button = button.GetPointerOrNull();
+				AddChild(take_button.GetPointerOrNull());
+			}
+			{
+				auto button = Handle<Button>::New(manager);
+				button->caption = "-";
+				button->SetBounds(AABB2(contents.min.x + 140.0F,
+				                        contents.max.y - 44.0F, 150.0F, 30.0F));
+				// The same button two ways: beside a named box it hands a
+				// picked thing back to it; with no box named it says the
+				// thing is gone for good. The lambda borrows the
+				// constructor's own ui, not the member behind it: a
+				// capture says so before it does.
+				button->activated = [this, ui](UIElement&) {
+					if (pendingPackItem == 0)
 						return;
 					Client* c = ui->client;
 					if (c == nullptr)
 						return;
+					const std::uint8_t item = pendingPackItem;
+					pendingPackItem = 0;
 					const int box = c->GetLootContainerIndex();
-					if (box < 0)
-						return;
-					const std::uint8_t item = pendingItem;
-					pendingItem = 0;
-					ui->GetHelper().SayGlobal("/loot " + std::to_string(box) +
-					                          " " + std::to_string(item));
+					if (box >= 0)
+						SayPut(box, item);
+					else
+						SayDrop(item);
 				};
-				take_button = button.GetPointerOrNull();
-				AddChild(take_button.GetPointerOrNull());
+				send_button = button.GetPointerOrNull();
+				AddChild(send_button.GetPointerOrNull());
 			}
 			{
 				auto button = Handle<Button>::New(manager);
@@ -164,12 +182,14 @@ namespace spades {
 
 		void LootWindow::HotKey(const std::string& key) {
 			if (IsEnabled() && key == "Escape") {
-				// A picked shelf comes back first; only a bare Escape
+				// The picked rows come back first; only a bare Escape
 				// leaves the box.
-				if (pendingItem != 0)
+				if (pendingItem != 0 || pendingPackItem != 0) {
 					pendingItem = 0;
-				else
+					pendingPackItem = 0;
+				} else {
 					Close();
+				}
 			} else {
 					UIElement::HotKey(key);
 			}
@@ -186,15 +206,66 @@ namespace spades {
 		void LootWindow::MouseDown(gui::ui::MouseButton button,
 		                           Vector2 clientPosition) {
 			if (button == gui::ui::MouseButton::Left) {
-				// A click on a row picks the item it holds; a click on
-				// bare panel puts a picked one back.
+				// One row a panel: a click picks its item, and a second
+				// click on it, soon, is the double, the mouse's own
+				// word for take, put back, use or wear.
+				int panel = -1;
+				std::uint8_t item = 0;
 				for (const Row& row : boxRows) {
 					if (row.rect.Contains(clientPosition)) {
-						pendingItem = row.item;
-						return;
+						panel = 0;
+						item = row.item;
+						break;
 					}
 				}
+				if (panel < 0) {
+					for (const Row& row : packRows) {
+						if (row.rect.Contains(clientPosition)) {
+						panel = 1;
+							item = row.item;
+							break;
+						}
+					}
+				}
+				const float now = GetManager().time;
+				if (panel >= 0) {
+					if (item == lastClickItem && panel == lastClickPanel &&
+				    now - lastClickTime < 0.5F) {
+						// The double: a box's row is taken; a backpack's
+						// row is handed back to a named box, and with
+						// no box named its gun is worn and its goods
+						// are used.
+						if (panel == 0) {
+							SayTake(item);
+						} else {
+							Client* c = ui->client;
+							if (c != nullptr) {
+								const int box = c->GetLootContainerIndex();
+								if (box >= 0)
+									SayPut(box, item);
+								else if (LootIsGun(item))
+									c->SetSelectedTool(Player::ToolWeapon);
+								else
+									SayUse(item);
+							}
+						}
+						pendingItem = 0;
+						pendingPackItem = 0;
+					} else if (panel == 0) {
+						pendingItem = item;
+						pendingPackItem = 0;
+					} else {
+						pendingPackItem = item;
+						pendingItem = 0;
+					}
+					lastClickItem = item;
+					lastClickPanel = panel;
+					lastClickTime = now;
+					return;
+				}
+				// A click on bare panel puts a picked one back.
 				pendingItem = 0;
+				pendingPackItem = 0;
 			}
 			UIElement::MouseDown(button, clientPosition);
 		}
@@ -264,10 +335,36 @@ namespace spades {
 			return itemImage[item];
 		}
 
+		void LootWindow::SayTake(std::uint8_t item) {
+			Client* c = ui->client;
+			if (c == nullptr)
+				return;
+			const int box = c->GetLootContainerIndex();
+			if (box < 0)
+				return;
+			ui->GetHelper().SayGlobal("/loot " + std::to_string(box) +
+			                          " " + std::to_string(item));
+		}
+
+		void LootWindow::SayPut(int box, std::uint8_t item) {
+			ui->GetHelper().SayGlobal("/loot put " + std::to_string(box) +
+			                          " " + std::to_string(item));
+		}
+
+		void LootWindow::SayDrop(std::uint8_t item) {
+			ui->GetHelper().SayGlobal("/loot drop " +
+			                          std::to_string(item));
+		}
+
+		void LootWindow::SayUse(std::uint8_t item) {
+			ui->GetHelper().SayGlobal("/loot use " +
+			                          std::to_string(item));
+		}
+
 		void LootWindow::DrawRows(IRenderer& r, const AABB2& panel,
 		                         const std::vector<std::uint8_t>& items,
 		                         std::vector<Row>& rows, float& offset,
-		                         bool selectable) {
+		                         std::uint8_t& pending) {
 			// The panel's own slate, a shade under the window's grey,
 			// so the two shelves read as two things apart.
 			SetColorNP(r, MakeVector4(0.13F, 0.13F, 0.13F, 0.9F));
@@ -292,7 +389,7 @@ namespace spades {
 				const AABB2 rect(panel.min.x + 10.0F, y,
 				                 panel.GetWidth() - 20.0F, 42.0F);
 				rows.push_back(Row{rect, items[k]});
-				const bool picked = selectable && pendingItem == items[k];
+				const bool picked = pending != 0 && pending == items[k];
 				SetColorNP(r, picked
 				             ? MakeVector4(0.42F, 0.46F, 0.55F, 0.95F)
 				             : MakeVector4(0.3F, 0.3F, 0.3F, 0.85F));
@@ -393,9 +490,17 @@ namespace spades {
 			pack_header->text =
 			  "Backpack (level " + std::to_string(level) + ")";
 
-			DrawRows(r, boxPanel, boxItems, boxRows, boxOffset, true);
-			DrawRows(r, packPanel, packItems, packRows, packOffset, false);
+			DrawRows(r, boxPanel, boxItems, boxRows, boxOffset,
+			         pendingItem);
+			DrawRows(r, packPanel, packItems, packRows, packOffset,
+			         pendingPackItem);
 			take_button->caption = pendingItem != 0 ? "Take" : "-";
+			send_button->caption =
+			  pendingPackItem != 0
+			    ? (c != nullptr && c->GetLootContainerIndex() >= 0
+			         ? "Send to container"
+			         : "Remove permanently")
+			    : "-";
 			UIElement::Render();
 		}
 
