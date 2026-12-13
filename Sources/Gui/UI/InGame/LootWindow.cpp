@@ -46,6 +46,7 @@
 #include <Client/Client.h>
 #include <Client/ClientUI.h>
 #include <Client/ClientUIHelper.h>
+#include <Client/Fonts.h>
 #include <Client/IFont.h>
 #include <Client/IRenderer.h>
 
