@@ -29,6 +29,7 @@
 #include "Client.h"
 #include "GameMap.h"
 #include "IModel.h"
+#include "World.h"
 #include "IRenderer.h"
 #include <Core/Debug.h>
 #include <Core/TMPUtils.h>
@@ -83,7 +84,8 @@ namespace spades {
 			// missed.
 			if (!cli.GetWorld())
 				return;
-			auto map = cli.GetWorld()->GetMap();
+			// A Handle is no bool to MSVC's && : the raw pointers are.
+			GameMap *map = cli.GetWorld()->GetMap().GetPointerOrNull();
 			// The collision follows the word as one: every cell the old
 			// word lent comes back, and the new word's own stand in
 			// their place.
@@ -116,8 +118,9 @@ namespace spades {
 				// container is no wall. The rays never see these cells,
 				// so nothing digs them and nothing destroys them: the
 				// crate stands as long as the word names it.
-				if (model && map) {
-					const AABB3 bb = model->GetBoundingBox();
+				IModel *m = model.GetPointerOrNull();
+				if (m && map) {
+					const AABB3 bb = m->GetBoundingBox();
 					const float scale = word.models[c.model].scale;
 					const float hw = (bb.max.x - bb.min.x) * 0.5F * scale;
 					const float hh = (bb.max.y - bb.min.y) * 0.5F * scale;
