@@ -479,9 +479,11 @@ jobs:
 
 
   # The doctor: when one of the matrix's jobs falls red, its own
-  # words are written to an issue at once - the errors first, then
-  # the last lines - so no one needs eyes on the machine to know
-  # what broke; the one who tends the repo reads the issue.
+  # words are written where they can be read - first the run's own
+  # table of jobs, then each fallen job's errors and last words -
+  # to an issue when the repo takes them, else as a comment on the
+  # commit itself; and if no channel takes the report, the doctor
+  # says so out loud, in red.
   doctor:
     name: Doctor (failing logs, written to an issue)
     runs-on: ubuntu-24.04
@@ -489,46 +491,76 @@ jobs:
     needs: [guard, build-windows-x86, build-windows-x64, build-macos,
             build-linux-nix, build-linux-x64, build-linux-arm64, build-android]
     permissions:
-      contents: read
+      contents: write
       issues: write
     steps:
-      - name: Write the failing jobs' logs to an issue
+      - name: Write the failing jobs' logs where they can be read
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
           RUN_NUMBER: ${{ github.run_number }}
           SHA: ${{ github.sha }}
           REF: ${{ github.ref_name }}
         run: |
-          set -eu
-          gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" > jobs.json
+          set -u
+          note() { printf '%s\n' "$*" >> "$GITHUB_STEP_SUMMARY"; }
+
+          # The run's own table of jobs first: which leg fell, and how.
           : > body.md
           echo "CI run #$RUN_NUMBER failed on $REF @ ${SHA:0:8}." >> body.md
           echo >> body.md
-          for id in $(jq -r '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | .id' jobs.json); do
-            name=$(jq -r --argjson id "$id" '.jobs[] | select(.id == $id) | .name' jobs.json)
+          echo "The jobs:" >> body.md
+          echo >> body.md
+          echo "| job | conclusion |" >> body.md
+          echo "| --- | --- |" >> body.md
+          if gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" > jobs.json 2> jobs.err; then
+            jq -r '.jobs[] | "| \(.name) | \(.conclusion) |"' jobs.json >> body.md || true
+          else
+            echo "| (the jobs could not be listed) | - |" >> body.md
+            note "The jobs could not be listed: $(cat jobs.err)"
+          fi
+          echo >> body.md
+          for id in $(jq -r '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | .id' jobs.json 2>/dev/null); do
+            name=$(jq -r --argjson id "$id" '.jobs[] | select(.id == $id) | .name' jobs.json 2>/dev/null || echo "job $id")
             echo "### $name" >> body.md
             echo >> body.md
-            if ! gh api "repos/$REPO/actions/jobs/$id/logs" > job.log 2>/dev/null; then
-              echo "The log was lost." >> body.md
+            if gh api "repos/$REPO/actions/jobs/$id/logs" > job.log 2>/dev/null; then
+              echo "The errors:" >> body.md
+              echo '~~~~' >> body.md
+              grep -i -E 'error|fatal|failed|undefined reference|cannot find|no such file' job.log | tail -n 80 >> body.md || true
+              echo '~~~~' >> body.md
               echo >> body.md
-              continue
+              echo "The last words:" >> body.md
+              echo '~~~~' >> body.md
+              tail -n 60 job.log >> body.md
+              echo '~~~~' >> body.md
+            else
+              echo "No log was ever written - the runner never came." >> body.md
             fi
-            echo "The errors:" >> body.md
-            echo '~~~~' >> body.md
-            grep -i -E 'error|fatal|failed|undefined reference|cannot find|no such file' job.log | tail -n 80 >> body.md || true
-            echo '~~~~' >> body.md
-            echo >> body.md
-            echo "The last words:" >> body.md
-            echo '~~~~' >> body.md
-            tail -n 60 job.log >> body.md
-            echo '~~~~' >> body.md
             echo >> body.md
           done
-          if ! grep -q '^### ' body.md; then
-            echo "Nothing failed after all; no issue."
-            exit 0
-          fi
           head -c 60000 body.md > body.tmp.md
-          gh issue create --title "CI run #$RUN_NUMBER failed ($REF @ ${SHA:0:8})" --body-file body.tmp.md || echo "The issue could not be written."
+          title="CI run #$RUN_NUMBER failed ($REF @ ${SHA:0:8})"
+          posted=no
+          if gh issue create -R "$REPO" --title "$title" --body-file body.tmp.md 2> issue.err; then
+            note "The report was written to an issue."
+            posted=yes
+          else
+            note "The issue could not be written: $(cat issue.err)"
+          fi
+          if [ "$posted" = no ]; then
+            # The fallback: a comment on the commit itself, which
+            # needs no issue tracker to be heard.
+            if gh api --method POST "repos/$REPO/commits/$SHA/comments" -F body=@body.tmp.md 2> comment.err; then
+              note "The report was written as a comment on the commit (the repo's issues are off, most likely)."
+              posted=yes
+            else
+              note "The commit comment could not be written either: $(cat comment.err)"
+            fi
+          fi
+          if [ "$posted" = no ]; then
+            note "No channel took the report."
+            exit 1
+          fi
