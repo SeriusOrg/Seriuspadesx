@@ -2189,6 +2189,12 @@ struct Server::Impl final : public World {
                 return;
             }
         }
+        // The armor the victim wears stands its share of the
+        // hurt: the vest the body's own zone, the helmet the
+        // head's, a swing the vest's.
+        if (containers)
+            amount = containers->absorb(victim.id, amount,
+                                        melee ? kMelee : value);
         hit(victim, amount, &p, kill_type);
     }
 

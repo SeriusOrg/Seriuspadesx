@@ -393,11 +393,12 @@ void write_core(ByteWriter& bw, uint16_t x, uint16_t y, uint8_t z);
 // everything before it: what it does not name is not standing.
 // The item ids the loot's words carry. Zero is no item, an empty
 // slot's own stand-in. The plain goods stand each on one id of
-// their own; the guns and the backpacks wear tiers instead, one id
-// a tier: fifteen gun ids laid out kind by tier from their own
-// base, five backpack ids from theirs. LootState.h says the same
-// ids, their names and their pictures, on the client; the two must
-// stay in step.
+// their own; the guns, the backpacks and the armor wear tiers
+// instead, one id a tier: fifteen gun ids laid out kind by tier
+// from their own base, five backpack ids from theirs, five vest
+// ids and five helmet ids from theirs. LootState.h says the same
+// ids, their names and their pictures, on the client; the two
+// must stay in step.
 constexpr uint8_t kLootSpade = 1;
 constexpr uint8_t kLootBandage = 2;     // white: the bandages
 constexpr uint8_t kLootMedkit = 3;      // green: the medkit
@@ -424,6 +425,18 @@ constexpr uint8_t loot_gun_id(uint8_t kind, uint8_t tier) {
 constexpr uint8_t loot_backpack_id(uint8_t tier) {
     return kLootBackpackBase + tier - 1;
 }
+// The armor's own runs: one id a tier - five vests, five helmets -
+// the vest the body's own hurts, the helmet the head's. A copy's
+// count is the durability it stands for the body, the hurts it
+// takes in the body's place.
+constexpr uint8_t kLootVestBase = 27;
+constexpr uint8_t kLootHelmetBase = 32;
+constexpr uint8_t loot_vest_id(uint8_t tier) {
+    return kLootVestBase + tier - 1;
+}
+constexpr uint8_t loot_helmet_id(uint8_t tier) {
+    return kLootHelmetBase + tier - 1;
+}
 
 // One item lying on a shelf or in a pocket, and the pile it stands in:
 // a hand's own things count one, the goods that pile count their own
@@ -433,8 +446,9 @@ constexpr uint8_t loot_backpack_id(uint8_t tier) {
 // to a case.
 struct LootItem {
     uint8_t id = 0;      // the item, zero no item's own stand-in
-    // The pile a stack stands in - and a gun's own magazine, the
-    // rounds its copy keeps: one gun a count, empty no rounds.
+    // The pile a stack stands in - a gun's own magazine, the
+    // rounds its copy keeps, an armor's own durability, the
+    // hurts its copy stands in the body's place.
     uint8_t count = 1;
 };
 constexpr uint8_t loot_stack_max(uint8_t item) {
@@ -455,18 +469,36 @@ constexpr bool loot_is_backpack(uint8_t item) {
     return item >= kLootBackpackBase &&
            item < kLootBackpackBase + kLootTierMax;
 }
+// A vest, one id a tier: the armor the body's own hurts find.
+constexpr bool loot_is_vest(uint8_t item) {
+    return item >= kLootVestBase &&
+           item < kLootVestBase + kLootTierMax;
+}
+// A helmet, one id a tier: the armor the head's own hurts find.
+constexpr bool loot_is_helmet(uint8_t item) {
+    return item >= kLootHelmetBase &&
+           item < kLootHelmetBase + kLootTierMax;
+}
+// The armor, vest or helmet.
+constexpr bool loot_is_armor(uint8_t item) {
+    return loot_is_vest(item) || loot_is_helmet(item);
+}
 // The gun's own kind, the Gun enum's own number: rifle, SMG, shotgun.
 constexpr uint8_t loot_gun_kind(uint8_t item) {
     return (item - kLootGunBase) / kLootTierMax;
 }
-// The tier an item wears: its own rung for a gun or a backpack, the
-// first for every plain thing - the grey the plain things wear
-// anyway.
+// The tier an item wears: its own rung for a gun, a backpack or
+// an armor, the first for every plain thing - the grey the plain
+// things wear anyway.
 constexpr uint8_t loot_tier(uint8_t item) {
     if (loot_is_gun(item))
         return (item - kLootGunBase) % kLootTierMax + 1;
     if (loot_is_backpack(item))
         return item - kLootBackpackBase + 1;
+    if (loot_is_vest(item))
+        return item - kLootVestBase + 1;
+    if (loot_is_helmet(item))
+        return item - kLootHelmetBase + 1;
     return 1;
 }
 // The weapon slots a backpack's tier carries - one gun the first
@@ -478,17 +510,28 @@ constexpr uint8_t loot_weapon_slots(uint8_t tier) {
 constexpr uint8_t loot_item_slots(uint8_t tier) {
     return tier * 2;
 }
+// The share of a hurt the armor's tier stands for the body: half
+// the first, a tenth more a tier, nine tenths the fifth.
+constexpr float loot_armor_absorb(uint8_t tier) {
+    return 0.5F + 0.1F * static_cast<float>(tier - 1);
+}
+// The durability a fresh copy of the tier's armor stands: the
+// hurts it takes in the body's place, the count its case carries.
+constexpr int loot_armor_durability(uint8_t tier) {
+    return 150 + 25 * static_cast<int>(tier - 1);
+}
 // Which shelf an id lies on: a box's weapon shelf (the spade, the
 // guns, the backpacks a bigger bag comes as) or its equipment case.
 constexpr bool loot_on_weapon_shelf(uint8_t item) {
     return item == kLootSpade || loot_is_gun(item) ||
            loot_is_backpack(item);
 }
-// The cases a backpack's pockets count.
+// The cases a backpack's pockets count - the armor among them,
+// a case a copy, worn not used.
 constexpr bool loot_is_equipment(uint8_t item) {
     return item == kLootBandage || item == kLootMedkit ||
            item == kLootLightAmmo || item == kLootHeavyAmmo ||
-           item == kLootShotgunAmmo;
+           item == kLootShotgunAmmo || loot_is_armor(item);
 }
 
 enum class ZtalkahSub : uint8_t {

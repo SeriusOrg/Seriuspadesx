@@ -214,8 +214,12 @@ void Containers::on_start(Host& h) {
             1, proto::kLootTierMax);
         std::uniform_int_distribution<int> bag_tier(
             2, proto::kLootTierMax);
+        // The armor stands among the goods' own draws: two draws
+        // past the pool's own five, a vest then a helmet.
         std::uniform_int_distribution<size_t> equipment_pick(
-            0, sizeof kEquipmentPool / sizeof kEquipmentPool[0] - 1);
+            0, sizeof kEquipmentPool / sizeof kEquipmentPool[0] + 1);
+        std::uniform_int_distribution<int> armor_tier(
+            1, proto::kLootTierMax);
         holds.assign(standing.size(), {});
         for (size_t i = 0; i < standing.size(); ++i) {
             const ContainerKind& k = kinds[standing[i].kind];
@@ -243,20 +247,37 @@ void Containers::on_start(Host& h) {
                                            : static_cast<uint8_t>(1)});
             }
             for (int s = 0; s < k.equipment_slots; ++s) {
-                const uint8_t drawn =
-                    kEquipmentPool[equipment_pick(w.rng)];
+                // The armor stands among the goods' own draws,
+                // and its tier a fair die, the guns' and the bags'
+                // own way. A fresh copy carries the durability
+                // its tier stands, the hurts it will take in the
+                // body's place.
+                const size_t draw = equipment_pick(w.rng);
+                uint8_t drawn;
                 uint8_t count = 1;
-                if (drawn == proto::kLootLightAmmo)
-                    count = 32;
-                else if (drawn == proto::kLootHeavyAmmo)
-                    count = 15;
-                else if (drawn == proto::kLootShotgunAmmo)
-                    count = 9;
-                else if (drawn == proto::kLootBandage) {
-                    while (count < proto::loot_stack_max(drawn) &&
-                           std::uniform_int_distribution<int>(1, 5)(
-                               w.rng) == 1)
-                        ++count;
+                if (draw >= sizeof kEquipmentPool /
+                                 sizeof kEquipmentPool[0]) {
+                    const bool helmet = draw & 1;
+                    const int tier = armor_tier(w.rng);
+                    drawn = helmet
+                                ? proto::loot_helmet_id(tier)
+                                : proto::loot_vest_id(tier);
+                    count = static_cast<uint8_t>(
+                        proto::loot_armor_durability(tier));
+                } else {
+                    drawn = kEquipmentPool[draw];
+                    if (drawn == proto::kLootLightAmmo)
+                        count = 32;
+                    else if (drawn == proto::kLootHeavyAmmo)
+                        count = 15;
+                    else if (drawn == proto::kLootShotgunAmmo)
+                        count = 9;
+                    else if (drawn == proto::kLootBandage) {
+                        while (count < proto::loot_stack_max(drawn) &&
+                               std::uniform_int_distribution<int>(1, 5)(
+                                   w.rng) == 1)
+                            ++count;
+                    }
                 }
                 holds[i].push_back({drawn, count});
             }
@@ -408,6 +429,41 @@ void Containers::sync_worn_clip(int player) {
                 std::max(0, std::min(255, clip)));
             break;
         }
+}
+
+int Containers::absorb(int player, int amount, int zone) {
+    if (amount <= 0) return amount;
+    if (player < 0 || player >= static_cast<int>(pockets.size()))
+        return amount;
+    if (!w.players[player]) return amount;
+    // The armor's own word: a vest stands the body's own hurts, a
+    // swing's among them, and a helmet the head's. The first copy
+    // the pockets keep is the one the body wears, the guns' own
+    // way; what the copy's durability cannot stand reaches the
+    // body, and a copy worn out leaves the pockets.
+    const bool want_vest = zone == kTorso || zone == kMelee;
+    const bool want_helmet = zone == kHead;
+    if (!want_vest && !want_helmet) return amount;
+    auto& pk = pockets[player];
+    for (size_t k = 0; k < pk.size(); ++k) {
+        const uint8_t id = pk[k].id;
+        if (want_vest ? !proto::loot_is_vest(id)
+                      : !proto::loot_is_helmet(id))
+            continue;
+        const uint8_t tier = proto::loot_tier(id);
+        // The share the tier stands, the hurt's own nearest
+        // tenth: half the first, nine tenths the fifth.
+        const int share =
+            (amount * (4 + static_cast<int>(tier)) + 5) / 10;
+        const int stood = std::min<int>(share, pk[k].count);
+        if (stood <= 0) continue;
+        pk[k].count = static_cast<uint8_t>(pk[k].count - stood);
+        if (pk[k].count == 0)
+            pk.erase(pk.begin() + k);
+        say_inventory(player);
+        return amount - stood;
+    }
+    return amount;
 }
 
 bool Containers::holds_gun(int player) const {
@@ -886,6 +942,14 @@ bool Containers::use(int player, int index) {
         return false;
     if (!proto::loot_is_equipment(pockets[player][index].id))
         return false;
+    // The armor is worn, not used: its own word is the hurt it
+    // stands, and no pocket's case empties it by a use.
+    if (proto::loot_is_armor(pockets[player][index].id)) {
+        if (w.players[player])
+            w.system_chat("The armor is worn, not used.",
+                          w.players[player]->id);
+        return false;
+    }
     if (!take_off(player, index)) return false;
     say_inventory(player);
     return true;

@@ -135,6 +135,14 @@ private:
     // keeps it: every word the pockets say stands the rounds each
     // gun holds, and a swap or a handing back stores them first.
     void sync_worn_clip(int player);
+    // One hurt the armor stands for the body: the vest the body's
+    // own zone (a swing's among them), the helmet the head's,
+    // the first copy the pockets keep the one the body wears,
+    // the guns' own way. The armor's tier says the share it
+    // stands and the durability its count carries; a copy worn
+    // out leaves the pockets and the word follows. Returns the
+    // hurt that still reaches the body.
+    int absorb(int player, int amount, int zone);
     // One item out of one box and into one player's pockets: worn at
     // once when it is a hand's own (the spade, a gun), kept when it
     // fills a pocket, consumed when it is a bigger backpack. The
@@ -156,8 +164,9 @@ private:
     // a kind apart. False when the pockets hold no such slot.
     bool drop(int player, int index);
     // One equipment out of its case and used: the goods' own effects
-    // are a later word, this one empties the case. False when the
-    // pocket the word names holds no equipment.
+    // are a later word, this one empties the case. The armor is
+    // worn, not used - its own word is the hurt it stands. False
+    // when the pocket the word names holds no equipment to use.
     bool use(int player, int index);
     // One gun the pockets keep, worn: the weapon's own word to
     // everyone, and the pockets stand it first among their guns.
