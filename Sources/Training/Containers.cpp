@@ -652,19 +652,16 @@ bool Containers::swap(int player) {
     Player& p = *w.players[player];
     if (!p.playing() || p.zombie || !p.alive) return false;
     // The pockets' guns in their own order; fewer than two is
-    // nothing to turn. The next after the worn one wears, and
-    // the last wraps around to the first.
+    // nothing to turn. The worn one stands first among them, and
+    // the hand takes the second spare when three ride the pockets,
+    // the first when only two do: the spares keep their own order,
+    // each turn hands the worn one back a place, and every gun
+    // takes its turn at the hands.
     std::vector<uint8_t> guns;
     for (uint8_t held : pockets[player])
         if (proto::loot_is_gun(held)) guns.push_back(held);
     if (guns.size() < 2) return false;
-    size_t at = 0;
-    for (size_t k = 0; k < guns.size(); ++k)
-        if (guns[k] == worn_gun[player]) {
-            at = k;
-            break;
-        }
-    wear(player, guns[(at + 1) % guns.size()]);
+    wear(player, guns[guns.size() >= 3 ? 2 : 1]);
     return true;
 }
 

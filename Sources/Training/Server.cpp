@@ -747,6 +747,11 @@ struct Server::Impl final : public World {
     // full on the client too). Only when nearly out, since a restock plays its
     // sound; not in the middle of a reload, which carries on with what it had.
     void keep_stocked(Player& p) {
+        // Ztalkah: the loot alone feeds. The keeper's own word would
+        // fill the client's pouch with fifty bricks, three bombs and
+        // a full reserve the mode never gave, over and over - so the
+        // keeper keeps out of the loot's way, core and all.
+        if (ztalkah_mode()) return;
         core_mend(p);
         // The war hands its grenades out by the wave alone and keeps no
         // nurse on the field: the range restocks its own, the war does not.

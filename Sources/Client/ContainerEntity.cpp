@@ -211,6 +211,11 @@ namespace spades {
 				if (p) {
 					p.value().SetSpadeHeld(lootState.has(kLootItemSpade));
 					p.value().SetWeaponHeld(lootState.hasWeapon());
+					// The birth puts fifty bricks and three bombs in a pouch
+					// the loot mode never gave; the wire's own word empties
+					// them, so no phantom brick rides the hotbar's slide.
+					p.value().SetNumBlocks(0);
+					p.value().SetNumGrenades(0);
 				}
 			}
 		}
