@@ -132,6 +132,14 @@ public:
     // Whether this player wears a looted gun: the weapon tool's own
     // gate, the spade's question asked of the guns.
     bool holds_gun(int player) const;
+    // One hurt the armor stands for the body: the vest the body's
+    // own zone (a swing's among them), the helmet the head's,
+    // the first copy the pockets keep the one the body wears,
+    // the guns' own way. The armor's tier says the share it
+    // stands and the durability its count carries; a copy worn
+    // out leaves the pockets and the word follows. Returns the
+    // hurt that still reaches the body.
+    int absorb(int player, int amount, int zone);
 
 private:
     // One cell found for one kind, on one of the grounds it asks
@@ -152,14 +160,6 @@ private:
     // keeps it: every word the pockets say stands the rounds each
     // gun holds, and a swap or a handing back stores them first.
     void sync_worn_clip(int player);
-    // One hurt the armor stands for the body: the vest the body's
-    // own zone (a swing's among them), the helmet the head's,
-    // the first copy the pockets keep the one the body wears,
-    // the guns' own way. The armor's tier says the share it
-    // stands and the durability its count carries; a copy worn
-    // out leaves the pockets and the word follows. Returns the
-    // hurt that still reaches the body.
-    int absorb(int player, int amount, int zone);
     // One item out of one box and into one player's pockets: worn at
     // once when it is a hand's own (the spade, a gun), kept when it
     // fills a pocket, consumed when it is a bigger backpack. The

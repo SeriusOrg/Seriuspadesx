@@ -737,7 +737,8 @@ bool Containers::take(int player, int box, int index) {
         p.gun.tier = training::tiers::loot_rung(proto::loot_tier(item));
         p.gun.reset();
         p.gun.ammo =
-            std::min<int>(std::max(0, entry.count), p.gun.spec().clip);
+            std::min<int>(std::max(0, static_cast<int>(entry.count)),
+                     p.gun.spec().clip);
         {
             ByteWriter change;
             change.write_u8(
@@ -949,7 +950,8 @@ bool Containers::wear(int player, int index) {
     // clip's own capacity the ceiling.
     p.gun.tier = training::tiers::loot_rung(proto::loot_tier(item));
     p.gun.ammo =
-        std::min<int>(std::max(0, gun.count), p.gun.spec().clip);
+        std::min<int>(std::max(0, static_cast<int>(gun.count)),
+                 p.gun.spec().clip);
     p.gun.stock = std::min(reserve, 255);
     {
         ByteWriter change;
