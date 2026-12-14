@@ -480,10 +480,10 @@ jobs:
 
   # The doctor: when one of the matrix's jobs falls red, its own
   # words are written where they can be read - first the run's own
-  # table of jobs, then each fallen job's errors and last words -
-  # to an issue when the repo takes them, else as a comment on the
-  # commit itself; and if no channel takes the report, the doctor
-  # says so out loud, in red.
+  # table of jobs, then each fallen job's own signs (when it
+  # started, on what runner, how many steps), its errors and last
+  # words, and one green job's log fetched the same way, so a
+  # report that cannot be written says so with its own reasons.
   doctor:
     name: Doctor (failing logs, written to an issue)
     runs-on: ubuntu-24.04
@@ -491,6 +491,7 @@ jobs:
     needs: [guard, build-windows-x86, build-windows-x64, build-macos,
             build-linux-nix, build-linux-x64, build-linux-arm64, build-android]
     permissions:
+      actions: read
       contents: write
       issues: write
     steps:
@@ -526,7 +527,17 @@ jobs:
             name=$(jq -r --argjson id "$id" '.jobs[] | select(.id == $id) | .name' jobs.json 2>/dev/null || echo "job $id")
             echo "### $name" >> body.md
             echo >> body.md
-            if gh api "repos/$REPO/actions/jobs/$id/logs" > job.log 2>/dev/null; then
+            if gh api "repos/$REPO/actions/jobs/$id" > job.json 2> job.json.err; then
+              started=$(jq -r '.started_at' job.json)
+              runner=$(jq -r '.runner_name' job.json)
+              steps=$(jq -r '[.steps[]?] | length' job.json)
+              echo "started: $started - runner: $runner - steps: $steps" >> body.md
+              echo >> body.md
+            else
+              echo "The job's own word could not be read: $(cat job.json.err)" >> body.md
+              echo >> body.md
+            fi
+            if gh api "repos/$REPO/actions/jobs/$id/logs" > job.log 2> log.err; then
               echo "The errors:" >> body.md
               echo '~~~~' >> body.md
               grep -i -E 'error|fatal|failed|undefined reference|cannot find|no such file' job.log | tail -n 80 >> body.md || true
@@ -537,10 +548,24 @@ jobs:
               tail -n 60 job.log >> body.md
               echo '~~~~' >> body.md
             else
-              echo "No log was ever written - the runner never came." >> body.md
+              echo "The log fetch itself failed: $(cat log.err)" >> body.md
             fi
             echo >> body.md
           done
+          # A green job's log, fetched the same way: if even it will
+          # not come, the fetch is what is broken, not the jobs.
+          okid=$(jq -r '[.jobs[] | select(.conclusion == "success")][0].id' jobs.json 2>/dev/null)
+          if [ -n "$okid" ] && [ "$okid" != null ]; then
+            if gh api "repos/$REPO/actions/jobs/$okid/logs" > ok.log 2> ok.err; then
+              echo "### A green job's log, fetched the same way (last 20 lines)" >> body.md
+              echo '~~~~' >> body.md
+              tail -n 20 ok.log >> body.md
+              echo '~~~~' >> body.md
+            else
+              echo "Even a green job's log would not come: $(cat ok.err)" >> body.md
+            fi
+            echo >> body.md
+          fi
           head -c 60000 body.md > body.tmp.md
           title="CI run #$RUN_NUMBER failed ($REF @ ${SHA:0:8})"
           posted=no
