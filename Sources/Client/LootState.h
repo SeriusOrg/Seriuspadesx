@@ -6,6 +6,7 @@
 // with proto::write_contents() and proto::write_inventory() in
 // Training/Protocol.cpp, and the item ids with Protocol.h's own table.
 
+#include <cmath>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -146,13 +147,16 @@ inline std::string LootItemName(std::uint8_t item) {
 }
 
 /** The stock model a slot draws, or null when the item draws the
- *  stand-in cube instead: the guns their own skins, the medkit its
- *  own box, the shells their crate, everything else the dev block,
- *  a black cube the tint lights. */
+ *  stand-in cube instead: the guns their own skins, the goods their
+ *  own files (the medkit its box, the ammo - light, heavy, the
+ *  shells - the standing tubes Simon drew nose down), everything
+ *  else the dev block, a black cube the tint lights. */
 inline const char* LootItemModel(std::uint8_t item) {
 	switch (item) {
 	case kLootItemMedkit: return "Models/Items/Medkit.kv6";
-	case kLootItemShotgunAmmo: return "Models/Items/ShellBox.kv6";
+	case kLootItemLightAmmo: return "Models/Items/LightAmmo.kv6";
+	case kLootItemHeavyAmmo: return "Models/Items/HeavyAmmo.kv6";
+	case kLootItemShotgunAmmo: return "Models/Items/Shells.kv6";
 	default: break;
 	}
 	if (!LootIsGun(item))
@@ -162,6 +166,39 @@ inline const char* LootItemModel(std::uint8_t item) {
 	case 1: return "Models/Weapons/SMG/Weapon.kv6";
 	default: return "Models/Weapons/Shotgun/Weapon.kv6";
 	}
+}
+
+/** The stand the icon draws the model at: the guns and the goods
+ *  stand as they were drawn, the ammo - light, heavy, the shells -
+ *  stands its own nose down the file, and the icon turns that nose
+ *  to the tile's upper-left corner, the row the file laid on its y
+ *  exactly across it: the same view the preview takes at the loot
+ *  window's own yaw and tilt (VoxelModelPreview.cpp), kept in step
+ *  by hand. */
+inline Matrix4 LootItemModelPose(std::uint8_t item) {
+	if (item != kLootItemLightAmmo && item != kLootItemHeavyAmmo &&
+	    item != kLootItemShotgunAmmo)
+		return Matrix4::Identity();
+	// The screen's own axes at the icon's own view.
+	constexpr float kYaw = 0.8F, kTilt = 0.16F;
+	const float sn = std::sin(kYaw), cs = std::cos(kYaw);
+	const float st = std::sin(kTilt), ct = std::cos(kTilt);
+	const Vector3 right = MakeVector3(cs, sn, 0);
+	const Vector3 down = MakeVector3(sn * st, -cs * st, ct);
+	// The nose's own seat: the upper-left diagonal, square on the
+	// screen's own plane; the pair of them frame the tile whole.
+	const Vector3 nose = (right + down) * -0.70710678F;
+	const Vector3 across = (right - down) * 0.70710678F;
+	// The turn itself, said by the axes it sends: the file's own z
+	// - the opening's way, the nose's opposite - to the lower
+	// right, the row to the across, and the third a cross of the
+	// two, a turn and never a mirror.
+	const Vector3 colX = Vector3::Cross(across, nose * -1.0F);
+	const Vector3 colY = across;
+	const Vector3 colZ = nose * -1.0F;
+	return Matrix4(colX.x, colX.y, colX.z, 0.0F, colY.x, colY.y,
+	               colY.z, 0.0F, colZ.x, colZ.y, colZ.z, 0.0F, 0.0F,
+	               0.0F, 0.0F, 1.0F);
 }
 
 /** The cube's own tint, false when the item draws a model. The words

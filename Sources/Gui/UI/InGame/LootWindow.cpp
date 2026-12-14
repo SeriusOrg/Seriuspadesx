@@ -297,9 +297,18 @@ namespace spades {
 					if (stream) {
 						auto model = VoxelModel::LoadKV6(*stream);
 						stream.reset();
-						if (model)
-							preview =
-							  std::make_unique<gui::ui::VoxelModelPreview>(*model);
+						if (model) {
+							// The model's own stand: the ammo turns its
+							// nose to the tile's upper-left corner, the rest
+							// stand as they were drawn.
+							gui::SkinPreviewScene scene;
+							gui::SkinPreviewPart part;
+							part.model = model;
+							part.matrix = LootItemModelPose(item);
+							scene.parts.push_back(part);
+							preview = std::make_unique<
+							  gui::ui::VoxelModelPreview>(scene);
+						}
 					}
 				} else {
 					// Everything else wears the dev block: a cube the
