@@ -462,7 +462,7 @@ jobs:
           fi
           version_args=()
           [ -n "$VERSION" ] && version_args=(--version "$VERSION" --release)
-          android/build-apk.sh \
+          bash android/build-apk.sh \
             --libs "${{ runner.workspace }}/zerospades-android" \
             --paks "${{ runner.workspace }}/zerospades-android/Resources" \
             --sdl-source "$SDL_SOURCE" \

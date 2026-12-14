@@ -29,7 +29,7 @@ if(ZEROSPADES_RESOURCES)
 					${CMAKE_CURRENT_BINARY_DIR}/pak000-Nonfree.pak
 					${CMAKE_CURRENT_BINARY_DIR}/font-unifont.pak)
 			add_custom_command(
-				COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/downloadpak.sh
+				COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/downloadpak.sh
 				OUTPUT
 					${CMAKE_CURRENT_BINARY_DIR}/pak000-Nonfree.pak
 					${CMAKE_CURRENT_BINARY_DIR}/font-unifont.pak
@@ -201,7 +201,9 @@ if(ZEROSPADES_RESOURCES)
 	elseif (UNIX)
 		add_custom_command(
 			OUTPUT ${COMPILED_PAK_FILES}
-			COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/mkpak.sh
+			# Run through bash: a copy the web hands over may carry
+			# no execute bit of its own.
+			COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/mkpak.sh
 			COMMENT "Building paks"
 			DEPENDS ${PAK_IN_FILES} ${CMAKE_CURRENT_SOURCE_DIR}/mkpak.sh
 			WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
