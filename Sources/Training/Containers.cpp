@@ -618,30 +618,46 @@ bool Containers::take(int player, int box, int index) {
         tiers[player] = item_tier;
         box_items.erase(it);
     } else if (proto::loot_is_equipment(item)) {
-        // The goods that pile lie in one stack a kind, and the stack
-        // a pocket keeps takes the room it has: what the pile cannot
-        // carry stays on the shelf. A thing that piles not (the
-        // medkit, a case its whole own) takes a case each, the
-        // pockets the backpack has say how many cases fit.
+        // The goods that pile lie in stacks a kind, as many as
+        // the pockets keep: the pile pours into every stack of
+        // its kind, each the room it has, and a fresh stack
+        // stands in a free case for what is left. A thing that
+        // piles not (the medkit, a case its whole own) takes a
+        // case each, the pockets the backpack has say how many
+        // cases fit.
         const uint8_t cap = proto::loot_stack_max(item);
-        int stack = -1;
         int cases = 0;
-        for (size_t k = 0; k < pockets[player].size(); ++k) {
-            const proto::LootItem& held = pockets[player][k];
+        for (const proto::LootItem& held : pockets[player])
             if (proto::loot_is_equipment(held.id)) ++cases;
-            if (held.id == item) stack = static_cast<int>(k);
-        }
-        if (stack >= 0 && cap > 1) {
-            const int room = cap - pockets[player][stack].count;
-            const int move = std::min<int>(it->count, room);
-            if (move > 0) {
-                pockets[player][stack].count += move;
+        if (cap > 1) {
+            for (proto::LootItem& held : pockets[player]) {
+                if (held.id != item)
+                    continue;
+                const int move =
+                    std::min<int>(it->count, cap - held.count);
+                if (move > 0) {
+                    held.count += move;
+                    it->count -= move;
+                }
+                if (it->count == 0)
+                    break;
+            }
+            if (it->count == 0) {
+                box_items.erase(it);
+            } else if (cases <
+                       static_cast<int>(
+                           proto::loot_item_slots(tiers[player]))) {
+                // A free case takes a fresh stack, its own pile,
+                // capped at what a stack carries; the rest stays
+                // on the shelf for a later taking.
+                const int move = std::min<int>(it->count, cap);
+                pockets[player].push_back(
+                    proto::LootItem{item, static_cast<uint8_t>(move)});
                 it->count -= move;
                 if (it->count == 0)
                     box_items.erase(it);
             } else {
-                w.system_chat(
-                    "The backpack carries all it can of that.", p.id);
+                w.system_chat("The backpack is full.", p.id);
                 return false;
             }
         } else {
