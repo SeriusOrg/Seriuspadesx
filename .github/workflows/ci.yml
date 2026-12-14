@@ -1,10 +1,10 @@
 name: CI
-# Every push to xrspades and every pull request into it builds every platform
-# and runs the tests; nothing is published. release.yml calls this same workflow
-# with a version, then publishes what it built (see there).
+# Every push to xrspades and the game modes' branches, and every pull
+# request into xrspades, builds every platform and runs the tests;
+# nothing is published. release.yml calls this same workflow
 on:
   push:
-    branches: [xrspades]
+    branches: [xrspades, tower-defense, GameModes-dev]
   pull_request:
     branches: [xrspades]
   workflow_dispatch:
