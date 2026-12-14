@@ -537,7 +537,7 @@ jobs:
               echo "The job's own word could not be read: $(cat job.json.err)" >> body.md
               echo >> body.md
             fi
-            if gh api "repos/$REPO/actions/jobs/$id/logs" > job.log 2> log.err; then
+            if gh api --allow-escape-sequences "repos/$REPO/actions/jobs/$id/logs" > job.log 2> log.err; then
               echo "The errors:" >> body.md
               echo '~~~~' >> body.md
               grep -i -E 'error|fatal|failed|undefined reference|cannot find|no such file' job.log | tail -n 80 >> body.md || true
@@ -556,7 +556,7 @@ jobs:
           # not come, the fetch is what is broken, not the jobs.
           okid=$(jq -r '[.jobs[] | select(.conclusion == "success")][0].id' jobs.json 2>/dev/null)
           if [ -n "$okid" ] && [ "$okid" != null ]; then
-            if gh api "repos/$REPO/actions/jobs/$okid/logs" > ok.log 2> ok.err; then
+            if gh api --allow-escape-sequences "repos/$REPO/actions/jobs/$okid/logs" > ok.log 2> ok.err; then
               echo "### A green job's log, fetched the same way (last 20 lines)" >> body.md
               echo '~~~~' >> body.md
               tail -n 20 ok.log >> body.md
