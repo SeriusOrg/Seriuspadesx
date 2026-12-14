@@ -218,6 +218,10 @@ namespace spades {
 					p.value().SetNumGrenades(0);
 				}
 			}
+			// The worn gun's own rung follows the pockets at once: the
+			// first gun they keep stands on the loot ladder, at the
+			// tier its shelf drew for it.
+			ApplyWeaponTiers();
 		}
 
 	} // namespace client

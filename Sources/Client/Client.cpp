@@ -2020,7 +2020,19 @@ namespace spades {
 			const bool td = GetStoreState().received;
 			const int gun = static_cast<int>(p->GetWeaponType());
 			if (gun >= 0 && gun <= 2) {
-				p->GetWeapon().SetTier(WeaponGameTierFor(gun));
+				int rung = WeaponGameTierFor(gun);
+				// Ztalkah's own rungs: the gun the hands wear - the first
+				// gun the pockets keep - stands on the loot ladder, five
+				// above the store's, at the tier its shelf drew for it.
+				if (!td && lootState.received) {
+					for (const LootStack& held : lootState.pockets) {
+						if (!LootIsGun(held.item))
+							continue;
+						rung = training::tiers::loot_rung(LootItemTier(held.item));
+						break;
+					}
+				}
+				p->GetWeapon().SetTier(rung);
 				p->GetWeapon().SetUnlimited(td);
 			}
 			if (td)

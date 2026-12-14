@@ -56,7 +56,7 @@ namespace spades {
 			int ammo;
 			int stock;
 
-			// The Tower Defense ladder's rung this gun fights at (see
+			// The weapon ladder's rung this gun fights at (see
 			// the public SetTier below).
 			int tier;
 
@@ -111,10 +111,11 @@ namespace spades {
 			int GetAmmo() { return ammo; }
 			int GetStock() { return stock; }
 
-			// The Tower Defense ladder's rung this gun fights at: 0 the
-			// stock gun (a world the store never stood in), 1 to 3 the
-			// rungs its class climbed, the stats of each read from
-			// WeaponTiers.h. The client sets it from the store's word.
+			// The weapon ladder's rung this gun fights at: 0 the stock
+			// gun (a world no ladder stood in), 1 to 4 the store's
+			// rungs, 5 to 9 the loot ladder's tiers, the stats of
+			// each read from WeaponTiers.h. The client sets it from
+			// the store's word, or the pockets' own.
 			void SetTier(int t) { tier = t; }
 			int GetTier() const { return tier; }
 

@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "ContainerFootprint.h"
+#include "WeaponTiers.h"
 
 namespace host {
 namespace feature {
@@ -535,6 +536,11 @@ bool Containers::take(int player, int box, uint8_t item) {
         const int type =
             static_cast<int>(proto::loot_gun_kind(item));
         w.set_weapon(p, type);
+        // The loot's own rung: five above the store's, the tier the
+        // shelf drew for the gun. A fresh wear fills the magazine
+        // and the reserve the rung says.
+        p.gun.tier = training::tiers::loot_rung(proto::loot_tier(item));
+        p.gun.reset();
         {
             ByteWriter change;
             change.write_u8(
@@ -660,6 +666,11 @@ bool Containers::take_off(int player, uint8_t item) {
             const int type =
                 static_cast<int>(proto::loot_gun_kind(next_gun));
             w.set_weapon(p, type);
+            // The spare wears its own loot rung, the tier its own
+            // shelf drew for it.
+            p.gun.tier =
+                training::tiers::loot_rung(proto::loot_tier(next_gun));
+            p.gun.reset();
             ByteWriter change;
             change.write_u8(
                 static_cast<uint8_t>(proto::PacketId::ChangeWeapon));
@@ -700,6 +711,9 @@ bool Containers::wear(int player, uint8_t item) {
     worn_gun[player] = item;
     const int type = static_cast<int>(proto::loot_gun_kind(item));
     w.set_weapon(p, type);
+    // The worn gun's own loot rung, the tier its shelf drew for it.
+    p.gun.tier = training::tiers::loot_rung(proto::loot_tier(item));
+    p.gun.reset();
     {
         ByteWriter change;
         change.write_u8(
