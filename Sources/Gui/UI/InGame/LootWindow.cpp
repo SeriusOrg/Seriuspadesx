@@ -417,7 +417,7 @@ namespace spades {
 		}
 
 		void LootWindow::DrawRows(IRenderer& r, const AABB2& panel,
-		                         const std::vector<std::uint8_t>& items,
+		                         const std::vector<LootStack>& items,
 		                         std::vector<Row>& rows, float& offset,
 		                         std::uint8_t& pending) {
 			// The panel's own slate, a shade under the window's grey,
@@ -434,22 +434,14 @@ namespace spades {
 			// then the goods two a line, half tiles with a breath
 			// between them; the goods that pile share one tile with
 			// their own number.
-			std::vector<std::pair<std::uint8_t, int>> weapons, goods;
-			for (std::uint8_t item : items) {
-				if (LootIsWeaponShelf(item)) {
-					weapons.push_back(std::make_pair(item, 1));
+			std::vector<LootStack> weapons, goods;
+			for (const LootStack& thing : items) {
+				if (LootIsWeaponShelf(thing.item)) {
+					weapons.push_back(thing);
 					continue;
 				}
-				bool piled = false;
-				for (auto& s : goods) {
-					if (s.first == item) {
-						++s.second;
-						piled = true;
-						break;
-					}
-				}
-				if (!piled)
-					goods.push_back(std::make_pair(item, 1));
+				if (LootIsEquipment(thing.item))
+					goods.push_back(thing);
 			}
 
 			const float caseGap = 6.0F;
@@ -477,9 +469,9 @@ namespace spades {
 					break;
 				const AABB2 rect(panel.min.x + 10.0F, y,
 				                 panel.GetWidth() - 20.0F, 42.0F);
-				rows.push_back(Row{rect, slot.first});
-				DrawRow(font, r, rect, slot.first, slot.second,
-				         pending != 0 && pending == slot.first);
+				rows.push_back(Row{rect, slot.item});
+				DrawRow(font, r, rect, slot.item, slot.count,
+				         pending != 0 && pending == slot.item);
 				y += 42.0F;
 			}
 			if (!goods.empty()) {
@@ -493,16 +485,16 @@ namespace spades {
 					  panel.min.x + 10.0F +
 					    (k % 2) * (caseW + caseGap),
 					  gy, caseW, 42.0F);
-					rows.push_back(Row{rect, goods[k].first});
-					DrawRow(font, r, rect, goods[k].first,
-					         goods[k].second,
-					         pending != 0 && pending == goods[k].first);
+					rows.push_back(Row{rect, goods[k].item});
+					DrawRow(font, r, rect, goods[k].item,
+					         goods[k].count,
+					         pending != 0 && pending == goods[k].item);
 				}
 			}
 		}
 
 		void LootWindow::DrawSlots(IRenderer& r, const AABB2& panel,
-		                         const std::vector<std::uint8_t>& items,
+		                         const std::vector<LootStack>& items,
 		                         std::uint8_t level,
 		                         std::vector<Row>& rows, float& offset,
 		                         std::uint8_t& pending) {
@@ -518,26 +510,15 @@ namespace spades {
 			// own, the worn one first and no space between them; the
 			// cases the backpack carries stand two a line, half
 			// tiles; the goods that pile share one case.
-			std::vector<std::uint8_t> guns;
-			std::vector<std::pair<std::uint8_t, int>> cases(
-			  level, std::make_pair(static_cast<std::uint8_t>(0), 0));
+			std::vector<LootStack> guns;
+			std::vector<LootStack> cases(level);
 			int next_case = 0;
-			for (std::uint8_t item : items) {
-				if (LootIsGun(item)) {
-					guns.push_back(item);
+			for (const LootStack& thing : items) {
+				if (LootIsGun(thing.item)) {
+					guns.push_back(thing);
 				} else if (next_case < static_cast<int>(cases.size())) {
-					int at = -1;
-					for (int s = 0; s < next_case; ++s)
-						if (cases[s].first == item) {
-							at = s;
-							break;
-						}
-					if (at >= 0) {
-						++cases[at].second;
-					} else {
-						cases[next_case] = std::make_pair(item, 1);
-						++next_case;
-					}
+					cases[next_case] = thing;
+					++next_case;
 				}
 			}
 
@@ -597,10 +578,10 @@ namespace spades {
 					y += 42.0F;
 					continue;
 				}
-				const std::uint8_t gun = guns[k];
-				rows.push_back(Row{rect, gun});
-				DrawRow(font, r, rect, gun, 1,
-				         pending != 0 && pending == gun);
+				const LootStack& gun = guns[k];
+				rows.push_back(Row{rect, gun.item});
+				DrawRow(font, r, rect, gun.item, gun.count,
+				         pending != 0 && pending == gun.item);
 				y += 42.0F;
 			}
 			if (!cases.empty()) {
@@ -613,7 +594,7 @@ namespace spades {
 					  panel.min.x + 10.0F +
 					    (k % 2) * (caseW + caseGap),
 					  cy, caseW, 42.0F);
-					if (cases[k].first == 0) {
+					if (cases[k].item == 0) {
 						// An empty case stands drawn and dim, saying
 						// itself: the player reads what the backpack
 						// still has room for.
@@ -638,10 +619,10 @@ namespace spades {
 						}
 						continue;
 					}
-					rows.push_back(Row{rect, cases[k].first});
-					DrawRow(font, r, rect, cases[k].first,
-					         cases[k].second,
-					         pending != 0 && pending == cases[k].first);
+					rows.push_back(Row{rect, cases[k].item});
+					DrawRow(font, r, rect, cases[k].item,
+					         cases[k].count,
+					         pending != 0 && pending == cases[k].item);
 				}
 			}
 		}
@@ -673,7 +654,7 @@ namespace spades {
 
 			// Both panels read the loot's own words afresh every frame:
 			// the wire's answer repaints the window without its asking.
-			std::vector<std::uint8_t> boxItems, packItems;
+			std::vector<LootStack> boxItems, packItems;
 			std::string status = "Backpack";
 			std::string boxHead = "-";
 			std::uint8_t level = 1;
@@ -690,27 +671,27 @@ namespace spades {
 					boxHead = "Container";
 					if (loot.contentsReceived &&
 					    box < static_cast<int>(loot.held.size())) {
-						const std::vector<std::uint8_t>& held = loot.held[box];
+						const std::vector<LootStack>& held = loot.held[box];
 						// The box's own shelves: the weapons' first, the
 						// equipment's under them, every order the wire
 						// said kept.
-						for (std::uint8_t item : held)
-							if (LootIsWeaponShelf(item))
-								boxItems.push_back(item);
-						for (std::uint8_t item : held)
-							if (LootIsEquipment(item))
-								boxItems.push_back(item);
+						for (const LootStack& thing : held)
+							if (LootIsWeaponShelf(thing.item))
+								boxItems.push_back(thing);
+						for (const LootStack& thing : held)
+							if (LootIsEquipment(thing.item))
+								boxItems.push_back(thing);
 					}
 				}
 				// The pockets: the guns - the worn one first, the
 				// wire's own order, a spare one a case - then the
 				// cases the backpack's own level says they carry.
-				for (std::uint8_t item : loot.pockets)
-				if (LootIsGun(item))
-				packItems.push_back(item);
-				for (std::uint8_t item : loot.pockets)
-					if (LootIsEquipment(item))
-						packItems.push_back(item);
+				for (const LootStack& thing : loot.pockets)
+				if (LootIsGun(thing.item))
+				packItems.push_back(thing);
+				for (const LootStack& thing : loot.pockets)
+					if (LootIsEquipment(thing.item))
+						packItems.push_back(thing);
 			}
 			status_label->text = status;
 			box_header->text = boxHead;

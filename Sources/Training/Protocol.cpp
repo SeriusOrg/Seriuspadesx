@@ -404,8 +404,10 @@ void write_contents(ByteWriter& bw, const ContentsState& state) {
         const uint8_t items = static_cast<uint8_t>(
             state.held[k].items.size() > 255 ? 255 : state.held[k].items.size());
         bw.write_u8(items);
-        for (uint8_t j = 0; j < items; ++j)
-            bw.write_u8(state.held[k].items[j]);
+        for (uint8_t j = 0; j < items; ++j) {
+            bw.write_u8(state.held[k].items[j].id);
+            bw.write_u8(state.held[k].items[j].count);
+        }
     }
 }
 
@@ -421,10 +423,13 @@ bool read_contents_body(ByteReader& br, ContentsState& state) {
         // An entry is a box that holds something: an empty one is not
         // said at all, and zero is no item.
         if (items < 1) return false;
-        if (!br.can_read(items)) return false;
+        if (!br.can_read(static_cast<size_t>(items) * 2)) return false;
         for (uint8_t j = 0; j < items; ++j) {
-            const uint8_t item = br.read_u8();
-            if (item == 0) return false;
+            LootItem item;
+            item.id = br.read_u8();
+            item.count = br.read_u8();
+            // Zero is no item, and a pile of nothing is no pile.
+            if (item.id == 0 || item.count == 0) return false;
             h.items.push_back(item);
         }
         made.held.push_back(std::move(h));
@@ -442,8 +447,10 @@ void write_inventory(ByteWriter& bw, const InventoryState& state) {
     const uint8_t count = static_cast<uint8_t>(
         state.items.size() > 255 ? 255 : state.items.size());
     bw.write_u8(count);
-    for (uint8_t k = 0; k < count; ++k)
-        bw.write_u8(state.items[k]);
+    for (uint8_t k = 0; k < count; ++k) {
+        bw.write_u8(state.items[k].id);
+        bw.write_u8(state.items[k].count);
+    }
 }
 
 bool read_inventory_body(ByteReader& br, InventoryState& state) {
@@ -454,10 +461,13 @@ bool read_inventory_body(ByteReader& br, InventoryState& state) {
     if (made.level < 1 || made.level > 3) return false;
     const uint8_t count = br.read_u8();
     // Pockets may hold nothing at all: the rise starts bare-handed.
-    if (!br.can_read(count)) return false;
+    if (!br.can_read(static_cast<size_t>(count) * 2)) return false;
     for (uint8_t k = 0; k < count; ++k) {
-        const uint8_t item = br.read_u8();
-        if (item == 0) return false;  // zero is no item
+        LootItem item;
+        item.id = br.read_u8();
+        item.count = br.read_u8();
+        // Zero is no item, and a pile of nothing is no pile.
+        if (item.id == 0 || item.count == 0) return false;
         made.items.push_back(item);
     }
     // The body is exactly as long as it says: nothing may follow.

@@ -94,12 +94,13 @@ public:
 
     // What each box holds, in the order it was put in, aligned with
     // `standing` by index. The shelves fill by the kind's own tier
-    // when the world opens, the pools' own draw.
-    std::vector<std::vector<uint8_t>> holds;
+    // when the world opens, the pools' own draw; the goods that pile
+    // lie as one stack of their own count.
+    std::vector<std::vector<proto::LootItem>> holds;
     // Each player's pockets, by slot (kSlots of them): what they looted
     // and have not spent. A slot's new occupant starts empty, the Shop's
-    // account's way.
-    std::vector<std::vector<uint8_t>> pockets;
+    // account's way; a pile takes one pocket, however high it stands.
+    std::vector<std::vector<proto::LootItem>> pockets;
     // Each player's backpack level, 1 the rise's own: how many cases
     // the pockets carry, a looted backpack's own word.
     std::vector<uint8_t> levels;

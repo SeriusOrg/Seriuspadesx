@@ -1145,7 +1145,7 @@ namespace spades {
 			const std::uint8_t *body =
 			  reinterpret_cast<const std::uint8_t *>(r.GetData().data()) + from;
 			const std::size_t body_len = r.GetNumRemainingBytes();
-			std::vector<std::vector<std::uint8_t>> held;
+			std::vector<std::vector<LootStack>> held;
 			if (!ParseContentsBody(body, body_len, held)) {
 				SPLog("Dropped a Contents word the client could not read");
 				return;
@@ -1157,7 +1157,7 @@ namespace spades {
 			const std::uint8_t *body =
 			  reinterpret_cast<const std::uint8_t *>(r.GetData().data()) + from;
 			const std::size_t body_len = r.GetNumRemainingBytes();
-			std::vector<std::uint8_t> items;
+			std::vector<LootStack> items;
 			std::uint8_t level = 1;
 			if (!ParseInventoryBody(body, body_len, items, level)) {
 				SPLog("Dropped an Inventory word the client could not read");

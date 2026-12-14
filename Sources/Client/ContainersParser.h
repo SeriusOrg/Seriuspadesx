@@ -88,7 +88,7 @@ namespace spades {
 		 *  box holds, by the box's index in the standing word. False
 		 *  when the bytes are not a word this reader knows. */
 		inline bool ParseContentsBody(const std::uint8_t *data, std::size_t len,
-		                              std::vector<std::vector<std::uint8_t>> &held) {
+		                              std::vector<std::vector<LootStack>> &held) {
 			proto::ByteReader br(data, len);
 			proto::ContentsState s;
 			if (!proto::read_contents_body(br, s))
@@ -97,13 +97,17 @@ namespace spades {
 			// it says.
 			if (br.can_read(1))
 				return false;
-			std::vector<std::vector<std::uint8_t>> made;
+			std::vector<std::vector<LootStack>> made;
 			for (const auto &entry : s.held) {
 				// A box the word does not name holds nothing; a box said
-				// twice keeps the last word.
+				// twice keeps the last word, and the wire's own piles
+				// ride whole, their counts and all.
 				if (entry.container >= made.size())
 					made.resize(entry.container + 1);
-				made[entry.container] = entry.items;
+				made[entry.container].clear();
+				for (const proto::LootItem &thing : entry.items)
+					made[entry.container].push_back(
+					  LootStack{thing.id, thing.count});
 			}
 			held = std::move(made);
 			return true;
@@ -113,7 +117,7 @@ namespace spades {
 		 *  `items`: this player's own pockets, and `level`: the backpack
 		 *  it carries them in. */
 		inline bool ParseInventoryBody(const std::uint8_t *data, std::size_t len,
-		                               std::vector<std::uint8_t> &items,
+		                               std::vector<LootStack> &items,
 		                               std::uint8_t &level) {
 			proto::ByteReader br(data, len);
 			proto::InventoryState s;
@@ -121,7 +125,9 @@ namespace spades {
 				return false;
 			if (br.can_read(1))
 				return false;
-			items = std::move(s.items);
+			items.clear();
+			for (const proto::LootItem &thing : s.items)
+				items.push_back(LootStack{thing.id, thing.count});
 			level = s.level;
 			return true;
 		}

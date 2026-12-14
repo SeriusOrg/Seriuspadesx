@@ -407,6 +407,22 @@ constexpr uint8_t kLootShotgun = 8;
 constexpr uint8_t kLootBackpack2 = 9;   // blue: the second backpack
 constexpr uint8_t kLootBackpack3 = 10;  // blue: the third backpack
 
+// One item lying on a shelf or in a pocket, and the pile it stands in:
+// a hand's own things count one, the goods that pile count their own
+// number. The stack limits say how high a pocket's pile may stand -
+// the light ammo a hundred and twenty-eight, the heavy sixty, the
+// bandages four - and everything else is one to a case.
+struct LootItem {
+    uint8_t id = 0;      // the item, zero no item's own stand-in
+    uint8_t count = 1;   // the pile, never zero on the wire
+};
+constexpr uint8_t loot_stack_max(uint8_t item) {
+    if (item == kLootLightAmmo) return 128;
+    if (item == kLootHeavyAmmo) return 60;
+    if (item == kLootBandage) return 4;
+    return 1;
+}
+
 // Which shelf an id lies on: a box's weapon shelf (the spade, the guns,
 // the backpacks a bigger bag comes as) or its equipment case.
 constexpr bool loot_on_weapon_shelf(uint8_t item) {
@@ -458,7 +474,7 @@ bool read_containers_body(ByteReader& br, ContainerState& state);
 struct ContentsState {
     struct Held {
         uint16_t container = 0;       // the box's index in the standing set
-        std::vector<uint8_t> items;  // what it holds, in the order it lies
+        std::vector<LootItem> items;  // what it holds, in the order it lies
     };
     std::vector<Held> held;
 };
@@ -472,7 +488,7 @@ bool read_contents_body(ByteReader& br, ContentsState& state);
 // carries the backpack's own level besides - the pockets it gives.
 struct InventoryState {
     uint8_t level = 1;  // the backpack's level: its pockets' own count
-    std::vector<uint8_t> items;
+    std::vector<LootItem> items;
 };
 void write_inventory(ByteWriter& bw, const InventoryState& state);
 bool read_inventory_body(ByteReader& br, InventoryState& state);

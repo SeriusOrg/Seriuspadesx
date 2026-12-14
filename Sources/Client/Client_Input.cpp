@@ -1011,8 +1011,8 @@ namespace spades {
 						// body carries more than one.
 						int guns = 0;
 						if (lootState.received)
-							for (std::uint8_t held : lootState.pockets)
-								if (LootIsGun(held))
+							for (const LootStack& held : lootState.pockets)
+								if (LootIsGun(held.item))
 									++guns;
 						if (p.IsToolWeapon() && guns >= 2) {
 							scriptedUI->GetHelper().SayGlobal("/loot swap");

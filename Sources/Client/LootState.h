@@ -28,6 +28,15 @@ constexpr std::uint8_t kLootItemShotgun = 8;
 constexpr std::uint8_t kLootItemBackpack2 = 9;
 constexpr std::uint8_t kLootItemBackpack3 = 10;
 
+/** One thing lying in a box or a pocket, and the pile it stands
+ * in: a hand's own things count one, the goods that pile count
+ * their own number. The wire says the same pair; Protocol.h
+ * names the ids and the stack limits on the server's side. */
+struct LootStack {
+	std::uint8_t item = 0;
+	std::uint8_t count = 1;
+};
+
 /** The item's own name, or null when the id is not one the client
  * knows. Hardcoded English, the pie menu's built-in rings' way: the
  * loot's words are the mode's own, not the pak's. */
@@ -106,29 +115,29 @@ inline bool LootIsEquipment(std::uint8_t item) {
 struct LootState {
 	/** What every box holds, by the box's index in the standing word.
 	 * A box the word does not name holds nothing. */
-	std::vector<std::vector<std::uint8_t>> held;
+	std::vector<std::vector<LootStack>> held;
 	bool contentsReceived = false;
 
 	/** This player's own pockets, as the server last said them. */
-	std::vector<std::uint8_t> pockets;
+	std::vector<LootStack> pockets;
 		/** The backpack's own level: how many cases the pockets carry. */
 	std::uint8_t level = 1;
 	bool received = false;
 
 	/** Whether the pockets hold the item. */
 	bool has(std::uint8_t item) const {
-		for (std::uint8_t held : pockets)
-			if (held == item)
+		for (const LootStack& held : pockets)
+			if (held.item == item)
 				return true;
 		return false;
 	}
 
 	/** Whether a looted gun is worn: the weapon tool's own gate. */
 	bool hasWeapon() const {
-		for (std::uint8_t held : pockets)
-			if (LootIsGun(held))
+		for (const LootStack& held : pockets)
+			if (LootIsGun(held.item))
 				return true;
-			return false;
+		return false;
 	}
 };
 

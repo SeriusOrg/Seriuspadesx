@@ -87,7 +87,7 @@ namespace spades {
 
 			Handle<IImage> ItemImage(IRenderer&, std::uint8_t item);
 			void DrawRows(IRenderer&, const AABB2& panel,
-			              const std::vector<std::uint8_t>& items,
+			              const std::vector<LootStack>& items,
 			              std::vector<Row>& rows, float& offset,
 			              std::uint8_t& pending);
 			// One drawn row: the picture, the name, and a stack's own
@@ -99,7 +99,7 @@ namespace spades {
 			// or not - the guns' own first, one a line, then the
 			// cases two a line, an empty one saying itself.
 			void DrawSlots(IRenderer&, const AABB2& panel,
-			              const std::vector<std::uint8_t>& items,
+			              const std::vector<LootStack>& items,
 			              std::uint8_t level, std::vector<Row>& rows,
 			              float& offset, std::uint8_t& pending);
 			// The words the buttons and the doubles send: a take, a put

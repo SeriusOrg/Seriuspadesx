@@ -193,12 +193,12 @@ namespace spades {
 		}
 
 		void Client::ApplyLootContents(
-		  std::vector<std::vector<std::uint8_t>> held) {
+		  std::vector<std::vector<LootStack>> held) {
 			lootState.held = std::move(held);
 			lootState.contentsReceived = true;
 		}
 
-		void Client::ApplyLootInventory(std::vector<std::uint8_t> items,
+		void Client::ApplyLootInventory(std::vector<LootStack> items,
 		                                std::uint8_t level) {
 			lootState.pockets = std::move(items);
 			lootState.level = level;
