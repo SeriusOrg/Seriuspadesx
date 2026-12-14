@@ -117,11 +117,12 @@ inline std::string LootItemName(std::uint8_t item) {
 
 /** The stock model a slot draws, or null when the item draws the
  *  stand-in cube instead: the guns their own skins, the medkit its
- *  own box, everything else the dev block, a black cube the tint
- *  lights. */
+ *  own box, the shells their crate, everything else the dev block,
+ *  a black cube the tint lights. */
 inline const char* LootItemModel(std::uint8_t item) {
 	switch (item) {
 	case kLootItemMedkit: return "Models/Items/Medkit.kv6";
+	case kLootItemShotgunAmmo: return "Models/Items/ShellBox.kv6";
 	default: break;
 	}
 	if (!LootIsGun(item))
