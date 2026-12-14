@@ -171,7 +171,7 @@ inline const char* LootItemModel(std::uint8_t item) {
 /** The stand the icon draws the model at: the guns and the goods
  *  stand as they were drawn, the ammo - light, heavy, the shells -
  *  stands its own nose down the file, and the icon turns that nose
- *  to the tile's upper-left corner, the row the file laid on its y
+ *  to the tile's upper-right corner, the row the file laid on its y
  *  exactly across it: the same view the preview takes at the loot
  *  window's own yaw and tilt (VoxelModelPreview.cpp), kept in step
  *  by hand. */
@@ -185,10 +185,10 @@ inline Matrix4 LootItemModelPose(std::uint8_t item) {
 	const float st = std::sin(kTilt), ct = std::cos(kTilt);
 	const Vector3 right = MakeVector3(cs, sn, 0);
 	const Vector3 down = MakeVector3(sn * st, -cs * st, ct);
-	// The nose's own seat: the upper-left diagonal, square on the
+	// The nose's own seat: the upper-right diagonal, square on the
 	// screen's own plane; the pair of them frame the tile whole.
-	const Vector3 nose = (right + down) * -0.70710678F;
-	const Vector3 across = (right - down) * 0.70710678F;
+	const Vector3 nose = (right - down) * 0.70710678F;
+	const Vector3 across = (right + down) * 0.70710678F;
 	// The turn itself, said by the axes it sends: the file's own z
 	// - the opening's way, the nose's opposite - to the lower
 	// right, the row to the across, and the third a cross of the

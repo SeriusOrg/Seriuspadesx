@@ -299,7 +299,7 @@ namespace spades {
 						stream.reset();
 						if (model) {
 							// The model's own stand: the ammo turns its
-							// nose to the tile's upper-left corner, the rest
+							// nose to the tile's upper-right corner, the rest
 							// stand as they were drawn.
 							gui::SkinPreviewScene scene;
 							gui::SkinPreviewPart part;
