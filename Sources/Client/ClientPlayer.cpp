@@ -559,6 +559,7 @@ namespace spades {
 					      d.c_str());
 			}
 			dressSwitch = 0;
+			builtWeaponType = p.GetWeaponType();
 
 			sandboxedRenderer = Handle<SandboxedRenderer>::New(client.GetRenderer());
 			IRenderer& renderer = *sandboxedRenderer;
@@ -722,11 +723,12 @@ namespace spades {
 			// holds the rebuild back for the gun in hand.)
 			if (isLocalPlayer && dressSwitch == 0) {
 				const int heldGun = HeldGun();
-				if (heldGun >= 0 &&
-				    client.WeaponDressFor(heldGun) != builtDress[heldGun]) {
-					SPLog("The gun in hand changed dress: "
-					      "the swing opens");
-					dressSwitch = 1;
+				if ((heldGun >= 0 &&
+				     client.WeaponDressFor(heldGun) != builtDress[heldGun]) ||
+				    player.GetWeaponType() != builtWeaponType) {
+				    	SPLog("The gun in hand changed: "
+				    	      "the swing opens");
+				    	dressSwitch = 1;
 				}
 			}
 

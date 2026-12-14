@@ -442,9 +442,9 @@ bool Containers::take(int player, int box, uint8_t item) {
             w.broadcast(tool, true);
         }
     } else if (proto::loot_is_gun(item)) {
-        // A body wears one gun and the cases may carry more: a
-        // spare gun fills a case, and a full backpack lends
-        // nothing. The worn one keeps the weapon's own slot.
+        // A body wears one gun and the backpack's own level says
+        // how many more it carries, the worn one counted; the
+        // cases are their own count, and a spare gun rides none.
         uint8_t worn = 0;
         for (uint8_t held : pockets[player])
             if (proto::loot_is_gun(held)) {
@@ -452,17 +452,14 @@ bool Containers::take(int player, int box, uint8_t item) {
                 break;
             }
         if (worn != 0) {
-            int cases = 0;
+            int guns = 0;
             for (uint8_t held : pockets[player])
-                if (proto::loot_is_equipment(held) ||
-                    proto::loot_is_gun(held))
-                    ++cases;
-            // The worn gun rides no case: only the goods and the
-            // spare guns fill them.
-            --cases;
-            if (cases >= static_cast<int>(levels[player])) {
-                w.system_chat("The backpack is full.", p.id);
-                return false;
+                if (proto::loot_is_gun(held))
+                    ++guns;
+            if (guns >= static_cast<int>(levels[player])) {
+            w.system_chat("The hands carry all the guns they can.",
+                          p.id);
+            return false;
             }
             // The gun leaves the shelf before the pockets keep
             // it: a push may move the shelf's own memory, and an

@@ -56,6 +56,11 @@ namespace spades {
 			 * switch's swing: 1 while the old weapon goes down, 2
 			 * once it is down and the skins are built anew. */
 			int dressSwitch;
+			/** The weapon type these skins were built for: the loot's
+			 * word may change the gun this body wears, and the skins
+			 * follow - at the swing's foot for the local player, at
+			 * once for anybody else's. */
+			WeaponType builtWeaponType;
 
 			float sprintState;
 			float aimDownState;
@@ -249,7 +254,7 @@ namespace spades {
 				    ScriptManager::GetInstance()->GetGeneration())
 					return false;
 				if (!player.IsLocalPlayer())
-					return true;
+					return player.GetWeaponType() == builtWeaponType;
 				if (dressSwitch == 2)
 					return false;
 				if (dressSwitch == 1)

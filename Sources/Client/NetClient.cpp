@@ -2000,14 +2000,19 @@ namespace spades {
 					*/
 				} break;
 				case PacketTypeChangeWeapon: {
-					r.ReadByte(); // skip player id
-					r.ReadByte(); // skip weapon id
-
-					/*
-						Player& p = GetPlayer(pId);
-						WeaponType wType = GetWeaponType(weapon);
-						p.SetWeaponType(wType);
-					*/
+					int pId = r.ReadByte();
+					int weapon = r.ReadByte();
+					
+					// Ztalkah: the server wears the gun a hand looted and its
+					// word switches the gun this body holds - vanilla never
+					// sends this packet, so the word is the loot's alone. The
+					// skins follow at the swing ClientPlayer rides, the tiers
+					// the local body re-reads, and the rounds the server's
+					// own word stands.
+					Player& p = GetPlayer(pId);
+					p.SetWeaponType(GetWeaponType(weapon));
+					if (&p == GetLocalPlayerOrNull())
+						client->ApplyWeaponTiers();
 				} break;
 				case PacketTypePlayerProperties: {
 					r.ReadByte(); // skip subId

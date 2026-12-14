@@ -553,10 +553,11 @@ namespace spades {
 			  (panel.GetWidth() - 20.0F - caseGap) * 0.5F;
 			const float casesH =
 			  ((cases.size() + 1) / 2) * stride - caseGap;
-			// The weapon's own slot stands drawn even bare: the
-			// window says what the body still has room to wear.
+			// The weapon's own slots stand drawn to the backpack's
+			// own level, the bare ones saying themselves: the
+			// window says what the body still has room to carry.
 			const std::size_t gunSlots =
-			  guns.empty() ? std::size_t(1) : guns.size();
+			  std::max<std::size_t>(level, guns.size());
 			const float totalH =
 			  gunSlots * 42.0F +
 			  (cases.empty() ? 0.0F : zoneGap) +
