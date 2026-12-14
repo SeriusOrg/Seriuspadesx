@@ -82,16 +82,17 @@ namespace spades {
 			float boxOffset = 0.0F, packOffset = 0.0F;
 
 			// Every item's own drawn stand, asked for once and kept.
-			Handle<IImage> itemImage[kLootItemBackpack3 + 1];
-			bool itemImageTried[kLootItemBackpack3 + 1] = {};
+			Handle<IImage> itemImage[kLootItemIdMax + 1];
+			bool itemImageTried[kLootItemIdMax + 1] = {};
 
 			Handle<IImage> ItemImage(IRenderer&, std::uint8_t item);
 			void DrawRows(IRenderer&, const AABB2& panel,
 			              const std::vector<LootStack>& items,
 			              std::vector<Row>& rows, float& offset,
 			              std::uint8_t& pending);
-			// One drawn row: the picture, the name, and a stack's own
-			// number on the picture.
+			// One drawn row: the tier paints it, the picture and the name
+			// stand on it, a stack's own number between them; the gold
+			// tier carries its own glint, on loop.
 			void DrawRow(client::IFont* font, IRenderer& r,
 			              const AABB2& rect, std::uint8_t item,
 			              int count, bool picked);
@@ -100,7 +101,7 @@ namespace spades {
 			// cases two a line, an empty one saying itself.
 			void DrawSlots(IRenderer&, const AABB2& panel,
 			              const std::vector<LootStack>& items,
-			              std::uint8_t level, std::vector<Row>& rows,
+			              std::uint8_t tier, std::vector<Row>& rows,
 			              float& offset, std::uint8_t& pending);
 			// The words the buttons and the doubles send: a take, a put
 			// back, a drop for good, a use, a wearing.

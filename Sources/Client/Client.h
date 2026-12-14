@@ -1469,7 +1469,7 @@ namespace spades {
 			 *  this player's pockets do. Defined in ContainerEntity.cpp,
 			 *  beside the containers' half of the loot. */
 			void ApplyLootContents(std::vector<std::vector<LootStack>>);
-			void ApplyLootInventory(std::vector<LootStack>, std::uint8_t level);
+			void ApplyLootInventory(std::vector<LootStack>, std::uint8_t tier);
 			const LootState& GetLootState() const { return lootState; }
 			/** The box the last loot slice named (an index into the
 			 *  standing word) and the name it goes by. */

@@ -391,21 +391,36 @@ void write_core(ByteWriter& bw, uint16_t x, uint16_t y, uint8_t z);
 // rests on, z the ground plane in the map's own measure (0 the sky, 63
 // the bottom, the way the solid map numbers its bits). A word replaces
 // everything before it: what it does not name is not standing.
-// The item ids the loot's words carry. Zero is no item, an empty slot's
-// own stand-in. The table the second milestone fills: the spade, the
-// cases the pockets take, the guns a box hands over, and the backpacks
-// that carry more. LootState.h says the same ids, their names and their
-// pictures, on the client; the two must stay in step.
+// The item ids the loot's words carry. Zero is no item, an empty
+// slot's own stand-in. The plain goods stand each on one id of
+// their own; the guns and the backpacks wear tiers instead, one id
+// a tier: fifteen gun ids laid out kind by tier from their own
+// base, five backpack ids from theirs. LootState.h says the same
+// ids, their names and their pictures, on the client; the two must
+// stay in step.
 constexpr uint8_t kLootSpade = 1;
 constexpr uint8_t kLootBandage = 2;     // white: the bandages
 constexpr uint8_t kLootMedkit = 3;      // green: the medkit
 constexpr uint8_t kLootLightAmmo = 4;   // yellow: the light ammo
 constexpr uint8_t kLootHeavyAmmo = 5;   // red: the heavy ammo
-constexpr uint8_t kLootRifle = 6;
-constexpr uint8_t kLootSMG = 7;
-constexpr uint8_t kLootShotgun = 8;
-constexpr uint8_t kLootBackpack2 = 9;   // blue: the second backpack
-constexpr uint8_t kLootBackpack3 = 10;  // blue: the third backpack
+// The tiers the loot's things wear, five the ladder's own height:
+// grey the first, green the second, blue the third, purple the
+// fourth, gold the fifth.
+constexpr uint8_t kLootTierMax = 5;
+// The guns' own run: the three kinds the five tiers each, kind
+// first - rifle, SMG, shotgun, the Gun enum's own order.
+constexpr uint8_t kLootGunBase = 6;
+// The backpacks' own run: one id a tier; the first is the rise's
+// own bag, the one every back already wears.
+constexpr uint8_t kLootBackpackBase = 21;
+// One gun's own id in the run: `kind` the Gun enum's number,
+// `tier` 1..kLootTierMax.
+constexpr uint8_t loot_gun_id(uint8_t kind, uint8_t tier) {
+    return kLootGunBase + kind * kLootTierMax + (tier - 1);
+}
+constexpr uint8_t loot_backpack_id(uint8_t tier) {
+    return kLootBackpackBase + tier - 1;
+}
 
 // One item lying on a shelf or in a pocket, and the pile it stands in:
 // a hand's own things count one, the goods that pile count their own
@@ -423,16 +438,44 @@ constexpr uint8_t loot_stack_max(uint8_t item) {
     return 1;
 }
 
-// Which shelf an id lies on: a box's weapon shelf (the spade, the guns,
-// the backpacks a bigger bag comes as) or its equipment case.
-constexpr bool loot_on_weapon_shelf(uint8_t item) {
-    return item == kLootSpade || item == kLootRifle || item == kLootSMG ||
-           item == kLootShotgun || item == kLootBackpack2 ||
-           item == kLootBackpack3;
-}
 // The guns a body wears, one at a time: the exchange's own question.
 constexpr bool loot_is_gun(uint8_t item) {
-    return item == kLootRifle || item == kLootSMG || item == kLootShotgun;
+    return item >= kLootGunBase && item < kLootGunBase + 3 * kLootTierMax;
+}
+// A backpack, one id a tier: the item the taking wears as the tier
+// it carries, the pockets' own widening.
+constexpr bool loot_is_backpack(uint8_t item) {
+    return item >= kLootBackpackBase &&
+           item < kLootBackpackBase + kLootTierMax;
+}
+// The gun's own kind, the Gun enum's own number: rifle, SMG, shotgun.
+constexpr uint8_t loot_gun_kind(uint8_t item) {
+    return (item - kLootGunBase) / kLootTierMax;
+}
+// The tier an item wears: its own rung for a gun or a backpack, the
+// first for every plain thing - the grey the plain things wear
+// anyway.
+constexpr uint8_t loot_tier(uint8_t item) {
+    if (loot_is_gun(item))
+        return (item - kLootGunBase) % kLootTierMax + 1;
+    if (loot_is_backpack(item))
+        return item - kLootBackpackBase + 1;
+    return 1;
+}
+// The weapon slots a backpack's tier carries - one gun the first
+// two tiers stand, two the next two, three the fifth - and the
+// cases it gives the pockets: twice the tier's own count.
+constexpr uint8_t loot_weapon_slots(uint8_t tier) {
+    return (tier + 1) / 2;
+}
+constexpr uint8_t loot_item_slots(uint8_t tier) {
+    return tier * 2;
+}
+// Which shelf an id lies on: a box's weapon shelf (the spade, the
+// guns, the backpacks a bigger bag comes as) or its equipment case.
+constexpr bool loot_on_weapon_shelf(uint8_t item) {
+    return item == kLootSpade || loot_is_gun(item) ||
+           loot_is_backpack(item);
 }
 // The cases a backpack's pockets count.
 constexpr bool loot_is_equipment(uint8_t item) {
@@ -485,9 +528,12 @@ bool read_contents_body(ByteReader& br, ContentsState& state);
 
 // One player's pockets: the items this player looted. A looted spade is
 // worn at once, so a pocket's word and a hand's are one, and the word
-// carries the backpack's own level besides - the pockets it gives.
+// carries the backpack's own tier besides - the weapon slots and the
+// pockets it gives.
 struct InventoryState {
-    uint8_t level = 1;  // the backpack's level: its pockets' own count
+    uint8_t tier = 1;  // the backpack's tier: the weapon slots and
+                       // the cases it carries, loot_weapon_slots and
+                       // loot_item_slots the counts
     std::vector<LootItem> items;
 };
 void write_inventory(ByteWriter& bw, const InventoryState& state);

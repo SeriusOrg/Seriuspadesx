@@ -114,11 +114,11 @@ namespace spades {
 		}
 
 		/** Reads the body of an Inventory word the same way, into
-		 *  `items`: this player's own pockets, and `level`: the backpack
+		 *  `items`: this player's own pockets, and `tier`: the backpack
 		 *  it carries them in. */
 		inline bool ParseInventoryBody(const std::uint8_t *data, std::size_t len,
 		                               std::vector<LootStack> &items,
-		                               std::uint8_t &level) {
+		                               std::uint8_t &tier) {
 			proto::ByteReader br(data, len);
 			proto::InventoryState s;
 			if (!proto::read_inventory_body(br, s))
@@ -128,7 +128,7 @@ namespace spades {
 			items.clear();
 			for (const proto::LootItem &thing : s.items)
 				items.push_back(LootStack{thing.id, thing.count});
-			level = s.level;
+			tier = s.tier;
 			return true;
 		}
 

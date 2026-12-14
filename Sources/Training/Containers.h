@@ -101,9 +101,10 @@ public:
     // and have not spent. A slot's new occupant starts empty, the Shop's
     // account's way; a pile takes one pocket, however high it stands.
     std::vector<std::vector<proto::LootItem>> pockets;
-    // Each player's backpack level, 1 the rise's own: how many cases
-    // the pockets carry, a looted backpack's own word.
-    std::vector<uint8_t> levels;
+    // Each player's backpack tier, 1 the rise's own: the weapon
+    // slots and the cases the pockets carry, a looted backpack's
+    // own word - (tier + 1) / 2 guns and twice the tier in cases.
+    std::vector<uint8_t> tiers;
     // Each player's worn gun, the weapon slot's own rider: the
     // first gun their pockets keep, whatever the cases carry.
     // Zero is no gun worn.

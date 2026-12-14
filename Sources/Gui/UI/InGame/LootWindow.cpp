@@ -28,6 +28,7 @@
 #include "LootWindow.h"
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <string>
 #include <vector>
@@ -278,7 +279,7 @@ namespace spades {
 
 		Handle<IImage> LootWindow::ItemImage(IRenderer& r,
 		                                     std::uint8_t item) {
-			if (item == 0 || item > kLootItemBackpack3)
+			if (item == 0 || item > kLootItemIdMax)
 				return nullptr;
 			if (itemImageTried[item])
 				return itemImage[item];
@@ -375,11 +376,47 @@ namespace spades {
 		void LootWindow::DrawRow(client::IFont* font, IRenderer& r,
 		                         const AABB2& rect, std::uint8_t item,
 		                         int count, bool picked) {
-			SetColorNP(r, picked
-			             ? MakeVector4(0.42F, 0.46F, 0.55F, 0.95F)
-			             : MakeVector4(0.3F, 0.3F, 0.3F, 0.85F));
+			const std::uint8_t tier = LootItemTier(item);
+			// The tier paints the tile: grey the plain goods, green,
+			// blue and purple the higher rungs, gold the fifth - and a
+			// picked row lifts its colour, the mouse's own word over
+			// the tier's.
+			Vector4 back = LootTierColor(tier);
+			if (picked) {
+				back.x = std::min(1.0F, back.x + 0.15F);
+				back.y = std::min(1.0F, back.y + 0.15F);
+				back.z = std::min(1.0F, back.z + 0.15F);
+				back.w = std::min(1.0F, back.w + 0.1F);
+			}
+			SetColorNP(r, back);
 			r.DrawImage(nullptr, rect);
-			SetColorNP(r, MakeVector4(0.7F, 0.7F, 0.7F, 0.45F));
+			if (tier == 5) {
+				// The gold's own glint: a band of light crosses the
+				// tile and comes round again, the clock the manager
+				// keeps saying where it stands.
+				const float span = rect.GetWidth() + 28.0F;
+				const float phase =
+				  std::fmod(GetManager().time, 2.4F) / 2.4F;
+				const float centre =
+				  rect.min.x - 14.0F + phase * span;
+				for (int band = -1; band <= 1; ++band) {
+					const float x0 = std::max(
+					  rect.min.x, centre + band * 4.0F - 2.0F);
+					const float x1 = std::min(
+					  rect.max.x, centre + band * 4.0F + 2.0F);
+					if (x1 <= x0)
+						continue;
+					SetColorNP(r, MakeVector4(1, 1, 1,
+					                       band == 0 ? 0.32F
+					                                 : 0.12F));
+					r.DrawImage(nullptr,
+					               AABB2(x0, rect.min.y, x1 - x0,
+					                     rect.GetHeight()));
+				}
+			}
+			SetColorNP(r,
+			           picked ? MakeVector4(0.95F, 0.95F, 0.95F, 0.9F)
+			                  : MakeVector4(0.7F, 0.7F, 0.7F, 0.45F));
 			r.DrawOutlinedRect(rect.min.x, rect.min.y,
 			                   rect.max.x, rect.max.y);
 			Handle<IImage> img = ItemImage(r, item);
@@ -390,8 +427,9 @@ namespace spades {
 			}
 			if (font == nullptr)
 				return;
-			const char* n = LootItemName(item);
-			const std::string text = n != nullptr ? n : "?";
+			std::string text = LootItemName(item);
+			if (text.empty())
+				text = "?";
 			const float scale = 0.9F;
 			const Vector2 textSize = font->Measure(text) * scale;
 			float x = rect.min.x + 46.0F;
@@ -495,7 +533,7 @@ namespace spades {
 
 		void LootWindow::DrawSlots(IRenderer& r, const AABB2& panel,
 		                         const std::vector<LootStack>& items,
-		                         std::uint8_t level,
+		                         std::uint8_t tier,
 		                         std::vector<Row>& rows, float& offset,
 		                         std::uint8_t& pending) {
 			// The panel's own slate, as the shelves' one.
@@ -511,7 +549,7 @@ namespace spades {
 			// cases the backpack carries stand two a line, half
 			// tiles; the goods that pile share one case.
 			std::vector<LootStack> guns;
-			std::vector<LootStack> cases(level);
+			std::vector<LootStack> cases(LootItemSlots(tier));
 			int next_case = 0;
 			for (const LootStack& thing : items) {
 				if (LootIsGun(thing.item)) {
@@ -535,10 +573,10 @@ namespace spades {
 			const float casesH =
 			  ((cases.size() + 1) / 2) * stride - caseGap;
 			// The weapon's own slots stand drawn to the backpack's
-			// own level, the bare ones saying themselves: the
+			// own tier, the bare ones saying themselves: the
 			// window says what the body still has room to carry.
 			const std::size_t gunSlots =
-			  std::max<std::size_t>(level, guns.size());
+			  std::max<std::size_t>(LootWeaponSlots(tier), guns.size());
 			const float totalH =
 			  gunSlots * 42.0F +
 			  (cases.empty() ? 0.0F : zoneGap) +
@@ -657,11 +695,11 @@ namespace spades {
 			std::vector<LootStack> boxItems, packItems;
 			std::string status = "Backpack";
 			std::string boxHead = "-";
-			std::uint8_t level = 1;
+			std::uint8_t tier = 1;
 			const Client* c = ui->client;
 			if (c != nullptr) {
 				const LootState& loot = c->GetLootState();
-				level = loot.level;
+				tier = loot.tier;
 				const int box = c->GetLootContainerIndex();
 				if (box >= 0) {
 					std::string name = c->GetLootContainerName();
@@ -685,7 +723,7 @@ namespace spades {
 				}
 				// The pockets: the guns - the worn one first, the
 				// wire's own order, a spare one a case - then the
-				// cases the backpack's own level says they carry.
+				// cases the backpack's own tier says they carry.
 				for (const LootStack& thing : loot.pockets)
 				if (LootIsGun(thing.item))
 				packItems.push_back(thing);
@@ -696,11 +734,11 @@ namespace spades {
 			status_label->text = status;
 			box_header->text = boxHead;
 			pack_header->text =
-			  "Backpack (level " + std::to_string(level) + ")";
+			  "Backpack (tier " + std::to_string(tier) + ")";
 
 			DrawRows(r, boxPanel, boxItems, boxRows, boxOffset,
 			         pendingItem);
-			DrawSlots(r, packPanel, packItems, level, packRows,
+			DrawSlots(r, packPanel, packItems, tier, packRows,
 			           packOffset, pendingPackItem);
 			take_button->caption = pendingItem != 0 ? "Take" : "-";
 			send_button->caption =

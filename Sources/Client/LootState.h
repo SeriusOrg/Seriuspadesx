@@ -7,6 +7,7 @@
 // Training/Protocol.cpp, and the item ids with Protocol.h's own table.
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include <Core/Math.h>
@@ -15,18 +16,28 @@ namespace spades {
 namespace client {
 
 // The item ids the wire carries. Zero is no item, an empty slot's own
-// stand-in. Protocol.h names the same ids on the server's side; the
-// two tables must stay in step.
+// stand-in. The plain goods stand each on one id of their own; the
+// guns and the backpacks wear tiers instead, one id a tier: fifteen
+// gun ids laid out kind by tier from their own base, five backpack
+// ids from theirs. Protocol.h names the same ids on the server's
+// side; the two tables must stay in step.
 constexpr std::uint8_t kLootItemSpade = 1;
 constexpr std::uint8_t kLootItemBandage = 2;
 constexpr std::uint8_t kLootItemMedkit = 3;
 constexpr std::uint8_t kLootItemLightAmmo = 4;
 constexpr std::uint8_t kLootItemHeavyAmmo = 5;
-constexpr std::uint8_t kLootItemRifle = 6;
-constexpr std::uint8_t kLootItemSMG = 7;
-constexpr std::uint8_t kLootItemShotgun = 8;
-constexpr std::uint8_t kLootItemBackpack2 = 9;
-constexpr std::uint8_t kLootItemBackpack3 = 10;
+// The tiers the loot's things wear, five the ladder's own height:
+// grey the first, green the second, blue the third, purple the
+// fourth, gold the fifth.
+constexpr std::uint8_t kLootItemTierMax = 5;
+// The guns' own run: the three kinds the five tiers each, kind
+// first - rifle, SMG, shotgun.
+constexpr std::uint8_t kLootItemGunBase = 6;
+// The backpacks' own run: one id a tier, the first the rise's own.
+constexpr std::uint8_t kLootItemBackpackBase = 21;
+// The last id the table knows: every array the client keeps by id
+// is sized past it.
+constexpr std::uint8_t kLootItemIdMax = 25;
 
 /** One thing lying in a box or a pocket, and the pile it stands
  * in: a hand's own things count one, the goods that pile count
@@ -37,34 +48,78 @@ struct LootStack {
 	std::uint8_t count = 1;
 };
 
-/** The item's own name, or null when the id is not one the client
- * knows. Hardcoded English, the pie menu's built-in rings' way: the
- * loot's words are the mode's own, not the pak's. */
-inline const char* LootItemName(std::uint8_t item) {
+/** The item's own category, Protocol.h's words said for the drawing:
+ *  the weapon shelf, the one worn gun, the pocket's own case. */
+inline bool LootIsGun(std::uint8_t item) {
+	return item >= kLootItemGunBase &&
+	       item < kLootItemGunBase + 3 * kLootItemTierMax;
+}
+inline bool LootIsBackpack(std::uint8_t item) {
+	return item >= kLootItemBackpackBase &&
+	       item < kLootItemBackpackBase + kLootItemTierMax;
+}
+/** The gun's own kind - rifle, SMG, shotgun - the order the wire's
+ *  ChangeWeapon word carries them in. */
+inline std::uint8_t LootGunKind(std::uint8_t item) {
+	return (item - kLootItemGunBase) / kLootItemTierMax;
+}
+/** The tier an item wears: its own rung for a gun or a backpack,
+ *  the first for every plain thing. */
+inline std::uint8_t LootItemTier(std::uint8_t item) {
+	if (LootIsGun(item))
+		return (item - kLootItemGunBase) % kLootItemTierMax + 1;
+	if (LootIsBackpack(item))
+		return item - kLootItemBackpackBase + 1;
+	return 1;
+}
+inline bool LootIsWeaponShelf(std::uint8_t item) {
+	return item == kLootItemSpade || LootIsGun(item) ||
+	       LootIsBackpack(item);
+}
+inline bool LootIsEquipment(std::uint8_t item) {
+	return item == kLootItemBandage || item == kLootItemMedkit ||
+	       item == kLootItemLightAmmo || item == kLootItemHeavyAmmo;
+}
+
+/** The item's own name, empty when the id is not one the client
+ *  knows. A gun wears its tier beside its name - the tile's colour
+ *  says it too, the name says it plain. Hardcoded English, the pie
+ *  menu's built-in rings' way: the loot's words are the mode's own,
+ *  not the pak's. */
+inline std::string LootItemName(std::uint8_t item) {
 	switch (item) {
 	case kLootItemSpade: return "Spade";
 	case kLootItemBandage: return "Bandages";
 	case kLootItemMedkit: return "Medkit";
 	case kLootItemLightAmmo: return "Light ammo";
 	case kLootItemHeavyAmmo: return "Heavy ammo";
-	case kLootItemRifle: return "Rifle";
-	case kLootItemSMG: return "SMG";
-	case kLootItemShotgun: return "Shotgun";
-	case kLootItemBackpack2: return "Backpack II";
-	case kLootItemBackpack3: return "Backpack III";
-	default: return nullptr;
+	default: break;
 	}
+	if (LootIsGun(item)) {
+		static const char* const kGunNames[3] = {"Rifle", "SMG",
+		                                        "Shotgun"};
+		return std::string(kGunNames[LootGunKind(item)]) + " T" +
+		       std::to_string(LootItemTier(item));
+	}
+	if (LootIsBackpack(item)) {
+		static const char* const kBagNames[kLootItemTierMax] = {
+		  "Backpack I", "Backpack II", "Backpack III",
+		  "Backpack IV", "Backpack V"};
+		return kBagNames[LootItemTier(item) - 1];
+	}
+	return {};
 }
 
 /** The stock model a slot draws, or null when the item draws the
- * stand-in cube instead: the guns their own skins, everything else
- * the dev block, a black cube the tint lights. */
+ *  stand-in cube instead: the guns their own skins, everything else
+ *  the dev block, a black cube the tint lights. */
 inline const char* LootItemModel(std::uint8_t item) {
-	switch (item) {
-	case kLootItemRifle: return "Models/Weapons/Rifle/Weapon.kv6";
-	case kLootItemSMG: return "Models/Weapons/SMG/Weapon.kv6";
-	case kLootItemShotgun: return "Models/Weapons/Shotgun/Weapon.kv6";
-	default: return nullptr;
+	if (!LootIsGun(item))
+		return nullptr;
+	switch (LootGunKind(item)) {
+	case 0: return "Models/Weapons/Rifle/Weapon.kv6";
+	case 1: return "Models/Weapons/SMG/Weapon.kv6";
+	default: return "Models/Weapons/Shotgun/Weapon.kv6";
 	}
 }
 
@@ -88,28 +143,35 @@ inline bool LootItemTint(std::uint8_t item, Vector3& tint) {
 	case kLootItemHeavyAmmo:
 		tint = MakeVector3(0.9F, 0.2F, 0.15F);
 		return true;
-	case kLootItemBackpack2:
-	case kLootItemBackpack3:
-		tint = MakeVector3(0.25F, 0.45F, 0.95F);
-		return true;
-	default: return false;
+	default:
+		if (LootIsBackpack(item)) {
+			tint = MakeVector3(0.25F, 0.45F, 0.95F);
+			return true;
+		}
+		return false;
 	}
 }
 
-/** The item's own category, Protocol.h's words said for the drawing:
- * the weapon shelf, the one worn gun, the pocket's own case. */
-inline bool LootIsWeaponShelf(std::uint8_t item) {
-	return item == kLootItemSpade || item == kLootItemRifle ||
-	       item == kLootItemSMG || item == kLootItemShotgun ||
-	       item == kLootItemBackpack2 || item == kLootItemBackpack3;
+/** The colour a tier paints its tile: grey the plain first, green
+ *  the second, blue the third, purple the fourth, gold the fifth. */
+inline Vector4 LootTierColor(std::uint8_t tier) {
+	switch (tier) {
+	case 2: return MakeVector4(0.16F, 0.42F, 0.20F, 0.85F);
+	case 3: return MakeVector4(0.15F, 0.35F, 0.62F, 0.85F);
+	case 4: return MakeVector4(0.42F, 0.22F, 0.62F, 0.85F);
+	case 5: return MakeVector4(0.72F, 0.53F, 0.12F, 0.85F);
+	default: return MakeVector4(0.30F, 0.30F, 0.30F, 0.85F);
+	}
 }
-inline bool LootIsGun(std::uint8_t item) {
-	return item == kLootItemRifle || item == kLootItemSMG ||
-	       item == kLootItemShotgun;
+
+/** The weapon slots and the item cases a backpack's tier carries:
+ *  one gun the first two tiers stand, two the next two, three the
+ *  fifth; the cases, twice the tier's own count. */
+inline std::uint8_t LootWeaponSlots(std::uint8_t tier) {
+	return (tier + 1) / 2;
 }
-inline bool LootIsEquipment(std::uint8_t item) {
-	return item == kLootItemBandage || item == kLootItemMedkit ||
-	       item == kLootItemLightAmmo || item == kLootItemHeavyAmmo;
+inline std::uint8_t LootItemSlots(std::uint8_t tier) {
+	return tier * 2;
 }
 
 struct LootState {
@@ -120,8 +182,9 @@ struct LootState {
 
 	/** This player's own pockets, as the server last said them. */
 	std::vector<LootStack> pockets;
-		/** The backpack's own level: how many cases the pockets carry. */
-	std::uint8_t level = 1;
+	/** The backpack's own tier: the weapon slots and the cases the
+	 * pockets carry. */
+	std::uint8_t tier = 1;
 	bool received = false;
 
 	/** Whether the pockets hold the item. */
