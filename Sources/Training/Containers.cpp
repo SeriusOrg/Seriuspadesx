@@ -22,6 +22,16 @@ constexpr int kPlaceAttempts = 600;
 // the sentries' state keeps.
 constexpr double kResend = 5.0;
 
+// One gun's own magazine, full: the clip its kind and tier carry,
+// the rounds a fresh copy from a shelf stands loaded with.
+uint8_t gun_clip(uint8_t item) {
+    const uint8_t kind = proto::loot_gun_kind(item);
+    const uint8_t rung =
+        training::tiers::loot_rung(proto::loot_tier(item));
+    return static_cast<uint8_t>(
+        training::tiers::kGuns[kind][rung].clip);
+}
+
 }  // namespace
 
 void Containers::load_tuning(const Toml& toml) {
@@ -225,7 +235,12 @@ void Containers::on_start(Host& h) {
                     id = proto::loot_backpack_id(bag_tier(w.rng));
                     break;
                 }
-                holds[i].push_back({id, 1});
+                // A gun the shelf draws stands loaded: the
+                // magazine its kind and tier carry rides the
+                // copy, the rounds the taking wears.
+                holds[i].push_back({id, proto::loot_is_gun(id)
+                                           ? gun_clip(id)
+                                           : static_cast<uint8_t>(1)});
             }
             for (int s = 0; s < k.equipment_slots; ++s) {
                 const uint8_t drawn =
@@ -367,12 +382,32 @@ void Containers::say_inventory(int player) {
     if (player < 0 || player >= static_cast<int>(pockets.size())) return;
     auto& p = w.players[player];
     if (!p || !p->peer || p->loading || !p->playing()) return;
+    // The worn copy's magazine rides the word: the pockets say
+    // the rounds each gun keeps.
+    sync_worn_clip(player);
     proto::InventoryState word;
     word.tier = tiers[player];
     word.items = pockets[player];
     ByteWriter bw;
     proto::write_inventory(bw, word);
     w.send(*p, bw);
+}
+
+void Containers::sync_worn_clip(int player) {
+    if (player < 0 || player >= static_cast<int>(pockets.size()))
+        return;
+    if (!w.players[player]) return;
+    Player& p = *w.players[player];
+    // The first gun the pockets keep is the one the body wears; the
+    // rounds its hands hold - a trigger still held counted - ride
+    // its own copy, whatever the cases carry.
+    for (proto::LootItem& held : pockets[player])
+        if (proto::loot_is_gun(held.id)) {
+            const int clip = p.gun.get_ammo(w.world_time);
+            held.count = static_cast<uint8_t>(
+                std::max(0, std::min(255, clip)));
+            break;
+        }
 }
 
 bool Containers::holds_gun(int player) const {
@@ -400,25 +435,28 @@ bool Containers::on_chat(Host&, int player, const std::string& text) {
     if (text.rfind("/loot", 0) != 0) return false;
     const char* args = text.c_str() + 5;
     char* end = nullptr;
+    // The pocket and the shelf words name the slot a copy stands in -
+    // two of a kind are two copies, each its own - so the numbers the
+    // words carry are slots, not ids.
     if (std::strncmp(args, " put ", 5) == 0) {
         const long box = std::strtol(args + 5, &end, 10);
-        const long item = std::strtol(end, nullptr, 10);
+        const long slot = std::strtol(end, nullptr, 10);
         if (box >= 0 && box < static_cast<long>(standing.size()) &&
-            item > 0 && item <= 255)
+            slot >= 0 && slot < 256)
             put(player, static_cast<int>(box),
-                static_cast<uint8_t>(item));
+                static_cast<int>(slot));
         return true;
     }
     if (std::strncmp(args, " drop ", 6) == 0) {
-        const long item = std::strtol(args + 6, nullptr, 10);
-        if (item > 0 && item <= 255)
-            drop(player, static_cast<uint8_t>(item));
+        const long slot = std::strtol(args + 6, nullptr, 10);
+        if (slot >= 0 && slot < 256)
+            drop(player, static_cast<int>(slot));
         return true;
     }
     if (std::strncmp(args, " use ", 5) == 0) {
-        const long item = std::strtol(args + 5, nullptr, 10);
-        if (item > 0 && item <= 255)
-            use(player, static_cast<uint8_t>(item));
+        const long slot = std::strtol(args + 5, nullptr, 10);
+        if (slot >= 0 && slot < 256)
+            use(player, static_cast<int>(slot));
         return true;
     }
 
@@ -427,18 +465,18 @@ bool Containers::on_chat(Host&, int player, const std::string& text) {
         return true;
     }
     if (std::strncmp(args, " wear ", 6) == 0) {
-        const long item = std::strtol(args + 6, nullptr, 10);
-        if (item > 0 && item <= 255)
-            wear(player, static_cast<uint8_t>(item));
+        const long slot = std::strtol(args + 6, nullptr, 10);
+        if (slot >= 0 && slot < 256)
+            wear(player, static_cast<int>(slot));
         return true;
     }
     const long box = std::strtol(args, &end, 10);
-    const long item = std::strtol(end, nullptr, 10);
+    const long slot = std::strtol(end, nullptr, 10);
     // A word gone wrong is consumed all the same: it never runs down the
     // chat as a shout, and the take simply finds nothing to take.
-    if (box >= 0 && box < static_cast<long>(standing.size()) && item > 0 &&
-        item <= 255)
-        take(player, static_cast<int>(box), static_cast<uint8_t>(item));
+    if (box >= 0 && box < static_cast<long>(standing.size()) && slot >= 0 &&
+        slot < 256)
+        take(player, static_cast<int>(box), static_cast<int>(slot));
     return true;
 }
 
@@ -453,7 +491,7 @@ void Containers::on_join(Host&, int player) {
     say_inventory(player);
 }
 
-bool Containers::take(int player, int box, uint8_t item) {
+bool Containers::take(int player, int box, int index) {
     if (player < 0 || player >= static_cast<int>(pockets.size()))
         return false;
     if (!w.players[player]) return false;
@@ -461,11 +499,13 @@ bool Containers::take(int player, int box, uint8_t item) {
     if (!p.playing() || p.zombie || !p.alive) return false;
     if (box < 0 || box >= static_cast<int>(holds.size())) return false;
     auto& box_items = holds[box];
-    auto it = std::find_if(box_items.begin(), box_items.end(),
-                           [item](const proto::LootItem& e) {
-                               return e.id == item;
-                           });
-    if (it == box_items.end()) return false;
+    if (index < 0 || index >= static_cast<int>(box_items.size()))
+        return false;
+    // The shelf's own word names the copy: two of a kind stand
+    // on two slots, each its own.
+    auto it = box_items.begin() + index;
+    const uint8_t item = it->id;
+    if (item == 0) return false;
     // The item's own category says what the taking does: a spade is
     // worn, a gun is worn and the worn one goes back, a backpack is
     // consumed as the tier it carries, a case fills a pocket.
@@ -518,8 +558,11 @@ bool Containers::take(int player, int box, uint8_t item) {
             // it: a push may move the shelf's own memory, and an
             // iterator the box no longer keeps is no place to
             // erase from.
+            // The magazine the shelf stood the copy loaded with
+            // rides it into the pockets: a spare keeps its own.
+            const proto::LootItem entry = *it;
             box_items.erase(it);
-            pockets[player].push_back({item, 1});
+            pockets[player].push_back(entry);
             // The word says the spare found room, for the
             // shelves alone may leave the reading unsure.
             w.system_chat("The backpack carries the spare gun.",
@@ -528,8 +571,9 @@ bool Containers::take(int player, int box, uint8_t item) {
             say_inventory(player);
             return true;
         }
+        const proto::LootItem entry = *it;
         box_items.erase(it);
-        pockets[player].push_back({item, 1});
+        pockets[player].push_back(entry);
         worn_gun[player] = item;
         // The body wears the gun it looted, and the gun it fires is
         // the one the box gave: the weapon's own word to everyone.
@@ -537,10 +581,13 @@ bool Containers::take(int player, int box, uint8_t item) {
             static_cast<int>(proto::loot_gun_kind(item));
         w.set_weapon(p, type);
         // The loot's own rung: five above the store's, the tier the
-        // shelf drew for the gun. A fresh wear fills the magazine
-        // and the reserve the rung says.
+        // shelf drew for the gun. A fresh wear fills the reserve the
+        // rung says; the magazine is the copy's own, the rounds the
+        // shelf stood it loaded with.
         p.gun.tier = training::tiers::loot_rung(proto::loot_tier(item));
         p.gun.reset();
+        p.gun.ammo =
+            std::min<int>(std::max(0, entry.count), p.gun.spec().clip);
         {
             ByteWriter change;
             change.write_u8(
@@ -615,39 +662,75 @@ bool Containers::take(int player, int box, uint8_t item) {
     return true;
 }
 
-bool Containers::take_off(int player, uint8_t item) {
+bool Containers::take_off(int player, int index) {
     if (player < 0 || player >= static_cast<int>(pockets.size()))
         return false;
     if (!w.players[player]) return false;
     Player& p = *w.players[player];
     if (!p.playing() || p.zombie || !p.alive) return false;
     auto& pk = pockets[player];
-    const auto it = std::find_if(pk.begin(), pk.end(),
-                                [item](const proto::LootItem& e) {
-                                    return e.id == item;
-                                });
-    if (it == pk.end()) return false;
+    if (index < 0 || index >= static_cast<int>(pk.size()))
+        return false;
+    const uint8_t item = pk[index].id;
     // A gun the pockets keep leaves either the weapon's own
-    // slot - when it is the one the body wears - or the case
-    // that carried it, and only the first changes the hands.
+    // slot - when it is the one the body wears, the first gun
+    // the pockets stand - or the case that carried it, and
+    // only the first changes the hands. The magazine the hands
+    // kept rides the copy that leaves: each gun its own.
+    int worn_at = -1;
+    for (size_t k = 0; k < pk.size(); ++k)
+        if (proto::loot_is_gun(pk[k].id)) {
+            worn_at = static_cast<int>(k);
+            break;
+        }
     const bool worn_leaves =
-      proto::loot_is_gun(item) && worn_gun[player] == item;
-    pk.erase(it);
-    if (worn_leaves)
+      proto::loot_is_gun(item) && worn_at == index;
+    if (worn_leaves) {
+        pk[index].count = static_cast<uint8_t>(std::max(
+            0, std::min(255, p.gun.get_ammo(w.world_time))));
         worn_gun[player] = 0;
+    }
+    pk.erase(pk.begin() + index);
     // The hands hold what the pockets keep: a gun first, the spade
-    // when no gun is kept, bare fists when neither is. Only a hand
-    // that wore the thing changes.
+    // when no gun is kept, bare fists when neither is. The next gun
+    // the pockets keep wears at once when the worn one leaves,
+    // whatever tool the hands hold, for the body wears the first
+    // gun the pockets stand: its own magazine with it - the rounds
+    // its copy kept, the clip's own capacity the ceiling - and the
+    // pouch the body carried, for the pouch rides the body, not
+    // the gun.
+    uint8_t has_spade = 0, next_gun = 0;
+    int next_clip = 0;
+    for (const proto::LootItem& held : pk) {
+        if (held.id == proto::kLootSpade) has_spade = 1;
+        if (proto::loot_is_gun(held.id) && next_gun == 0) {
+            next_gun = held.id;
+            next_clip = held.count;
+        }
+    }
+    if (worn_leaves && next_gun != 0) {
+        worn_gun[player] = next_gun;
+        const int type =
+            static_cast<int>(proto::loot_gun_kind(next_gun));
+        const int reserve = std::max(0, p.gun.stock);
+        w.set_weapon(p, type);
+        p.gun.tier =
+            training::tiers::loot_rung(proto::loot_tier(next_gun));
+        p.gun.ammo = std::min<int>(std::max(0, next_clip),
+                                   p.gun.spec().clip);
+        p.gun.stock = std::min(reserve, 255);
+        ByteWriter change;
+        change.write_u8(
+            static_cast<uint8_t>(proto::PacketId::ChangeWeapon));
+        change.write_u8(static_cast<uint8_t>(p.id));
+        change.write_u8(static_cast<uint8_t>(type));
+        w.broadcast(change, true);
+        w.send_gun_state(p);
+    }
     const bool was_the_tool =
       (item == proto::kLootSpade && p.tool == kToolSpade) ||
       (worn_leaves && p.tool == kToolWeapon);
     if (was_the_tool) {
-        uint8_t has_spade = 0, next_gun = 0;
-        for (const proto::LootItem& held : pk) {
-            if (held.id == proto::kLootSpade) has_spade = 1;
-            if (proto::loot_is_gun(held.id) && next_gun == 0)
-                next_gun = held.id;
-        }
         const int tool =
           next_gun ? kToolWeapon : (has_spade ? kToolSpade : kToolFists);
         if (p.tool == kToolWeapon) p.gun.set_shoot(false, w.world_time);
@@ -657,63 +740,51 @@ bool Containers::take_off(int player, uint8_t item) {
         word.write_u8(static_cast<uint8_t>(p.id));
         word.write_u8(static_cast<uint8_t>(tool));
         w.broadcast(word, true);
-        if (next_gun != 0) {
-            // The next gun the pockets keep wears at once: the
-            // pockets stand it first among their guns already -
-            // the worn one always first - and the wire says the
-            // type to everyone, the exchange's own way.
-            worn_gun[player] = next_gun;
-            const int type =
-                static_cast<int>(proto::loot_gun_kind(next_gun));
-            w.set_weapon(p, type);
-            // The spare wears its own loot rung, the tier its own
-            // shelf drew for it.
-            p.gun.tier =
-                training::tiers::loot_rung(proto::loot_tier(next_gun));
-            p.gun.reset();
-            ByteWriter change;
-            change.write_u8(
-                static_cast<uint8_t>(proto::PacketId::ChangeWeapon));
-            change.write_u8(static_cast<uint8_t>(p.id));
-            change.write_u8(static_cast<uint8_t>(type));
-            w.broadcast(change, true);
-            w.send_gun_state(p);
-        }
     }
     return true;
 }
 
-bool Containers::wear(int player, uint8_t item) {
+bool Containers::wear(int player, int index) {
     if (player < 0 || player >= static_cast<int>(pockets.size()))
         return false;
     if (!w.players[player]) return false;
     Player& p = *w.players[player];
     if (!p.playing() || p.zombie || !p.alive) return false;
-    if (!proto::loot_is_gun(item)) return false;
     auto& pk = pockets[player];
-    const auto it = std::find_if(pk.begin(), pk.end(),
-                                [item](const proto::LootItem& e) {
-                                    return e.id == item;
-                                });
-    if (it == pk.end()) return false;
+    if (index < 0 || index >= static_cast<int>(pk.size()))
+        return false;
+    const uint8_t item = pk[index].id;
+    if (!proto::loot_is_gun(item)) return false;
+    // The magazine the hands kept rides the copy that stands down,
+    // so a swap stores its own rounds and takes the next pair's.
+    sync_worn_clip(player);
     // The gun stands first among the pockets' guns - the window's
     // own weapon slot reads the first one - wherever the pockets
     // kept it, and the body wears it: the weapon's own word to
-    // everyone, the exchange's own way.
-    pk.erase(it);
+    // everyone, the exchange's own way. The pocket's own word
+    // names the copy: two of a kind are two guns, each its own.
+    const proto::LootItem gun = pk[index];
+    pk.erase(pk.begin() + index);
     size_t at = pk.size();
     for (size_t k = 0; k < pk.size(); ++k)
         if (proto::loot_is_gun(pk[k].id)) {
             at = k;
             break;
         }
-    pk.insert(pk.begin() + at, {item, 1});
+    pk.insert(pk.begin() + at, gun);
     worn_gun[player] = item;
     const int type = static_cast<int>(proto::loot_gun_kind(item));
+    // The pouch rides the body, not the gun: the reserve the hands
+    // carried is the one the new pair keeps.
+    const int reserve = std::max(0, p.gun.stock);
     w.set_weapon(p, type);
-    // The worn gun's own loot rung, the tier its shelf drew for it.
+    // The worn copy's own loot rung, the tier its shelf drew for
+    // it, and its own magazine: the rounds its pocket kept, the
+    // clip's own capacity the ceiling.
     p.gun.tier = training::tiers::loot_rung(proto::loot_tier(item));
-    p.gun.reset();
+    p.gun.ammo =
+        std::min<int>(std::max(0, gun.count), p.gun.spec().clip);
+    p.gun.stock = std::min(reserve, 255);
     {
         ByteWriter change;
         change.write_u8(
@@ -747,29 +818,29 @@ bool Containers::swap(int player) {
     // the first when only two do: the spares keep their own order,
     // each turn hands the worn one back a place, and every gun
     // takes its turn at the hands.
-    std::vector<uint8_t> guns;
-    for (const proto::LootItem& held : pockets[player])
-        if (proto::loot_is_gun(held.id)) guns.push_back(held.id);
+    std::vector<int> guns;
+    for (size_t k = 0; k < pockets[player].size(); ++k)
+        if (proto::loot_is_gun(pockets[player][k].id))
+            guns.push_back(static_cast<int>(k));
     if (guns.size() < 2) return false;
     wear(player, guns[guns.size() >= 3 ? 2 : 1]);
     return true;
 }
 
-bool Containers::put(int player, int box, uint8_t item) {
+bool Containers::put(int player, int box, int index) {
     if (box < 0 || box >= static_cast<int>(standing.size()))
         return false;
     if (player < 0 || player >= static_cast<int>(pockets.size()))
         return false;
+    if (index < 0 ||
+        index >= static_cast<int>(pockets[player].size()))
+        return false;
     // The stack leaves the pockets whole, its own count riding it:
     // a pile handed back keeps the pile it stands in, however it
-    // came by it.
-    proto::LootItem entry{item, 1};
-    for (const proto::LootItem& held : pockets[player])
-        if (held.id == item) {
-            entry = held;
-            break;
-        }
-    if (!take_off(player, item)) return false;
+    // came by it - and a gun its own magazine. The pocket's own
+    // word names the copy: two of a kind stand on two slots.
+    const proto::LootItem entry = pockets[player][index];
+    if (!take_off(player, index)) return false;
     // The tier fills a box's shelves once, at the opening; what a
     // hand hands back always finds its place, however full they
     // stand.
@@ -779,20 +850,27 @@ bool Containers::put(int player, int box, uint8_t item) {
     return true;
 }
 
-bool Containers::drop(int player, uint8_t item) {
-    if (!take_off(player, item)) return false;
+bool Containers::drop(int player, int index) {
+    if (!take_off(player, index)) return false;
     // The ground's own drop is a later word; this one only says
     // the thing is gone from the pockets, for good.
     say_inventory(player);
     return true;
 }
 
-bool Containers::use(int player, uint8_t item) {
+bool Containers::use(int player, int index) {
     // Only a pocket's own goods are used: the guns and the spade
     // are worn, not used. The goods' own effects are a later
-    // word; this one empties the case.
-    if (!proto::loot_is_equipment(item)) return false;
-    if (!take_off(player, item)) return false;
+    // word; this one empties the case. The pocket's own word
+    // names the stack.
+    if (player < 0 || player >= static_cast<int>(pockets.size()))
+        return false;
+    if (index < 0 ||
+        index >= static_cast<int>(pockets[player].size()))
+        return false;
+    if (!proto::loot_is_equipment(pockets[player][index].id))
+        return false;
+    if (!take_off(player, index)) return false;
     say_inventory(player);
     return true;
 }

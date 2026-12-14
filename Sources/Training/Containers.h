@@ -131,29 +131,40 @@ private:
     // One player's pockets alone (sub 2), for nobody else's are theirs
     // to read.
     void say_inventory(int player);
+    // The worn copy's own magazine, written into the pocket that
+    // keeps it: every word the pockets say stands the rounds each
+    // gun holds, and a swap or a handing back stores them first.
+    void sync_worn_clip(int player);
     // One item out of one box and into one player's pockets: worn at
     // once when it is a hand's own (the spade, a gun), kept when it
-    // fills a pocket, consumed when it is a bigger backpack. False
-    // when the word asked for what is not there to take.
-    bool take(int player, int box, uint8_t item);
+    // fills a pocket, consumed when it is a bigger backpack. The
+    // shelf's own word names the copy - two of a kind stand on two
+    // slots, each its own - so `index` is the shelf's own. False
+    // when the box holds no such slot.
+    bool take(int player, int box, int index);
     // One item out of the pockets and back on one box's shelves: the
     // tier fills them once, at the opening, and a hand's own handing
     // back always finds its place, however full they stand. The worn
-    // gun and the worn spade come off the hands when they leave.
-    // False when the pockets did not hold the item.
-    bool put(int player, int box, uint8_t item);
+    // gun and the worn spade come off the hands when they leave. The
+    // pockets' own word names the copy - two of a kind stand on two
+    // slots - so `index` is the pocket's own. False when the
+    // pockets hold no such slot.
+    bool put(int player, int box, int index);
     // One item out of the pockets and gone for good: the ground's own
     // drop is a later word, and this one only says the thing is no
-    // longer anyone's. False when the pockets did not hold the item.
-    bool drop(int player, uint8_t item);
+    // longer anyone's. The pocket's own word names the copy, two of
+    // a kind apart. False when the pockets hold no such slot.
+    bool drop(int player, int index);
     // One equipment out of its case and used: the goods' own effects
-    // are a later word, this one empties the case. False when the id
-    // is no equipment, or the pockets did not hold it.
-    bool use(int player, uint8_t item);
+    // are a later word, this one empties the case. False when the
+    // pocket the word names holds no equipment.
+    bool use(int player, int index);
     // One gun the pockets keep, worn: the weapon's own word to
     // everyone, and the pockets stand it first among their guns.
-    // False when the id is no gun, or the pockets did not hold it.
-    bool wear(int player, uint8_t item);
+    // The pocket's own word names the copy - two of a kind are two
+    // guns, each its own magazine - so `index` is the pocket's
+    // own. False when the pocket the word names holds no gun.
+    bool wear(int player, int index);
 
     // The pockets' guns turn, one a word: the next after the worn
     // one wears, and the last wraps to the first. False when the
@@ -161,9 +172,10 @@ private:
     bool swap(int player);
     // Takes one item out of the pockets and stands the hands on what
     // they still hold: a gun first, the spade when no gun is kept,
-    // bare fists when neither is. False when the pockets did not hold
-    // the item.
-    bool take_off(int player, uint8_t item);
+    // bare fists when neither is. The pocket's own word names the
+    // copy; the worn gun's magazine rides the copy that leaves.
+    // False when the pockets hold no such slot.
+    bool take_off(int player, int index);
 
     World& w;
     double resend_next = 0.0;  // when the word is said again

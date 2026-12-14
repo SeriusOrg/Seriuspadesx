@@ -433,7 +433,9 @@ constexpr uint8_t loot_backpack_id(uint8_t tier) {
 // to a case.
 struct LootItem {
     uint8_t id = 0;      // the item, zero no item's own stand-in
-    uint8_t count = 1;   // the pile, never zero on the wire
+    // The pile a stack stands in - and a gun's own magazine, the
+    // rounds its copy keeps: one gun a count, empty no rounds.
+    uint8_t count = 1;
 };
 constexpr uint8_t loot_stack_max(uint8_t item) {
     if (item == kLootLightAmmo) return 128;

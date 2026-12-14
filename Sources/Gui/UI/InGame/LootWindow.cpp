@@ -122,11 +122,11 @@ namespace spades {
 				button->SetBounds(AABB2(contents.min.x + 20.0F,
 				                        contents.max.y - 44.0F, 110.0F, 30.0F));
 				button->activated = [this](UIElement&) {
-					if (pendingItem == 0)
+					if (pendingBoxIndex < 0)
 						return;
-					const std::uint8_t item = pendingItem;
-					pendingItem = 0;
-					SayTake(item);
+					const int index = pendingBoxIndex;
+					pendingBoxIndex = -1;
+					SayTake(index);
 				};
 				take_button = button.GetPointerOrNull();
 				AddChild(take_button.GetPointerOrNull());
@@ -142,18 +142,18 @@ namespace spades {
 				// constructor's own ui, not the member behind it: a
 				// capture says so before it does.
 				button->activated = [this, ui](UIElement&) {
-					if (pendingPackItem == 0)
+					if (pendingPackIndex < 0)
 						return;
 					Client* c = ui->client;
 					if (c == nullptr)
 						return;
-					const std::uint8_t item = pendingPackItem;
-					pendingPackItem = 0;
+					const int index = pendingPackIndex;
+					pendingPackIndex = -1;
 					const int box = c->GetLootContainerIndex();
 					if (box >= 0)
-						SayPut(box, item);
+						SayPut(box, index);
 					else
-						SayDrop(item);
+						SayDrop(index);
 				};
 				send_button = button.GetPointerOrNull();
 				AddChild(send_button.GetPointerOrNull());
@@ -185,9 +185,9 @@ namespace spades {
 			if (IsEnabled() && key == "Escape") {
 				// The picked rows come back first; only a bare Escape
 				// leaves the box.
-				if (pendingItem != 0 || pendingPackItem != 0) {
-					pendingItem = 0;
-					pendingPackItem = 0;
+				if (pendingBoxIndex >= 0 || pendingPackIndex >= 0) {
+					pendingBoxIndex = -1;
+					pendingPackIndex = -1;
 				} else {
 					Close();
 				}
@@ -218,61 +218,65 @@ namespace spades {
 				// word for take, put back, use or wear.
 				int panel = -1;
 				std::uint8_t item = 0;
+				int index = -1;
 				for (const Row& row : boxRows) {
 					if (row.rect.Contains(clientPosition)) {
 						panel = 0;
 						item = row.item;
+						index = row.index;
 						break;
 					}
 				}
 				if (panel < 0) {
 					for (const Row& row : packRows) {
 						if (row.rect.Contains(clientPosition)) {
-						panel = 1;
+							panel = 1;
 							item = row.item;
+							index = row.index;
 							break;
 						}
 					}
 				}
 				const float now = GetManager().time;
 				if (panel >= 0) {
-					if (item == lastClickItem && panel == lastClickPanel &&
-				    now - lastClickTime < 0.5F) {
-					// The double: a box's row is taken; a backpack's
-					// row is handed back to the box the loot stands on,
-					// and with no box named a gun is worn at its own
-					// word and the goods are used.
-					if (panel == 0) {
-						SayTake(item);
-					} else {
-						Client* c = ui->client;
-						if (c != nullptr) {
-							const int box = c->GetLootContainerIndex();
-							if (box >= 0)
-								SayPut(box, item);
-							else if (LootIsGun(item))
-								SayWear(item);
-							else
-								SayUse(item);
+					if (index == lastClickIndex && panel == lastClickPanel &&
+					    now - lastClickTime < 0.5F) {
+						// The double: a box's row is taken; a backpack's
+						// row is handed back to the box the loot stands on,
+						// and with no box named a gun is worn at its own
+						// word and the goods are used. The slot's own word
+						// names the copy: two of a kind stand apart.
+						if (panel == 0) {
+							SayTake(index);
+						} else {
+							Client* c = ui->client;
+							if (c != nullptr) {
+								const int box = c->GetLootContainerIndex();
+								if (box >= 0)
+									SayPut(box, index);
+								else if (LootIsGun(item))
+									SayWear(index);
+								else
+									SayUse(index);
+							}
 						}
-					}
-						pendingItem = 0;
-						pendingPackItem = 0;
+						pendingBoxIndex = -1;
+						pendingPackIndex = -1;
 					} else if (panel == 0) {
-						pendingItem = item;
-						pendingPackItem = 0;
+						pendingBoxIndex = index;
+						pendingPackIndex = -1;
 					} else {
-						pendingPackItem = item;
-						pendingItem = 0;
+						pendingPackIndex = index;
+						pendingBoxIndex = -1;
 					}
-					lastClickItem = item;
+					lastClickIndex = index;
 					lastClickPanel = panel;
 					lastClickTime = now;
-					return;
+						return;
 				}
 				// A click on bare panel puts a picked one back.
-				pendingItem = 0;
-				pendingPackItem = 0;
+				pendingBoxIndex = -1;
+				pendingPackIndex = -1;
 			}
 			UIElement::MouseDown(button, clientPosition);
 		}
@@ -342,7 +346,7 @@ namespace spades {
 			return itemImage[item];
 		}
 
-		void LootWindow::SayTake(std::uint8_t item) {
+		void LootWindow::SayTake(int index) {
 			Client* c = ui->client;
 			if (c == nullptr)
 				return;
@@ -350,27 +354,27 @@ namespace spades {
 			if (box < 0)
 				return;
 			ui->GetHelper().SayGlobal("/loot " + std::to_string(box) +
-			                          " " + std::to_string(item));
+			                          " " + std::to_string(index));
 		}
 
-		void LootWindow::SayPut(int box, std::uint8_t item) {
+		void LootWindow::SayPut(int box, int index) {
 			ui->GetHelper().SayGlobal("/loot put " + std::to_string(box) +
-			                          " " + std::to_string(item));
+			                          " " + std::to_string(index));
 		}
-
-		void LootWindow::SayDrop(std::uint8_t item) {
+		
+		void LootWindow::SayDrop(int index) {
 			ui->GetHelper().SayGlobal("/loot drop " +
-			                          std::to_string(item));
+			                          std::to_string(index));
 		}
-
-		void LootWindow::SayUse(std::uint8_t item) {
+		
+		void LootWindow::SayUse(int index) {
 			ui->GetHelper().SayGlobal("/loot use " +
-			                          std::to_string(item));
+			                          std::to_string(index));
 		}
-
-		void LootWindow::SayWear(std::uint8_t item) {
+		
+		void LootWindow::SayWear(int index) {
 			ui->GetHelper().SayGlobal("/loot wear " +
-			                          std::to_string(item));
+			                          std::to_string(index));
 		}
 
 		void LootWindow::DrawRow(client::IFont* font, IRenderer& r,
@@ -455,9 +459,9 @@ namespace spades {
 		}
 
 		void LootWindow::DrawRows(IRenderer& r, const AABB2& panel,
-		                         const std::vector<LootStack>& items,
+		                         const std::vector<SlottedStack>& items,
 		                         std::vector<Row>& rows, float& offset,
-		                         std::uint8_t& pending) {
+		                         int& pending) {
 			// The panel's own slate, a shade under the window's grey,
 			// so the two shelves read as two things apart.
 			SetColorNP(r, MakeVector4(0.13F, 0.13F, 0.13F, 0.9F));
@@ -472,13 +476,13 @@ namespace spades {
 			// then the goods two a line, half tiles with a breath
 			// between them; the goods that pile share one tile with
 			// their own number.
-			std::vector<LootStack> weapons, goods;
-			for (const LootStack& thing : items) {
-				if (LootIsWeaponShelf(thing.item)) {
+			std::vector<SlottedStack> weapons, goods;
+			for (const SlottedStack& thing : items) {
+				if (LootIsWeaponShelf(thing.stack.item)) {
 					weapons.push_back(thing);
 					continue;
 				}
-				if (LootIsEquipment(thing.item))
+				if (LootIsEquipment(thing.stack.item))
 					goods.push_back(thing);
 			}
 
@@ -507,9 +511,9 @@ namespace spades {
 					break;
 				const AABB2 rect(panel.min.x + 10.0F, y,
 				                 panel.GetWidth() - 20.0F, 42.0F);
-				rows.push_back(Row{rect, slot.item});
-				DrawRow(font, r, rect, slot.item, slot.count,
-				         pending != 0 && pending == slot.item);
+				rows.push_back(Row{rect, slot.stack.item, slot.index});
+				DrawRow(font, r, rect, slot.stack.item, slot.stack.count,
+				         pending == slot.index);
 				y += 42.0F;
 			}
 			if (!goods.empty()) {
@@ -523,10 +527,10 @@ namespace spades {
 					  panel.min.x + 10.0F +
 					    (k % 2) * (caseW + caseGap),
 					  gy, caseW, 42.0F);
-					rows.push_back(Row{rect, goods[k].item});
-					DrawRow(font, r, rect, goods[k].item,
-					         goods[k].count,
-					         pending != 0 && pending == goods[k].item);
+					rows.push_back(Row{rect, goods[k].stack.item, goods[k].index});
+					DrawRow(font, r, rect, goods[k].stack.item,
+					         goods[k].stack.count,
+					         pending == goods[k].index);
 				}
 			}
 		}
@@ -535,7 +539,7 @@ namespace spades {
 		                         const std::vector<LootStack>& items,
 		                         std::uint8_t tier,
 		                         std::vector<Row>& rows, float& offset,
-		                         std::uint8_t& pending) {
+		                         int& pending) {
 			// The panel's own slate, as the shelves' one.
 			SetColorNP(r, MakeVector4(0.13F, 0.13F, 0.13F, 0.9F));
 			r.DrawImage(nullptr, panel);
@@ -548,14 +552,19 @@ namespace spades {
 			// own, the worn one first and no space between them; the
 			// cases the backpack carries stand two a line, half
 			// tiles; the goods that pile share one case.
-			std::vector<LootStack> guns;
-			std::vector<LootStack> cases(LootItemSlots(tier));
+			std::vector<SlottedStack> guns;
+			std::vector<SlottedStack> cases(LootItemSlots(tier));
 			int next_case = 0;
-			for (const LootStack& thing : items) {
+			for (std::size_t i = 0; i < items.size(); ++i) {
+				const LootStack& thing = items[i];
 				if (LootIsGun(thing.item)) {
-					guns.push_back(thing);
-				} else if (next_case < static_cast<int>(cases.size())) {
-					cases[next_case] = thing;
+					guns.push_back(
+					    SlottedStack{static_cast<int>(i), thing});
+				} else if (LootIsEquipment(thing.item) &&
+				           next_case <
+				               static_cast<int>(cases.size())) {
+					cases[next_case] =
+					    SlottedStack{static_cast<int>(i), thing};
 					++next_case;
 				}
 			}
@@ -616,10 +625,10 @@ namespace spades {
 					y += 42.0F;
 					continue;
 				}
-				const LootStack& gun = guns[k];
-				rows.push_back(Row{rect, gun.item});
+				const LootStack& gun = guns[k].stack;
+				rows.push_back(Row{rect, gun.item, guns[k].index});
 				DrawRow(font, r, rect, gun.item, gun.count,
-				         pending != 0 && pending == gun.item);
+				         pending == guns[k].index);
 				y += 42.0F;
 			}
 			if (!cases.empty()) {
@@ -632,7 +641,7 @@ namespace spades {
 					  panel.min.x + 10.0F +
 					    (k % 2) * (caseW + caseGap),
 					  cy, caseW, 42.0F);
-					if (cases[k].item == 0) {
+					if (cases[k].stack.item == 0) {
 						// An empty case stands drawn and dim, saying
 						// itself: the player reads what the backpack
 						// still has room for.
@@ -657,10 +666,10 @@ namespace spades {
 						}
 						continue;
 					}
-					rows.push_back(Row{rect, cases[k].item});
-					DrawRow(font, r, rect, cases[k].item,
-					         cases[k].count,
-					         pending != 0 && pending == cases[k].item);
+					rows.push_back(Row{rect, cases[k].stack.item, cases[k].index});
+					DrawRow(font, r, rect, cases[k].stack.item,
+					         cases[k].stack.count,
+					         pending == cases[k].index);
 				}
 			}
 		}
@@ -692,7 +701,8 @@ namespace spades {
 
 			// Both panels read the loot's own words afresh every frame:
 			// the wire's answer repaints the window without its asking.
-			std::vector<LootStack> boxItems, packItems;
+			std::vector<SlottedStack> boxItems;
+		std::vector<LootStack> packItems;
 			std::string status = "Backpack";
 			std::string boxHead = "-";
 			std::uint8_t tier = 1;
@@ -712,24 +722,25 @@ namespace spades {
 						const std::vector<LootStack>& held = loot.held[box];
 						// The box's own shelves: the weapons' first, the
 						// equipment's under them, every order the wire
-						// said kept.
-						for (const LootStack& thing : held)
-							if (LootIsWeaponShelf(thing.item))
-								boxItems.push_back(thing);
-						for (const LootStack& thing : held)
-							if (LootIsEquipment(thing.item))
-								boxItems.push_back(thing);
+						// said kept - and every row says the shelf's own
+						// slot, the word a double sends: two of a kind
+						// stand apart.
+						for (std::size_t i = 0; i < held.size(); ++i)
+							if (LootIsWeaponShelf(held[i].item))
+								boxItems.push_back(SlottedStack{
+								    static_cast<int>(i), held[i]});
+						for (std::size_t i = 0; i < held.size(); ++i)
+							if (LootIsEquipment(held[i].item))
+								boxItems.push_back(SlottedStack{
+								    static_cast<int>(i), held[i]});
 					}
 				}
-				// The pockets: the guns - the worn one first, the
-				// wire's own order, a spare one a case - then the
-				// cases the backpack's own tier says they carry.
-				for (const LootStack& thing : loot.pockets)
-				if (LootIsGun(thing.item))
-				packItems.push_back(thing);
-				for (const LootStack& thing : loot.pockets)
-					if (LootIsEquipment(thing.item))
-						packItems.push_back(thing);
+				// The pockets stand whole on their panel: the guns -
+				// the worn one first, the wire's own order - one a
+				// line, the cases under them, and the rows say the
+				// slots the items stand in, the words the doubles
+				// send.
+				packItems = loot.pockets;
 			}
 			status_label->text = status;
 			box_header->text = boxHead;
@@ -737,12 +748,12 @@ namespace spades {
 			  "Backpack (tier " + std::to_string(tier) + ")";
 
 			DrawRows(r, boxPanel, boxItems, boxRows, boxOffset,
-			         pendingItem);
+			         pendingBoxIndex);
 			DrawSlots(r, packPanel, packItems, tier, packRows,
-			           packOffset, pendingPackItem);
-			take_button->caption = pendingItem != 0 ? "Take" : "-";
+			           packOffset, pendingPackIndex);
+			take_button->caption = pendingBoxIndex >= 0 ? "Take" : "-";
 			send_button->caption =
-			  pendingPackItem != 0
+			  pendingPackIndex >= 0
 			    ? (c != nullptr && c->GetLootContainerIndex() >= 0
 			         ? "Send to container"
 			         : "Remove permanently")
