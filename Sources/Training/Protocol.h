@@ -403,6 +403,9 @@ constexpr uint8_t kLootBandage = 2;     // white: the bandages
 constexpr uint8_t kLootMedkit = 3;      // green: the medkit
 constexpr uint8_t kLootLightAmmo = 4;   // yellow: the light ammo
 constexpr uint8_t kLootHeavyAmmo = 5;   // red: the heavy ammo
+// The shotgun's shells, a plain good whose id stands past the runs
+// the tiers own.
+constexpr uint8_t kLootShotgunAmmo = 26;  // orange: the shells
 // The tiers the loot's things wear, five the ladder's own height:
 // grey the first, green the second, blue the third, purple the
 // fourth, gold the fifth.
@@ -426,7 +429,8 @@ constexpr uint8_t loot_backpack_id(uint8_t tier) {
 // a hand's own things count one, the goods that pile count their own
 // number. The stack limits say how high a pocket's pile may stand -
 // the light ammo a hundred and twenty-eight, the heavy sixty, the
-// bandages four - and everything else is one to a case.
+// shells thirty-six, the bandages four - and everything else is one
+// to a case.
 struct LootItem {
     uint8_t id = 0;      // the item, zero no item's own stand-in
     uint8_t count = 1;   // the pile, never zero on the wire
@@ -434,6 +438,7 @@ struct LootItem {
 constexpr uint8_t loot_stack_max(uint8_t item) {
     if (item == kLootLightAmmo) return 128;
     if (item == kLootHeavyAmmo) return 60;
+    if (item == kLootShotgunAmmo) return 36;
     if (item == kLootBandage) return 4;
     return 1;
 }
@@ -480,7 +485,8 @@ constexpr bool loot_on_weapon_shelf(uint8_t item) {
 // The cases a backpack's pockets count.
 constexpr bool loot_is_equipment(uint8_t item) {
     return item == kLootBandage || item == kLootMedkit ||
-           item == kLootLightAmmo || item == kLootHeavyAmmo;
+           item == kLootLightAmmo || item == kLootHeavyAmmo ||
+           item == kLootShotgunAmmo;
 }
 
 enum class ZtalkahSub : uint8_t {

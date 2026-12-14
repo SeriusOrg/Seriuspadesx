@@ -190,11 +190,13 @@ void Containers::on_start(Host& h) {
             kShelfBackpack, kShelfBackpack};
         // The goods that pile lie as stacks of their own count: the
         // ammo in the numbers the shelves hand it over by (light
-        // thirty-two, heavy fifteen), the bandages one by one, each
-        // next one a fifth's own chance, four the pile's own cap.
+        // thirty-two, heavy fifteen, the shells nine), the bandages
+        // one by one, each next one a fifth's own chance, four the
+        // pile's own cap.
         static constexpr uint8_t kEquipmentPool[]{
             proto::kLootBandage, proto::kLootMedkit,
-            proto::kLootLightAmmo, proto::kLootHeavyAmmo};
+            proto::kLootLightAmmo, proto::kLootHeavyAmmo,
+            proto::kLootShotgunAmmo};
         std::uniform_int_distribution<size_t> weapon_pick(
             0, sizeof kWeaponPool / sizeof kWeaponPool[0] - 1);
         std::uniform_int_distribution<int> gun_tier(
@@ -232,6 +234,8 @@ void Containers::on_start(Host& h) {
                     count = 32;
                 else if (drawn == proto::kLootHeavyAmmo)
                     count = 15;
+                else if (drawn == proto::kLootShotgunAmmo)
+                    count = 9;
                 else if (drawn == proto::kLootBandage) {
                     while (count < proto::loot_stack_max(drawn) &&
                            std::uniform_int_distribution<int>(1, 5)(

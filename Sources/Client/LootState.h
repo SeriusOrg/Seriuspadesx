@@ -35,9 +35,12 @@ constexpr std::uint8_t kLootItemTierMax = 5;
 constexpr std::uint8_t kLootItemGunBase = 6;
 // The backpacks' own run: one id a tier, the first the rise's own.
 constexpr std::uint8_t kLootItemBackpackBase = 21;
+// The shotgun's shells, a plain good whose id stands past the runs
+// the tiers own.
+constexpr std::uint8_t kLootItemShotgunAmmo = 26;
 // The last id the table knows: every array the client keeps by id
 // is sized past it.
-constexpr std::uint8_t kLootItemIdMax = 25;
+constexpr std::uint8_t kLootItemIdMax = 26;
 
 /** One thing lying in a box or a pocket, and the pile it stands
  * in: a hand's own things count one, the goods that pile count
@@ -78,7 +81,8 @@ inline bool LootIsWeaponShelf(std::uint8_t item) {
 }
 inline bool LootIsEquipment(std::uint8_t item) {
 	return item == kLootItemBandage || item == kLootItemMedkit ||
-	       item == kLootItemLightAmmo || item == kLootItemHeavyAmmo;
+	       item == kLootItemLightAmmo || item == kLootItemHeavyAmmo ||
+	       item == kLootItemShotgunAmmo;
 }
 
 /** The item's own name, empty when the id is not one the client
@@ -93,6 +97,7 @@ inline std::string LootItemName(std::uint8_t item) {
 	case kLootItemMedkit: return "Medkit";
 	case kLootItemLightAmmo: return "Light ammo";
 	case kLootItemHeavyAmmo: return "Heavy ammo";
+	case kLootItemShotgunAmmo: return "Shotgun shells";
 	default: break;
 	}
 	if (LootIsGun(item)) {
@@ -142,6 +147,9 @@ inline bool LootItemTint(std::uint8_t item, Vector3& tint) {
 		return true;
 	case kLootItemHeavyAmmo:
 		tint = MakeVector3(0.9F, 0.2F, 0.15F);
+		return true;
+	case kLootItemShotgunAmmo:
+		tint = MakeVector3(0.95F, 0.5F, 0.1F);
 		return true;
 	default:
 		if (LootIsBackpack(item)) {
