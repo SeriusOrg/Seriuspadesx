@@ -46,9 +46,10 @@ namespace spades {
 
 		ContainerEntity::ContainerEntity(Client &client, Handle<IModel> model,
 		                                  Vector3 position, float scale,
-		                                  int index, const std::string &name)
+		                                  int face, int index,
+		                                  const std::string &name)
 		    : client(client), model(std::move(model)), position(position),
-		      scale(scale), index(index), name(name) {
+		      scale(scale), face(face), index(index), name(name) {
 			Registry().push_back(this);
 		}
 
@@ -71,11 +72,21 @@ namespace spades {
 			// box's centre, not its feet), so the draw anchors on the
 			// mesh's bounding box instead: the box's bottom edge
 			// (z-down: its max) drops onto the ground plane, and the
-			// model stands however its pivot was placed.
+			// model stands however its pivot was placed. A quarter
+			// turn rides between the two: the model's own +x side
+			// comes to face the cardinal the word named, and the
+			// box's cells cross with it - the footprint's own swap,
+			// the same one the server made.
 			AABB3 bb = model->GetBoundingBox();
-			param.matrix =
-			  Matrix4::Translate(position - MakeVector3(0.f, 0.f, bb.max.z) * scale) *
-			  Matrix4::Scale(scale);
+			Matrix4 matrix =
+			  Matrix4::Translate(position - MakeVector3(0.f, 0.f, bb.max.z) * scale);
+			if (face != 0) {
+				static constexpr float kQuarterTurn = 1.5707963F;
+				matrix = matrix *
+				         Matrix4::Rotate(MakeVector3(0.f, 0.f, 1.f),
+				                         face * kQuarterTurn);
+			}
+			param.matrix = matrix * Matrix4::Scale(scale);
 			client.GetRenderer().RenderModel(*model, param);
 		}
 
@@ -123,9 +134,14 @@ namespace spades {
 					dims = m->GetDimensions();
 				const ServerContainerWorld::Model &word_model =
 				  word.models[c.model];
+				// The quarter turn crosses the box's cells the same way
+				// the server crossed them - a swap both sides make, so
+				// the same word walks the same players.
+				const bool turned = (c.face & 1) != 0;
 				const training::ContainerFootprint f =
-				  training::container_footprint(dims.x, dims.y, dims.z,
-				                                word_model.scale, c.x, c.y, c.z);
+				  training::container_footprint(
+				    turned ? dims.y : dims.x, turned ? dims.x : dims.y,
+				    dims.z, word_model.scale, c.x, c.y, c.z);
 				const Vector3 pos(f.anchor_x, f.anchor_y,
 				                  static_cast<float>(c.z));
 				// The collision follows the word as one: a model that never
@@ -142,7 +158,8 @@ namespace spades {
 									map->SetExtraSolid(bx, by, bz, true);
 				cli.AddLocalEntity(stmp::make_unique<ContainerEntity>(
 					cli, std::move(model), pos, word_model.scale,
-					static_cast<int>(i), word_model.name));
+					static_cast<int>(c.face), static_cast<int>(i),
+					word_model.name));
 			}
 			SPLog("Ztalkah: %d containers standing, %d kinds",
 			      static_cast<int>(word.containers.size()),

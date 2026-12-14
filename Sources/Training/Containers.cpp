@@ -32,6 +32,27 @@ uint8_t gun_clip(uint8_t item) {
         training::tiers::kGuns[kind][rung].clip);
 }
 
+// One cell of a column, the map's own measure: bit z the ground
+// plane, the bits below it the cells over it, and no bit below
+// zero - the sky keeps none.
+bool fills_cell(uint64_t col, int bit) {
+    return bit >= 0 && bit <= 63 && ((col >> bit) & 1ull) != 0ull;
+}
+
+// The cells a standing box owns, its own turning said: a box that
+// stands quarter-turned crosses its voxels, and the cells follow
+// the crossing - the client draws the same crossing from the same
+// word, and the two stay in step only by computing it alike
+// (ContainerFootprint.h, the one arithmetic both sides share).
+training::ContainerFootprint standing_footprint(const ContainerKind& k,
+                                                int x, int y, int z,
+                                                uint8_t face) {
+    const bool turned = (face & 1) != 0;
+    return training::container_footprint(
+        turned ? k.vox_y : k.vox_x, turned ? k.vox_x : k.vox_y,
+        k.vox_z, k.scale, x, y, z);
+}
+
 }  // namespace
 
 void Containers::load_tuning(const Toml& toml) {
@@ -73,6 +94,18 @@ void Containers::load_tuning(const Toml& toml) {
                 k.equipment_slots = e.second.number > 16
                                         ? 16
                                         : static_cast<int>(e.second.number);
+            else if (e.first == "placement") {
+                // The kind's own word for its neighbours: a
+                // furniture stands its back on a wall, a crate
+                // stands clear of every one around, and any other
+                // word minds none.
+                if (e.second.text == "furniture")
+                    k.place = kPlaceFurniture;
+                else if (e.second.text == "crate")
+                    k.place = kPlaceCrate;
+                else
+                    k.place = kPlaceAny;
+            }
         }
         // A kind with nothing to draw is no kind at all; the section's
         // own tail names the ones the file leaves unnamed.
@@ -85,12 +118,15 @@ void Containers::load_tuning(const Toml& toml) {
         if (k.name == "Wooden crate") {
             k.weapon_slots = 1;
             k.equipment_slots = 2;
+            k.place = kPlaceCrate;
         } else if (k.name == "Metal cabinet") {
             k.weapon_slots = 2;
             k.equipment_slots = 4;
+            k.place = kPlaceFurniture;
         } else if (k.name == "Metal crate") {
             k.weapon_slots = 3;
             k.equipment_slots = 6;
+            k.place = kPlaceCrate;
         }
         kinds.push_back(std::move(k));
     }
@@ -106,12 +142,14 @@ void Containers::on_start(Host& h) {
         crate.stand = kStandInside | kStandOutside;
         crate.scale = 0.0714F;  // two blocks a side on Ghost Town
         crate.weight = 3;
+        crate.place = kPlaceCrate;
         kinds.push_back(std::move(crate));
         ContainerKind cabinet;
         cabinet.name = "Metal cabinet";
         cabinet.model = "Models/MapObjects/Containers/MetalCabinet.kv6";
         cabinet.stand = kStandInside;
         cabinet.weight = 2;
+        cabinet.place = kPlaceFurniture;
         kinds.push_back(std::move(cabinet));
     }
     // The game read each model's own header; a kind whose model the
@@ -169,8 +207,8 @@ void Containers::on_start(Host& h) {
     for (const StandingContainer& s : standing) {
         const ContainerKind& k = kinds[s.kind];
         if (k.vox_x < 1 || k.vox_y < 1 || k.vox_z < 1) continue;
-        const training::ContainerFootprint f = training::container_footprint(
-            k.vox_x, k.vox_y, k.vox_z, k.scale, s.x, s.y, s.z);
+        const training::ContainerFootprint f =
+            standing_footprint(k, s.x, s.y, s.z, s.face);
         for (int cx = f.x0; cx <= f.x1; ++cx)
             for (int cy = f.y0; cy <= f.y1; ++cy)
                 for (int cz = f.z_top; cz < static_cast<int>(s.z); ++cz)
@@ -366,10 +404,47 @@ bool Containers::place_one(size_t kind_index, int ground,
                 }
         }
         if (z < 1) continue;
+        // The kind's own word for its neighbours. The body's own
+        // cells are the two over the ground plane (the bits below
+        // z, the map's own measure), and a wall around is a
+        // column that fills them: a furniture asks one at its
+        // back - solid to the body's height, and the quarter turn
+        // that says which one it found - and a crate asks none
+        // within two blocks of it.
+        uint8_t face = 0;
+        if (kind.place == kPlaceFurniture) {
+            static constexpr int kDX[4] = {1, 0, -1, 0};
+            static constexpr int kDY[4] = {0, 1, 0, -1};
+            int walls[4];
+            int wall_count = 0;
+            for (int d = 0; d < 4; ++d) {
+                const uint64_t side =
+                    w.phys_map.column(x + kDX[d], y + kDY[d]);
+                if (fills_cell(side, z - 1) && fills_cell(side, z - 2))
+                    walls[wall_count++] = d;
+            }
+            if (wall_count == 0) continue;
+            face = static_cast<uint8_t>(
+                walls[std::uniform_int_distribution<int>(
+                    0, wall_count - 1)(w.rng)]);
+        } else if (kind.place == kPlaceCrate) {
+            bool walled = false;
+            for (int dx = -2; dx <= 2 && !walled; ++dx)
+                for (int dy = -2; dy <= 2 && !walled; ++dy) {
+                    if (dx == 0 && dy == 0) continue;
+                    const uint64_t side =
+                        w.phys_map.column(x + dx, y + dy);
+                    if (fills_cell(side, z - 1) ||
+                        fills_cell(side, z - 2))
+                        walled = true;
+                }
+            if (walled) continue;
+        }
         out.kind = static_cast<uint8_t>(kind_index);
         out.x = static_cast<uint16_t>(x);
         out.y = static_cast<uint16_t>(y);
         out.z = static_cast<uint8_t>(z);
+        out.face = face;
         return true;
     }
     return false;
@@ -381,7 +456,7 @@ void Containers::say() {
     for (const ContainerKind& k : kinds)
         word.models.push_back({k.name, k.model, k.scale});
     for (const StandingContainer& s : standing)
-        word.standing.push_back({s.kind, s.x, s.y, s.z});
+        word.standing.push_back({s.kind, s.x, s.y, s.z, s.face});
     ByteWriter bw;
     proto::write_containers(bw, word);
     for (auto& o : w.players)
@@ -984,9 +1059,7 @@ void Containers::settle() {
             const int old_z = s.z;
             while (s.z < SolidMap::SIZE_Z - 2) {
                 const training::ContainerFootprint f =
-                    training::container_footprint(k.vox_x, k.vox_y,
-                                                   k.vox_z, k.scale,
-                                                   s.x, s.y, s.z);
+                    standing_footprint(k, s.x, s.y, s.z, s.face);
                 bool held = false;
                 for (int cx = f.x0; cx <= f.x1 && !held; ++cx)
                     for (int cy = f.y0; cy <= f.y1 && !held; ++cy)
@@ -1000,16 +1073,14 @@ void Containers::settle() {
             // cell the map itself keeps solid stays the map's own,
             // whichever way the box moved through it.
             const training::ContainerFootprint was =
-                training::container_footprint(k.vox_x, k.vox_y, k.vox_z,
-                                               k.scale, s.x, s.y, old_z);
+                standing_footprint(k, s.x, s.y, old_z, s.face);
             for (int cx = was.x0; cx <= was.x1; ++cx)
                 for (int cy = was.y0; cy <= was.y1; ++cy)
                     for (int cz = was.z_top; cz < old_z; ++cz)
                         if (!w.map.solid(cx, cy, cz))
                             w.phys_map.set_block(cx, cy, cz, false);
             const training::ContainerFootprint rests =
-                training::container_footprint(k.vox_x, k.vox_y, k.vox_z,
-                                               k.scale, s.x, s.y, s.z);
+                standing_footprint(k, s.x, s.y, s.z, s.face);
             for (int cx = rests.x0; cx <= rests.x1; ++cx)
                 for (int cy = rests.y0; cy <= rests.y1; ++cy)
                     for (int cz = rests.z_top; cz < s.z; ++cz)

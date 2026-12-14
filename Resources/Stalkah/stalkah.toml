@@ -11,12 +11,16 @@ count = 400
 # model: the kv6 the clients draw, a path as the paks carry it.
 # category: outside stands under open sky, inside under a cover
 # with four blocks of air beneath it, both stands on either.
+# placement: furniture stands the box's back on a wall (the model's
+# own +x side faces it), crate keeps every wall two blocks away; a
+# kind that says neither stands wherever the grounds alone allow.
 # weight: the share of the count.
 # scale: how big the clients draw the model, blocks per model voxel.
 [container.wooden-crate]
 name = Wooden crate
 model = Models/MapObjects/Containers/WoodenCrate.kv6
 category = both
+placement = crate
 scale = 0.0714
 weight = 3
 # The tier's shelves: weapon slots, then equipment slots.
@@ -27,6 +31,7 @@ equipment = 2
 name = Metal crate
 model = Models/MapObjects/Containers/MetalCrate.kv6
 category = both
+placement = crate
 scale = 0.0625
 weight = 3
 weapons = 3
@@ -36,6 +41,7 @@ equipment = 6
 name = Metal cabinet
 model = Models/MapObjects/Containers/MetalCabinet.kv6
 category = inside
+placement = furniture
 scale = 0.1154
 weight = 2
 weapons = 2

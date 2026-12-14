@@ -77,6 +77,7 @@ namespace spades {
 				cont.x = c.x;
 				cont.y = c.y;
 				cont.z = c.z;
+				cont.face = c.face;
 				made.containers.push_back(cont);
 			}
 			world = std::move(made);

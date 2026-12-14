@@ -356,6 +356,7 @@ void write_containers(ByteWriter& bw, const ContainerState& state) {
         bw.write_u16(state.standing[k].x);
         bw.write_u16(state.standing[k].y);
         bw.write_u8(state.standing[k].z);
+        bw.write_u8(state.standing[k].face);
     }
 }
 
@@ -378,14 +379,18 @@ bool read_containers_body(ByteReader& br, ContainerState& state) {
     }
     if (!br.can_read(2)) return false;
     const uint16_t count = br.read_u16();
-    if (!br.can_read(static_cast<size_t>(count) * 6)) return false;
+    if (!br.can_read(static_cast<size_t>(count) * 7)) return false;
     for (uint16_t k = 0; k < count; ++k) {
         ContainerState::Standing s;
         s.model = br.read_u8();
         s.x = br.read_u16();
         s.y = br.read_u16();
         s.z = br.read_u8();
+        s.face = br.read_u8();
         if (s.model >= model_count) return false;
+        // The quarter turn is one of four; anything else is no
+        // word this reader knows.
+        if (s.face > 3) return false;
         made.standing.push_back(s);
     }
     // The body is exactly as long as it says: nothing may follow.

@@ -31,6 +31,14 @@ namespace feature {
 constexpr int kStandInside = 1;    // a cover with four blocks of air
 constexpr int kStandOutside = 2;  // the open sky
 
+// The kind's own word for its neighbours: a furniture stands its
+// back on a wall, a crate stands clear of every wall around - two
+// blocks at the least - and the kinds that say neither stand
+// wherever the grounds alone allow.
+constexpr int kPlaceAny = 0;
+constexpr int kPlaceFurniture = 1;
+constexpr int kPlaceCrate = 2;
+
 // One kind of container, as the [container.*] sections name them.
 struct ContainerKind {
     std::string name;     // the name the interface shows
@@ -44,6 +52,9 @@ struct ContainerKind {
     // many the exchange may lend back.
     int weapon_slots = 1;
     int equipment_slots = 2;
+    // The neighbours the kind asks of: a wall at its back (the
+    // furniture) or no wall within two blocks (the crate).
+    int place = kPlaceAny;
 };
 
 // One container standing in the world.
@@ -51,6 +62,12 @@ struct StandingContainer {
     uint8_t kind = 0;      // an index into the kinds
     uint16_t x = 0, y = 0;
     uint8_t z = 0;        // the ground plane it rests on
+    // The quarter turn the box stands at: the cardinal its model's
+    // own +x side faces - 0 the +x itself, 1 the +y, 2 the -x,
+    // 3 the -y - so a wall-hugging box says which wall it hugs.
+    // The kinds that mind no wall wear 0, the pose the model was
+    // drawn in.
+    uint8_t face = 0;
 };
 
 class Containers : public Feature {

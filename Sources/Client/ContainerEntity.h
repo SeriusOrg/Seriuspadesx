@@ -43,6 +43,9 @@ namespace spades {
 			std::uint8_t model = 0;  // an index into the word's model table
 			std::uint16_t x = 0, y = 0;
 			std::uint8_t z = 0;      // the ground plane it rests on
+			// The quarter turn the box stands at, the cardinal its
+			// model's own +x side faces.
+			std::uint8_t face = 0;
 		};
 
 		/** The word as a whole: the models once (the name the interface
@@ -68,13 +71,15 @@ namespace spades {
 			Handle<IModel> model;  // may be null when the file is absent
 			Vector3 position;
 			float scale = 0.25F;
+			int face = 0;          // the quarter turn the box stands at
 			int index = -1;        // the box's place in the standing word
 			std::string name;      // the name the interface says
 			bool dead = false;
 
 		public:
 			ContainerEntity(Client &client, Handle<IModel> model, Vector3 position,
-			                 float scale, int index, const std::string &name);
+			                 float scale, int face, int index,
+			                 const std::string &name);
 			~ContainerEntity();
 
 			bool Update(float dt) override;

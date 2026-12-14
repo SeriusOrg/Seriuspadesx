@@ -387,10 +387,12 @@ void write_core(ByteWriter& bw, uint16_t x, uint16_t y, uint8_t z);
 // mid-game recovers its containers too. The models ride the word once -
 // the name the interface will say, the kv6 path the client draws and
 // the scale it draws it at -
-// then every standing container as the model it wears and the cell it
-// rests on, z the ground plane in the map's own measure (0 the sky, 63
-// the bottom, the way the solid map numbers its bits). A word replaces
-// everything before it: what it does not name is not standing.
+// then every standing container as the model it wears, the cell it
+// rests on - z the ground plane in the map's own measure (0 the sky,
+// 63 the bottom, the way the solid map numbers its bits) - and the
+// quarter turn it stands at, the cardinal the model's own +x side
+// faces. A word replaces everything before it: what it does not
+// name is not standing.
 // The item ids the loot's words carry. Zero is no item, an empty
 // slot's own stand-in. The plain goods stand each on one id of
 // their own; the guns, the backpacks and the armor wear tiers
@@ -550,6 +552,10 @@ struct ContainerState {
         uint8_t model = 0;  // an index into the word's own models
         uint16_t x = 0, y = 0;
         uint8_t z = 0;      // the ground plane it rests on
+        // The quarter turn the box stands at, the cardinal its
+        // model's own +x side faces (0 +x, 1 +y, 2 -x, 3 -y): a
+        // wall-hugging box says which wall it hugs.
+        uint8_t face = 0;
     };
     std::vector<Model> models;
     std::vector<Standing> standing;
