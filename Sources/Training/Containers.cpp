@@ -405,12 +405,18 @@ bool Containers::place_one(size_t kind_index, int ground,
         }
         if (z < 1) continue;
         // The kind's own word for its neighbours. The body's own
-        // cells are the two over the ground plane (the bits below
-        // z, the map's own measure), and a wall around is a
-        // column that fills them: a furniture asks one at its
-        // back - solid to the body's height, and the quarter turn
-        // that says which one it found - and a crate asks none
+        // cells run from the ground plane's own (z - 1) down the
+        // height the model stands - the same arithmetic the
+        // footprint made, and a kind with no model keeps the two
+        // cells it always asked - and a wall around is a column
+        // that fills them: a furniture asks one at its back,
+        // solid the body's own height, and a crate asks none
         // within two blocks of it.
+        const training::ContainerFootprint body =
+            standing_footprint(kind, x, y, z, 0);
+        const int body_top = kind.vox_z >= 1 && kind.scale > 0.0F
+                                ? std::min(body.z_top, z - 2)
+                                : z - 2;
         uint8_t face = 0;
         if (kind.place == kPlaceFurniture) {
             static constexpr int kDX[4] = {1, 0, -1, 0};
@@ -420,13 +426,24 @@ bool Containers::place_one(size_t kind_index, int ground,
             for (int d = 0; d < 4; ++d) {
                 const uint64_t side =
                     w.phys_map.column(x + kDX[d], y + kDY[d]);
-                if (fills_cell(side, z - 1) && fills_cell(side, z - 2))
-                    walls[wall_count++] = d;
+                bool solid = true;
+                for (int b = z - 1; b >= body_top; --b)
+                    if (!fills_cell(side, b)) {
+                        solid = false;
+                        break;
+                    }
+                if (solid) walls[wall_count++] = d;
             }
             if (wall_count == 0) continue;
+            // The model's back is its +y side - the MetalCabinet's
+            // own: its door looks down the model's -y - so the
+            // quarter turn that seats the back on the wall d is
+            // three counts behind it: +y comes to face d.
             face = static_cast<uint8_t>(
-                walls[std::uniform_int_distribution<int>(
-                    0, wall_count - 1)(w.rng)]);
+                (walls[std::uniform_int_distribution<int>(
+                     0, wall_count - 1)(w.rng)] +
+                 3) %
+                4);
         } else if (kind.place == kPlaceCrate) {
             bool walled = false;
             for (int dx = -2; dx <= 2 && !walled; ++dx)
@@ -434,9 +451,11 @@ bool Containers::place_one(size_t kind_index, int ground,
                     if (dx == 0 && dy == 0) continue;
                     const uint64_t side =
                         w.phys_map.column(x + dx, y + dy);
-                    if (fills_cell(side, z - 1) ||
-                        fills_cell(side, z - 2))
-                        walled = true;
+                    for (int b = z - 1; b >= body_top; --b)
+                        if (fills_cell(side, b)) {
+                            walled = true;
+                            break;
+                        }
                 }
             if (walled) continue;
         }

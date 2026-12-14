@@ -62,10 +62,10 @@ struct StandingContainer {
     uint8_t kind = 0;      // an index into the kinds
     uint16_t x = 0, y = 0;
     uint8_t z = 0;        // the ground plane it rests on
-    // The quarter turn the box stands at: the cardinal its model's
-    // own +x side faces - 0 the +x itself, 1 the +y, 2 the -x,
-    // 3 the -y - so a wall-hugging box says which wall it hugs.
-    // The kinds that mind no wall wear 0, the pose the model was
+    // The quarter turn the box stands at: the count its model is
+    // turned by - a furniture's own back is its +y side, and the
+    // turn seats that back on the wall the server found. The
+    // kinds that mind no wall wear 0, the pose the model was
     // drawn in.
     uint8_t face = 0;
 };

@@ -73,10 +73,12 @@ namespace spades {
 			// mesh's bounding box instead: the box's bottom edge
 			// (z-down: its max) drops onto the ground plane, and the
 			// model stands however its pivot was placed. A quarter
-			// turn rides between the two: the model's own +x side
-			// comes to face the cardinal the word named, and the
-			// box's cells cross with it - the footprint's own swap,
-			// the same one the server made.
+			// turn rides between the two: the model's own back -
+			// its +y side, the side the MetalCabinet wears its
+			// panel on - comes to stand against the wall the
+			// server found, and the box's cells cross with it -
+			// the footprint's own swap, the same one the server
+			// made.
 			AABB3 bb = model->GetBoundingBox();
 			Matrix4 matrix =
 			  Matrix4::Translate(position - MakeVector3(0.f, 0.f, bb.max.z) * scale);
