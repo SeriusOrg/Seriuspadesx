@@ -361,6 +361,21 @@ jobs:
             libopenxr-dev \
             libjsoncpp-dev
 
+      # Ubuntu ships only the CLI and the C shared binding of spirv-cross,
+      # not the C++ reflection library the client needs, and LunarG's SDK
+      # stays x86; the library is built from its own source here, the same
+      # release the Nix build takes.
+      - name: Build SPIRV-Cross
+        run: |
+          git clone --depth 1 --branch vulkan-sdk-1.4.363.0 \
+            https://github.com/KhronosGroup/SPIRV-Cross.git
+          cmake -S SPIRV-Cross -B sc-build \
+            -D CMAKE_BUILD_TYPE=Release \
+            -D SPIRV_CROSS_CLI=OFF \
+            -D SPIRV_CROSS_SHARED=OFF \
+            -D SPIRV_CROSS_ENABLE_TESTS=OFF
+          cmake --build sc-build --parallel $(nproc)
+          sudo cmake --install sc-build
       - name: Build application
         run: |
           cmake -S . -B build \
