@@ -121,7 +121,7 @@ inline std::string LootItemName(std::uint8_t item) {
  *  lights. */
 inline const char* LootItemModel(std::uint8_t item) {
 	switch (item) {
-	case kLootItemMedkit: return "Models/Item/Medkit.kv6";
+	case kLootItemMedkit: return "Models/Items/Medkit.kv6";
 	default: break;
 	}
 	if (!LootIsGun(item))
