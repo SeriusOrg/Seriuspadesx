@@ -476,3 +476,59 @@ jobs:
           name: XRSpades-quest3-apk
           path: ${{ runner.temp }}/XRSpades-quest3.apk
           if-no-files-found: error
+
+
+  # The doctor: when one of the matrix's jobs falls red, its own
+  # words are written to an issue at once - the errors first, then
+  # the last lines - so no one needs eyes on the machine to know
+  # what broke; the one who tends the repo reads the issue.
+  doctor:
+    name: Doctor (failing logs, written to an issue)
+    runs-on: ubuntu-24.04
+    if: failure()
+    needs: [guard, build-windows-x86, build-windows-x64, build-macos,
+            build-linux-nix, build-linux-x64, build-linux-arm64, build-android]
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Write the failing jobs' logs to an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_NUMBER: ${{ github.run_number }}
+          SHA: ${{ github.sha }}
+          REF: ${{ github.ref_name }}
+        run: |
+          set -eu
+          gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" > jobs.json
+          : > body.md
+          echo "CI run #$RUN_NUMBER failed on $REF @ ${SHA:0:8}." >> body.md
+          echo >> body.md
+          for id in $(jq -r '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | .id' jobs.json); do
+            name=$(jq -r --argjson id "$id" '.jobs[] | select(.id == $id) | .name' jobs.json)
+            echo "### $name" >> body.md
+            echo >> body.md
+            if ! gh api "repos/$REPO/actions/jobs/$id/logs" > job.log 2>/dev/null; then
+              echo "The log was lost." >> body.md
+              echo >> body.md
+              continue
+            fi
+            echo "The errors:" >> body.md
+            echo '~~~~' >> body.md
+            grep -i -E 'error|fatal|failed|undefined reference|cannot find|no such file' job.log | tail -n 80 >> body.md || true
+            echo '~~~~' >> body.md
+            echo >> body.md
+            echo "The last words:" >> body.md
+            echo '~~~~' >> body.md
+            tail -n 60 job.log >> body.md
+            echo '~~~~' >> body.md
+            echo >> body.md
+          done
+          if ! grep -q '^### ' body.md; then
+            echo "Nothing failed after all; no issue."
+            exit 0
+          fi
+          head -c 60000 body.md > body.tmp.md
+          gh issue create --title "CI run #$RUN_NUMBER failed ($REF @ ${SHA:0:8})" --body-file body.tmp.md || echo "The issue could not be written."
