@@ -40,7 +40,7 @@
 DEFINE_SPADES_SETTING(cg_minimapOpacity, "1");
 DEFINE_SPADES_SETTING(cg_minimapCircular, "0");
 DEFINE_SPADES_SETTING(cg_minimapRotating, "0");
-DEFINE_SPADES_SETTING(cg_minimapSize, "128");
+DEFINE_SPADES_SETTING(cg_minimapSize, "256");
 DEFINE_SPADES_SETTING(cg_minimapScaleMode, "2");
 DEFINE_SPADES_SETTING(cg_minimapCoords, "1");
 DEFINE_SPADES_SETTING(cg_minimapPlayerIcon, "1");
@@ -768,7 +768,13 @@ namespace spades {
 
 					// sound can be heard throughout the map, represented as an inner border of the map.
 					const float radius = indicator.radius * scaleX;
-					if (indicator.farSound || radius > (scrRadius * 1.1F)) {
+					// The loot mode's wave carries its own range, and
+					// the range is the cue: a shot that reaches past
+					// the map's edge still draws as the ring it is,
+					// never as the whole-map border, or its place and
+					// reach are both lost.
+					if (!client->IsZtalkahMode() &&
+					    (indicator.farSound || radius > (scrRadius * 1.1F))) {
 						const float thickness = 2.0F * fade;
 						renderer.SetColorAlphaPremultiplied(color * fade);
 						if (circularMap) {
