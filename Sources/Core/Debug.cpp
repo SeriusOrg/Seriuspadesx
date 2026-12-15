@@ -25,6 +25,7 @@
 #include <ctime>
 #include <deque>
 #include <map>
+#include <mutex>
 #include <string>
 
 #include "Debug.h"
@@ -196,8 +197,13 @@ namespace spades {
 	static std::unique_ptr<IStream> logStream;
 	static bool attemptedToInitializeLog = false;
 	static std::string accumlatedLog;
+	// The embedded training server logs from its own thread while the
+	// client thread keeps logging: the log file stream and the console
+	// buffer are shared state, so all writes to them serialize here.
+	static std::mutex g_logMutex;
 
 	void StartLog() {
+		std::lock_guard<std::mutex> lock(g_logMutex);
 		attemptedToInitializeLog = true;
 		logStream = FileManager::OpenForWriting("SystemMessages.log");
 
@@ -206,6 +212,7 @@ namespace spades {
 	}
 
 	void StopLog() {
+		std::lock_guard<std::mutex> lock(g_logMutex);
 		if (logStream) {
 			logStream->Flush();
 			logStream.reset(); // closes the underlying file handle
@@ -215,20 +222,25 @@ namespace spades {
 	void GetBufferedLogLines(stmp::dyn_function<void(std::string)>&& cb) {
 		BoundedLogBuffer tmp;
 
-		// Swap log buffers because `Push` is not safe to call while
-		// `Flush` is in progress
-		std::swap(tmp, g_consoleLogBuffer);
+		{
+			// Swap log buffers because `Push` is not safe to call while
+			// `Flush` is in progress
+			std::lock_guard<std::mutex> lock(g_logMutex);
+			std::swap(tmp, g_consoleLogBuffer);
+		}
 
+		// The callback runs unlocked: it may log itself
 		tmp.Flush(cb);
 
-		// Swap them back
-		std::swap(tmp, g_consoleLogBuffer);
+		{
+			// Swap them back
+			std::lock_guard<std::mutex> lock(g_logMutex);
+			std::swap(tmp, g_consoleLogBuffer);
 
-		// Process log lines recoded while we were doing this
-		g_consoleLogBuffer.MergeFrom(std::move(tmp));
+			// Process log lines recoded while we were doing this
+			g_consoleLogBuffer.MergeFrom(std::move(tmp));
+		}
 	}
-
-	// TODO: What happened to thread-safety here
 
 	void LogMessage(const char* file, int line, const char* format, ...) {
 		char buf[4096];
@@ -265,6 +277,11 @@ namespace spades {
 		__android_log_print(ANDROID_LOG_INFO, "ZeroSpades", "[%s:%d] %s", fn.c_str(), line,
 		                    str.c_str());
 #endif
+
+		// The log file stream and the console buffer below are shared
+		// between logging threads; both destinations are written under
+		// the lock.
+		std::lock_guard<std::mutex> lock(g_logMutex);
 
 		// (2) The log file a.k.a. `SystemMessages.log`
 		if (logStream || !attemptedToInitializeLog) {
