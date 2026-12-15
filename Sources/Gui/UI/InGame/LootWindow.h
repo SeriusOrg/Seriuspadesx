@@ -51,9 +51,11 @@ namespace spades {
 		 * The Ztalkah loot window: the pie menu's top tile opens it on
 		 * the container the eye was on. The left panel shows what that
 		 * box holds, the right one what this player's pockets hold; a
-		 * picked item and Take ask the server with /loot, and the
-		 * packets that come back (the mode's own sub packets) repaint
-		 * both panels while the window is open. It holds no loot state
+		 * picked item and Take ask the server with /loot, and so
+		 * does a tile grabbed with the left button and carried to
+		 * the other panel; the packets that come back (the mode's
+		 * own sub packets) repaint both panels while the window is
+		 * open. It holds no loot state
 		 * of its own: the wire is the only writer, the window only
 		 * shows what the wire last said. The wheel scrolls each panel
 		 * separately, the one the cursor is over; an empty shelf is
@@ -83,6 +85,20 @@ namespace spades {
 			int lastClickIndex = -1;
 			int lastClickPanel = -1;
 			float lastClickTime = -10.0F;
+
+			// The drag: a tile grabbed with the left button. The armed
+			// fields remember the tile the button went down on; the
+			// press turns into a drag when the cursor moves clear of
+			// that tile, and reads as the plain click it always was
+			// when the button comes back up without travelling. The
+			// drop lands the thing on the other panel with the same
+			// command the buttons send.
+			bool dragArmed = false;
+			bool dragActive = false;
+			int dragPanel = -1;
+			int dragIndex = -1;
+			std::uint8_t dragItem = 0;
+			Vector2 dragOrigin = MakeVector2(0.0F, 0.0F);
 
 			/** One row, rebuilt every frame: where it is and what
 			 *  it holds. A click reads what the last frame wrote.
@@ -121,6 +137,12 @@ namespace spades {
 			              const std::vector<LootStack>& items,
 			              std::uint8_t tier, std::vector<Row>& rows,
 			              float& offset, int& pending);
+			// The click a press that never travelled stands for:
+			// a pick, and the second on the same row soon after is
+			// the double click, meaning take, put back, use or
+			// wear.
+			void HandleClick(int panel, int index,
+			                 std::uint8_t item);
 			// The commands the buttons and double clicks send: take,
 			// put back, drop for good, use and wear - all but the
 			// take by the slot the item sits in, two of a kind
@@ -139,6 +161,10 @@ namespace spades {
 			void MouseWheel(float delta) override;
 			void MouseDown(gui::ui::MouseButton button,
 			               Vector2 clientPosition) override;
+			void MouseMove(Vector2 clientPosition) override;
+			void MouseUp(gui::ui::MouseButton button,
+			              Vector2 clientPosition) override;
+			void MouseCaptureLost() override;
 			void Render() override;
 		};
 	} // namespace client

@@ -20,7 +20,9 @@
 
 // The Ztalkah loot page: the pie menu tile names the box, the window
 // shows what it holds and what the pockets hold, and /loot asks the
-// server to move a thing between the two. The wire repaints both
+// server to move a thing between the two. A tile can also be grabbed
+// with the left button and carried to the other panel: the drop sends
+// the same /loot command the buttons do. The wire repaints both
 // panels on every packet; the window itself asks nothing. Every item
 // gets its own picture: the guns their skins, everything else the dev
 // block lit in the tint that says what it is. An empty shelf draws
@@ -334,9 +336,10 @@ namespace spades {
 				return;
 			}
 			if (button == gui::ui::MouseButton::Left) {
-				// One row per panel: a click picks its item, and a second
-				// click on it soon after is the double click, meaning
-				// take, put back, use or wear.
+				// A press on a row arms the drag: it becomes a drag
+				// when the cursor moves clear of the row, a plain
+				// click when the button comes back up without
+				// travelling.
 				int panel = -1;
 				std::uint8_t item = 0;
 				int index = -1;
@@ -358,48 +361,126 @@ namespace spades {
 						}
 					}
 				}
-				const float now = GetManager().time;
 				if (panel >= 0) {
-					if (index == lastClickIndex && panel == lastClickPanel &&
-					    now - lastClickTime < 0.5F) {
-						// The double click: a box row is taken; a backpack
-						// row is handed back to the box the loot stands on,
-						// and with no box named a gun is worn and goods are
-						// used. The slot number names the copy: two of a
-						// kind stand apart.
-						if (panel == 0) {
-							SayTake(index);
-						} else {
-							Client* c = ui->client;
-							if (c != nullptr) {
-								const int box = c->GetLootContainerIndex();
-								if (box >= 0)
-									SayPut(box, index);
-								else if (LootIsGun(item))
-									SayWear(index);
-								else
-									SayUse(index);
-							}
-						}
-						pendingBoxIndex = -1;
-						pendingPackIndex = -1;
-					} else if (panel == 0) {
-						pendingBoxIndex = index;
-						pendingPackIndex = -1;
-					} else {
-						pendingPackIndex = index;
-						pendingBoxIndex = -1;
-					}
-					lastClickIndex = index;
-					lastClickPanel = panel;
-					lastClickTime = now;
-						return;
+					dragArmed = true;
+					dragActive = false;
+					dragPanel = panel;
+					dragIndex = index;
+					dragItem = item;
+					dragOrigin = clientPosition;
+					return;
 				}
 				// A click on a bare panel clears the picked rows.
 				pendingBoxIndex = -1;
 				pendingPackIndex = -1;
 			}
 			UIElement::MouseDown(button, clientPosition);
+		}
+
+		void LootWindow::MouseMove(Vector2 clientPosition) {
+			// The armed press turns into the drag once the cursor has
+			// moved clear of the row it went down on, and a drag
+			// drops the picked rows: the thing travels in the hand,
+			// not the selection.
+			if (dragArmed && !dragActive) {
+				const Vector2 moved = clientPosition - dragOrigin;
+				if (moved.GetSquaredLength() > 36.0F) {
+					dragActive = true;
+					pendingBoxIndex = -1;
+					pendingPackIndex = -1;
+				}
+			}
+			UIElement::MouseMove(clientPosition);
+		}
+
+		void LootWindow::MouseUp(gui::ui::MouseButton button,
+		                         Vector2 clientPosition) {
+			if (button == gui::ui::MouseButton::Left && dragArmed) {
+				const bool travelled = dragActive;
+				const int panel = dragPanel;
+				const int index = dragIndex;
+				const std::uint8_t item = dragItem;
+				dragArmed = false;
+				dragActive = false;
+				dragPanel = -1;
+				dragIndex = -1;
+				dragItem = 0;
+				if (travelled) {
+					// The drop lands the thing on the panel it was
+					// carried to, with the same command the Take and
+					// Send buttons send. Any other landing reads as
+					// a cancelled drag.
+					Client* c = ui->client;
+					if (c != nullptr) {
+						if (panel == 0 &&
+						    packPanel.Contains(clientPosition)) {
+							SayTake(index);
+						} else if (panel == 1 &&
+						           boxPanel.Contains(
+						             clientPosition)) {
+							const int box =
+							  c->GetLootContainerIndex();
+							if (box >= 0)
+								SayPut(box, index);
+						}
+					}
+					return;
+				}
+				// The press never travelled: it is the click it
+				// always was.
+				HandleClick(panel, index, item);
+				return;
+			}
+			UIElement::MouseUp(button, clientPosition);
+		}
+
+		void LootWindow::MouseCaptureLost() {
+			// The window lost the mouse with a button still down: the
+			// drag ends where it stands, nothing dropped.
+			dragArmed = false;
+			dragActive = false;
+			dragPanel = -1;
+			dragIndex = -1;
+			dragItem = 0;
+			UIElement::MouseCaptureLost();
+		}
+
+		void LootWindow::HandleClick(int panel, int index,
+		                             std::uint8_t item) {
+			const float now = GetManager().time;
+			if (index == lastClickIndex && panel == lastClickPanel &&
+			    now - lastClickTime < 0.5F) {
+				// The double click: a box row is taken; a backpack
+				// row is handed back to the box the loot stands on,
+					// and with no box named a gun is worn and goods are
+				// used. The slot number names the copy: two of a
+				// kind stand apart.
+				if (panel == 0) {
+					SayTake(index);
+				} else {
+					Client* c = ui->client;
+					if (c != nullptr) {
+						const int box = c->GetLootContainerIndex();
+						if (box >= 0)
+							SayPut(box, index);
+						else if (LootIsGun(item))
+							SayWear(index);
+						else
+							SayUse(index);
+					}
+				}
+				pendingBoxIndex = -1;
+				pendingPackIndex = -1;
+			} else if (panel == 0) {
+				pendingBoxIndex = index;
+				pendingPackIndex = -1;
+			} else {
+				pendingPackIndex = index;
+				pendingBoxIndex = -1;
+			}
+			lastClickIndex = index;
+			lastClickPanel = panel;
+			lastClickTime = now;
 		}
 
 		Handle<IImage> LootWindow::ItemImage(IRenderer& r,
@@ -908,6 +989,42 @@ namespace spades {
 			         : "Remove permanently")
 			    : "-";
 			UIElement::Render();
+			if (dragActive && dragItem != 0) {
+				// The thing in the hand rides the cursor above
+				// everything, and the panel it would land in is lit.
+				const Vector2 pos = GetManager().mouseCursorPosition;
+				const AABB2 ghost(pos.x - 21.0F, pos.y - 21.0F,
+				                  42.0F, 42.0F);
+				SetColorNP(
+				  r, LootTierColor(LootItemTier(dragItem)));
+				FillRounded(r, ghost, kTileRadius);
+				SetColorNP(r, MakeVector4(1, 1, 1, 0.7F));
+				for (const AABB2& part :
+				     FrameStrips(ghost, kTileRadius, kTileBorder))
+					r.DrawImage(nullptr, part);
+				Handle<IImage> img = ItemImage(r, dragItem);
+				if (img) {
+					SetColorNP(r, MakeVector4(1, 1, 1, 1));
+					r.DrawImage(
+					  img, AABB2(pos.x - 18.0F, pos.y - 18.0F,
+					              36.0F, 36.0F));
+				}
+				const AABB2* lit = nullptr;
+				if (c != nullptr) {
+					if (dragPanel == 0 && packPanel.Contains(pos))
+						lit = &packPanel;
+					else if (dragPanel == 1 &&
+					         boxPanel.Contains(pos) &&
+					         c->GetLootContainerIndex() >= 0)
+						lit = &boxPanel;
+				}
+				if (lit != nullptr) {
+					SetColorNP(r, MakeVector4(1, 1, 1, 0.35F));
+					for (const AABB2& part :
+					     FrameStrips(*lit, 12.0F, 3.0F))
+						r.DrawImage(nullptr, part);
+				}
+			}
 		}
 
 	} // namespace client
