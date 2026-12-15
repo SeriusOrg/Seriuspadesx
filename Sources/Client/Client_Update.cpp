@@ -845,7 +845,7 @@ namespace spades {
 		constexpr float kWaveRangeFootstep = 8.0F;
 		constexpr float kWaveRangeSprint = 12.0F;
 		constexpr float kWaveRangeLand = 12.0F;
-		constexpr float kWaveRangeSpadeHit = 12.0F;
+		constexpr float kWaveRangeSpadeHit = 36.0F;
 		constexpr float kWaveRangeGrenadeExplode = 24.0F;
 
 		bool Client::IsZtalkahMode() {
