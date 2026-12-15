@@ -40,7 +40,7 @@
 DEFINE_SPADES_SETTING(cg_minimapOpacity, "1");
 DEFINE_SPADES_SETTING(cg_minimapCircular, "0");
 DEFINE_SPADES_SETTING(cg_minimapRotating, "0");
-DEFINE_SPADES_SETTING(cg_minimapSize, "256");
+DEFINE_SPADES_SETTING(cg_minimapSize, "128");
 DEFINE_SPADES_SETTING(cg_minimapScaleMode, "2");
 DEFINE_SPADES_SETTING(cg_minimapCoords, "1");
 DEFINE_SPADES_SETTING(cg_minimapPlayerIcon, "1");
@@ -144,6 +144,12 @@ namespace spades {
 			// trailing rings sit behind the front.
 			constexpr int kWaveRings = 3;
 			constexpr float kWaveRingGap = 0.22F;
+
+			// The minimap's own size in the HUD, apart from the
+			// player's zoom: the cells the zoom setting names draw
+			// at twice their pixels, so the corner map reads twice
+			// the size at the zoom the player asked for.
+			constexpr float kMinimapHudScale = 2.0F;
 		} // namespace
 
 		MapView::MapView(Client* c, bool largeMap)
@@ -533,7 +539,10 @@ namespace spades {
 			Vector2 mapSize = MakeVector2((float)map->Width(), (float)map->Height());
 
 			float cfgMapSize = Clamp((float)cg_minimapSize, 32.0F, 256.0F);
-			Vector2 mapWndSize = {cfgMapSize, cfgMapSize};
+			// The cells the player's zoom setting asks for; the box
+			// itself stands at the HUD's own scale above.
+			Vector2 mapCells = {cfgMapSize, cfgMapSize};
+			Vector2 mapWndSize = mapCells * kMinimapHudScale;
 
 			Vector2 zoomedSize = {512.0F, 512.0F};
 			if (sw < zoomedSize.x || sh < zoomedSize.y)
@@ -557,7 +566,7 @@ namespace spades {
 			this->circularMap = cg_minimapCircular && !isSofwareRenderer && !largeMap;
 			this->rotatingMap = cg_minimapRotating && !isSofwareRenderer && !largeMap;
 
-			Vector2 inRange = mapWndSize * 0.5F * actualScale;
+			Vector2 inRange = mapCells * 0.5F * actualScale;
 			AABB2 inRect(center - inRange, center + inRange);
 			if (largeMap) {
 				inRect.min = MakeVector2(0, 0);
