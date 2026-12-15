@@ -837,17 +837,14 @@ namespace spades {
 
 		// How far the followed player's noises carry, in blocks: the
 		// ranges the minimap's waves travel. The zombies' own hearing,
-		// when it lands on the server, mirrors these words.
+		// when it lands on the server, mirrors these words. Only the
+		// plainly audible noises carry a wave; the quiet ones (jump,
+		// reload, tool switch, restock, grenade pin and throw, missed
+		// spade, crouched landing, crouch/sneak movement) stay off the
+		// minimap and out of the aggro.
 		constexpr float kWaveRangeFootstep = 8.0F;
 		constexpr float kWaveRangeSprint = 12.0F;
-		constexpr float kWaveRangeJump = 8.0F;
 		constexpr float kWaveRangeLand = 12.0F;
-		constexpr float kWaveRangeReload = 6.0F;
-		constexpr float kWaveRangeToolSwitch = 4.0F;
-		constexpr float kWaveRangeRestock = 6.0F;
-		constexpr float kWaveRangeGrenadePin = 8.0F;
-		constexpr float kWaveRangeGrenadeThrow = 12.0F;
-		constexpr float kWaveRangeSpadeMiss = 6.0F;
 		constexpr float kWaveRangeSpadeHit = 12.0F;
 
 		bool Client::IsZtalkahMode() {
@@ -931,9 +928,6 @@ namespace spades {
 				if (!IsPlayerInFirstPerson(playerId))
 					EmitSoundIndicator(origin, SoundType::Movement);
 
-				// register minimap sound
-				if (IsPlayerBeingFollowed(playerId))
-					RegisterMinimapSound(kWaveRangeJump);
 			}
 		}
 
@@ -958,8 +952,8 @@ namespace spades {
 				if (!IsPlayerInFirstPerson(playerId))
 					EmitSoundIndicator(origin, SoundType::Movement);
 
-				// register minimap sound
-				if (IsPlayerBeingFollowed(playerId))
+				// register minimap sound: a crouched landing stays silent
+				if (IsPlayerBeingFollowed(playerId) && !p.GetInput().crouch)
 					RegisterMinimapSound(kWaveRangeLand);
 			}
 		}
@@ -998,8 +992,8 @@ namespace spades {
 				if (!isFirstPerson)
 					EmitSoundIndicator(origin, SoundType::Movement);
 
-				// register minimap sound
-				if (isFollowing)
+				// register minimap sound: crouch and sneak stay silent
+				if (isFollowing && !p.GetInput().crouch && !p.GetInput().sneak)
 					RegisterMinimapSound(kWaveRangeFootstep);
 
 				if (sprintState > 0.5F && !p.GetWade()) {
@@ -1103,9 +1097,6 @@ namespace spades {
 					+ p.GetRight() * 0.5F,
 					SoundType::Action);
 
-			// register minimap sound
-			if (IsPlayerBeingFollowed(playerId))
-				RegisterMinimapSound(kWaveRangeReload);
 
 			clientPlayers.at(playerId)->ReloadingWeapon();
 		}
@@ -1130,9 +1121,6 @@ namespace spades {
 					+ p.GetRight() * 0.5F,
 					SoundType::Action);
 
-			// register minimap sound
-			if (IsPlayerBeingFollowed(playerId))
-				RegisterMinimapSound(kWaveRangeReload);
 
 			clientPlayers.at(playerId)->ReloadedWeapon();
 		}
@@ -1156,9 +1144,6 @@ namespace spades {
 				if (!IsPlayerInFirstPerson(playerId))
 					EmitSoundIndicator(origin, SoundType::Action);
 
-				// register minimap sound
-				if (IsPlayerBeingFollowed(playerId))
-					RegisterMinimapSound(kWaveRangeToolSwitch);
 			}
 		}
 
@@ -1181,9 +1166,6 @@ namespace spades {
 					EmitSoundIndicator(origin, SoundType::Action);
 				}
 
-				// register minimap sound indicator
-				if (IsPlayerBeingFollowed(p.GetId()))
-					RegisterMinimapSound(kWaveRangeRestock);
 			}
 		}
 
@@ -1216,9 +1198,6 @@ namespace spades {
 					EmitSoundIndicator(origin, SoundType::Action);
 				}
 
-				// register minimap sound
-				if (IsPlayerBeingFollowed(p.GetId()))
-					RegisterMinimapSound(kWaveRangeGrenadePin);
 			}
 		}
 
@@ -1262,9 +1241,6 @@ namespace spades {
 					EmitSoundIndicator(origin, SoundType::Action);
 				}
 
-				// register minimap sound
-				if (IsPlayerBeingFollowed(p.GetId()))
-					RegisterMinimapSound(kWaveRangeGrenadeThrow);
 			}
 		}
 
@@ -1290,9 +1266,6 @@ namespace spades {
 					EmitSoundIndicator(origin, SoundType::Action);
 				}
 
-				// register minimap sound
-				if (IsPlayerBeingFollowed(p.GetId()))
-					RegisterMinimapSound(kWaveRangeSpadeMiss);
 			}
 		}
 
