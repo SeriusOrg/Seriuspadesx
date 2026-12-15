@@ -73,8 +73,9 @@ Make-Pak -PakName pak006-TowerDefense.pak -SourceSub TowerDefense -RelativePaths
 
 # Stalkah keeps to a folder of its own as well: the tree inside mirrors
 # the paths the game mounts, so the mode owes the other paks nothing.
+# The armory's weapon mods ride with it, one folder a mod.
 Make-Pak -PakName pak008-Stalkah.pak -SourceSub Stalkah -RelativePaths `
-  Models, stalkah.toml
+  Armory, Models, stalkah.toml
 
 # The boss rides a pak of its own: every file its module asks for
 # stands in the Boss folder, so the ball is carried whole into any

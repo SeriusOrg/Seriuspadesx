@@ -34,9 +34,10 @@ zip -r "$OUTPUT_DIR/pak006-TowerDefense.pak" towerdefense.toml Maps Models Sound
 popd > /dev/null
 
 # Stalkah rides a pak of its own too, packed the same way: the tree
-# inside mirrors the paths the game mounts.
+# inside mirrors the paths the game mounts. The armory's weapon mods
+# ride with it, one folder a mod.
 pushd Stalkah > /dev/null
-zip -r "$OUTPUT_DIR/pak008-Stalkah.pak" Models stalkah.toml > "$LOG_FILE"
+zip -r "$OUTPUT_DIR/pak008-Stalkah.pak" Armory Models stalkah.toml > "$LOG_FILE"
 popd > /dev/null
 
 # The boss rides a pak of its own: every file its module asks for
