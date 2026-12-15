@@ -33,6 +33,7 @@
 #include "IRenderer.h"
 #include <Core/Debug.h>
 #include <Core/TMPUtils.h>
+#include <ScriptBindings/WeaponDress.h>
 #include <Training/ContainerFootprint.h>
 
 namespace spades {
@@ -233,9 +234,17 @@ namespace spades {
 					p.value().SetNumGrenades(0);
 				}
 			}
+			// An armory gun wears its own dress, whose scripts the
+			// start-up build leaves out: they load before the skins
+			// are read, as the store's word does for its own.
+			for (const LootStack& held : lootState.pockets)
+				if (LootIsArmory(held.item)) {
+					LoadWeaponDressScripts();
+					break;
+				}
 			// The worn gun's rung follows the pockets at once: the first
 			// gun kept is set on the loot ladder, at the tier its shelf
-			// drew for it.
+			// drew for it, and an armory gun on its own table.
 			ApplyWeaponTiers();
 		}
 

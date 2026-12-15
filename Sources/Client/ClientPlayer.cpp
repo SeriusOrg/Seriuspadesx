@@ -3147,6 +3147,15 @@ namespace spades {
 			asIScriptObject* skin = isThirdPerson ? weaponSkin : weaponViewSkin;
 
 			{
+				// The shot's spread, the shooter's own gun: the
+				// skin scripts read it while they play the shot,
+				// so it is set for this shot's call alone.
+				SetWeaponSoundRadius(
+				  static_cast<int>(p.GetWeaponType()),
+				  p.GetWeapon().GetSoundRadius());
+			}
+
+			{
 				ScriptIWeaponSkin2 interface(skin);
 				if (interface.ImplementsInterface()) {
 					// sound ambience estimation

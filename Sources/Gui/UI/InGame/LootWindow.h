@@ -100,6 +100,15 @@ namespace spades {
 			std::uint8_t dragItem = 0;
 			Vector2 dragOrigin = MakeVector2(0.0F, 0.0F);
 
+			// The tooltip's tile: the row the cursor stands on and
+			// since when it has stood still on it - the tooltip
+			// waits for a pause, and a moved cursor restarts the
+			// wait. -1 panel, none.
+			int hoverPanel = -1;
+			int hoverIndex = -1;
+			float hoverSince = 0.0F;
+			Vector2 hoverSpot = MakeVector2(0.0F, 0.0F);
+
 			/** One row, rebuilt every frame: where it is and what
 			 *  it holds. A click reads what the last frame wrote.
 			 *  The index is the slot the row stands for: the shelf
@@ -152,6 +161,16 @@ namespace spades {
 			void SayDrop(int index);
 			void SayUse(int index);
 			void SayWear(int index);
+			// The tooltip's own bookkeeping: which row the cursor
+			// stands on and how long it has stood still on it.
+			void UpdateHover(Vector2 clientPosition);
+			// The tooltip: one line about what the tile is, and
+			// for a gun its tier, ammo, damage, zoom, magazine and
+			// the pouch behind it - a description alone for
+			// anything else.
+			void DrawTooltip(IRenderer&, client::IFont*,
+			                 const AABB2& tile, std::uint8_t item,
+			                 int count, bool worn);
 
 		public:
 			LootWindow(gui::ui::UIElement* owner, ClientUI* ui);

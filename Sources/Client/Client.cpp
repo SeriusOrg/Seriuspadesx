@@ -30,6 +30,7 @@
 #include <Gui/TrainingHost.h>
 #include <Training/StoreCatalog.h>
 #include <Training/WeaponTiers.h>
+#include <Training/Armory.h>
 #include <ScriptBindings/WeaponDress.h>
 #include "Fonts.h"
 #include <Core/FileManager.h>
@@ -1945,8 +1946,25 @@ namespace spades {
 			if (gun < 0 || gun > 4)
 				return "";
 			const StoreState& st = GetStoreState();
-			if (!st.received)
+			if (!st.received) {
+				// The loot's own dress: an armory gun worn in
+				// the pockets dresses the class it fights as -
+				// the first gun the pockets keep, the worn
+				// one, as everywhere.
+				if (lootState.received) {
+					for (const LootStack& held :
+					     lootState.pockets) {
+						if (!LootIsArmory(held.item))
+							continue;
+						const auto& w =
+						  training::armory::kWeapons
+						    [LootArmoryIndex(held.item)];
+						if (w.kind == gun)
+							return w.dress;
+					}
+				}
 				return "";
+			}
 			int best = 0;
 			const char* dress = nullptr;
 			for (std::size_t i = 0;
@@ -1972,8 +1990,23 @@ namespace spades {
 			if (gun < 0 || gun > 4)
 				return 0;
 			const StoreState& st = GetStoreState();
-			if (!st.received)
+			if (!st.received) {
+				// The armory gun's own dress tier: the view skin
+				// its entry wears, the store's carving.
+				if (lootState.received) {
+					for (const LootStack& held :
+					     lootState.pockets) {
+						if (!LootIsArmory(held.item))
+							continue;
+						const auto& w =
+						  training::armory::kWeapons
+						    [LootArmoryIndex(held.item)];
+						if (w.kind == gun)
+							return w.dress_tier;
+					}
+				}
 				return 0;
+			}
 			int best = 0;
 			for (std::size_t i = 0;
 			     i < training::store::kItemCount; ++i) {
@@ -2021,17 +2054,26 @@ namespace spades {
 			const int gun = static_cast<int>(p->GetWeaponType());
 			if (gun >= 0 && gun <= 2) {
 				int rung = WeaponGameTierFor(gun);
+				int armory = -1;
 				// Ztalkah's own rungs: the gun the hands wear - the first
 				// gun the pockets keep - stands on the loot ladder, five
 				// above the store's, at the tier its shelf drew for it.
+				// An armory weapon stands on its own table instead:
+				// its row, its loot tier.
 				if (!td && lootState.received) {
 					for (const LootStack& held : lootState.pockets) {
 						if (!LootIsGun(held.item))
 							continue;
-						rung = training::tiers::loot_rung(LootItemTier(held.item));
+						if (LootIsArmory(held.item)) {
+							armory = LootArmoryIndex(held.item);
+							rung = LootItemTier(held.item);
+						} else {
+							rung = training::tiers::loot_rung(LootItemTier(held.item));
+						}
 						break;
 					}
 				}
+				p->GetWeapon().SetArmory(armory);
 				p->GetWeapon().SetTier(rung);
 				p->GetWeapon().SetUnlimited(td);
 			}

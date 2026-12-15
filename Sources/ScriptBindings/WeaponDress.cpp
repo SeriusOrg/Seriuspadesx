@@ -38,6 +38,11 @@ namespace spades {
 	// The tier of each dress: the charm a gun shows rides on it.
 	static int g_dress_tier[5];
 
+	// The sound radius of the gun whose skin plays a shot, set
+	// right before the skin plays it: a per-shot word the skin
+	// scripts read while they stand in that one call.
+	static float g_sound_radius[5];
+
 	void SetWeaponDress(int gun, const std::string& prefix) {
 		if (gun < 0 || gun > 4)
 			return;
@@ -48,6 +53,20 @@ namespace spades {
 		if (gun < 0 || gun > 4)
 			return;
 		g_dress_tier[gun] = tier;
+	}
+
+	void SetWeaponSoundRadius(int gun, float radius) {
+		if (gun < 0 || gun > 4)
+			return;
+		g_sound_radius[gun] = radius;
+	}
+
+	// What the skin scripts ask for: the radius the shot they are
+	// playing carries, zero leaving them their stock spread.
+	static float SoundRadius(int gun) {
+		if (gun < 0 || gun > 4)
+			return 0.0F;
+		return g_sound_radius[gun];
 	}
 
 	void LoadWeaponDressScripts() { ScriptManager::GetInstance()->EnableDresses(); }
@@ -145,6 +164,10 @@ namespace spades {
 					r = eng->RegisterGlobalFunction(
 						  "string WeaponCharmPath(int, const string& in)",
 						  asFUNCTION(WeaponCharmPath), asCALL_CDECL);
+					manager->CheckError(r);
+					r = eng->RegisterGlobalFunction(
+					  "float WeaponSoundRadius(int)",
+					  asFUNCTION(SoundRadius), asCALL_CDECL);
 					manager->CheckError(r);
 					break;
 				default:

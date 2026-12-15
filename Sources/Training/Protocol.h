@@ -3,6 +3,8 @@
 #include <vector>
 #include <string>
 
+#include <Training/Armory.h>
+
 struct Vec3;
 
 namespace proto {
@@ -436,6 +438,39 @@ constexpr uint8_t loot_helmet_id(uint8_t tier) {
     return kLootHelmetBase + tier - 1;
 }
 
+// The armory's own ids: five a weapon, one a tier, the weapons in
+// the table's order (Armory.h). A tier an entry does not draw has
+// its id all the same, only no shelf puts it out. The run ends the
+// table: every client array indexed by id is sized past it.
+constexpr uint8_t kLootArmoryBase = 37;
+constexpr uint8_t kLootArmoryCount =
+  static_cast<uint8_t>(training::armory::kWeaponCount);
+constexpr uint8_t loot_armory_id(uint8_t index, uint8_t tier) {
+    return kLootArmoryBase + index * kLootTierMax + tier - 1;
+}
+constexpr bool loot_is_armory(uint8_t item) {
+    return item >= kLootArmoryBase &&
+           item < kLootArmoryBase + kLootArmoryCount * kLootTierMax;
+}
+constexpr uint8_t loot_armory_index(uint8_t item) {
+    return (item - kLootArmoryBase) / kLootTierMax;
+}
+// The ChangeWeapon word's fourth byte: the entry and the tier
+// packed together, 255 a stock gun. One byte holds up to fifty
+// entries.
+constexpr uint8_t loot_armory_code(uint8_t index, uint8_t tier) {
+    return index * kLootTierMax + tier;
+}
+constexpr bool loot_armory_valid_code(uint8_t code) {
+    return code >= 1 && code <= kLootArmoryCount * kLootTierMax;
+}
+constexpr uint8_t loot_armory_code_index(uint8_t code) {
+    return (code - 1) / kLootTierMax;
+}
+constexpr uint8_t loot_armory_code_tier(uint8_t code) {
+    return (code - 1) % kLootTierMax + 1;
+}
+
 // One item on a shelf or in a pocket, and the stack it sits in: hand
 // items count one, stackable goods count their own number. The
 // stack limits say how high a pocket's stack may stand - light ammo
@@ -457,8 +492,12 @@ constexpr uint8_t loot_stack_max(uint8_t item) {
 }
 
 // The guns a body wears, one at a time: the wear/swap question.
+// The armory's weapons are guns of their own - they ride the
+// shelves, the pockets and the hands by the same paths.
 constexpr bool loot_is_gun(uint8_t item) {
-    return item >= kLootGunBase && item < kLootGunBase + 3 * kLootTierMax;
+    return (item >= kLootGunBase &&
+            item < kLootGunBase + 3 * kLootTierMax) ||
+           loot_is_armory(item);
 }
 // A backpack, one id per tier: looting one wears the tier it carries,
 // widening the pockets.
@@ -480,14 +519,21 @@ constexpr bool loot_is_helmet(uint8_t item) {
 constexpr bool loot_is_armor(uint8_t item) {
     return loot_is_vest(item) || loot_is_helmet(item);
 }
-// The gun's own kind, the Gun enum's own number: rifle, SMG, shotgun.
+// The gun's own kind, the Gun enum's own number: rifle, SMG,
+// shotgun. An armory weapon fights as the class its entry names.
 constexpr uint8_t loot_gun_kind(uint8_t item) {
+    if (loot_is_armory(item))
+        return static_cast<uint8_t>(
+          training::armory::kWeapons[loot_armory_index(item)].kind);
     return (item - kLootGunBase) / kLootTierMax;
 }
 // The tier an item has: its own rung for a gun, backpack or armor,
 // tier 1 for every plain thing - the grey plain things wear
-// anyway.
+// anyway. An armory gun's tier is its table row, not a rung on
+// the classes' ladders.
 constexpr uint8_t loot_tier(uint8_t item) {
+    if (loot_is_armory(item))
+        return (item - kLootArmoryBase) % kLootTierMax + 1;
     if (loot_is_gun(item))
         return (item - kLootGunBase) % kLootTierMax + 1;
     if (loot_is_backpack(item))

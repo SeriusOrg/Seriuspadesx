@@ -410,6 +410,10 @@ constexpr int kClipTolerance = 10;
 struct Gun {
     int type = 0;
     int tier = 0;   // the ladder's rung: 0 the stock gun, 1-3 the store's
+    // The armory table's index when the gun is an armory weapon,
+    // -1 a stock class. An armory gun's tier is its loot tier
+    // (1-5, its table row), not a rung on the classes' ladders.
+    int armory = -1;
     int ammo = 10, stock = 50;
     // Rounds fired, ever, for the aim scenarios' accuracy (see fired_by).
     int fired = 0;
@@ -417,6 +421,10 @@ struct Gun {
     double shoot_time = 0, next_shot = 0, reload_at = 0;
 
     const training::tiers::GunSpec& spec() const {
+        if (armory >= 0 && armory < training::armory::kWeaponCount) {
+            const int t = tier < 1 ? 1 : (tier > 5 ? 5 : tier);
+            return training::armory::kWeapons[armory].tiers[t - 1];
+        }
         return training::tiers::kGuns[type][tier];
     }
     void reset() {

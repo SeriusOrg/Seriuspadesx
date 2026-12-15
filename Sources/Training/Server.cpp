@@ -901,6 +901,9 @@ struct Server::Impl final : public World {
             if (ztalkah_mode()) p.tool = kToolFists;
             p.gun.type = p.weapon;
             p.gun.tier = gun_tier(p, p.weapon);
+            // A fresh rise owes nothing to the armory: a worn gun
+            // is loot's to give again.
+            p.gun.armory = -1;
             p.gun.reset();
             refill(p);
             bw.write_vec(at);
@@ -1929,6 +1932,9 @@ struct Server::Impl final : public World {
                 bw.write_u8(static_cast<uint8_t>(PacketId::ChangeWeapon));
                 bw.write_u8(static_cast<uint8_t>(p.id));
                 bw.write_u8(static_cast<uint8_t>(w));
+                // The store's word wears no armory weapon; the byte
+                // is there all the same, so the word's shape is one.
+                bw.write_u8(255);
                 broadcast(bw, true);
                 kill(p, nullptr, kClassChangeKill);
             } break;

@@ -60,6 +60,7 @@
 #include "ServerExtensionLog.h"
 #include "Smoke.h"
 #include <Core/TdTiming.h>
+#include <Training/Armory.h>
 #include <chrono>
 
 DEFINE_SPADES_SETTING(cg_unicode, "1");
@@ -2011,6 +2012,24 @@ namespace spades {
 					// own word stands.
 					Player& p = GetPlayer(pId);
 					p.SetWeaponType(GetWeaponType(weapon));
+					// The loot's fourth byte names the armory entry
+					// the gun stands for, the entry and its tier
+					// packed together (255: a stock gun). A word
+					// without the byte - an older recording, a
+					// foreign server - leaves the gun stock.
+					if (r.GetNumRemainingBytes() >= 1) {
+						const std::uint8_t code = r.ReadByte();
+						Weapon& w = p.GetWeapon();
+						if (code >= 1 &&
+						    code <= 5 * static_cast<std::uint8_t>(
+						                 training::armory::kWeaponCount)) {
+							w.SetArmory((code - 1) / 5);
+							w.SetTier((code - 1) % 5 + 1);
+						} else {
+							w.SetArmory(-1);
+							w.SetTier(0);
+						}
+					}
 					if (&p == GetLocalPlayerOrNull())
 						client->ApplyWeaponTiers();
 				} break;

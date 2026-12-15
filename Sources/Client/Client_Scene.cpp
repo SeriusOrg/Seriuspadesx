@@ -33,6 +33,7 @@
 #include <Core/Settings.h>
 #include <Core/Strings.h>
 #include <Core/TdTiming.h>
+#include <Training/Armory.h>
 
 #include "BloodMarks.h"
 #include "ImpactMarks.h"
@@ -204,6 +205,18 @@ namespace spades {
 				case SMG_WEAPON: delta = 0.8F; break;
 				case RIFLE_WEAPON: delta = 1.4F; break;
 				case SHOTGUN_WEAPON: delta = 0.4F; break;
+			}
+
+			// An armory gun aims by its own table: the zoom its
+			// entry carries replaces the class's, the full aim's
+			// scale the entry's own number.
+			const Weapon& w = p.GetWeapon();
+			if (w.GetArmory() >= 0 &&
+			    w.GetArmory() < training::armory::kWeaponCount) {
+				const float zoom =
+				  training::armory::kWeapons[w.GetArmory()].zoom;
+				if (zoom > 0.0F)
+					delta = zoom - 1.0F;
 			}
 
 			if (cg_classicZoom)

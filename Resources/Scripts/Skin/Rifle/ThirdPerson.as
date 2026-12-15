@@ -107,17 +107,26 @@ namespace spades {
 			if (!muted) {
 				Vector3 origin = soundOrigin;
 				AudioParam param;
+				// The shot's spread: the shooter's gun says how far
+				// the shot carries at full strength, and every
+				// layer scales by it together, so the stock radius
+				// leaves the mix untouched (the rifle's own: twenty
+				// blocks).
+				const float spread = WeaponSoundRadius(0) > 0.0F
+					? WeaponSoundRadius(0) / 20.0F : 1.0F;
 				param.volume = 20.0F;
+				param.referenceDistance = spread;
 				audioDevice.Play(fireSounds[GetRandom(fireSounds.length)], origin, param);
 
 				param.volume = 20.0F * environmentRoom;
+				param.referenceDistance = spread;
 				audioDevice.Play((environmentSize < 0.5F)
 					? fireSmallReverbSound : fireLargeReverbSound, origin, param);
 
 				param.volume = 1.0F;
-				param.referenceDistance = 26.0F;
+				param.referenceDistance = 26.0F * spread;
 				audioDevice.Play(fireFarSound, origin, param);
-				param.referenceDistance = 4.0F;
+				param.referenceDistance = 4.0F * spread;
 				audioDevice.Play(fireStereoSound, origin, param);
 			}
 		}

@@ -33,6 +33,12 @@ namespace spades {
 	 * of one skin family hands the buyer a new charm with each rung. */
 	void SetWeaponDressTier(int gun, int tier);
 
+	/** The radius the shot of the gun being drawn carries, in blocks,
+	 * set just before its skin plays the shot: the skin scripts read
+	 * it (WeaponSoundRadius) to spread the shot's layers as far as
+	 * the gun is loud. The stock value keeps the stock spread. */
+	void SetWeaponSoundRadius(int gun, float radius);
+
 	/** The charm the gun's dress tier wears: the tier's own when a
 	 * dress is worn, `stock` when it is not. */
 	std::string WeaponCharmPath(int gun, const std::string& stock);

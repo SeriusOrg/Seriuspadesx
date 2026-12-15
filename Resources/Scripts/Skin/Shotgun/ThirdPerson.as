@@ -103,17 +103,23 @@ namespace spades {
 			if (!muted) {
 				Vector3 origin = soundOrigin;
 				AudioParam param;
+				// The shot's spread, as the rifle's own: the
+				// shotgun carries eight blocks at full strength.
+				const float spread = WeaponSoundRadius(2) > 0.0F
+					? WeaponSoundRadius(2) / 8.0F : 1.0F;
 				param.volume = 8.0F;
+				param.referenceDistance = spread;
 				audioDevice.Play(fireSound, origin, param);
 
 				param.volume = 8.0F * environmentRoom;
+				param.referenceDistance = spread;
 				audioDevice.Play((environmentSize < 0.5F)
 					? fireSmallReverbSound : fireLargeReverbSound, origin, param);
 
 				param.volume = 2.0F;
-				param.referenceDistance = 4.0F;
+				param.referenceDistance = 4.0F * spread;
 				audioDevice.Play(fireFarSound, origin, param);
-				param.referenceDistance = 1.0F;
+				param.referenceDistance = spread;
 				audioDevice.Play(fireStereoSound, origin, param);
 			}
 		}

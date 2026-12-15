@@ -23,7 +23,9 @@
 #include "GameProperties.h"
 #include "IWorldListener.h"
 #include "World.h"
+#include <algorithm>
 #include <Training/WeaponTiers.h>
+#include <Training/Armory.h>
 #include <Core/Debug.h>
 #include <Core/Exception.h>
 
@@ -49,6 +51,24 @@ namespace spades {
 		}
 
 		Weapon::~Weapon() { SPADES_MARK_FUNCTION(); }
+
+		// The radius the gun's own table names: the armory's
+		// tier row for an armory weapon, the class's ladder
+		// row for a stock one. The v076 classes never climb a
+		// ladder, so their rung is the stock row.
+		float Weapon::GetSoundRadius() const {
+			if (armory >= 0 && armory < training::armory::kWeaponCount) {
+				const int t = std::min(std::max(tier, 1), 5);
+				return training::armory::kWeapons[armory]
+				         .tiers[t - 1]
+				         .sound_radius;
+			}
+			const int kind = static_cast<int>(owner.GetWeaponType());
+			if (kind < 0 || kind > 2)
+				return 20.0F;
+			const int rung = std::min(std::max(tier, 0), 9);
+			return training::tiers::kGuns[kind][rung].sound_radius;
+		}
 
 		void Weapon::Restock(int ammo, int stock) {
 			this->ammo = ammo;
@@ -319,6 +339,13 @@ namespace spades {
 		// the HUD can never disagree with the hits that land.
 		class RifleWeapon3 : public Weapon {
 			const training::tiers::GunSpec& spec() const {
+				if (GetArmory() >= 0 &&
+				    GetArmory() < training::armory::kWeaponCount) {
+					const int t =
+					  std::min(std::max(GetTier(), 1), 5);
+					return training::armory::kWeapons[GetArmory()]
+					         .tiers[t - 1];
+				}
 				return training::tiers::kGuns[0][GetTier()];
 			}
 		public:
@@ -352,6 +379,13 @@ namespace spades {
 
 		class SMGWeapon3 : public Weapon {
 			const training::tiers::GunSpec& spec() const {
+				if (GetArmory() >= 0 &&
+				    GetArmory() < training::armory::kWeaponCount) {
+					const int t =
+					  std::min(std::max(GetTier(), 1), 5);
+					return training::armory::kWeapons[GetArmory()]
+					         .tiers[t - 1];
+				}
 				return training::tiers::kGuns[1][GetTier()];
 			}
 		public:
@@ -385,6 +419,13 @@ namespace spades {
 
 		class ShotgunWeapon3 : public Weapon {
 			const training::tiers::GunSpec& spec() const {
+				if (GetArmory() >= 0 &&
+				    GetArmory() < training::armory::kWeaponCount) {
+					const int t =
+					  std::min(std::max(GetTier(), 1), 5);
+					return training::armory::kWeapons[GetArmory()]
+					         .tiers[t - 1];
+				}
 				return training::tiers::kGuns[2][GetTier()];
 			}
 		public:

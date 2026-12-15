@@ -31,6 +31,7 @@ namespace tiers {
         bool slow;          // true when the reload fills one shell at a time
         int damage[4];      // torso, head, arms, legs
         float recoil;       // the view kick, as a share of the stock gun's
+        float sound_radius;  // blocks: how far a shot carries at full strength
     };
 
     constexpr GunSpec kGuns[3][10] = {
@@ -39,20 +40,20 @@ namespace tiers {
             // shape: the stock cadence, eighty percent of the stock
             // damage and the magazine of five; each paid rung climbs
             // the cadence, the damage and the magazine together.
-            {0.5F, 10, 50, 2.5F, false, {49, 100, 33, 33}, 1.0F},
-            {0.5F, 5, 25, 2.5F, false, {39, 80, 26, 26}, 1.0F},
-            {0.4545F, 7, 35, 2.5F, false, {59, 120, 40, 40}, 1.0F},
-            {0.3571F, 10, 50, 2.5F, false, {78, 160, 53, 53}, 1.0F},
-            {0.3125F, 12, 60, 2.5F, false, {98, 200, 66, 66}, 1.0F},
+            {0.5F, 10, 50, 2.5F, false, {49, 100, 33, 33}, 1.0F, 20.0F},
+            {0.5F, 5, 25, 2.5F, false, {39, 80, 26, 26}, 1.0F, 20.0F},
+            {0.4545F, 7, 35, 2.5F, false, {59, 120, 40, 40}, 1.0F, 20.0F},
+            {0.3571F, 10, 50, 2.5F, false, {78, 160, 53, 53}, 1.0F, 20.0F},
+            {0.3125F, 12, 60, 2.5F, false, {98, 200, 66, 66}, 1.0F, 20.0F},
             // The loot ladder's rungs, five above the store's: the
             // tiers a Ztalkah shelf draws a rifle, the stock shape
             // their floor. A tenth a tier - the damage and the
             // magazine climb, the kick falls.
-            {0.5F, 10, 50, 2.5F, false, {49, 100, 33, 33}, 1.0F},
-            {0.5F, 11, 50, 2.5F, false, {54, 110, 36, 36}, 0.9F},
-            {0.5F, 12, 50, 2.5F, false, {59, 120, 40, 40}, 0.8F},
-            {0.5F, 13, 50, 2.5F, false, {64, 130, 43, 43}, 0.7F},
-            {0.5F, 14, 50, 2.5F, false, {69, 140, 46, 46}, 0.6F},
+            {0.5F, 10, 50, 2.5F, false, {49, 100, 33, 33}, 1.0F, 20.0F},
+            {0.5F, 11, 50, 2.5F, false, {54, 110, 36, 36}, 0.9F, 20.0F},
+            {0.5F, 12, 50, 2.5F, false, {59, 120, 40, 40}, 0.8F, 20.0F},
+            {0.5F, 13, 50, 2.5F, false, {64, 130, 43, 43}, 0.7F, 20.0F},
+            {0.5F, 14, 50, 2.5F, false, {69, 140, 46, 46}, 0.6F, 20.0F},
         },
         {   // SMG: the stock gun, then the MP5K, the AK-47, the M4
             // Magpul, the M134. The MP5K is the class's own starting
@@ -60,33 +61,33 @@ namespace tiers {
             // kick; the AK-47 kicks hard and vertical, the M4 sits
             // between, the M134 kicks hard again and carries the
             // horde's whole weight of rounds.
-            {0.11F, 30, 120, 2.5F, false, {29, 75, 18, 18}, 1.0F},
-            {0.11F, 18, 72, 2.5F, false, {17, 45, 11, 11}, 0.5F},
-            {0.1F, 24, 96, 2.5F, false, {29, 75, 18, 18}, 2.0F},
-            {0.0917F, 32, 128, 2.5F, false, {35, 90, 22, 22}, 1.0F},
-            {0.0611F, 240, 480, 2.5F, false, {41, 105, 25, 25}, 2.0F},
+            {0.11F, 30, 120, 2.5F, false, {29, 75, 18, 18}, 1.0F, 9.0F},
+            {0.11F, 18, 72, 2.5F, false, {17, 45, 11, 11}, 0.5F, 9.0F},
+            {0.1F, 24, 96, 2.5F, false, {29, 75, 18, 18}, 2.0F, 9.0F},
+            {0.0917F, 32, 128, 2.5F, false, {35, 90, 22, 22}, 1.0F, 9.0F},
+            {0.0611F, 240, 480, 2.5F, false, {41, 105, 25, 25}, 2.0F, 9.0F},
             // The loot ladder's rungs, the SMG's own.
-            {0.11F, 30, 120, 2.5F, false, {29, 75, 18, 18}, 1.0F},
-            {0.11F, 33, 120, 2.5F, false, {32, 83, 20, 20}, 0.9F},
-            {0.11F, 36, 120, 2.5F, false, {35, 90, 22, 22}, 0.8F},
-            {0.11F, 39, 120, 2.5F, false, {38, 98, 23, 23}, 0.7F},
-            {0.11F, 42, 120, 2.5F, false, {41, 105, 25, 25}, 0.6F},
+            {0.11F, 30, 120, 2.5F, false, {29, 75, 18, 18}, 1.0F, 9.0F},
+            {0.11F, 33, 120, 2.5F, false, {32, 83, 20, 20}, 0.9F, 9.0F},
+            {0.11F, 36, 120, 2.5F, false, {35, 90, 22, 22}, 0.8F, 9.0F},
+            {0.11F, 39, 120, 2.5F, false, {38, 98, 23, 23}, 0.7F, 9.0F},
+            {0.11F, 42, 120, 2.5F, false, {41, 105, 25, 25}, 0.6F, 9.0F},
         },
         {   // shotgun: the stock shape, the SPAS-12, the Remington
-            {1.0F, 6, 48, 0.5F, true, {27, 37, 16, 16}, 1.0F},
-            {1.0F, 6, 48, 0.5F, true, {22, 30, 13, 13}, 1.0F},
-            {1.0F, 8, 64, 0.5F, true, {32, 44, 19, 19}, 1.0F},
-            {1.0F, 12, 96, 0.5F, true, {54, 74, 32, 32}, 1.0F},
+            {1.0F, 6, 48, 0.5F, true, {27, 37, 16, 16}, 1.0F, 8.0F},
+            {1.0F, 6, 48, 0.5F, true, {22, 30, 13, 13}, 1.0F, 8.0F},
+            {1.0F, 8, 64, 0.5F, true, {32, 44, 19, 19}, 1.0F, 8.0F},
+            {1.0F, 12, 96, 0.5F, true, {54, 74, 32, 32}, 1.0F, 8.0F},
             // The fourth rung is the third again: the shotgun's
             // ladder stops at three, and the row keeps the table
             // square.
-            {1.0F, 12, 96, 0.5F, true, {54, 74, 32, 32}, 1.0F},
+            {1.0F, 12, 96, 0.5F, true, {54, 74, 32, 32}, 1.0F, 8.0F},
             // The loot ladder's rungs, the shotgun's own.
-            {1.0F, 6, 48, 0.5F, true, {27, 37, 16, 16}, 1.0F},
-            {1.0F, 7, 48, 0.5F, true, {30, 41, 18, 18}, 0.9F},
-            {1.0F, 7, 48, 0.5F, true, {32, 44, 19, 19}, 0.8F},
-            {1.0F, 8, 48, 0.5F, true, {35, 48, 21, 21}, 0.7F},
-            {1.0F, 8, 48, 0.5F, true, {38, 52, 22, 22}, 0.6F},
+            {1.0F, 6, 48, 0.5F, true, {27, 37, 16, 16}, 1.0F, 8.0F},
+            {1.0F, 7, 48, 0.5F, true, {30, 41, 18, 18}, 0.9F, 8.0F},
+            {1.0F, 7, 48, 0.5F, true, {32, 44, 19, 19}, 0.8F, 8.0F},
+            {1.0F, 8, 48, 0.5F, true, {35, 48, 21, 21}, 0.7F, 8.0F},
+            {1.0F, 8, 48, 0.5F, true, {38, 52, 22, 22}, 0.6F, 8.0F},
         },
     };
 

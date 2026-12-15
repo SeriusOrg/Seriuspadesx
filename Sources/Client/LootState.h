@@ -12,6 +12,7 @@
 #include <vector>
 
 #include <Core/Math.h>
+#include <Training/Armory.h>
 
 namespace spades {
 namespace client {
@@ -43,9 +44,14 @@ constexpr std::uint8_t kLootItemShotgunAmmo = 26;
 // is the durability it absorbs in the body's place.
 constexpr std::uint8_t kLootItemVestBase = 27;
 constexpr std::uint8_t kLootItemHelmetBase = 32;
-// The last id the table knows - the helmet run ends it: every
+// The armory's own ids: five a weapon, one a tier, the weapons
+// in the table's order. The run ends the table.
+constexpr std::uint8_t kLootItemArmoryBase = 37;
+// The last id the table knows - the armory run ends it: every
 // client array indexed by id is sized past it.
-constexpr std::uint8_t kLootItemIdMax = 36;
+constexpr std::uint8_t kLootItemIdMax =
+  kLootItemArmoryBase +
+  5 * static_cast<std::uint8_t>(training::armory::kWeaponCount) - 1;
 
 /** One item lying in a box or a pocket, and the stack it sits in:
  * hand items count one, stackable goods count their own number.
@@ -58,9 +64,22 @@ struct LootStack {
 
 /** Item categories for the drawing, mirroring Protocol.h's
  *  predicates: the weapon shelf, the worn gun, the pocket cases. */
+/** An armory weapon: the loot mode's own gun, drawn at the
+ *  tiers its table entry allows. */
+inline bool LootIsArmory(std::uint8_t item) {
+	return item >= kLootItemArmoryBase &&
+	       item < kLootItemArmoryBase +
+	              5 * static_cast<std::uint8_t>(
+	                    training::armory::kWeaponCount);
+}
+/** The armory weapon's index in the table. */
+inline std::uint8_t LootArmoryIndex(std::uint8_t item) {
+	return (item - kLootItemArmoryBase) / kLootItemTierMax;
+}
 inline bool LootIsGun(std::uint8_t item) {
-	return item >= kLootItemGunBase &&
-	       item < kLootItemGunBase + 3 * kLootItemTierMax;
+	return (item >= kLootItemGunBase &&
+	        item < kLootItemGunBase + 3 * kLootItemTierMax) ||
+	       LootIsArmory(item);
 }
 inline bool LootIsBackpack(std::uint8_t item) {
 	return item >= kLootItemBackpackBase &&
@@ -80,13 +99,20 @@ inline bool LootIsArmor(std::uint8_t item) {
 	return LootIsVest(item) || LootIsHelmet(item);
 }
 /** The gun's kind - rifle, SMG, shotgun - the order the
- *  ChangeWeapon packet carries them in. */
+ *  ChangeWeapon packet carries them in. An armory weapon
+ *  fights as the class its entry names. */
 inline std::uint8_t LootGunKind(std::uint8_t item) {
+	if (LootIsArmory(item))
+		return static_cast<std::uint8_t>(
+		  training::armory::kWeapons[LootArmoryIndex(item)].kind);
 	return (item - kLootItemGunBase) / kLootItemTierMax;
 }
 /** The tier an item has: its own rung for a gun, backpack or armor,
- *  tier 1 for every plain thing. */
+ *  tier 1 for every plain thing. An armory gun's tier is its
+ *  table row, not a rung on the classes' ladders. */
 inline std::uint8_t LootItemTier(std::uint8_t item) {
+	if (LootIsArmory(item))
+		return (item - kLootItemArmoryBase) % kLootItemTierMax + 1;
 	if (LootIsGun(item))
 		return (item - kLootItemGunBase) % kLootItemTierMax + 1;
 	if (LootIsBackpack(item))
@@ -106,6 +132,47 @@ inline bool LootIsEquipment(std::uint8_t item) {
 	       item == kLootItemLightAmmo || item == kLootItemHeavyAmmo ||
 	       item == kLootItemShotgunAmmo || LootIsArmor(item);
 }
+/** The ammo item a gun feeds on: light ammo the SMG, shells the
+ *  shotgun, heavy ammo the rifle, the armory entry's own for an
+ *  armory weapon. */
+inline std::uint8_t LootGunAmmo(std::uint8_t item) {
+	if (LootIsArmory(item))
+		return static_cast<std::uint8_t>(
+		  training::armory::kWeapons[LootArmoryIndex(item)].ammo);
+	switch (LootGunKind(item)) {
+	case 1: return kLootItemLightAmmo;
+	case 2: return kLootItemShotgunAmmo;
+	default: return kLootItemHeavyAmmo;
+	}
+}
+/** One line about what the item is, the loot tooltip's first
+ *  line. Hardcoded English, as the names are. */
+inline std::string LootItemDescribe(std::uint8_t item) {
+	if (LootIsArmory(item))
+		return training::armory::kWeapons[LootArmoryIndex(item)].desc;
+	if (LootIsGun(item)) {
+		static const char* const kGunDesc[3] = {
+		  "The standard-issue rifle.", "The standard SMG.",
+		  "The standard shotgun."};
+		return kGunDesc[LootGunKind(item)];
+	}
+	switch (item) {
+	case kLootItemSpade: return "Digs blocks and clubs at close range.";
+	case kLootItemBandage: return "Restores a little health.";
+	case kLootItemMedkit: return "Restores health.";
+	case kLootItemLightAmmo: return "Feeds the SMG.";
+	case kLootItemHeavyAmmo: return "Feeds the rifle.";
+	case kLootItemShotgunAmmo: return "Feeds the shotgun.";
+	default: break;
+	}
+	if (LootIsBackpack(item))
+		return "Carries gun slots and item cases.";
+	if (LootIsVest(item))
+		return "Worn armor: absorbs body hits.";
+	if (LootIsHelmet(item))
+		return "Worn armor: absorbs head hits.";
+	return {};
+}
 
 /** The item's name, empty when the id is not one the client knows.
  * A gun carries its tier in its name, as the tile colour does too.
@@ -120,6 +187,12 @@ inline std::string LootItemName(std::uint8_t item) {
 	case kLootItemHeavyAmmo: return "Heavy ammo";
 	case kLootItemShotgunAmmo: return "Shotgun shells";
 	default: break;
+	}
+	if (LootIsArmory(item)) {
+		const training::armory::Weapon& w =
+		  training::armory::kWeapons[LootArmoryIndex(item)];
+		return std::string(w.name) + " T" +
+		       std::to_string(LootItemTier(item));
 	}
 	if (LootIsGun(item)) {
 		static const char* const kGunNames[3] = {"Rifle", "SMG",
@@ -156,6 +229,9 @@ inline const char* LootItemModel(std::uint8_t item) {
 	case kLootItemShotgunAmmo: return "Models/Items/Shells.kv6";
 	default: break;
 	}
+	if (LootIsArmory(item))
+		return training::armory::kWeapons[LootArmoryIndex(item)]
+		  .preview;
 	if (!LootIsGun(item))
 		return nullptr;
 	switch (LootGunKind(item)) {

@@ -60,6 +60,12 @@ namespace spades {
 			// the public SetTier below).
 			int tier;
 
+			// The armory table's index when this gun is an
+			// armory weapon (see the public SetArmory below),
+			// -1 a stock class gun. An armory gun's tier is
+			// its loot tier (1-5, its table row), not a rung.
+			int armory = -1;
+
 			// Tower Defense never runs out of rounds: the server tops the
 			// reserve back up behind every answer, so its count never
 			// falls (see the public SetUnlimited below).
@@ -118,6 +124,18 @@ namespace spades {
 			// the store's word, or the pockets' own.
 			void SetTier(int t) { tier = t; }
 			int GetTier() const { return tier; }
+
+			// The armory entry this gun stands for: the
+			// stats come from the armory table's own tier
+			// rows, the loot tier the row's index.
+			void SetArmory(int a) { armory = a; }
+			int GetArmory() const { return armory; }
+
+			// The radius a shot carries at full strength, in
+			// blocks: the tiers table's own, read before the
+			// skin scripts play a shot, so they spread its
+			// layers as far as the gun is loud.
+			virtual float GetSoundRadius() const;
 
 			// Tower Defense's never-empty reserve: a reload answer is
 			// read by the clip it grew, not by the reserve it dipped.

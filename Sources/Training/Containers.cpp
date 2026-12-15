@@ -6,6 +6,7 @@
 
 #include "ContainerFootprint.h"
 #include "WeaponTiers.h"
+#include "Armory.h"
 
 namespace host {
 namespace feature {
@@ -24,6 +25,12 @@ constexpr double kResend = 5.0;
 // A gun's full magazine size: the clip its kind and tier carry, the
 // rounds a fresh copy from a shelf starts with.
 uint8_t gun_clip(uint8_t item) {
+    if (proto::loot_is_armory(item)) {
+        return static_cast<uint8_t>(
+          training::armory::kWeapons[proto::loot_armory_index(item)]
+            .tiers[proto::loot_tier(item) - 1]
+            .clip);
+    }
     const uint8_t kind = proto::loot_gun_kind(item);
     const uint8_t rung =
         training::tiers::loot_rung(proto::loot_tier(item));
@@ -223,17 +230,20 @@ void Containers::on_start(Host& h) {
         // ride the shelves least of all. A gun or bag drawn from
         // the pool gets its tier from a fair die - no rung rarer
         // than another, the bag's first tier excepted, for every
-        // player already wears that one.
+        // player already wears that one. The armory's own weapons
+        // ride the shelves too, one draw in twelve: their tiers
+        // come from the table, which says the few each draws.
         enum ShelfKind {
             kShelfSpade, kShelfRifle, kShelfSMG, kShelfShotgun,
-            kShelfBackpack
+            kShelfBackpack, kShelfArmory
         };
         static constexpr uint8_t kWeaponPool[]{
             kShelfSpade, kShelfSpade, kShelfSpade,
             kShelfRifle, kShelfRifle,
             kShelfSMG, kShelfSMG,
             kShelfShotgun, kShelfShotgun,
-            kShelfBackpack, kShelfBackpack};
+            kShelfBackpack, kShelfBackpack,
+            kShelfArmory};
         // Stackable goods lie as stacks of their own count: ammo
         // in fixed numbers (light thirty-two, heavy fifteen,
         // shells nine), bandages one by one with a one-in-five
@@ -254,6 +264,21 @@ void Containers::on_start(Host& h) {
             0, sizeof kEquipmentPool / sizeof kEquipmentPool[0] + 1);
         std::uniform_int_distribution<int> armor_tier(
             1, proto::kLootTierMax);
+        // The armory's draws: one a tier each entry allows, picked
+        // by the same fair die. An empty table leaves the shelves
+        // to the classes' own guns.
+        static const std::vector<uint8_t> armoryDraws = [] {
+            std::vector<uint8_t> draws;
+            for (int w = 0; w < training::armory::kWeaponCount; ++w)
+                for (int t = 1; t <= proto::kLootTierMax; ++t)
+                    if (training::armory::kWeapons[w].tier_drawn[t - 1])
+                        draws.push_back(proto::loot_armory_code(
+                          static_cast<uint8_t>(w),
+                          static_cast<uint8_t>(t)));
+            return draws;
+        }();
+        std::uniform_int_distribution<size_t> armory_pick(
+            0, armoryDraws.empty() ? 0 : armoryDraws.size() - 1);
         holds.assign(standing.size(), {});
         for (size_t i = 0; i < standing.size(); ++i) {
             const ContainerKind& k = kinds[standing[i].kind];
@@ -268,6 +293,17 @@ void Containers::on_start(Host& h) {
                     break;
                 case kShelfShotgun:
                     id = proto::loot_gun_id(2, gun_tier(w.rng));
+                    break;
+                case kShelfArmory:
+                    if (!armoryDraws.empty()) {
+                        const uint8_t code =
+                          armoryDraws[armory_pick(w.rng)];
+                        id = proto::loot_armory_id(
+                          proto::loot_armory_code_index(code),
+                          proto::loot_armory_code_tier(code));
+                    } else {
+                        id = proto::loot_gun_id(0, gun_tier(w.rng));
+                    }
                     break;
                 case kShelfBackpack:
                     id = proto::loot_backpack_id(bag_tier(w.rng));
@@ -731,8 +767,16 @@ bool Containers::take(int player, int box, int index) {
         // The loot rung: five above the store's, the tier the shelf
         // drew for the gun. A fresh wear fills the reserve the rung
         // says; the magazine is the copy's own, the rounds the shelf
-        // loaded it with.
-        p.gun.tier = training::tiers::loot_rung(proto::loot_tier(item));
+        // loaded it with. An armory weapon stands on its own table
+        // instead: its row, and the ChangeWeapon word's fourth byte
+        // says which.
+        p.gun.armory = proto::loot_is_armory(item)
+                            ? proto::loot_armory_index(item)
+                            : -1;
+        p.gun.tier =
+            proto::loot_is_armory(item)
+                ? proto::loot_tier(item)
+                : training::tiers::loot_rung(proto::loot_tier(item));
         p.gun.reset();
         p.gun.ammo =
             std::min<int>(std::max(0, static_cast<int>(entry.count)),
@@ -743,6 +787,12 @@ bool Containers::take(int player, int box, int index) {
                 static_cast<uint8_t>(proto::PacketId::ChangeWeapon));
             change.write_u8(static_cast<uint8_t>(p.id));
             change.write_u8(static_cast<uint8_t>(type));
+            change.write_u8(
+                p.gun.armory >= 0
+                    ? proto::loot_armory_code(
+                          static_cast<uint8_t>(p.gun.armory),
+                          static_cast<uint8_t>(p.gun.tier))
+                    : static_cast<uint8_t>(255));
             w.broadcast(change, true);
         }
         w.send_gun_state(p);
@@ -880,8 +930,13 @@ bool Containers::take_off(int player, int index) {
             static_cast<int>(proto::loot_gun_kind(next_gun));
         const int reserve = std::max(0, p.gun.stock);
         w.set_weapon(p, type);
+        p.gun.armory = proto::loot_is_armory(next_gun)
+                            ? proto::loot_armory_index(next_gun)
+                            : -1;
         p.gun.tier =
-            training::tiers::loot_rung(proto::loot_tier(next_gun));
+            proto::loot_is_armory(next_gun)
+                ? proto::loot_tier(next_gun)
+                : training::tiers::loot_rung(proto::loot_tier(next_gun));
         p.gun.ammo = std::min<int>(std::max(0, next_clip),
                                    p.gun.spec().clip);
         p.gun.stock = std::min(reserve, 255);
@@ -890,6 +945,12 @@ bool Containers::take_off(int player, int index) {
             static_cast<uint8_t>(proto::PacketId::ChangeWeapon));
         change.write_u8(static_cast<uint8_t>(p.id));
         change.write_u8(static_cast<uint8_t>(type));
+        change.write_u8(
+            p.gun.armory >= 0
+                ? proto::loot_armory_code(
+                      static_cast<uint8_t>(p.gun.armory),
+                      static_cast<uint8_t>(p.gun.tier))
+                : static_cast<uint8_t>(255));
         w.broadcast(change, true);
         w.send_gun_state(p);
     }
@@ -945,10 +1006,16 @@ bool Containers::wear(int player, int index) {
     // carried is the one the new gun keeps.
     const int reserve = std::max(0, p.gun.stock);
     w.set_weapon(p, type);
-    // The worn copy's loot rung, the tier its shelf drew for it,
-    // and its own magazine: the rounds its pocket kept, the
-    // clip's capacity the ceiling.
-    p.gun.tier = training::tiers::loot_rung(proto::loot_tier(item));
+    // The worn copy's own table when it is an armory weapon, the
+    // loot rung otherwise, and its own magazine: the rounds its
+    // pocket kept, the clip's capacity the ceiling.
+    p.gun.armory = proto::loot_is_armory(item)
+                        ? proto::loot_armory_index(item)
+                        : -1;
+    p.gun.tier =
+        proto::loot_is_armory(item)
+            ? proto::loot_tier(item)
+            : training::tiers::loot_rung(proto::loot_tier(item));
     p.gun.ammo =
         std::min<int>(std::max(0, static_cast<int>(gun.count)),
                  p.gun.spec().clip);
@@ -959,6 +1026,12 @@ bool Containers::wear(int player, int index) {
             static_cast<uint8_t>(proto::PacketId::ChangeWeapon));
         change.write_u8(static_cast<uint8_t>(p.id));
         change.write_u8(static_cast<uint8_t>(type));
+        change.write_u8(
+            p.gun.armory >= 0
+                ? proto::loot_armory_code(
+                      static_cast<uint8_t>(p.gun.armory),
+                      static_cast<uint8_t>(p.gun.tier))
+                : static_cast<uint8_t>(255));
         w.broadcast(change, true);
     }
     w.send_gun_state(p);

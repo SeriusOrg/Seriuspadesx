@@ -32,6 +32,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <memory>
 #include <string>
 #include <vector>
@@ -53,6 +54,9 @@
 #include <Client/Fonts.h>
 #include <Client/IFont.h>
 #include <Client/IRenderer.h>
+#include <Client/Weapon.h>
+#include <Client/World.h>
+#include <Training/Armory.h>
 
 namespace spades {
 
@@ -68,6 +72,18 @@ namespace spades {
 			// the border thickness, in pixels.
 			constexpr float kTileRadius = 6.0F;
 			constexpr float kTileBorder = 2.0F;
+
+			// The tooltip's zoom line: the full aim's scale, cut
+			// to one decimal at most - a whole number reads bare.
+			std::string ZoomText(float zoom) {
+				char b[16];
+				if (zoom == std::floor(zoom))
+					std::snprintf(b, sizeof(b), "x%d",
+					              static_cast<int>(zoom + 0.5F));
+				else
+					std::snprintf(b, sizeof(b), "x%.1f", zoom);
+				return std::string(b);
+			}
 
 			// The distance between a rounded corner's outer edge and
 			// the corner circle at the given row of the corner band:
@@ -325,6 +341,53 @@ namespace spades {
 			const float x = GetManager().mouseCursorPosition.x;
 			float& offset = x < packPanel.min.x ? boxOffset : packOffset;
 			offset = std::max(0.0F, offset - delta * 48.0F);
+			// The rows moved under the cursor: the pause the
+			// tooltip waits on starts over on the row that stands
+			// there now.
+			UpdateHover(GetManager().mouseCursorPosition);
+		}
+
+		void LootWindow::UpdateHover(Vector2 clientPosition) {
+			// The drag carries the tile in the hand: the tooltip
+			// stands down while it travels.
+			if (dragActive) {
+				hoverPanel = -1;
+				return;
+			}
+			int panel = -1;
+			int index = -1;
+			for (const Row& row : boxRows) {
+				if (row.rect.Contains(clientPosition)) {
+					panel = 0;
+					index = row.index;
+					break;
+				}
+			}
+			if (panel < 0) {
+				for (const Row& row : packRows) {
+					if (row.rect.Contains(clientPosition)) {
+						panel = 1;
+						index = row.index;
+						break;
+					}
+				}
+			}
+			if (panel < 0) {
+				hoverPanel = -1;
+				return;
+			}
+			// A cursor that has moved since the pause began - the
+			// same six pixels that tell a drag from a click - is
+			// no pause at all: the wait restarts, and with it the
+			// tooltip.
+			if (panel != hoverPanel || index != hoverIndex ||
+			    (clientPosition - hoverSpot).GetSquaredLength() >
+			      36.0F) {
+				hoverPanel = panel;
+				hoverIndex = index;
+				hoverSpot = clientPosition;
+				hoverSince = GetManager().time;
+			}
 		}
 
 		void LootWindow::MouseDown(gui::ui::MouseButton button,
@@ -390,6 +453,7 @@ namespace spades {
 					pendingPackIndex = -1;
 				}
 			}
+			UpdateHover(clientPosition);
 			UIElement::MouseMove(clientPosition);
 		}
 
@@ -905,6 +969,119 @@ namespace spades {
 			}
 		}
 
+		void LootWindow::DrawTooltip(IRenderer& r, client::IFont* font,
+		                             const AABB2& tile,
+		                             std::uint8_t item, int count,
+		                             bool worn) {
+			if (font == nullptr || item == 0)
+				return;
+			// The lines: a description of what the thing is, and
+			// for a gun the three stat lines - the tier with the
+			// ammo it feeds on, the damage with the zoom, the
+			// magazine with the pouch behind it.
+			std::vector<std::string> left, right;
+			left.push_back(LootItemDescribe(item));
+			right.emplace_back();
+			const Client* c = ui->client;
+			if (LootIsGun(item)) {
+				const std::uint8_t tier = LootItemTier(item);
+				const training::tiers::GunSpec* spec;
+				float zoom;
+				if (LootIsArmory(item)) {
+					const training::armory::Weapon& w =
+					  training::armory::kWeapons
+					    [LootArmoryIndex(item)];
+					spec = &w.tiers[tier - 1];
+					zoom = w.zoom;
+				} else {
+					const std::uint8_t kind = LootGunKind(item);
+					spec = &training::tiers::kGuns[kind]
+					          [training::tiers::loot_rung(tier)];
+					zoom = kind == 0
+					         ? 2.4F
+					         : (kind == 1 ? 1.8F : 1.4F);
+				}
+				left.push_back("Tier " + std::to_string(tier));
+				right.push_back(LootItemName(LootGunAmmo(item)));
+				left.push_back("Dmg : " +
+				               std::to_string(spec->damage[1]));
+				right.push_back("zoom " + ZoomText(zoom));
+				// The magazine: the worn gun's own counts while it
+				// is worn - the weapon object's - and the copy's
+				// rounds while it stands anywhere else; the total
+				// is the pouch behind the hands, whatever gun is
+				// held.
+				int mag = count;
+				int clip = spec->clip;
+				int total = spec->stock;
+				if (c != nullptr && c->GetWorld() != nullptr) {
+					auto p = c->GetWorld()->GetLocalPlayer();
+					if (p) {
+						Weapon& w = p->GetWeapon();
+						if (worn) {
+							mag = w.GetAmmo();
+							clip = w.GetClipSize();
+						}
+						total = w.GetStock();
+					}
+				}
+				left.push_back("Mag : " +
+				               std::to_string(std::max(0, mag)) +
+				               "/" + std::to_string(clip));
+				right.push_back("Total : " +
+				                std::to_string(std::max(0, total)));
+			}
+			// The box: wide enough for its widest line, floating
+			// beside the tile and inside the screen when it does
+			// not fit.
+			const float scale = 0.8F;
+			const float lineH = 20.0F;
+			float textWidth = 0.0F;
+			for (std::size_t i = 0; i < left.size(); ++i) {
+				float w = font->Measure(left[i]).x * scale;
+				if (!right[i].empty())
+					w += 24.0F +
+					     font->Measure(right[i]).x * scale;
+				textWidth = std::max(textWidth, w);
+			}
+			const float boxW = std::max(textWidth, 150.0F) + 20.0F;
+			const float boxH =
+			  static_cast<float>(left.size()) * lineH + 12.0F;
+			const float sw = GetManager().screenWidth;
+			const float sh = GetManager().screenHeight;
+			float x = tile.max.x + 10.0F;
+			if (x + boxW > sw)
+				x = tile.min.x - 10.0F - boxW;
+			float y = tile.min.y;
+			if (y + boxH > sh)
+				y = sh - boxH;
+			if (y < 0.0F)
+				y = 0.0F;
+			const AABB2 box(x, y, boxW, boxH);
+			SetColorNP(r, MakeVector4(0.13F, 0.13F, 0.13F, 0.95F));
+			FillRounded(r, box, kTileRadius);
+			SetColorNP(r, MakeVector4(0.7F, 0.7F, 0.7F, 0.55F));
+			for (const AABB2& part :
+			     FrameStrips(box, kTileRadius, kTileBorder))
+				r.DrawImage(nullptr, part);
+			for (std::size_t i = 0; i < left.size(); ++i) {
+				const float lineY = y + 6.0F +
+				                    static_cast<float>(i) * lineH;
+				font->DrawShadow(
+				  left[i], MakeVector2(x + 10.0F, lineY), scale,
+				  MakeVector4(1, 1, 1, 1),
+				  MakeVector4(0, 0, 0, 0.4F));
+				if (right[i].empty())
+					continue;
+				const float rw = font->Measure(right[i]).x * scale;
+				font->DrawShadow(
+				  right[i],
+				  MakeVector2(x + boxW - 10.0F - rw, lineY),
+				  scale, MakeVector4(1, 1, 1, 1),
+				  MakeVector4(0, 0, 0, 0.4F));
+			}
+		}
+
 		void LootWindow::Render() {
 			auto& r = GetManager().GetRenderer();
 			const float sw = GetManager().screenWidth,
@@ -1023,6 +1200,63 @@ namespace spades {
 					for (const AABB2& part :
 					     FrameStrips(*lit, 12.0F, 3.0F))
 						r.DrawImage(nullptr, part);
+				}
+			}
+			// The tooltip: a cursor standing still on a tile for a
+			// moment asks what the tile holds, and it floats beside
+			// the tile over everything else the window drew. The
+			// worn gun - the first gun in the pockets - is the
+			// weapon object's own word; every other tile speaks by
+			// its copy.
+			if (!dragActive && hoverPanel >= 0 &&
+			    GetManager().time - hoverSince >= 0.6F &&
+			    c != nullptr) {
+				const std::vector<Row>& rows =
+				  hoverPanel == 0 ? boxRows : packRows;
+				for (const Row& row : rows) {
+					if (row.index != hoverIndex || row.item == 0)
+						continue;
+					const LootState& loot = c->GetLootState();
+					int count = 1;
+					if (hoverPanel == 0) {
+						const int box = c->GetLootContainerIndex();
+						if (loot.contentsReceived &&
+						    box >= 0 &&
+						    box <
+						      static_cast<int>(
+						        loot.held.size()) &&
+						    hoverIndex <
+						      static_cast<int>(
+						        loot.held[box].size()))
+							count =
+							  loot.held[box]
+							    [hoverIndex]
+							    .count;
+					} else if (hoverIndex <
+					           static_cast<int>(
+					             loot.pockets.size())) {
+						count =
+						  loot.pockets[hoverIndex].count;
+					}
+					bool worn = false;
+					if (hoverPanel == 1) {
+						for (std::size_t k = 0;
+						     k < loot.pockets.size();
+						     ++k) {
+							if (LootIsGun(
+							      loot.pockets[k]
+							        .item)) {
+								worn =
+								  static_cast<int>(
+								    k) ==
+								  hoverIndex;
+								break;
+							}
+						}
+					}
+					DrawTooltip(r, GetFont(), row.rect,
+					            row.item, count, worn);
+					break;
 				}
 			}
 		}
