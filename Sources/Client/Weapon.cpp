@@ -59,8 +59,7 @@ namespace spades {
 		float Weapon::GetSoundRadius() const {
 			if (armory >= 0 && armory < training::armory::kWeaponCount) {
 				const int t = std::min(std::max(tier, 1), 5);
-				return training::armory::kWeapons[armory]
-				         .tiers[t - 1]
+				return training::armory::Spec(armory, t)
 				         .sound_radius;
 			}
 			const int kind = static_cast<int>(owner.GetWeaponType());
@@ -343,8 +342,7 @@ namespace spades {
 				    GetArmory() < training::armory::kWeaponCount) {
 					const int t =
 					  std::min(std::max(GetTier(), 1), 5);
-					return training::armory::kWeapons[GetArmory()]
-					         .tiers[t - 1];
+					return training::armory::Spec(GetArmory(), t);
 				}
 				return training::tiers::kGuns[0][GetTier()];
 			}
@@ -383,8 +381,7 @@ namespace spades {
 				    GetArmory() < training::armory::kWeaponCount) {
 					const int t =
 					  std::min(std::max(GetTier(), 1), 5);
-					return training::armory::kWeapons[GetArmory()]
-					         .tiers[t - 1];
+					return training::armory::Spec(GetArmory(), t);
 				}
 				return training::tiers::kGuns[1][GetTier()];
 			}
@@ -423,8 +420,7 @@ namespace spades {
 				    GetArmory() < training::armory::kWeaponCount) {
 					const int t =
 					  std::min(std::max(GetTier(), 1), 5);
-					return training::armory::kWeapons[GetArmory()]
-					         .tiers[t - 1];
+					return training::armory::Spec(GetArmory(), t);
 				}
 				return training::tiers::kGuns[2][GetTier()];
 			}

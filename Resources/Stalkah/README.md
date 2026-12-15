@@ -10,4 +10,6 @@ Stalkah/Models/MapObjects/Containers/WoodenCrate.kv6 here.
 Armory/ holds the weapon mods the loot mode ships: one folder a mod,
 mounted as Armory/<mod>/, the pak's own tree kept as it is. The
 numbers and the tiers each weapon fights with live in
-Sources/Training/Armory.h.
+Sources/Training/Armory.h; a [armory.<name>] section of stalkah.toml
+writes over them at start-up, so a new run reads the new numbers in
+without a rebuild.

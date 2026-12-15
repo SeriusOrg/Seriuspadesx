@@ -424,7 +424,7 @@ struct Gun {
     const training::tiers::GunSpec& spec() const {
         if (armory >= 0 && armory < training::armory::kWeaponCount) {
             const int t = tier < 1 ? 1 : (tier > 5 ? 5 : tier);
-            return training::armory::kWeapons[armory].tiers[t - 1];
+            return training::armory::Spec(armory, t);
         }
         return training::tiers::kGuns[type][tier];
     }

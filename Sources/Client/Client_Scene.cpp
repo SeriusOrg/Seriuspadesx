@@ -214,7 +214,7 @@ namespace spades {
 			if (w.GetArmory() >= 0 &&
 			    w.GetArmory() < training::armory::kWeaponCount) {
 				const float zoom =
-				  training::armory::kWeapons[w.GetArmory()].zoom;
+				  training::armory::Zoom(w.GetArmory());
 				if (zoom > 0.0F)
 					delta = zoom - 1.0F;
 			}

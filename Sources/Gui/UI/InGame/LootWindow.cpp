@@ -988,11 +988,9 @@ namespace spades {
 				const training::tiers::GunSpec* spec;
 				float zoom;
 				if (LootIsArmory(item)) {
-					const training::armory::Weapon& w =
-					  training::armory::kWeapons
-					    [LootArmoryIndex(item)];
-					spec = &w.tiers[tier - 1];
-					zoom = w.zoom;
+					const int index = LootArmoryIndex(item);
+					spec = &training::armory::Spec(index, tier);
+					zoom = training::armory::Zoom(index);
 				} else {
 					const std::uint8_t kind = LootGunKind(item);
 					spec = &training::tiers::kGuns[kind]

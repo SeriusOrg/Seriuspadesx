@@ -27,8 +27,8 @@ constexpr double kResend = 5.0;
 uint8_t gun_clip(uint8_t item) {
     if (proto::loot_is_armory(item)) {
         return static_cast<uint8_t>(
-          training::armory::kWeapons[proto::loot_armory_index(item)]
-            .tiers[proto::loot_tier(item) - 1]
+          training::armory::Spec(proto::loot_armory_index(item),
+                                 proto::loot_tier(item))
             .clip);
     }
     const uint8_t kind = proto::loot_gun_kind(item);
