@@ -63,7 +63,7 @@ namespace armory {
             5,
             4.0F,
             {false, false, false, true, true},
-            {{
+            {
                 // Tier 1-3 are never drawn; the rows keep the
                 // table square and the ids valid.
                 {1.3333F, 8, 50, 2.5F, false, {100, 150, 65, 65}, 1.0F, 90.0F},
@@ -71,7 +71,7 @@ namespace armory {
                 {1.3333F, 8, 50, 2.5F, false, {100, 150, 65, 65}, 1.0F, 90.0F},
                 {1.3333F, 8, 50, 2.5F, false, {100, 150, 65, 65}, 1.0F, 90.0F},
                 {1.3333F, 10, 50, 2.5F, false, {115, 175, 75, 75}, 1.0F, 90.0F},
-            }},
+            },
         },
     };
 
