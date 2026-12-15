@@ -775,9 +775,9 @@ namespace spades {
 						continue;
 					}
 
-					// The wave travels from the player out to the sound's
-					// full range; the trailing rings spread behind the front
-					// and thin out as they age.
+					// The wave travels from the sound's own position out
+					// to its full range; the trailing rings spread behind
+					// the front and thin out as they age.
 					const float age =
 					  Clamp((2.0F - indicator.fade) * 0.5F, 0.0F, 1.0F);
 					for (int ring = 0; ring < kWaveRings; ring++) {
@@ -786,7 +786,7 @@ namespace spades {
 							continue;
 						const float alpha = fade * fade * 0.7F
 						  * (1.0F - static_cast<float>(ring) / kWaveRings);
-						DrawMapCircle(focusPlayerPos, color * alpha,
+						DrawMapCircle(indicator.pos.GetXY(), color * alpha,
 										  radius * travelled, 1.5F);
 					}
 				}

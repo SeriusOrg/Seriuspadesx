@@ -392,6 +392,7 @@ namespace spades {
 
 			struct SoundFeedbackIndicator {
 				float fade = 0.0F;
+				Vector3 pos = {};
 				float radius = 0.0F;
 				bool farSound = false;
 			};
@@ -626,10 +627,11 @@ namespace spades {
 			void BulletHitWaterSurface(Vector3);
 			void EmitSnowflakes(Vector3);
 			void EmitSoundIndicator(Vector3, SoundType type);
-			/** The minimap's sound wave: how far the sound carries, in
-			 * blocks. Only Ztalkah puts the waves on its map, the cue
-			 * for where a noise ends and the zombies' hearing with it. */
-			void RegisterMinimapSound(float radius);
+			/** The minimap's sound wave: where the sound is born, and
+			 * how far it carries, in blocks. Only Ztalkah puts the
+			 * waves on its map, the cue for where a noise ends and the
+			 * zombies' hearing with it. */
+			void RegisterMinimapSound(const Vector3& pos, float radius);
 			bool IsZtalkahMode();
 			
 			/** Throws the victim's current weapon away as a local entity. */

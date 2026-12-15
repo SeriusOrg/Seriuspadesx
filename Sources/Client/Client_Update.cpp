@@ -846,6 +846,7 @@ namespace spades {
 		constexpr float kWaveRangeSprint = 12.0F;
 		constexpr float kWaveRangeLand = 12.0F;
 		constexpr float kWaveRangeSpadeHit = 12.0F;
+		constexpr float kWaveRangeGrenadeExplode = 24.0F;
 
 		bool Client::IsZtalkahMode() {
 			// The wire says the mode too, for a second client over the
@@ -855,13 +856,13 @@ namespace spades {
 			       (net && net->IsZtalkahServer());
 		}
 
-		void Client::RegisterMinimapSound(float radius) {
+		void Client::RegisterMinimapSound(const Vector3& pos, float radius) {
 			// The waves are the loot mode's own cue: where a noise ends
 			// is where the zombies' hearing ends, so the other modes
 			// keep their map quiet.
 			if (!IsZtalkahMode())
 				return;
-			soundFeedbackIndicators.push_back({2.0F, radius, false});
+			soundFeedbackIndicators.push_back({2.0F, pos, radius, false});
 		}
 
 		void Client::PlayerObjectSet(int id) {
@@ -954,7 +955,7 @@ namespace spades {
 
 				// register minimap sound: a crouched landing stays silent
 				if (IsPlayerBeingFollowed(playerId) && !p.GetInput().crouch)
-					RegisterMinimapSound(kWaveRangeLand);
+					RegisterMinimapSound(origin, kWaveRangeLand);
 			}
 		}
 
@@ -994,7 +995,7 @@ namespace spades {
 
 				// register minimap sound: crouch and sneak stay silent
 				if (isFollowing && !p.GetInput().crouch && !p.GetInput().sneak)
-					RegisterMinimapSound(kWaveRangeFootstep);
+					RegisterMinimapSound(origin, kWaveRangeFootstep);
 
 				if (sprintState > 0.5F && !p.GetWade()) {
 					AudioParam param;
@@ -1008,7 +1009,7 @@ namespace spades {
 
 					// register minimap sound
 					if (isFollowing)
-						RegisterMinimapSound(kWaveRangeSprint);
+						RegisterMinimapSound(origin, kWaveRangeSprint);
 				}
 			}
 		}
@@ -1051,7 +1052,7 @@ namespace spades {
 
 			// register minimap sound
 			if (IsPlayerBeingFollowed(playerId))
-				RegisterMinimapSound(p.GetWeapon().GetSoundRadius());
+				RegisterMinimapSound(p.GetEye(), p.GetWeapon().GetSoundRadius());
 
 			clientPlayers.at(playerId)->FiredWeapon();
 		}
@@ -1300,7 +1301,7 @@ namespace spades {
 
 					// register minimap sound
 					if (IsPlayerBeingFollowed(p.GetId()))
-						RegisterMinimapSound(kWaveRangeSpadeHit);
+						RegisterMinimapSound(shiftedHitPos, kWaveRangeSpadeHit);
 				}
 			} else {
 				const auto& blockCenter = MakeVector3(blockPos) + 0.5F;
@@ -1331,7 +1332,7 @@ namespace spades {
 
 					// register minimap sound
 					if (IsPlayerBeingFollowed(p.GetId()))
-						RegisterMinimapSound(kWaveRangeSpadeHit);
+						RegisterMinimapSound(shiftedHitPos, kWaveRangeSpadeHit);
 				}
 			}
 		}
@@ -2223,6 +2224,10 @@ namespace spades {
 			}
 
 			const auto& origin = g.GetPosition();
+
+			// register minimap sound: the blast is heard where it
+			// lands, not from the thrower's feet
+			RegisterMinimapSound(origin, kWaveRangeGrenadeExplode);
 
 			if (origin.z >= 63.0F) {
 				GrenadeExplosionUnderwater(origin);
