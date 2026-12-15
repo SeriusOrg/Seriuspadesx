@@ -835,6 +835,38 @@ namespace spades {
 			AddLocalEntity(std::make_unique<SoundIndicatorEntity>(*this, pos, type));
 		}
 
+		// How far the followed player's noises carry, in blocks: the
+		// ranges the minimap's waves travel. The zombies' own hearing,
+		// when it lands on the server, mirrors these words.
+		constexpr float kWaveRangeFootstep = 8.0F;
+		constexpr float kWaveRangeSprint = 12.0F;
+		constexpr float kWaveRangeJump = 8.0F;
+		constexpr float kWaveRangeLand = 12.0F;
+		constexpr float kWaveRangeReload = 6.0F;
+		constexpr float kWaveRangeToolSwitch = 4.0F;
+		constexpr float kWaveRangeRestock = 6.0F;
+		constexpr float kWaveRangeGrenadePin = 8.0F;
+		constexpr float kWaveRangeGrenadeThrow = 12.0F;
+		constexpr float kWaveRangeSpadeMiss = 6.0F;
+		constexpr float kWaveRangeSpadeHit = 12.0F;
+
+		bool Client::IsZtalkahMode() {
+			// The wire says the mode too, for a second client over the
+			// LAN where no training host runs; the host alone says it
+			// before the handshake does.
+			return gui::TrainingHost::Get().IsZtalkah() ||
+			       (net && net->IsZtalkahServer());
+		}
+
+		void Client::RegisterMinimapSound(float radius) {
+			// The waves are the loot mode's own cue: where a noise ends
+			// is where the zombies' hearing ends, so the other modes
+			// keep their map quiet.
+			if (!IsZtalkahMode())
+				return;
+			soundFeedbackIndicators.push_back({2.0F, radius, false});
+		}
+
 		void Client::PlayerObjectSet(int id) {
 			missingClientPlayers.erase(id); // set anew: worth trying again
 			MakeClientPlayer(id);
@@ -901,7 +933,7 @@ namespace spades {
 
 				// register minimap sound
 				if (IsPlayerBeingFollowed(playerId))
-					soundFeedbackIndicators.push_back({2.0F, 32.0F});
+					RegisterMinimapSound(kWaveRangeJump);
 			}
 		}
 
@@ -928,7 +960,7 @@ namespace spades {
 
 				// register minimap sound
 				if (IsPlayerBeingFollowed(playerId))
-					soundFeedbackIndicators.push_back({3.0F, 48.0F});
+					RegisterMinimapSound(kWaveRangeLand);
 			}
 		}
 
@@ -968,7 +1000,7 @@ namespace spades {
 
 				// register minimap sound
 				if (isFollowing)
-					soundFeedbackIndicators.push_back({3.0F, 32.0F});
+					RegisterMinimapSound(kWaveRangeFootstep);
 
 				if (sprintState > 0.5F && !p.GetWade()) {
 					AudioParam param;
@@ -982,7 +1014,7 @@ namespace spades {
 
 					// register minimap sound
 					if (isFollowing)
-						soundFeedbackIndicators.push_back({3.0F, 32.0F});
+						RegisterMinimapSound(kWaveRangeSprint);
 				}
 			}
 		}
@@ -1025,7 +1057,7 @@ namespace spades {
 
 			// register minimap sound
 			if (IsPlayerBeingFollowed(playerId))
-				soundFeedbackIndicators.push_back({3.0F, 0.0F, true});
+				RegisterMinimapSound(p.GetWeapon().GetSoundRadius());
 
 			clientPlayers.at(playerId)->FiredWeapon();
 		}
@@ -1073,7 +1105,7 @@ namespace spades {
 
 			// register minimap sound
 			if (IsPlayerBeingFollowed(playerId))
-				soundFeedbackIndicators.push_back({4.0F, 32.0F});
+				RegisterMinimapSound(kWaveRangeReload);
 
 			clientPlayers.at(playerId)->ReloadingWeapon();
 		}
@@ -1100,7 +1132,7 @@ namespace spades {
 
 			// register minimap sound
 			if (IsPlayerBeingFollowed(playerId))
-				soundFeedbackIndicators.push_back({4.0F, 32.0F});
+				RegisterMinimapSound(kWaveRangeReload);
 
 			clientPlayers.at(playerId)->ReloadedWeapon();
 		}
@@ -1126,7 +1158,7 @@ namespace spades {
 
 				// register minimap sound
 				if (IsPlayerBeingFollowed(playerId))
-					soundFeedbackIndicators.push_back({2.0F, 24.0F});
+					RegisterMinimapSound(kWaveRangeToolSwitch);
 			}
 		}
 
@@ -1151,7 +1183,7 @@ namespace spades {
 
 				// register minimap sound indicator
 				if (IsPlayerBeingFollowed(p.GetId()))
-					soundFeedbackIndicators.push_back({2.0F, 24.0F});
+					RegisterMinimapSound(kWaveRangeRestock);
 			}
 		}
 
@@ -1186,7 +1218,7 @@ namespace spades {
 
 				// register minimap sound
 				if (IsPlayerBeingFollowed(p.GetId()))
-					soundFeedbackIndicators.push_back({2.0F, 64.0F});
+					RegisterMinimapSound(kWaveRangeGrenadePin);
 			}
 		}
 
@@ -1232,7 +1264,7 @@ namespace spades {
 
 				// register minimap sound
 				if (IsPlayerBeingFollowed(p.GetId()))
-					soundFeedbackIndicators.push_back({2.0F, 48.0F});
+					RegisterMinimapSound(kWaveRangeGrenadeThrow);
 			}
 		}
 
@@ -1260,7 +1292,7 @@ namespace spades {
 
 				// register minimap sound
 				if (IsPlayerBeingFollowed(p.GetId()))
-					soundFeedbackIndicators.push_back({2.0F, 24.0F});
+					RegisterMinimapSound(kWaveRangeSpadeMiss);
 			}
 		}
 
@@ -1295,7 +1327,7 @@ namespace spades {
 
 					// register minimap sound
 					if (IsPlayerBeingFollowed(p.GetId()))
-						soundFeedbackIndicators.push_back({2.0F, 0.0F, true});
+						RegisterMinimapSound(kWaveRangeSpadeHit);
 				}
 			} else {
 				const auto& blockCenter = MakeVector3(blockPos) + 0.5F;
@@ -1326,7 +1358,7 @@ namespace spades {
 
 					// register minimap sound
 					if (IsPlayerBeingFollowed(p.GetId()))
-						soundFeedbackIndicators.push_back({2.0F, 0.0F, true});
+						RegisterMinimapSound(kWaveRangeSpadeHit);
 				}
 			}
 		}
