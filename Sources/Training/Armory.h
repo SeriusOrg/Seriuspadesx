@@ -20,7 +20,7 @@
 // model of its dress tier; the third-person model stays the
 // stock class's, as with the store's dresses.
 
-#include <Training/WeaponTiers.h>
+#include "WeaponTiers.h"
 
 namespace training {
 namespace armory {

@@ -4,6 +4,7 @@
 // features (Feature.h) all work with. Internal to the training server.
 
 #include "Server.h"
+#include "Armory.h"
 #include "Economy.h"
 #include "Grenade.h"
 #include "Horde.h"

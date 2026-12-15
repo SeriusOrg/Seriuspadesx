@@ -3,7 +3,7 @@
 #include <vector>
 #include <string>
 
-#include <Training/Armory.h>
+#include "Armory.h"
 
 struct Vec3;
 
