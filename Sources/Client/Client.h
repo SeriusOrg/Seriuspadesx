@@ -612,6 +612,11 @@ namespace spades {
 			/** How many tower defense effect lights a frame may light: few on a headset
 			 * and at the Low particle quality, every one otherwise (0). */
 			static int MaxTdLights();
+			/** Whether this run plays the loot mode. The minimap's
+			 * sound waves are that mode's own cue: they draw on
+			 * their own, not behind the player-sounds setting
+			 * (only the loot mode feeds the wave list at all). */
+			bool IsZtalkahMode();
 
 		private:
 
@@ -632,8 +637,7 @@ namespace spades {
 			 * waves on its map, the cue for where a noise ends and the
 			 * zombies' hearing with it. */
 			void RegisterMinimapSound(const Vector3& pos, float radius);
-			bool IsZtalkahMode();
-			
+
 			/** Throws the victim's current weapon away as a local entity. */
 			void SpawnGunProp(Player& victim);
 

@@ -752,7 +752,12 @@ namespace spades {
 			}
 
 			// draw focused player sound indicators
-			if (cg_minimapPlayerSounds && focusPlayerIsAliveOrSpectator) {
+			// The loot mode feeds the wave list on its own (shooting,
+			// explosions), so its waves draw even when the generic
+			// player-sounds setting is off. Waves are that mode's
+			// map cue, not an optional skin of it.
+			if ((cg_minimapPlayerSounds || client->IsZtalkahMode()) &&
+			    focusPlayerIsAliveOrSpectator) {
 				const float scaleX = outRect.GetWidth() / inRect.GetWidth();
 				const auto& color = MakeVector4(1, 1, 1, 1);
 

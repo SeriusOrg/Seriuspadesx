@@ -418,6 +418,11 @@ struct Gun {
     int ammo = 10, stock = 50;
     // Rounds fired, ever, for the aim scenarios' accuracy (see fired_by).
     int fired = 0;
+    // Rounds the last finished reload step pulled out of the
+    // reserve. The loot mode charges them to the ammo stacks in
+    // the owner's pockets (see Containers::spend_ammo); zero when
+    // the step loaded nothing.
+    int last_loaded = 0;
     bool shoot = false, reloading = false;
     double shoot_time = 0, next_shot = 0, reload_at = 0;
 
@@ -478,11 +483,15 @@ struct Gun {
         if (!reloading || now < reload_at) return false;
         reloading = false;
         if (spec().slow) {
-            ammo += 1;
-            stock -= 1;
+            last_loaded = stock > 0 ? 1 : 0;
+            if (stock > 0) {
+                ammo += 1;
+                stock -= 1;
+            }
             reload(now);
         } else {
             const int left = std::max(0, stock - (spec().clip - ammo));
+            last_loaded = stock - left;
             ammo += stock - left;
             stock = left;
         }

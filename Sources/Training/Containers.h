@@ -138,6 +138,17 @@ public:
     // copy leaves the pockets and the update is sent. Returns
     // the damage that still reaches the body.
     int absorb(int player, int amount, int zone);
+    // Charges a finished reload to the pockets: `rounds` leave
+    // the ammo stacks of the worn gun's own kind, the first stack
+    // to the last, the emptied ones gone for good, and the
+    // inventory is sent. The reserve is the stacks, nothing else.
+    void spend_ammo(int player, int rounds);
+    // Arms the gun the pockets still keep, worn before the body
+    // fell: the first gun in the pockets goes back on the hands
+    // with its own magazine and the reserve the ammo stacks hold.
+    // Called after a respawn's CreatePlayer, for the loot mode's
+    // pockets survive the death. Nothing when no gun is kept.
+    void arm_worn(Player& p);
 
 private:
     // Finds one cell for one kind, on one of the grounds it asks
@@ -157,6 +168,14 @@ private:
     // it: every inventory packet reports the rounds each gun
     // holds, and a swap or a put stores them first.
     void sync_worn_clip(int player);
+    // The rounds the pockets hold of one ammo kind, the sum of
+    // every stack of it, capped at 255: the worn gun's reserve.
+    int stack_rounds(int player, uint8_t ammo) const;
+    // The worn gun's reserve, written onto the gun the hands
+    // hold: the stacks of its own ammo kind summed, and the gun
+    // state sent when they disagree. The reserve is the stacks,
+    // so it never drifts from what the pockets say.
+    void sync_worn_reserve(int player);
     // Moves one item out of a box into a player's pockets: worn at
     // once when it is a hand item (spade, gun), kept when it fills
     // a case, consumed when it is a bigger backpack. Two copies of

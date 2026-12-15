@@ -527,6 +527,18 @@ constexpr uint8_t loot_gun_kind(uint8_t item) {
           training::armory::kWeapons[loot_armory_index(item)].kind);
     return (item - kLootGunBase) / kLootTierMax;
 }
+// The ammo a gun eats, the item id the reserve counts in stacks
+// of: heavy for a rifle, light for an SMG, shells for a shotgun.
+// An armory weapon feeds on the ammo its table row names.
+constexpr uint8_t loot_gun_ammo(uint8_t item) {
+    if (loot_is_armory(item))
+        return training::armory::kWeapons[loot_armory_index(item)].ammo;
+    switch (loot_gun_kind(item)) {
+        case 1: return kLootLightAmmo;
+        case 2: return kLootShotgunAmmo;
+        default: return kLootHeavyAmmo;
+    }
+}
 // The tier an item has: its own rung for a gun, backpack or armor,
 // tier 1 for every plain thing - the grey plain things wear
 // anyway. An armory gun's tier is its table row, not a rung on

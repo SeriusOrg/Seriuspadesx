@@ -913,6 +913,12 @@ struct Server::Impl final : public World {
         }
         bw.write_cstring(p.name);
         broadcast(bw, true);
+        // The loot mode's pockets survive the death, so the gun the
+        // body wore can go back on the hands after the rise: the
+        // ChangeWeapon word follows the CreatePlayer one, and the
+        // hands carry the copy's own magazine and the reserve the
+        // ammo stacks hold.
+        if (ztalkah_mode() && containers) containers->arm_worn(p);
         // The slot remembers a face: whoever is no walker stands
         // where one may have stood, and a client that was told a
         // face for the slot still draws it. So the team word is
@@ -1565,6 +1571,13 @@ struct Server::Impl final : public World {
                 // topped back up behind every answer, so the count the
                 // packet carries never falls.
                 if (stock_is_endless()) p.gun.restock();
+                // The loot mode's reserve is the ammo stacks in the
+                // owner's pockets: the rounds the step loaded come off
+                // them, so the reserve the HUD shows and the pouch's
+                // stacks never drift apart.
+                else if (ztalkah_mode() && containers &&
+                         p.gun.last_loaded > 0)
+                    containers->spend_ammo(p.id, p.gun.last_loaded);
                 send_gun_state(p);
             }
             if (!p.alive) {

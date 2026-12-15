@@ -531,8 +531,10 @@ void Containers::say_inventory(int player) {
     auto& p = w.players[player];
     if (!p || !p->peer || p->loading || !p->playing()) return;
     // The worn copy's magazine rides the packet: the inventory
-    // reports the rounds each gun keeps.
+    // reports the rounds each gun keeps, and its reserve what the
+    // ammo stacks still hold.
     sync_worn_clip(player);
+    sync_worn_reserve(player);
     proto::InventoryState word;
     word.tier = tiers[player];
     word.items = pockets[player];
@@ -556,6 +558,115 @@ void Containers::sync_worn_clip(int player) {
                 std::max(0, std::min(255, clip)));
             break;
         }
+}
+
+int Containers::stack_rounds(int player, uint8_t ammo) const {
+    if (player < 0 || player >= static_cast<int>(pockets.size()))
+        return 0;
+    int rounds = 0;
+    for (const proto::LootItem& held : pockets[player])
+        if (held.id == ammo)
+            rounds += static_cast<int>(held.count);
+    return std::min(rounds, 255);
+}
+
+void Containers::sync_worn_reserve(int player) {
+    if (player < 0 || player >= static_cast<int>(pockets.size()))
+        return;
+    if (!w.players[player]) return;
+    Player& p = *w.players[player];
+    // The first gun kept in the pockets is the one the body wears;
+    // its reserve is the sum of the stacks of its own ammo kind,
+    // and the hands are told when the gun still says otherwise.
+    for (const proto::LootItem& held : pockets[player])
+        if (proto::loot_is_gun(held.id)) {
+            const int reserve =
+                stack_rounds(player, proto::loot_gun_ammo(held.id));
+            if (p.gun.stock != reserve) {
+                p.gun.stock = reserve;
+                w.send_gun_state(p);
+            }
+            break;
+        }
+}
+
+void Containers::spend_ammo(int player, int rounds) {
+    if (player < 0 || player >= static_cast<int>(pockets.size()))
+        return;
+    if (!w.players[player] || rounds <= 0) return;
+    // The worn gun's own kind of rounds comes off the stacks, the
+    // first stack to the last; an emptied stack is gone for good.
+    uint8_t worn_gun_id = 0;
+    for (const proto::LootItem& held : pockets[player])
+        if (proto::loot_is_gun(held.id)) {
+            worn_gun_id = held.id;
+            break;
+        }
+    if (worn_gun_id == 0) return;
+    const uint8_t ammo = proto::loot_gun_ammo(worn_gun_id);
+    auto& pk = pockets[player];
+    for (size_t k = 0; k < pk.size() && rounds > 0; ++k) {
+        if (pk[k].id != ammo) continue;
+        const int take = std::min<int>(rounds,
+                                       static_cast<int>(pk[k].count));
+        pk[k].count = static_cast<uint8_t>(pk[k].count - take);
+        rounds -= take;
+        if (pk[k].count == 0) {
+            pk.erase(pk.begin() + k);
+            --k;
+        }
+    }
+    // The worn clip rides the packet's gun copy, and the reserve
+    // is read off the stacks again: the sums stay what the
+    // pockets say.
+    say_inventory(player);
+}
+
+void Containers::arm_worn(Player& p) {
+    const int player = p.id;
+    if (player < 0 || player >= static_cast<int>(pockets.size()))
+        return;
+    if (p.zombie) return;
+    // The pockets survive the death, so the gun the body wore can
+    // go back on the hands: the first gun in the pockets, its own
+    // magazine - the rounds its copy kept, the clip's capacity
+    // the ceiling - and the reserve the ammo stacks hold.
+    uint8_t worn = 0;
+    int clip = 0;
+    for (const proto::LootItem& held : pockets[player])
+        if (proto::loot_is_gun(held.id)) {
+            worn = held.id;
+            clip = held.count;
+            break;
+        }
+    if (worn == 0) return;
+    const int type = static_cast<int>(proto::loot_gun_kind(worn));
+    worn_gun[player] = worn;
+    w.set_weapon(p, type);
+    p.gun.armory = proto::loot_is_armory(worn)
+                        ? proto::loot_armory_index(worn)
+                        : -1;
+    p.gun.tier =
+        proto::loot_is_armory(worn)
+            ? proto::loot_tier(worn)
+            : training::tiers::loot_rung(proto::loot_tier(worn));
+    p.gun.ammo = std::min<int>(std::max(0, clip), p.gun.spec().clip);
+    p.gun.stock = stack_rounds(player, proto::loot_gun_ammo(worn));
+    {
+        ByteWriter change;
+        change.write_u8(
+            static_cast<uint8_t>(proto::PacketId::ChangeWeapon));
+        change.write_u8(static_cast<uint8_t>(p.id));
+        change.write_u8(static_cast<uint8_t>(type));
+        change.write_u8(
+            p.gun.armory >= 0
+                ? proto::loot_armory_code(
+                      static_cast<uint8_t>(p.gun.armory),
+                      static_cast<uint8_t>(p.gun.tier))
+                : static_cast<uint8_t>(255));
+        w.broadcast(change, true);
+    }
+    w.send_gun_state(p);
 }
 
 int Containers::absorb(int player, int amount, int zone) {
@@ -765,11 +876,12 @@ bool Containers::take(int player, int box, int index) {
             static_cast<int>(proto::loot_gun_kind(item));
         w.set_weapon(p, type);
         // The loot rung: five above the store's, the tier the shelf
-        // drew for the gun. A fresh wear fills the reserve the rung
-        // says; the magazine is the copy's own, the rounds the shelf
-        // loaded it with. An armory weapon stands on its own table
-        // instead: its row, and the ChangeWeapon word's fourth byte
-        // says which.
+        // drew for the gun. The magazine is the copy's own, the
+        // rounds the shelf loaded it with; the reserve is what the
+        // ammo stacks of the gun's own kind hold, the pockets'
+        // rounds the reloads draw from. An armory weapon stands on
+        // its own table instead: its row, and the ChangeWeapon
+        // word's fourth byte says which.
         p.gun.armory = proto::loot_is_armory(item)
                             ? proto::loot_armory_index(item)
                             : -1;
@@ -781,6 +893,7 @@ bool Containers::take(int player, int box, int index) {
         p.gun.ammo =
             std::min<int>(std::max(0, static_cast<int>(entry.count)),
                      p.gun.spec().clip);
+        p.gun.stock = stack_rounds(player, proto::loot_gun_ammo(item));
         {
             ByteWriter change;
             change.write_u8(
@@ -913,8 +1026,8 @@ bool Containers::take_off(int player, int index) {
     // whatever tool the hands hold, for the body wears the first
     // gun in the pockets: its own magazine with it - the rounds
     // its copy kept, the clip's capacity the ceiling - and the
-    // pouch the body carried, for the pouch rides the body, not
-    // the gun.
+    // reserve the ammo stacks hold, for the pouch rides the body,
+    // not the gun.
     uint8_t has_spade = 0, next_gun = 0;
     int next_clip = 0;
     for (const proto::LootItem& held : pk) {
@@ -928,7 +1041,6 @@ bool Containers::take_off(int player, int index) {
         worn_gun[player] = next_gun;
         const int type =
             static_cast<int>(proto::loot_gun_kind(next_gun));
-        const int reserve = std::max(0, p.gun.stock);
         w.set_weapon(p, type);
         p.gun.armory = proto::loot_is_armory(next_gun)
                             ? proto::loot_armory_index(next_gun)
@@ -939,7 +1051,8 @@ bool Containers::take_off(int player, int index) {
                 : training::tiers::loot_rung(proto::loot_tier(next_gun));
         p.gun.ammo = std::min<int>(std::max(0, next_clip),
                                    p.gun.spec().clip);
-        p.gun.stock = std::min(reserve, 255);
+        p.gun.stock =
+            stack_rounds(player, proto::loot_gun_ammo(next_gun));
         ByteWriter change;
         change.write_u8(
             static_cast<uint8_t>(proto::PacketId::ChangeWeapon));
@@ -1002,13 +1115,12 @@ bool Containers::wear(int player, int index) {
     pk.insert(pk.begin() + at, gun);
     worn_gun[player] = item;
     const int type = static_cast<int>(proto::loot_gun_kind(item));
-    // The pouch rides the body, not the gun: the reserve the hands
-    // carried is the one the new gun keeps.
-    const int reserve = std::max(0, p.gun.stock);
     w.set_weapon(p, type);
     // The worn copy's own table when it is an armory weapon, the
     // loot rung otherwise, and its own magazine: the rounds its
-    // pocket kept, the clip's capacity the ceiling.
+    // pocket kept, the clip's capacity the ceiling. The reserve is
+    // the ammo stacks of the gun's own kind, the pockets' rounds
+    // the reloads draw from.
     p.gun.armory = proto::loot_is_armory(item)
                         ? proto::loot_armory_index(item)
                         : -1;
@@ -1019,7 +1131,7 @@ bool Containers::wear(int player, int index) {
     p.gun.ammo =
         std::min<int>(std::max(0, static_cast<int>(gun.count)),
                  p.gun.spec().clip);
-    p.gun.stock = std::min(reserve, 255);
+    p.gun.stock = stack_rounds(player, proto::loot_gun_ammo(item));
     {
         ByteWriter change;
         change.write_u8(

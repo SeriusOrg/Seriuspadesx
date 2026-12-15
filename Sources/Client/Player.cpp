@@ -1672,6 +1672,11 @@ namespace spades {
 			if (this->weapon->GetWeaponType() == weap)
 				return;
 			this->weapon.reset(Weapon::CreateWeapon(weap, *this, *world.GetGameProperties()));
+			// CreateWeapon leaves the clip and reserve stale: the
+			// constructor never seeds them, and the swap-in reads
+			// whatever the old weapon left there. Start from the
+			// spec's own full clip and reserve.
+			this->weapon->Reset();
 			this->weaponType = weap;
 		}
 
