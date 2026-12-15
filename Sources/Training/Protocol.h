@@ -77,8 +77,8 @@ enum class PacketId : uint8_t {
     // Smoke (extension 0x3F): a smoke the server puts in the world.
     // The horde path trail is drawn with it; see the section below.
     Smoke            = 127,
-    Ztalkah          = 128,  // the loot mode's own packet: the sub byte
-                             // that follows says the word it carries
+    Ztalkah          = 128,  // the loot mode's packet: the sub byte
+                             // that follows says which sub packet it carries
 };
 
 // The three guns. The protocol calls this field the gun and the packets that
@@ -88,7 +88,7 @@ enum class Gun : uint8_t { Rifle = 0, SMG = 1, Shotgun = 2 };
 
 // The tools, as SetTool carries them. The server puts the gun in a player's
 // hands on every spawn, so that is what a round starts from. The fists are
-// Ztalkah's own: a bare rise, and everything else is loot's to give.
+// Ztalkah's own: a player spawns bare-handed, everything else is loot's to give.
 enum class Tool : uint8_t { Spade = 0, Block = 1, Gun = 2, Grenade = 3, Fists = 4 };
 
 // Where a HitPacket says it landed. Torso and head are what a gun reports;
@@ -181,7 +181,7 @@ enum class Extension : uint8_t {
     PlayerOutfit = 0x35,
     // A smoke the server puts in the world, in a colour, for a time.
     Smoke = 0x3F,
-    // The Ztalkah mode's own gate: a server playing that mode takes only
+    // The Ztalkah mode's gate: a server playing that mode takes only
     // the clients that claim it.
     Ztalkah = 0x40,
     // Player ids past 31.
@@ -382,42 +382,38 @@ void write_turret_shot(ByteWriter& bw, uint8_t turret_id);
 void write_core(ByteWriter& bw, uint16_t x, uint16_t y, uint8_t z);
 
 // --- Ztalkah containers (sub 0 of the Ztalkah packet) -----------------------
-// The loot mode's world of containers: the whole standing set at once,
-// and again every five seconds, so a client that finishes loading
-// mid-game recovers its containers too. The models ride the word once -
-// the name the interface will say, the kv6 path the client draws and
-// the scale it draws it at -
-// then every standing container as the model it wears, the cell it
-// rests on - z the ground plane in the map's own measure (0 the sky,
-// 63 the bottom, the way the solid map numbers its bits) - and the
-// quarter turn it stands at, the cardinal the model's own +x side
-// faces. A word replaces everything before it: what it does not
-// name is not standing.
-// The item ids the loot's words carry. Zero is no item, an empty
-// slot's own stand-in. The plain goods stand each on one id of
-// their own; the guns, the backpacks and the armor wear tiers
-// instead, one id a tier: fifteen gun ids laid out kind by tier
-// from their own base, five backpack ids from theirs, five vest
-// ids and five helmet ids from theirs. LootState.h says the same
-// ids, their names and their pictures, on the client; the two
-// must stay in step.
+// The loot mode's world of containers: the whole standing set at
+// once, and again every five seconds, so a client that finishes
+// loading mid-game recovers its containers too. The model table
+// comes first - the name the interface shows, the kv6 path the
+// client draws and the scale it draws it at - then every standing
+// container as the model it uses, the cell it rests on - z the
+// ground plane in the map's own measure (0 the sky, 63 the bottom,
+// the way the solid map numbers its bits) - and the quarter turn it
+// stands at, the cardinal its model's +x side faces. A packet
+// replaces everything before it: what it does not name is not
+// standing.
+// The item ids carried on the wire. Zero means no item, the empty
+// slot's stand-in. Plain goods each have their own id; guns,
+// backpacks and armor use tiers instead, one id per tier: fifteen
+// gun ids laid out kind by tier from their base, five backpack ids
+// from theirs, five vest ids and five helmet ids from theirs.
+// LootState.h defines the same ids, their names and pictures, on
+// the client; the two tables must stay in step.
 constexpr uint8_t kLootSpade = 1;
 constexpr uint8_t kLootBandage = 2;     // white: the bandages
 constexpr uint8_t kLootMedkit = 3;      // green: the medkit
 constexpr uint8_t kLootLightAmmo = 4;   // yellow: the light ammo
 constexpr uint8_t kLootHeavyAmmo = 5;   // red: the heavy ammo
-// The shotgun's shells, a plain good whose id stands past the runs
-// the tiers own.
+// Shotgun shells, a plain good whose id sits after the tiered runs.
 constexpr uint8_t kLootShotgunAmmo = 26;  // orange: the shells
-// The tiers the loot's things wear, five the ladder's own height:
-// grey the first, green the second, blue the third, purple the
-// fourth, gold the fifth.
+// The tier ladder has five rungs: grey, green, blue, purple, gold.
 constexpr uint8_t kLootTierMax = 5;
-// The guns' own run: the three kinds the five tiers each, kind
-// first - rifle, SMG, shotgun, the Gun enum's own order.
+// Gun ids: three kinds, five tiers each, kind first - rifle, SMG,
+// shotgun, the Gun enum's order.
 constexpr uint8_t kLootGunBase = 6;
-// The backpacks' own run: one id a tier; the first is the rise's
-// own bag, the one every back already wears.
+// Backpack ids: one id per tier; the first is the bag every player
+// starts with.
 constexpr uint8_t kLootBackpackBase = 21;
 // One gun's own id in the run: `kind` the Gun enum's number,
 // `tier` 1..kLootTierMax.
@@ -427,10 +423,10 @@ constexpr uint8_t loot_gun_id(uint8_t kind, uint8_t tier) {
 constexpr uint8_t loot_backpack_id(uint8_t tier) {
     return kLootBackpackBase + tier - 1;
 }
-// The armor's own runs: one id a tier - five vests, five helmets -
-// the vest the body's own hurts, the helmet the head's. A copy's
-// count is the durability it stands for the body, the hurts it
-// takes in the body's place.
+// Armor ids: one id per tier - five vests, five helmets - the vest
+// covers the body's zones, the helmet the head's. A copy's count
+// is the durability it absorbs for the body, the hits it takes in
+// the body's place.
 constexpr uint8_t kLootVestBase = 27;
 constexpr uint8_t kLootHelmetBase = 32;
 constexpr uint8_t loot_vest_id(uint8_t tier) {
@@ -440,17 +436,16 @@ constexpr uint8_t loot_helmet_id(uint8_t tier) {
     return kLootHelmetBase + tier - 1;
 }
 
-// One item lying on a shelf or in a pocket, and the pile it stands in:
-// a hand's own things count one, the goods that pile count their own
-// number. The stack limits say how high a pocket's pile may stand -
-// the light ammo a hundred and twenty-eight, the heavy sixty, the
-// shells thirty-six, the bandages four - and everything else is one
-// to a case.
+// One item on a shelf or in a pocket, and the stack it sits in: hand
+// items count one, stackable goods count their own number. The
+// stack limits say how high a pocket's stack may stand - light ammo
+// a hundred and twenty-eight, heavy sixty, shells thirty-six,
+// bandages four - and everything else is one to a case.
 struct LootItem {
-    uint8_t id = 0;      // the item, zero no item's own stand-in
-    // The pile a stack stands in - a gun's own magazine, the
-    // rounds its copy keeps, an armor's own durability, the
-    // hurts its copy stands in the body's place.
+    uint8_t id = 0;      // the item, zero means no item
+    // The stack count - a gun's magazine, the rounds its copy
+    // keeps, an armor's durability, the hits its copy takes in
+    // the body's place.
     uint8_t count = 1;
 };
 constexpr uint8_t loot_stack_max(uint8_t item) {
@@ -461,22 +456,22 @@ constexpr uint8_t loot_stack_max(uint8_t item) {
     return 1;
 }
 
-// The guns a body wears, one at a time: the exchange's own question.
+// The guns a body wears, one at a time: the wear/swap question.
 constexpr bool loot_is_gun(uint8_t item) {
     return item >= kLootGunBase && item < kLootGunBase + 3 * kLootTierMax;
 }
-// A backpack, one id a tier: the item the taking wears as the tier
-// it carries, the pockets' own widening.
+// A backpack, one id per tier: looting one wears the tier it carries,
+// widening the pockets.
 constexpr bool loot_is_backpack(uint8_t item) {
     return item >= kLootBackpackBase &&
            item < kLootBackpackBase + kLootTierMax;
 }
-// A vest, one id a tier: the armor the body's own hurts find.
+// A vest, one id per tier: the armor body hits find.
 constexpr bool loot_is_vest(uint8_t item) {
     return item >= kLootVestBase &&
            item < kLootVestBase + kLootTierMax;
 }
-// A helmet, one id a tier: the armor the head's own hurts find.
+// A helmet, one id per tier: the armor head hits find.
 constexpr bool loot_is_helmet(uint8_t item) {
     return item >= kLootHelmetBase &&
            item < kLootHelmetBase + kLootTierMax;
@@ -489,9 +484,9 @@ constexpr bool loot_is_armor(uint8_t item) {
 constexpr uint8_t loot_gun_kind(uint8_t item) {
     return (item - kLootGunBase) / kLootTierMax;
 }
-// The tier an item wears: its own rung for a gun, a backpack or
-// an armor, the first for every plain thing - the grey the plain
-// things wear anyway.
+// The tier an item has: its own rung for a gun, backpack or armor,
+// tier 1 for every plain thing - the grey plain things wear
+// anyway.
 constexpr uint8_t loot_tier(uint8_t item) {
     if (loot_is_gun(item))
         return (item - kLootGunBase) % kLootTierMax + 1;
@@ -503,33 +498,33 @@ constexpr uint8_t loot_tier(uint8_t item) {
         return item - kLootHelmetBase + 1;
     return 1;
 }
-// The weapon slots a backpack's tier carries - one gun the first
-// two tiers stand, two the next two, three the fifth - and the
-// cases it gives the pockets: twice the tier's own count.
+// The weapon slots a backpack tier carries - one gun for tiers 1-2,
+// two for 3-4, three for 5 - and the cases it gives the pockets:
+// twice the tier.
 constexpr uint8_t loot_weapon_slots(uint8_t tier) {
     return (tier + 1) / 2;
 }
 constexpr uint8_t loot_item_slots(uint8_t tier) {
     return tier * 2;
 }
-// The share of a hurt the armor's tier stands for the body: half
-// the first, a tenth more a tier, nine tenths the fifth.
+// The share of a hit the armor tier absorbs: half at tier 1, a
+// tenth more per tier, nine tenths at tier 5.
 constexpr float loot_armor_absorb(uint8_t tier) {
     return 0.5F + 0.1F * static_cast<float>(tier - 1);
 }
-// The durability a fresh copy of the tier's armor stands: the
-// hurts it takes in the body's place, the count its case carries.
+// The durability of a fresh copy of the tier's armor: the hits it
+// takes in the body's place, the count its case carries.
 constexpr int loot_armor_durability(uint8_t tier) {
     return 150 + 25 * static_cast<int>(tier - 1);
 }
-// Which shelf an id lies on: a box's weapon shelf (the spade, the
-// guns, the backpacks a bigger bag comes as) or its equipment case.
+// Which shelf an id lies on: the box's weapon shelf (spade, guns,
+// backpacks) or its equipment case.
 constexpr bool loot_on_weapon_shelf(uint8_t item) {
     return item == kLootSpade || loot_is_gun(item) ||
            loot_is_backpack(item);
 }
-// The cases a backpack's pockets count - the armor among them,
-// a case a copy, worn not used.
+// The items a backpack's pockets count as cases - armor among them,
+// one case per copy, worn not used.
 constexpr bool loot_is_equipment(uint8_t item) {
     return item == kLootBandage || item == kLootMedkit ||
            item == kLootLightAmmo || item == kLootHeavyAmmo ||
@@ -544,17 +539,17 @@ enum class ZtalkahSub : uint8_t {
 
 struct ContainerState {
     struct Model {
-        std::string name;   // the name the interface says
+        std::string name;   // the name the interface shows
         std::string model;  // the kv6 the clients draw
         float scale = 0.25F;  // the draw scale, blocks per model voxel
     };
     struct Standing {
-        uint8_t model = 0;  // an index into the word's own models
+        uint8_t model = 0;  // an index into the packet's model table
         uint16_t x = 0, y = 0;
         uint8_t z = 0;      // the ground plane it rests on
         // The quarter turn the box stands at, the cardinal its
-        // model's own +x side faces (0 +x, 1 +y, 2 -x, 3 -y): a
-        // wall-hugging box says which wall it hugs.
+        // model's +x side faces (0 +x, 1 +y, 2 -x, 3 -y): a
+        // wall-hugging box names which wall it hugs.
         uint8_t face = 0;
     };
     std::vector<Model> models;
@@ -562,15 +557,16 @@ struct ContainerState {
 };
 void write_containers(ByteWriter& bw, const ContainerState& state);
 // The body past the packet id and the sub byte. False when the bytes are
-// not a word this reader knows; `state` is untouched then.
+// not a sub packet this reader knows; `state` is untouched then.
 bool read_containers_body(ByteReader& br, ContainerState& state);
 
 // --- Ztalkah contents and inventory (subs 1 and 2) --------------------------
-// What the boxes hold and what one player carries. The contents word is
-// said to everyone the standing set's way, with it every five seconds;
-// the inventory word is each player's alone, for nobody else's pockets
-// are theirs to read. An entry is a box that holds something: a box the
-// word does not name holds nothing, and zero is no item.
+// What the boxes hold and what one player carries. The contents packet
+// is sent to everyone the same way as the standing set, with it every
+// five seconds; the inventory packet is each player's alone, for nobody
+// else's pockets are theirs to read. An entry is a box that holds
+// something: a box the packet does not name holds nothing, and zero is
+// no item.
 struct ContentsState {
     struct Held {
         uint16_t container = 0;       // the box's index in the standing set
@@ -579,17 +575,17 @@ struct ContentsState {
     std::vector<Held> held;
 };
 void write_contents(ByteWriter& bw, const ContentsState& state);
-// The body past the packet id and the sub byte, the containers' reader's
-// way: `state` untouched on a false return.
+// The body past the packet id and the sub byte, like the containers
+// reader: `state` untouched on a false return.
 bool read_contents_body(ByteReader& br, ContentsState& state);
 
-// One player's pockets: the items this player looted. A looted spade is
-// worn at once, so a pocket's word and a hand's are one, and the word
-// carries the backpack's own tier besides - the weapon slots and the
-// pockets it gives.
+// One player's pockets: the items this player looted. A looted spade
+// is worn at once, so the pocket list and the hand's tool are one, and
+// the packet carries the backpack tier besides - the weapon slots and
+// pockets it grants.
 struct InventoryState {
-    uint8_t tier = 1;  // the backpack's tier: the weapon slots and
-                       // the cases it carries, loot_weapon_slots and
+    uint8_t tier = 1;  // the backpack tier: the weapon slots and
+                       // cases it carries, loot_weapon_slots and
                        // loot_item_slots the counts
     std::vector<LootItem> items;
 };

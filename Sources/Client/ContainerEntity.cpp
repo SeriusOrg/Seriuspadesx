@@ -17,9 +17,9 @@
  along with OpenSpades.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-// The loot mode's containers, drawn: the Ztalkah extension says the whole
-// standing set every five seconds, and this file only draws what the wire
-// says - the models the word names, at the ground planes it rests them on.
+// Drawing of the loot mode's containers: the Ztalkah extension sends the
+// whole standing set every five seconds, and this file only draws what the
+// packet says - the models it names, at the ground planes it places them on.
 
 #include "ContainerEntity.h"
 
@@ -68,17 +68,15 @@ namespace spades {
 			if (!model)
 				return;
 			ModelRenderParam param;
-			// The kv6 pivot is the file's own (the crate's sits at the
-			// box's centre, not its feet), so the draw anchors on the
-			// mesh's bounding box instead: the box's bottom edge
-			// (z-down: its max) drops onto the ground plane, and the
-			// model stands however its pivot was placed. A quarter
-			// turn rides between the two: the model's own back -
-			// its +y side, the side the MetalCabinet wears its
-			// panel on - comes to stand against the wall the
-			// server found, and the box's cells cross with it -
-			// the footprint's own swap, the same one the server
-			// made.
+			// The kv6 pivot is defined by the file (the crate's sits at
+			// the box's centre, not its feet), so the draw anchors on
+			// the mesh's bounding box instead: the box's bottom edge
+			// (z-down: its max) is dropped onto the ground plane,
+			// whatever the pivot was. A quarter turn is applied between
+			// the translate and the scale: the model's back (its +y
+			// side, where the MetalCabinet wears its panel) ends up
+			// against the wall the server placed, and the box's cells
+			// swap with it - the same footprint swap the server makes.
 			AABB3 bb = model->GetBoundingBox();
 			Matrix4 matrix =
 			  Matrix4::Translate(position - MakeVector3(0.f, 0.f, bb.max.z) * scale);
@@ -94,21 +92,21 @@ namespace spades {
 
 		void ContainerEntity::ApplyServerContainers(Client &cli,
 		                                           const ServerContainerWorld &word) {
-			// Nothing can stand before the world does; the wire's whole
-			// word comes again every five seconds, so this one is simply
-			// missed.
+			// Nothing can be placed before the world exists; the whole
+			// set comes again every five seconds, so this packet is
+			// simply missed.
 			if (!cli.GetWorld())
 				return;
 			// A Handle is no bool to MSVC's && : the raw pointers are.
 			GameMap *map = cli.GetWorld()->GetMap().GetPointerOrNull();
-			// The collision follows the word as one: every cell the old
-			// word lent comes back, and the new word's own stand in
-			// their place.
+			// Collision cells are replaced as a whole set: every cell
+			// the old set lent comes back, and the new set's cells are
+			// taken in their place.
 			if (map)
 				map->ClearExtraSolids();
 
-			// What the word does not name is not standing: every live
-			// container comes down, and the word's own stand in its
+			// What the packet does not name is not standing: every live
+			// container comes down, and the packet's own stand in its
 			// place.
 			for (ContainerEntity *ent : Registry())
 				ent->dead = true;
@@ -118,27 +116,26 @@ namespace spades {
 				if (c.model >= word.models.size())
 					continue;
 				// RegisterModel throws when the file is missing; the
-				// container then stands all the less for it, never the
-				// game down.
+				// container is then left undrawn, never the game down.
 				Handle<IModel> model;
 				try {
 					model = cli.GetRenderer().RegisterModel(word.models[c.model].path.c_str());
 				} catch (...) {
 				}
-				// The anchor the draw sits on and the cells the box owns are
-				// one arithmetic with the server's own (ContainerFootprint.h):
-				// the server walks its own copy of the player against the same
-				// cells, and the two simulations stay in step only by
-				// computing them alike.
+				// The draw anchor and the occupied cells come from the
+				// same arithmetic as the server's (ContainerFootprint.h):
+				// the server walks its own copy of the player against the
+				// same cells, so both simulations must compute them
+				// alike.
 				IModel *m = model.GetPointerOrNull();
 				IntVector3 dims;
 				if (m)
 					dims = m->GetDimensions();
 				const ServerContainerWorld::Model &word_model =
 				  word.models[c.model];
-				// The quarter turn crosses the box's cells the same way
-				// the server crossed them - a swap both sides make, so
-				// the same word walks the same players.
+				// A quarter turn swaps the box's cell spans the same way
+				// the server does, so both sides derive the same cells
+				// from the same data.
 				const bool turned = (c.face & 1) != 0;
 				const training::ContainerFootprint f =
 				  training::container_footprint(
@@ -146,11 +143,10 @@ namespace spades {
 				    dims.z, word_model.scale, c.x, c.y, c.z);
 				const Vector3 pos(f.anchor_x, f.anchor_y,
 				                  static_cast<float>(c.z));
-				// The collision follows the word as one: a model that never
-				// loaded lends no cells - an invisible container is no wall -
-				// and the rays never see these cells besides, so nothing digs
-				// them and nothing destroys them: the box stands as long as
-				// the word names it.
+				// A model that never loaded lends no collision cells - an
+				// invisible container is no wall - and map rays never see
+				// these cells, so nothing digs or destroys them: the box
+				// stands exactly as long as the packet names it.
 				if (m && map)
 					for (int bx = f.x0; bx <= f.x1; ++bx)
 						for (int by = f.y0; by <= f.y1; ++by)
@@ -175,8 +171,8 @@ namespace spades {
 		int ContainerEntity::AimedContainer(const Vector3 &eye,
 		                                    const Vector3 &front,
 		                                    float reach) {
-			// The aim is measured to the boxes themselves, not the map:
-			// the rays never see a container's cells, so the standing
+			// The aim is measured against the boxes themselves, not the
+			// map: rays never see a container's cells, so the standing
 			// registry is the only thing that knows where a box is.
 			int best = -1;
 			float best_off = 0.0F;
@@ -184,7 +180,8 @@ namespace spades {
 			for (const ContainerEntity *e : Registry()) {
 				if (e->dead)
 					continue;
-				// The box's heart, a block above the plane it rests on.
+				// The box's centre point, one block above the plane it
+				// rests on.
 				const Vector3 to =
 				  e->position + MakeVector3(0.0F, 0.0F, -1.0F) - eye;
 				const float along = Vector3::Dot(to, front);
@@ -222,24 +219,23 @@ namespace spades {
 			lootState.pockets = std::move(items);
 			lootState.tier = tier;
 			lootState.received = true;
-			// The gates follow the pockets at once: a looted spade is
-			// worn, a looted gun is, and the wire's word is what the hand
-			// obeys.
+			// The tool gates follow the pockets at once: a looted spade
+			// or gun is held, and the packet is what the hands obey.
 			if (world) {
 				auto p = world->GetLocalPlayer();
 				if (p) {
 					p.value().SetSpadeHeld(lootState.has(kLootItemSpade));
 					p.value().SetWeaponHeld(lootState.hasWeapon());
-					// The birth puts fifty bricks and three bombs in a pouch
-					// the loot mode never gave; the wire's own word empties
-					// them, so no phantom brick rides the hotbar's slide.
+				// Spawn puts fifty bricks and three grenades in a pouch
+				// the loot mode never granted; the packet empties them so
+				// no phantom brick shows on the hotbar.
 					p.value().SetNumBlocks(0);
 					p.value().SetNumGrenades(0);
 				}
 			}
-			// The worn gun's own rung follows the pockets at once: the
-			// first gun they keep stands on the loot ladder, at the
-			// tier its shelf drew for it.
+			// The worn gun's rung follows the pockets at once: the first
+			// gun kept is set on the loot ladder, at the tier its shelf
+			// drew for it.
 			ApplyWeaponTiers();
 		}
 

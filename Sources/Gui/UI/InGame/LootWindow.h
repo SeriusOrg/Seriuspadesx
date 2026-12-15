@@ -39,9 +39,9 @@ namespace spades {
 		class IImage;
 		class IRenderer;
 
-		// One item and the slot it stands in: the box rows say the
-		// shelf's own, the pocket rows the pockets' own - the word
-		// a double sends, two of a kind apart.
+		// One item and the slot it sits in: box rows carry the
+		// shelf slot, pocket rows the pocket slot - the numbers a
+		// double click sends, two of a kind apart.
 		struct SlottedStack {
 			int index = -1;
 			LootStack stack;
@@ -49,14 +49,15 @@ namespace spades {
 
 		/**
 		 * The Ztalkah loot window: the pie menu's top tile opens it on
-		 * the box the eye was on. The left panel says what that box
-		 * holds, the right one what this player's pockets do; a picked
-		 * item and Take ask the server with /loot, and the words that
-		 * come back (the mode's own sub packets) repaint both panels
-		 * while the window stands. It holds no loot of its own: the
-		 * wire is the only writer, the window only what the wire last
-		 * said. The wheel turns each panel on its own, the panel the
-		 * cursor stands over; an empty shelf is not drawn at all.
+		 * the container the eye was on. The left panel shows what that
+		 * box holds, the right one what this player's pockets hold; a
+		 * picked item and Take ask the server with /loot, and the
+		 * packets that come back (the mode's own sub packets) repaint
+		 * both panels while the window is open. It holds no loot state
+		 * of its own: the wire is the only writer, the window only
+		 * shows what the wire last said. The wheel scrolls each panel
+		 * separately, the one the cursor is over; an empty shelf is
+		 * not drawn at all.
 		 */
 		class LootWindow : public gui::ui::UIElement {
 			ClientUI* ui;
@@ -69,27 +70,26 @@ namespace spades {
 			Handle<gui::ui::Button> send_button;
 			Handle<gui::ui::Button> back_button;
 
-			// The items the mouse picked: the box's by the slot it
-			// stands in on its shelf, the pockets' by the slot they
-			// stand it in - two of a kind are two copies, and the
-			// words the rows send name the slot. Zero and -1 say
-			// none.
+			// The items the mouse picked: the box's by its shelf
+			// slot, the pockets' by their pocket slot - two of a
+			// kind are two copies, and the commands the rows send
+			// name the slot. -1 means none.
 			int pendingBoxIndex = -1;
 			int pendingPackIndex = -1;
-			// The last click's own row and moment: a second click
-			// on it, soon, is the mouse's own word for take, put
-			// back, use or wear. The row's own place, not its
-			// item, says the same row: two of a kind are two rows.
+			// The last click's row and moment: a second click on
+			// it soon after is the double click, meaning take,
+			// put back, use or wear. The row's position, not its
+			// item, identifies the row: two of a kind are two rows.
 			int lastClickIndex = -1;
 			int lastClickPanel = -1;
 			float lastClickTime = -10.0F;
 
-			/** One row, said afresh every frame: where it stands and
-			 * what it holds. A click reads what the last frame wrote.
-			 * The index says the slot the row stands for: the
-			 * shelf's own on the box panel, the pocket's own on the
-			 * backpack's - the word a double sends, two of a kind
-			 * apart. */
+			/** One row, rebuilt every frame: where it is and what
+			 *  it holds. A click reads what the last frame wrote.
+			 *  The index is the slot the row stands for: the shelf
+			 *  slot on the box panel, the pocket slot on the
+			 *  backpack's - the number a double click sends, two of
+			 *  a kind apart. */
 			struct Row {
 				AABB2 rect;
 				std::uint8_t item;
@@ -99,7 +99,7 @@ namespace spades {
 			AABB2 boxPanel, packPanel;
 			float boxOffset = 0.0F, packOffset = 0.0F;
 
-			// Every item's own drawn stand, asked for once and kept.
+			// Every item's drawn image, built once and kept.
 			Handle<IImage> itemImage[kLootItemIdMax + 1];
 			bool itemImageTried[kLootItemIdMax + 1] = {};
 
@@ -108,23 +108,23 @@ namespace spades {
 			              const std::vector<SlottedStack>& items,
 			              std::vector<Row>& rows, float& offset,
 			              int& pending);
-			// One drawn row: the tier paints it, the picture and the name
-			// stand on it, a stack's own number between them; the gold
-			// tier carries its own glint, on loop.
+			// Draws one row: the tier paints its background, the
+			// picture and the name sit on it, a stack's count between
+			// them; the gold tier gets a looping glint.
 			void DrawRow(client::IFont* font, IRenderer& r,
 			              const AABB2& rect, std::uint8_t item,
 			              int count, bool picked);
-			// The backpack's own panel: its slots stand drawn, filled
-			// or not - the guns' own first, one a line, then the
-			// cases two a line, an empty one saying itself.
+			// The backpack panel: its slots are always drawn, filled
+			// or not - the guns first, one per line, then the cases
+			// two per line, an empty one labelled as such.
 			void DrawSlots(IRenderer&, const AABB2& panel,
 			              const std::vector<LootStack>& items,
 			              std::uint8_t tier, std::vector<Row>& rows,
 			              float& offset, int& pending);
-			// The words the buttons and the doubles send: a take, a
-			// put back, a drop for good, a use and a wearing - all
-			// but the take by the slot the item stands in, two of
-			// a kind apart.
+			// The commands the buttons and double clicks send: take,
+			// put back, drop for good, use and wear - all but the
+			// take by the slot the item sits in, two of a kind
+			// apart.
 			void SayTake(int index);
 			void SayPut(int box, int index);
 			void SayDrop(int index);

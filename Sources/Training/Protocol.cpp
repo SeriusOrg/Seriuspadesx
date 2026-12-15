@@ -372,7 +372,7 @@ bool read_containers_body(ByteReader& br, ContainerState& state) {
         if (!br.can_read(4)) return false;  // the scale's four bytes
         m.scale = br.read_f32();
         // A model with no name and nothing to draw is not a model,
-        // and a scale past eight blocks a voxel would be a giant.
+        // and a scale past eight blocks per voxel would be a giant.
         if (m.name.empty() || m.model.empty()) return false;
         if (!(m.scale > 0.0F) || m.scale > 8.0F) return false;
         made.models.push_back(std::move(m));
@@ -388,8 +388,8 @@ bool read_containers_body(ByteReader& br, ContainerState& state) {
         s.z = br.read_u8();
         s.face = br.read_u8();
         if (s.model >= model_count) return false;
-        // The quarter turn is one of four; anything else is no
-        // word this reader knows.
+        // The quarter turn is one of four; anything else is not a
+        // sub packet this reader knows.
         if (s.face > 3) return false;
         made.standing.push_back(s);
     }
@@ -426,14 +426,14 @@ bool read_contents_body(ByteReader& br, ContentsState& state) {
         h.container = br.read_u16();
         const uint8_t items = br.read_u8();
         // An entry is a box that holds something: an empty one is not
-        // said at all, and zero is no item.
+        // sent at all, and zero is no item.
         if (items < 1) return false;
         if (!br.can_read(static_cast<size_t>(items) * 2)) return false;
         for (uint8_t j = 0; j < items; ++j) {
             LootItem item;
             item.id = br.read_u8();
             item.count = br.read_u8();
-            // Zero is no item, and a pile of nothing is no pile.
+            // Zero is no item, and a stack of nothing is no stack.
             if (item.id == 0 || item.count == 0) return false;
             h.items.push_back(item);
         }
@@ -462,16 +462,16 @@ bool read_inventory_body(ByteReader& br, InventoryState& state) {
     if (!br.can_read(2)) return false;
     InventoryState made;
     made.tier = br.read_u8();
-    // The backpack has five tiers of its own, and none below the first.
+    // The backpack has five tiers, and none below the first.
     if (made.tier < 1 || made.tier > 5) return false;
     const uint8_t count = br.read_u8();
-    // Pockets may hold nothing at all: the rise starts bare-handed.
+    // Pockets may hold nothing at all: a player starts bare-handed.
     if (!br.can_read(static_cast<size_t>(count) * 2)) return false;
     for (uint8_t k = 0; k < count; ++k) {
         LootItem item;
         item.id = br.read_u8();
         item.count = br.read_u8();
-        // Zero is no item, and a pile of nothing is no pile.
+        // Zero is no item, and a stack of nothing is no stack.
         if (item.id == 0 || item.count == 0) return false;
         made.items.push_back(item);
     }

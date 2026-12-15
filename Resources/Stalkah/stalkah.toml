@@ -1,19 +1,20 @@
-# Stalkah's own words, read by the game through its file manager: the
-# pak carries this file, and a copy in the user's resource folder wins
-# over it, as it does for any file the game reads. A new run takes new
-# words in. Comments run from # or ; to the end of the line.
+# Stalkah configuration, read by the game through its file manager:
+# the pak carries this file, and a copy in the user's resource folder
+# wins over it, as with any file the game reads. A new run reads the
+# new values in. Comments run from # or ; to the end of the line.
 
 # How many containers the mode scatters over the map.
 [containers]
 count = 400
 
-# One kind of container a section. name: what the interface says.
+# One kind of container a section. name: what the interface shows.
 # model: the kv6 the clients draw, a path as the paks carry it.
 # category: outside stands under open sky, inside under a cover
 # with four blocks of air beneath it, both stands on either.
-# placement: furniture stands the box's back on a wall (the model's
-# own +x side faces it), crate keeps every wall two blocks away; a
-# kind that says neither stands wherever the grounds alone allow.
+# placement: furniture places the box's back against a wall (the
+# model's +y side faces it), crate keeps every wall two blocks
+# away; a kind that sets neither stands wherever the grounds alone
+# allow.
 # weight: the share of the count.
 # scale: how big the clients draw the model, blocks per model voxel.
 [container.wooden-crate]
@@ -23,7 +24,7 @@ category = both
 placement = crate
 scale = 0.0714
 weight = 3
-# The tier's shelves: weapon slots, then equipment slots.
+# The kind's shelf counts: weapon slots, then equipment slots.
 weapons = 1
 equipment = 2
 

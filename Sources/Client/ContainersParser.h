@@ -18,18 +18,18 @@
  */
 
 #pragma once
-// The client's reading of the loot mode's containers, in one place.
+// The client's parsing of the loot mode's containers, in one place.
 //
 // The Ztalkah packet carries the containers as its first sub packet. By
 // the time the client gets there, the packet id and the sub packet byte
-// have both been eaten already - the dispatcher took the id, the switch
-// took the sub - so what is left is the containers' body, and that is
-// what is read. Asking for the whole packet there instead made the
-// reader look at the body's first bytes and call them a packet id (the
-// store's own lesson, StoreParser.h): every word arrived and every word
-// was dropped.
+// have both been consumed already - the dispatcher took the id, the
+// switch took the sub - so what is left is the containers' body, and
+// that is what is read. Asking for the whole packet there instead made
+// the reader look at the body's first bytes and call them a packet id
+// (the store's own lesson, StoreParser.h): every packet arrived and
+// every packet was dropped.
 //
-// Kept inline in one shape, so the handler and the word cannot drift.
+// Kept inline in one place, so the handler and the parser cannot drift.
 
 #include <cstddef>
 #include <cstdint>
@@ -43,15 +43,16 @@ namespace spades {
 
 		/** The Ztalkah packet's sub ids, as the client reads them: the
 		 *  whole standing set of containers, what every box holds, and
-		 *  what this player's pockets do. */
+		 *  what this player's pockets hold. */
 		constexpr std::uint8_t kZtalkahSubContainers = 0;
 		constexpr std::uint8_t kZtalkahSubContents = 1;
 		constexpr std::uint8_t kZtalkahSubInventory = 2;
 
-		/** Reads the body of a Containers word - the bytes after the
-		 *  packet id and the sub packet byte - into `world`, and says
-		 *  whether it was one. False when the bytes are not a word this
-		 *  reader knows, in which case `world` is untouched. */
+		/** Reads the body of a Containers sub packet - the bytes after
+		 *  the packet id and the sub packet byte - into `world`, and
+		 *  returns whether it was one. False when the bytes are not a
+		 *  sub packet this reader knows, in which case `world` is
+		 *  untouched. */
 		inline bool ParseContainersBody(const std::uint8_t *data, std::size_t len,
 		                                ServerContainerWorld &world) {
 			proto::ByteReader br(data, len);
@@ -84,10 +85,11 @@ namespace spades {
 			return true;
 		}
 
-		/** Reads the body of a Contents word - the bytes after the
-		 *  packet id and the sub packet byte - into `held`: what each
-		 *  box holds, by the box's index in the standing word. False
-		 *  when the bytes are not a word this reader knows. */
+		/** Reads the body of a Contents sub packet - the bytes after
+		 *  the packet id and the sub packet byte - into `held`: what
+		 *  each box holds, indexed by the box's index in the standing
+		 *  set. False when the bytes are not a sub packet this reader
+		 *  knows. */
 		inline bool ParseContentsBody(const std::uint8_t *data, std::size_t len,
 		                              std::vector<std::vector<LootStack>> &held) {
 			proto::ByteReader br(data, len);
@@ -100,9 +102,9 @@ namespace spades {
 				return false;
 			std::vector<std::vector<LootStack>> made;
 			for (const auto &entry : s.held) {
-				// A box the word does not name holds nothing; a box said
-				// twice keeps the last word, and the wire's own piles
-				// ride whole, their counts and all.
+				// A box the packet does not name holds nothing; a box
+				// named twice keeps the last entry, and stacks ride
+				// whole, counts and all.
 				if (entry.container >= made.size())
 					made.resize(entry.container + 1);
 				made[entry.container].clear();
@@ -114,9 +116,9 @@ namespace spades {
 			return true;
 		}
 
-		/** Reads the body of an Inventory word the same way, into
-		 *  `items`: this player's own pockets, and `tier`: the backpack
-		 *  it carries them in. */
+		/** Reads the body of an Inventory sub packet the same way, into
+		 *  `items`: this player's pockets, and `tier`: the backpack
+		 *  tier they are carried with. */
 		inline bool ParseInventoryBody(const std::uint8_t *data, std::size_t len,
 		                               std::vector<LootStack> &items,
 		                               std::uint8_t &tier) {

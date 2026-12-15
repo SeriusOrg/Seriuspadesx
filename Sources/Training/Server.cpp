@@ -496,7 +496,7 @@ struct Server::Impl final : public World {
     bool tower_defense_mode() const {
         return cfg.mode == training::Mode::TowerDefense;
     }
-    // Ztalkah: the loot mode. No waves and no course; a rise comes up
+    // Ztalkah: the loot mode. No waves and no course; a player spawns
     // empty-handed in the starting zone.
     bool ztalkah_mode() const {
         return cfg.mode == training::Mode::Ztalkah;
@@ -551,8 +551,8 @@ struct Server::Impl final : public World {
         if (cells.empty()) return;
         ++map_rev;
         if (horde) horde->on_map_edited();   // the field follows every edit
-        // The loot's boxes follow their own ground: dug from under,
-        // a box falls to whatever the map keeps below it.
+        // Loot boxes follow their own ground: dug from under, a box
+        // falls to whatever the map keeps below it.
         if (containers) containers->settle();
     }
 
@@ -713,8 +713,8 @@ struct Server::Impl final : public World {
 
     void refill(Player& p) {
         p.hp = 100;
-        // Ztalkah: a rise comes up empty-handed. The gun, its rounds, the
-        // grenades and the bricks are all loot's to give.
+        // Ztalkah: a player spawns empty-handed. The gun, its rounds,
+        // the grenades and the bricks are all loot's to give.
         if (ztalkah_mode()) {
             p.grenades = 0;
             p.blocks = 0;
@@ -747,9 +747,9 @@ struct Server::Impl final : public World {
     // full on the client too). Only when nearly out, since a restock plays its
     // sound; not in the middle of a reload, which carries on with what it had.
     void keep_stocked(Player& p) {
-        // Ztalkah: the loot alone feeds. The keeper's own word would
-        // fill the client's pouch with fifty bricks, three bombs and
-        // a full reserve the mode never gave, over and over - so the
+        // Ztalkah: the loot alone feeds. The keeper would fill the
+        // client's pouch with fifty bricks, three grenades and a
+        // full reserve the mode never gave, over and over - so the
         // keeper keeps out of the loot's way, core and all.
         if (ztalkah_mode()) return;
         core_mend(p);
@@ -831,7 +831,7 @@ struct Server::Impl final : public World {
         if (p.zombie && p.has_spawn_at) return p.spawn_at;
         if (p.aim_bot && p.has_spawn_at) return p.spawn_at;
         // Ztalkah's starting zone: a cell of land around the zone's
-        // centre, the same ground everyone rises from.
+        // centre, the same ground everyone spawns from.
         if (ztalkah_mode() && !p.zombie) {
             const int r = training::kZtalkahSpawnRadius;
             const int x1 = std::max(1, training::kZtalkahSpawnX - r);
@@ -894,9 +894,9 @@ struct Server::Impl final : public World {
             p.hurt_at = -1.0;   // a fresh spawn starts without the blink
             p.alive = true;
             p.tool = kToolWeapon;
-            // The walker never fires a shot, and Ztalkah's rise comes up
-            // with bare hands: the gun and the spade alike are loot's
-            // to give.
+            // The walker never fires a shot, and Ztalkah's player
+            // spawns with bare hands: the gun and the spade alike
+            // are loot's to give.
             if (p.zombie) p.tool = kToolSpade;
             if (ztalkah_mode()) p.tool = kToolFists;
             p.gun.type = p.weapon;
@@ -950,8 +950,9 @@ struct Server::Impl final : public World {
             if (p.brute >= 0 && zombies)
                 send_mark(p, feature::Zombies::brute_flare(p.brute), 1);
         } else if (ztalkah_mode()) {
-            // The rise stands empty-handed, and everyone - the risen one
-            // first - is told so: the bare hands draw the arms alone.
+            // The player stands empty-handed, and everyone - the
+            // spawned one first - is told so: the bare hands draw
+            // the arms alone.
             ByteWriter tool;
             tool.write_u8(static_cast<uint8_t>(PacketId::SetTool));
             tool.write_u8(static_cast<uint8_t>(p.id));
@@ -1291,15 +1292,15 @@ struct Server::Impl final : public World {
         shop->load_store_items_txt(cfg.store_items);
     }
 
-    // Ztalkah's own feature: the loot containers. The words come the
-    // tower defense's way - the game reads stalkah.toml through its
-    // file manager and the world only carries the text; no file at
-    // all stands the placeholders' own defaults.
+    // Ztalkah's own feature: the loot containers. The config comes
+    // the tower defense's way - the game reads stalkah.toml through
+    // its file manager and the world only carries the text; with no
+    // file at all the placeholders stand on their own defaults.
     void add_ztalkah_features() {
         containers = &features.add<feature::Containers>(*this);
-        // The models' own voxels come the words' way too: the game read
-        // the kv6 headers, and the server stands the boxes on its own
-        // map with them.
+        // The models' voxel sizes come the same way: the game read
+        // the kv6 headers, and the server places the boxes on its
+        // own map with them.
         containers->load_sizes(std::move(cfg.model_sizes));
         if (cfg.stalkah_toml.empty()) {
             log("no stalkah.toml found: the containers stand on their own defaults");
@@ -1765,7 +1766,7 @@ struct Server::Impl final : public World {
                 // What is offered follows the features the mode added: the
                 // wheel with the Shop, the outfit with the Zombies, the
                 // smoke with any feature that draws in it, and Ztalkah's
-                // own gate - a client that speaks the mode claims it back,
+                // gate - a client that speaks the mode claims it back,
                 // and one that stays silent is turned away.
                 const bool smoky = sentries || waves || zombies;
                 bw.write_u8(static_cast<uint8_t>(5 + (shop ? 1 : 0) + (zombies ? 1 : 0) +
@@ -1905,8 +1906,8 @@ struct Server::Impl final : public World {
                 br.read_u8();
                 const int w = br.read_u8();
                 if (w > 2) break;
-                // Ztalkah: nothing to switch to. A held gun is loot's to
-                // give; until then the spade is the whole kit.
+                // Ztalkah: nothing to switch to. A held gun is loot's
+                // to give.
                 if (ztalkah_mode()) {
                     system_chat("In Ztalkah you carry what you loot.", p.id);
                     break;
@@ -2025,7 +2026,7 @@ struct Server::Impl final : public World {
                 br.read_u8();
                 const int tool = br.read_u8();
                 // Ztalkah's hands stay bare until a box fills them: the
-                // fists are everyone's own rise, the spade is the loot's
+                // fists are everyone's own spawn, the spade is loot's
                 // to give. Anything else is dropped without a reply -
                 // the hands were told at the spawn already.
                 if (ztalkah_mode()) {
@@ -2189,9 +2190,9 @@ struct Server::Impl final : public World {
                 return;
             }
         }
-        // The armor the victim wears stands its share of the
-        // hurt: the vest the body's own zone, the helmet the
-        // head's, a swing the vest's.
+        // The armor the victim wears absorbs its share of the
+        // hit: the vest the body's zone, the helmet the head's,
+        // a swing the vest's.
         if (containers)
             amount = containers->absorb(victim.id, amount,
                                         melee ? kMelee : value);
@@ -2787,10 +2788,10 @@ bool Server::start(std::string& err) {
         s.horde = std::make_unique<horde::Horde>(s.phys_map, s.horde_cfg);
     } else if (s.ztalkah_mode()) {
         // Ztalkah: the map as it stands, no course and no war; the
-        // starting zone is all the mode's own ground so far. The loot
-        // stands on the map's own ground: the solid half of it the
-        // containers' placement asks of, then the feature that stands
-        // them there.
+        // starting zone is all the mode's own ground so far. The
+        // loot stands on the map's own ground: the solid half of it
+        // the containers' placement asks of, then the feature that
+        // places them there.
         s.map.to_solid_map(s.phys_map);
         s.add_ztalkah_features();
     } else {

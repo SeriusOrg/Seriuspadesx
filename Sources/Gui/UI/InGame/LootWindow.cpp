@@ -18,12 +18,13 @@
 
  */
 
-// The Ztalkah loot's own page: the pie menu's tile names the box, the
-// window says what it holds and what the pockets do, and /loot asks the
-// server to move a thing between the two. The wire repaints both panels
-// at every word; the window asks nothing itself. Every item wears its
-// own picture: the guns their skins, everything else the dev block lit
-// in the tint that says what it is. An empty shelf draws nothing.
+// The Ztalkah loot page: the pie menu tile names the box, the window
+// shows what it holds and what the pockets hold, and /loot asks the
+// server to move a thing between the two. The wire repaints both
+// panels on every packet; the window itself asks nothing. Every item
+// gets its own picture: the guns their skins, everything else the dev
+// block lit in the tint that says what it is. An empty shelf draws
+// nothing.
 
 #include "LootWindow.h"
 
@@ -87,8 +88,8 @@ namespace spades {
 				AddChild(title.GetPointerOrNull());
 			}
 			{
-				// The box the tile named, said under the title the store
-				// page's own status line's way.
+							// The box the tile named, shown under the title like the
+							// store page's status line.
 				auto line = Handle<gui::ui::Label>::New(manager);
 				line->text = "Backpack";
 				line->shadowColor = MakeVector4(0, 0, 0, 0.4F);
@@ -136,11 +137,11 @@ namespace spades {
 				button->caption = "-";
 				button->SetBounds(AABB2(contents.max.x - 312.0F,
 				                        contents.max.y - 44.0F, 150.0F, 30.0F));
-				// The same button two ways: beside a named box it hands a
-				// picked thing back to it; with no box named it says the
-				// thing is gone for good. The lambda borrows the
-				// constructor's own ui, not the member behind it: a
-				// capture says so before it does.
+				// One button, two uses: with a named box it hands the
+				// picked item back to it; with no box named it removes
+				// the item for good. The lambda captures the
+				// constructor's ui, not the member, which is only
+				// assigned later.
 				button->activated = [this, ui](UIElement&) {
 					if (pendingPackIndex < 0)
 						return;
@@ -171,8 +172,8 @@ namespace spades {
 		}
 
 		void LootWindow::Run() {
-			// The window stands over whatever was under it and gives the
-			// input back when it closes, the store page's own way.
+			// The window covers whatever was under it and gives the
+			// input back when it closes, like the store page.
 			ui->SetActiveUI(this);
 		}
 
@@ -183,8 +184,8 @@ namespace spades {
 
 		void LootWindow::HotKey(const std::string& key) {
 			if (IsEnabled() && key == "Escape") {
-				// The picked rows come back first; only a bare Escape
-				// leaves the box.
+				// The picked rows are cleared first; only a bare Escape
+				// closes the window.
 				if (pendingBoxIndex >= 0 || pendingPackIndex >= 0) {
 					pendingBoxIndex = -1;
 					pendingPackIndex = -1;
@@ -197,8 +198,8 @@ namespace spades {
 		}
 
 		void LootWindow::MouseWheel(float delta) {
-			// The panel the cursor stands over is the one the wheel
-			// turns; the two shelves scroll each on its own.
+			// The wheel scrolls the panel the cursor is over; the two
+			// shelves scroll independently.
 			const float x = GetManager().mouseCursorPosition.x;
 			float& offset = x < packPanel.min.x ? boxOffset : packOffset;
 			offset = std::max(0.0F, offset - delta * 48.0F);
@@ -207,15 +208,15 @@ namespace spades {
 		void LootWindow::MouseDown(gui::ui::MouseButton button,
 		                           Vector2 clientPosition) {
 			if (button == gui::ui::MouseButton::Right) {
-				// The right hand's own word leaves the loot the
-				// same way the Back word does.
+				// Right click leaves the loot window the same way the
+				// Back button does.
 				Close();
 				return;
 			}
 			if (button == gui::ui::MouseButton::Left) {
-				// One row a panel: a click picks its item, and a second
-				// click on it, soon, is the double, the mouse's own
-				// word for take, put back, use or wear.
+				// One row per panel: a click picks its item, and a second
+				// click on it soon after is the double click, meaning
+				// take, put back, use or wear.
 				int panel = -1;
 				std::uint8_t item = 0;
 				int index = -1;
@@ -241,11 +242,11 @@ namespace spades {
 				if (panel >= 0) {
 					if (index == lastClickIndex && panel == lastClickPanel &&
 					    now - lastClickTime < 0.5F) {
-						// The double: a box's row is taken; a backpack's
+						// The double click: a box row is taken; a backpack
 						// row is handed back to the box the loot stands on,
-						// and with no box named a gun is worn at its own
-						// word and the goods are used. The slot's own word
-						// names the copy: two of a kind stand apart.
+						// and with no box named a gun is worn and goods are
+						// used. The slot number names the copy: two of a
+						// kind stand apart.
 						if (panel == 0) {
 							SayTake(index);
 						} else {
@@ -274,7 +275,7 @@ namespace spades {
 					lastClickTime = now;
 						return;
 				}
-				// A click on bare panel puts a picked one back.
+				// A click on a bare panel clears the picked rows.
 				pendingBoxIndex = -1;
 				pendingPackIndex = -1;
 			}
@@ -292,15 +293,15 @@ namespace spades {
 				std::unique_ptr<gui::ui::VoxelModelPreview> preview;
 				const char* model_path = LootItemModel(item);
 				if (model_path != nullptr) {
-					// A gun wears its own skin, the store page's way.
+											// A gun uses its own skin, the store page's way.
 					auto stream = FileManager::OpenForReading(model_path);
 					if (stream) {
 						auto model = VoxelModel::LoadKV6(*stream);
 						stream.reset();
 						if (model) {
-							// The model's own stand: the ammo turns its
-							// nose to the tile's upper-right corner, the rest
-							// stand as they were drawn.
+													// The model's pose: the ammo turns its nose to the
+													// tile's upper-right corner, the rest stand as
+													// drawn.
 							gui::SkinPreviewScene scene;
 							gui::SkinPreviewPart part;
 							part.model = model;
@@ -311,16 +312,17 @@ namespace spades {
 						}
 					}
 				} else {
-					// Everything else wears the dev block: a cube the
-					// tint lights, white the bandages, green the medkit,
-					// yellow and red the ammo, blue the backpacks.
+					// Everything else uses the dev block: a cube lit by
+					// the tint, white for bandages, green for the medkit,
+					// yellow and red for the ammo, blue for the
+					// backpacks.
 					auto model = Handle<VoxelModel>::New(10, 10, 10);
 					for (int y = 0; y < 10; ++y)
 						for (int x = 0; x < 10; ++x)
 							model->GetSolidBitsAt(x, y) = 0x3FFULL;
 					// The constructor leaves the colours unread: every
 					// voxel is written, for the tint only lights the ones
-					// that stand at black.
+					// that are black.
 					for (int z = 0; z < 10; ++z)
 						for (int y = 0; y < 10; ++y)
 							for (int x = 0; x < 10; ++x)
@@ -344,7 +346,7 @@ namespace spades {
 				}
 			} catch (const std::exception& e) {
 				// A picture that cannot be drawn must not block the
-				// shelf; said once, for this runs every frame.
+				// shelf; logged once, for this runs every frame.
 				static bool complained = false;
 				if (!complained) {
 					complained = true;
@@ -390,9 +392,9 @@ namespace spades {
 		                         const AABB2& rect, std::uint8_t item,
 		                         int count, bool picked) {
 			const std::uint8_t tier = LootItemTier(item);
-			// The tier paints the tile: grey the plain goods, green,
-			// blue and purple the higher rungs, gold the fifth - and a
-			// picked row lifts its colour, the mouse's own word over
+			// The tier paints the tile: grey for plain goods, green,
+			// blue and purple the higher rungs, gold the fifth - a
+			// picked row lifts its colour, the mouse's choice over
 			// the tier's.
 			Vector4 back = LootTierColor(tier);
 			if (picked) {
@@ -404,9 +406,8 @@ namespace spades {
 			SetColorNP(r, back);
 			r.DrawImage(nullptr, rect);
 			if (tier == 5) {
-				// The gold's own glint: a band of light crosses the
-				// tile and comes round again, the clock the manager
-				// keeps saying where it stands.
+				// The gold glint: a band of light crosses the tile and
+				// loops, the manager's clock setting its position.
 				const float span = rect.GetWidth() + 28.0F;
 				const float phase =
 				  std::fmod(GetManager().time, 2.4F) / 2.4F;
@@ -446,8 +447,8 @@ namespace spades {
 			const float scale = 0.9F;
 			const Vector2 textSize = font->Measure(text) * scale;
 			float x = rect.min.x + 46.0F;
-			// A stack's own count stands between the picture and the
-			// name, the name's own size.
+			// A stack's count sits between the picture and the name,
+			// at the name's size.
 			if (count > 1) {
 				const std::string number = "x" + std::to_string(count);
 				const Vector2 numberSize = font->Measure(number) * scale;
@@ -471,8 +472,8 @@ namespace spades {
 		                         const std::vector<SlottedStack>& items,
 		                         std::vector<Row>& rows, float& offset,
 		                         int& pending) {
-			// The panel's own slate, a shade under the window's grey,
-			// so the two shelves read as two things apart.
+			// The panel's slate, a shade under the window's grey, so
+			// the two shelves read as two separate things.
 			SetColorNP(r, MakeVector4(0.13F, 0.13F, 0.13F, 0.9F));
 			r.DrawImage(nullptr, panel);
 			SetColorNP(r, MakeVector4(0.6F, 0.6F, 0.6F, 0.4F));
@@ -480,11 +481,11 @@ namespace spades {
 			                   panel.max.x, panel.max.y);
 
 			rows.clear();
-			// The shelves stand apart: the weapons' own first, each
-			// on a whole line of its own and no space between them,
-			// then the goods two a line, half tiles with a breath
-			// between them; the goods that pile share one tile with
-			// their own number.
+			// The shelves are laid out in two zones: the weapons
+			// first, each on a whole line of its own with no space
+			// between them, then the goods two per line, half tiles
+			// with a gap between them; stacked goods share one tile
+			// with their count.
 			std::vector<SlottedStack> weapons, goods;
 			for (const SlottedStack& thing : items) {
 				if (LootIsWeaponShelf(thing.stack.item)) {
@@ -549,7 +550,7 @@ namespace spades {
 		                         std::uint8_t tier,
 		                         std::vector<Row>& rows, float& offset,
 		                         int& pending) {
-			// The panel's own slate, as the shelves' one.
+			// The panel's slate, as with the shelves.
 			SetColorNP(r, MakeVector4(0.13F, 0.13F, 0.13F, 0.9F));
 			r.DrawImage(nullptr, panel);
 			SetColorNP(r, MakeVector4(0.6F, 0.6F, 0.6F, 0.4F));
@@ -557,10 +558,10 @@ namespace spades {
 			                   panel.max.x, panel.max.y);
 
 			rows.clear();
-			// A gun the pockets keep stands on a whole line of its
-			// own, the worn one first and no space between them; the
-			// cases the backpack carries stand two a line, half
-			// tiles; the goods that pile share one case.
+			// A gun kept in the pockets stands on a whole line of
+			// its own, the worn one first with no space between
+			// them; the cases the backpack carries stand two per
+			// line, half tiles; stacked goods share one case.
 			std::vector<SlottedStack> guns;
 			std::vector<SlottedStack> cases(LootItemSlots(tier));
 			int next_case = 0;
@@ -578,9 +579,9 @@ namespace spades {
 				}
 			}
 
-			// The guns' own zone stands first, the cases' under it a
-			// wider gap apart; the guns pack tight, the cases two a
-			// line with a breath between them.
+			// The gun zone comes first, the cases under it with a
+			// wider gap; the guns pack tight, the cases two per line
+			// with a gap between them.
 			const float caseGap = 6.0F;
 			const float zoneGap = 20.0F;
 			const float stride = 42.0F + caseGap;
@@ -590,9 +591,9 @@ namespace spades {
 			  (panel.GetWidth() - 20.0F - caseGap) * 0.5F;
 			const float casesH =
 			  ((cases.size() + 1) / 2) * stride - caseGap;
-			// The weapon's own slots stand drawn to the backpack's
-			// own tier, the bare ones saying themselves: the
-			// window says what the body still has room to carry.
+			// The weapon slots are drawn up to the backpack tier,
+			// the bare ones labelled as such: the window shows what
+			// the body still has room to carry.
 			const std::size_t gunSlots =
 			  std::max<std::size_t>(LootWeaponSlots(tier), guns.size());
 			const float totalH =
@@ -610,8 +611,8 @@ namespace spades {
 				const AABB2 rect(panel.min.x + 10.0F, y,
 				                 panel.GetWidth() - 20.0F, 42.0F);
 				if (k >= guns.size()) {
-					// The bare weapon slot, drawn and dim as the
-					// empty cases, saying itself.
+					// The bare weapon slot, drawn and dim like the
+					// empty cases, labelled as such.
 					SetColorNP(r,
 					             MakeVector4(0.18F, 0.18F, 0.18F, 0.5F));
 					r.DrawImage(nullptr, rect);
@@ -651,8 +652,8 @@ namespace spades {
 					    (k % 2) * (caseW + caseGap),
 					  cy, caseW, 42.0F);
 					if (cases[k].stack.item == 0) {
-						// An empty case stands drawn and dim, saying
-						// itself: the player reads what the backpack
+						// An empty case is drawn and dim, labelled as
+						// such: the player reads what the backpack
 						// still has room for.
 						SetColorNP(r,
 						             MakeVector4(0.18F, 0.18F, 0.18F, 0.5F));
@@ -692,8 +693,8 @@ namespace spades {
 			const float w = std::min(sw - 32.0F, 950.0F);
 			const float h = std::min(sh - 48.0F, 610.0F);
 			const AABB2 contents((sw - w) * 0.5F, (sh - h) * 0.5F, w, h);
-			// Dark grey, not black: the page stands as a thing of its
-			// own over the veil, and the panels a shade under it.
+			// Dark grey, not black: the page stands out over the
+			// backdrop, and the panels a shade under it.
 			SetColorNP(r, MakeVector4(0.22F, 0.22F, 0.22F, 0.92F));
 			r.DrawImage(nullptr, contents);
 			SetColorNP(r, MakeVector4(0.85F, 0.85F, 0.85F, 0.5F));
@@ -708,8 +709,8 @@ namespace spades {
 			packPanel = AABB2(contents.min.x + 20.0F + panelW + gap,
 			                  panelY, panelW, panelH);
 
-			// Both panels read the loot's own words afresh every frame:
-			// the wire's answer repaints the window without its asking.
+			// Both panels read the loot state afresh every frame: the
+			// wire's answer repaints the window unprompted.
 			std::vector<SlottedStack> boxItems;
 		std::vector<LootStack> packItems;
 			std::string status = "Backpack";
@@ -729,11 +730,10 @@ namespace spades {
 					if (loot.contentsReceived &&
 					    box < static_cast<int>(loot.held.size())) {
 						const std::vector<LootStack>& held = loot.held[box];
-						// The box's own shelves: the weapons' first, the
-						// equipment's under them, every order the wire
-						// said kept - and every row says the shelf's own
-						// slot, the word a double sends: two of a kind
-						// stand apart.
+						// The box's shelves: the weapons first, the
+						// equipment under them, the wire order kept - and
+						// every row carries its shelf slot, the number a
+						// double click sends: two of a kind stand apart.
 						for (std::size_t i = 0; i < held.size(); ++i)
 							if (LootIsWeaponShelf(held[i].item))
 								boxItems.push_back(SlottedStack{
@@ -745,9 +745,9 @@ namespace spades {
 					}
 				}
 				// The pockets stand whole on their panel: the guns -
-				// the worn one first, the wire's own order - one a
-				// line, the cases under them, and the rows say the
-				// slots the items stand in, the words the doubles
+				// the worn one first, the wire order - one per line,
+				// the cases under them, and the rows carry the slots
+				// the items sit in, the numbers the double clicks
 				// send.
 				packItems = loot.pockets;
 			}

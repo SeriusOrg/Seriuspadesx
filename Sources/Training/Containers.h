@@ -2,17 +2,17 @@
 // --- the loot mode's containers -------------------------------------------
 // Ztalkah's ground loot: containers scattered over the map when the
 // world opens, drawn by the clients that claimed the mode's extension.
-// The server owns where they stand (and, in later milestones, what they
-// hold); the wire says the whole standing set at once, and again every
-// five seconds, so a client that finishes loading mid-game hears it too.
+// The server owns where they stand (and, in later milestones, what
+// they hold); the whole standing set is sent at once, and again every
+// five seconds, so a client that finishes loading mid-game gets it too.
 //
-// The kinds are stalkah.toml's words, one [container.*] section each:
-// the model the clients draw, the name the interface will say, the
+// The kinds come from stalkah.toml, one [container.*] section each:
+// the model the clients draw, the name the interface shows, the
 // grounds the kind stands on (outside under open sky, inside under a
 // cover with four blocks of air beneath it, or both), the share of
-// the count the kind fills and the scale the clients draw it at. No
-// file at all: the two placeholders stand on their own defaults, and
-// the world plays the same game.
+// the count the kind fills and the scale the clients draw it at.
+// With no file at all, the two placeholders stand on their own
+// defaults, and the world plays the same game.
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -25,16 +25,15 @@
 namespace host {
 namespace feature {
 
-// Where a kind stands: bits, so one kind may ask both grounds at
-// once - a crate takes the open sky and a covered floor both, a
+// Where a kind stands: bits, so one kind may ask for both grounds
+// at once - a crate takes the open sky and a covered floor both, a
 // cabinet only the covered floor.
 constexpr int kStandInside = 1;    // a cover with four blocks of air
 constexpr int kStandOutside = 2;  // the open sky
 
-// The kind's own word for its neighbours: a furniture stands its
-// back on a wall, a crate stands clear of every wall around - two
-// blocks at the least - and the kinds that say neither stand
-// wherever the grounds alone allow.
+// The kind's neighbour rules: furniture places its back against a
+// wall, a crate keeps every wall at least two blocks away, and
+// kinds that set neither stand wherever the grounds alone allow.
 constexpr int kPlaceAny = 0;
 constexpr int kPlaceFurniture = 1;
 constexpr int kPlaceCrate = 2;
@@ -47,13 +46,12 @@ struct ContainerKind {
     int weight = 1;       // the share of the count this kind fills
     float scale = 0.25F;  // the draw scale, blocks per model voxel
     int vox_x = 0, vox_y = 0, vox_z = 0;  // the model's own voxels
-    // The tier's own shelves: how many weapon slots and equipment
-    // slots a box of this kind fills when the world opens, and how
-    // many the exchange may lend back.
+    // The kind's shelf counts: how many weapon and equipment slots
+    // a box of this kind fills when the world opens.
     int weapon_slots = 1;
     int equipment_slots = 2;
-    // The neighbours the kind asks of: a wall at its back (the
-    // furniture) or no wall within two blocks (the crate).
+    // The neighbour rule the kind asks for: a wall at its back
+    // (furniture) or no wall within two blocks (crate).
     int place = kPlaceAny;
 };
 
@@ -62,11 +60,11 @@ struct StandingContainer {
     uint8_t kind = 0;      // an index into the kinds
     uint16_t x = 0, y = 0;
     uint8_t z = 0;        // the ground plane it rests on
-    // The quarter turn the box stands at: the count its model is
-    // turned by - a furniture's own back is its +y side, and the
-    // turn seats that back on the wall the server found. The
-    // kinds that mind no wall wear 0, the pose the model was
-    // drawn in.
+    // The quarter turn the box stands at: how many quarter turns
+    // its model is rotated by - a furniture's back is its +y side,
+    // and the turn places that back against the wall the server
+    // found. Kinds that mind no wall keep 0, the pose the model
+    // was drawn in.
     uint8_t face = 0;
 };
 
@@ -77,30 +75,31 @@ public:
     const char* name() const override { return "containers"; }
     // The [containers] and [container.*] sections of stalkah.toml.
     void load_tuning(const Toml& toml);
-    // The models' own voxel sizes, as the game read them from the kv6
-    // headers (the paks; the server reads no files), taken when the
-    // world opens - after the defaults stand in, so they name them too.
+    // The models' voxel sizes, as the game read them from the kv6
+    // headers (the paks; the server reads no files itself), taken
+    // when the world opens - after the defaults are in place, so
+    // they cover them too.
     void load_sizes(std::vector<host::ModelSize> sizes) {
         model_sizes = std::move(sizes);
     }
-    // A world opens: the containers take their places on the map,
-    // and lend it the cells their boxes own.
+    // A world opens: the containers take their places on the map
+    // and lend it the cells their boxes occupy.
     void on_start(Host& h) override;
-    // The whole standing word again every five seconds, so a client
-    // that finishes loading mid-game, or joined late, is paid its
+    // The whole standing set again every five seconds, so a client
+    // that finishes loading mid-game, or joined late, gets its
     // containers too.
     void on_tick(Host& h) override;
-    // A player slot gets a new occupant: the pockets come back empty,
-    // and the word says so.
+    // A player slot gets a new occupant: the pockets restart empty,
+    // and the packet says so.
     void on_join(Host& h, int player) override;
-    // A chat line; /loot <box> <item> is this feature's own word, the
-    // pie menu's tile and the loot window both send it.
+    // A chat line; /loot <box> <item> is this feature's command, sent
+    // by both the pie menu tile and the loot window.
     bool on_chat(Host& h, int player, const std::string& text) override;
 
-    // The ground a box rests on can be dug from under it: the box falls
-    // a block at a time until the map takes it again - the bottom of a
-    // shaft, another box's roof - and the wire says the standing set
-    // anew. The server calls it after every edit the map took.
+    // The ground a box rests on can be dug from under it: the box
+    // falls a block at a time until the map takes it again - the
+    // bottom of a shaft, another box's roof - and the standing set
+    // is sent anew. The server calls this after every map edit.
     void settle();
 
     // The kinds the file named (or the defaults), the containers
@@ -110,102 +109,98 @@ public:
     int count = 400;
 
     // What each box holds, in the order it was put in, aligned with
-    // `standing` by index. The shelves fill by the kind's own tier
-    // when the world opens, the pools' own draw; the goods that pile
-    // lie as one stack of their own count.
+    // `standing` by index. Shelves fill from the loot pools when
+    // the world opens; stackable goods lie as one stack of their
+    // own count.
     std::vector<std::vector<proto::LootItem>> holds;
-    // Each player's pockets, by slot (kSlots of them): what they looted
-    // and have not spent. A slot's new occupant starts empty, the Shop's
-    // account's way; a pile takes one pocket, however high it stands.
+    // Each player's pockets, by slot (kSlots of them): what they
+    // looted and have not spent. A slot's new occupant starts
+    // empty, like the Shop account; a stack takes one pocket slot,
+    // however high it is.
     std::vector<std::vector<proto::LootItem>> pockets;
-    // Each player's backpack tier, 1 the rise's own: the weapon
-    // slots and the cases the pockets carry, a looted backpack's
-    // own word - (tier + 1) / 2 guns and twice the tier in cases.
+    // Each player's backpack tier, 1 by default: it sets the weapon
+    // slots and cases the pockets carry - (tier + 1) / 2 guns and
+    // twice the tier in cases.
     std::vector<uint8_t> tiers;
-    // Each player's worn gun, the weapon slot's own rider: the
-    // first gun their pockets keep, whatever the cases carry.
-    // Zero is no gun worn.
+    // Each player's worn gun: the first gun their pockets keep,
+    // whatever the cases carry. Zero means no gun worn.
     std::vector<uint8_t> worn_gun;
     // Whether this player's pockets hold the item: the SetTool gate's
-    // own question, asked of the feature by the server.
+    // question, asked by the server.
     bool holds_item(int player, uint8_t item) const;
-    // Whether this player wears a looted gun: the weapon tool's own
-    // gate, the spade's question asked of the guns.
+    // Whether this player wears a looted gun: the weapon tool's gate.
     bool holds_gun(int player) const;
-    // One hurt the armor stands for the body: the vest the body's
-    // own zone (a swing's among them), the helmet the head's,
-    // the first copy the pockets keep the one the body wears,
-    // the guns' own way. The armor's tier says the share it
-    // stands and the durability its count carries; a copy worn
-    // out leaves the pockets and the word follows. Returns the
-    // hurt that still reaches the body.
+    // Absorbs one hit through the armor the player wears: the
+    // vest covers the body's zones (melee swings included), the
+    // helmet the head's; the first copy kept in the pockets is
+    // the one worn, as with guns. The tier sets the absorbed
+    // share and the count carries the durability; a worn-out
+    // copy leaves the pockets and the update is sent. Returns
+    // the damage that still reaches the body.
     int absorb(int player, int amount, int zone);
 
 private:
-    // One cell found for one kind, on one of the grounds it asks
-    // of; false when the map gave none this round.
+    // Finds one cell for one kind, on one of the grounds it asks
+    // for; false when the map gave none this round.
     bool place_one(size_t kind_index, int ground, StandingContainer& out);
-    // The kind's own grounds, in a coin's order when it asks both;
+    // The kind's grounds, in random order when it asks for both;
     // false when none of them gave the kind a cell.
     bool place_kind(size_t kind_index, StandingContainer& out);
-    // The wire's whole word, to every player the mode can reach.
+    // The whole containers packet, to every player the mode can reach.
     void say();
-    // The boxes' whole word (sub 1), to every player the mode can
-    // reach, the standing set's own pace.
+    // The whole contents packet (sub 1), to every player the mode
+    // can reach.
     void say_contents();
-    // One player's pockets alone (sub 2), for nobody else's are theirs
-    // to read.
+    // One player's pockets alone (sub 2), sent to that player only.
     void say_inventory(int player);
-    // The worn copy's own magazine, written into the pocket that
-    // keeps it: every word the pockets say stands the rounds each
-    // gun holds, and a swap or a handing back stores them first.
+    // The worn gun's magazine, written into the pocket that keeps
+    // it: every inventory packet reports the rounds each gun
+    // holds, and a swap or a put stores them first.
     void sync_worn_clip(int player);
-    // One item out of one box and into one player's pockets: worn at
-    // once when it is a hand's own (the spade, a gun), kept when it
-    // fills a pocket, consumed when it is a bigger backpack. The
-    // shelf's own word names the copy - two of a kind stand on two
-    // slots, each its own - so `index` is the shelf's own. False
-    // when the box holds no such slot.
+    // Moves one item out of a box into a player's pockets: worn at
+    // once when it is a hand item (spade, gun), kept when it fills
+    // a case, consumed when it is a bigger backpack. Two copies of
+    // a kind sit on two slots, each its own, so `index` is the
+    // shelf slot. False when the box holds no such slot.
     bool take(int player, int box, int index);
-    // One item out of the pockets and back on one box's shelves: the
-    // tier fills them once, at the opening, and a hand's own handing
-    // back always finds its place, however full they stand. The worn
-    // gun and the worn spade come off the hands when they leave. The
-    // pockets' own word names the copy - two of a kind stand on two
-    // slots - so `index` is the pocket's own. False when the
-    // pockets hold no such slot.
+    // Moves one item out of the pockets back onto a box's shelves:
+    // shelves fill from the pools once at the opening, but a handed
+    // back item always finds a place, however full they are. The
+    // worn gun and spade come off the hands when they leave. Two
+    // copies of a kind sit on two slots, so `index` is the pocket
+    // slot. False when the pockets hold no such slot.
     bool put(int player, int box, int index);
-    // One item out of the pockets and gone for good: the ground's own
-    // drop is a later word, and this one only says the thing is no
-    // longer anyone's. The pocket's own word names the copy, two of
-    // a kind apart. False when the pockets hold no such slot.
+    // Removes one item from the pockets for good: dropping onto the
+    // ground is a later milestone, this only says the thing is no
+    // longer anyone's. The pocket slot names the copy, two of a
+    // kind apart. False when the pockets hold no such slot.
     bool drop(int player, int index);
-    // One equipment out of its case and used: the goods' own effects
-    // are a later word, this one empties the case. The armor is
-    // worn, not used - its own word is the hurt it stands. False
-    // when the pocket the word names holds no equipment to use.
+    // Uses one equipment item from its case: the goods' effects
+    // are a later milestone, this one empties the case. Armor is
+    // worn, not used - its job is absorbing hits. False when the
+    // named pocket slot holds no equipment.
     bool use(int player, int index);
-    // One gun the pockets keep, worn: the weapon's own word to
-    // everyone, and the pockets stand it first among their guns.
-    // The pocket's own word names the copy - two of a kind are two
-    // guns, each its own magazine - so `index` is the pocket's
-    // own. False when the pocket the word names holds no gun.
+    // Wears one gun kept in the pockets: broadcast to everyone, and
+    // moved first among the pockets' guns. The pocket slot names
+    // the copy - two of a kind are two guns, each with its own
+    // magazine - so `index` is the pocket slot. False when the
+    // named pocket slot holds no gun.
     bool wear(int player, int index);
 
-    // The pockets' guns turn, one a word: the next after the worn
-    // one wears, and the last wraps to the first. False when the
+    // Cycles the pockets' guns: the next one after the worn one is
+    // worn, wrapping from the last to the first. False when the
     // pockets keep fewer than two.
     bool swap(int player);
-    // Takes one item out of the pockets and stands the hands on what
+    // Takes one item out of the pockets and sets the hands on what
     // they still hold: a gun first, the spade when no gun is kept,
-    // bare fists when neither is. The pocket's own word names the
-    // copy; the worn gun's magazine rides the copy that leaves.
+    // bare fists when neither is. The pocket slot names the copy;
+    // the worn gun's magazine is stored into the copy that leaves.
     // False when the pockets hold no such slot.
     bool take_off(int player, int index);
 
     World& w;
-    double resend_next = 0.0;  // when the word is said again
-    std::vector<host::ModelSize> model_sizes;  // the game's own reading
+    double resend_next = 0.0;  // when the standing set is sent again
+    std::vector<host::ModelSize> model_sizes;  // voxel sizes as read by the game
 };
 
 }  // namespace feature

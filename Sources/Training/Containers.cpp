@@ -12,18 +12,17 @@ namespace feature {
 
 namespace {
 
-// The starting zone's wider keep: no container stands this close to the
-// zone's centre, either side of it, so a rise never blocks the ground
-// everyone rises from.
+// Clear radius around the starting zone centre: no container is
+// placed this close, so the spawning ground is never blocked.
 constexpr int kSpawnClear = 24;
-// One kind asks the map this many cells before it gives the kind up.
+// How many random cells a kind tries before giving up.
 constexpr int kPlaceAttempts = 600;
-// The wire's whole word again every so often (seconds), the same pace
-// the sentries' state keeps.
+// Seconds between full standing-set resends, the same pace as the
+// sentries' state.
 constexpr double kResend = 5.0;
 
-// One gun's own magazine, full: the clip its kind and tier carry,
-// the rounds a fresh copy from a shelf stands loaded with.
+// A gun's full magazine size: the clip its kind and tier carry, the
+// rounds a fresh copy from a shelf starts with.
 uint8_t gun_clip(uint8_t item) {
     const uint8_t kind = proto::loot_gun_kind(item);
     const uint8_t rung =
@@ -32,18 +31,18 @@ uint8_t gun_clip(uint8_t item) {
         training::tiers::kGuns[kind][rung].clip);
 }
 
-// One cell of a column, the map's own measure: bit z the ground
-// plane, the bits below it the cells over it, and no bit below
-// zero - the sky keeps none.
+// Tests one cell of a column bitmap: bit z is the ground plane,
+// lower bits are the cells above it; bits below zero do not
+// exist, so the sky never fills.
 bool fills_cell(uint64_t col, int bit) {
     return bit >= 0 && bit <= 63 && ((col >> bit) & 1ull) != 0ull;
 }
 
-// The cells a standing box owns, its own turning said: a box that
-// stands quarter-turned crosses its voxels, and the cells follow
-// the crossing - the client draws the same crossing from the same
-// word, and the two stay in step only by computing it alike
-// (ContainerFootprint.h, the one arithmetic both sides share).
+// The cells a standing box occupies, with its quarter turn applied:
+// a box turned by an odd number of quarter turns swaps its x and y
+// voxel extents. The client derives the same swap from the same
+// data, so both sides must compute it alike (ContainerFootprint.h,
+// the one arithmetic both sides share).
 training::ContainerFootprint standing_footprint(const ContainerKind& k,
                                                 int x, int y, int z,
                                                 uint8_t face) {
@@ -69,8 +68,8 @@ void Containers::load_tuning(const Toml& toml) {
             else if (e.first == "model")
                 k.model = e.second.text;
             else if (e.first == "category") {
-                // outside (the file's own default), inside, or both:
-                // the grounds this kind asks of the map
+                // outside (the file default), inside, or both: the
+                // grounds this kind asks of the map
                 if (e.second.text == "inside")
                     k.stand = kStandInside;
                 else if (e.second.text == "both")
@@ -95,10 +94,9 @@ void Containers::load_tuning(const Toml& toml) {
                                         ? 16
                                         : static_cast<int>(e.second.number);
             else if (e.first == "placement") {
-                // The kind's own word for its neighbours: a
-                // furniture stands its back on a wall, a crate
-                // stands clear of every one around, and any other
-                // word minds none.
+                // The kind's neighbour rule: furniture places its
+                // back against a wall, a crate keeps every wall
+                // clear, and any other value minds none.
                 if (e.second.text == "furniture")
                     k.place = kPlaceFurniture;
                 else if (e.second.text == "crate")
@@ -107,14 +105,14 @@ void Containers::load_tuning(const Toml& toml) {
                     k.place = kPlaceAny;
             }
         }
-        // A kind with nothing to draw is no kind at all; the section's
-        // own tail names the ones the file leaves unnamed.
+        // A kind with nothing to draw is no kind at all; the section
+        // name's tail names the ones the file leaves unnamed.
         if (k.model.empty()) continue;
         if (k.name.empty()) k.name = sec.first.substr(10);
         if (k.weight < 1) k.weight = 1;
-        // The tiers the interface knows by name, the words' own
-        // defaults: a file that says no counts keeps the named box's
-        // own shelves, whichever words its boxes came by.
+        // Default slot counts for the kinds the interface knows by
+        // name: a file that sets no counts keeps the named box's
+        // own shelves.
         if (k.name == "Wooden crate") {
             k.weapon_slots = 1;
             k.equipment_slots = 2;
@@ -134,8 +132,8 @@ void Containers::load_tuning(const Toml& toml) {
 
 void Containers::on_start(Host& h) {
     if (kinds.empty()) {
-        // No words, or none the file said: the two placeholders the
-        // mode was built around stand anyway.
+        // No sections, or none the file defined: the two placeholder
+        // kinds the mode was built around stand anyway.
         ContainerKind crate;
         crate.name = "Wooden crate";
         crate.model = "Models/MapObjects/Containers/WoodenCrate.kv6";
@@ -152,10 +150,10 @@ void Containers::on_start(Host& h) {
         cabinet.place = kPlaceFurniture;
         kinds.push_back(std::move(cabinet));
     }
-    // The game read each model's own header; a kind whose model the
-    // files carried keeps the voxels it said. A kind whose model they
-    // did not owns no cells below: the server gives no wall a client
-    // will not draw.
+    // The game read each model's kv6 header; a kind whose model was
+    // found keeps the voxel sizes it reported. A kind whose model
+    // was not found gets no collision cells: the server gives no
+    // wall a client will not draw.
     for (ContainerKind& k : kinds)
         for (const host::ModelSize& m : model_sizes)
             if (m.path == k.model) {
@@ -170,8 +168,8 @@ void Containers::on_start(Host& h) {
     std::uniform_int_distribution<int> pick(0, total - 1);
     int rounds = count * 8;
     while (standing.size() < static_cast<size_t>(count) && rounds-- > 0) {
-        // The kind the dice named; the map may still give it no ground,
-        // and then any other kind's ground will do for this one.
+        // The kind the dice named; the map may still give it no
+        // ground, then any other kind's ground rules are tried.
         int roll = pick(w.rng);
         size_t chosen = kinds.size() - 1;
         for (size_t i = 0; i < kinds.size(); ++i) {
@@ -186,10 +184,9 @@ void Containers::on_start(Host& h) {
             standing.push_back(s);
             continue;
         }
-        // The map may give the kind no ground it asks of, and then
-        // any other kind's own ground will do for this one - but
-        // never a ground that kind itself never stands on: a cabinet
-        // is never found under the open sky.
+        // The map may give the chosen kind no cell, then the other
+        // kinds are tried in its place, each under its own rules:
+        // a cabinet is never found under the open sky.
         for (size_t i = 0; i < kinds.size(); ++i) {
             if (i == chosen) continue;
             if (place_kind(i, s)) {
@@ -198,12 +195,12 @@ void Containers::on_start(Host& h) {
             }
         }
     }
-    // The boxes own their cells on the server's own map as well: the
-    // server walks every player itself, and a box it does not know is
-    // a box the player dies standing on - the fall the client never
-    // showed, paid at the landing. The cells are the ones the client
-    // walks its own copy of the player against (ContainerFootprint.h,
-    // the one arithmetic both sides share).
+    // The boxes also occupy cells on the server's own map: the
+    // server simulates every player itself, and a box it does not
+    // know is a box the player stands on to their death - the client
+    // never showed the fall, the landing charges it. The cells are
+    // the ones the client walks its own copy of the player against
+    // (ContainerFootprint.h, the one arithmetic both sides share).
     for (const StandingContainer& s : standing) {
         const ContainerKind& k = kinds[s.kind];
         if (k.vox_x < 1 || k.vox_y < 1 || k.vox_z < 1) continue;
@@ -214,19 +211,19 @@ void Containers::on_start(Host& h) {
                 for (int cz = f.z_top; cz < static_cast<int>(s.z); ++cz)
                     w.phys_map.set_block(cx, cy, cz, true);
     }
-    // The second milestone's loot table: every shelf the tier carries
-    // fills when the world opens, the pools' own draw. A weapon shelf
-    // draws from the hands' table - the spade, the three guns, the
-    // bigger backpacks - and a case draws the pockets' own goods. A
-    // world re-opened stands its boxes anew, and the pockets come
-    // back empty with them, the rise's first backpack on every back.
+    // The second milestone's loot table: every shelf the kind carries
+    // fills when the world opens, drawn from the pools. A weapon
+    // shelf draws from the hands' table - the spade, the three guns,
+    // the bigger backpacks - and a case draws the pocket goods. A
+    // world re-opened refills its boxes, and the pockets restart
+    // empty with them, the starting backpack on every back.
     {
-                // The pools, weights their own words: the spade outnumbers
-        // the guns (a rise without one digs nothing), and the
-        // backpacks ride the shelves least of all. A gun or a bag
-        // the pool names wears its tier by a fair die - no rung
-        // rarer than another, the bag's own first tier excepted,
-        // for every rise already wears that one.
+        // The pools and their weights: the spade outnumbers the guns
+        // (a player without one digs nothing), and the backpacks
+        // ride the shelves least of all. A gun or bag drawn from
+        // the pool gets its tier from a fair die - no rung rarer
+        // than another, the bag's first tier excepted, for every
+        // player already wears that one.
         enum ShelfKind {
             kShelfSpade, kShelfRifle, kShelfSMG, kShelfShotgun,
             kShelfBackpack
@@ -237,11 +234,10 @@ void Containers::on_start(Host& h) {
             kShelfSMG, kShelfSMG,
             kShelfShotgun, kShelfShotgun,
             kShelfBackpack, kShelfBackpack};
-        // The goods that pile lie as stacks of their own count: the
-        // ammo in the numbers the shelves hand it over by (light
-        // thirty-two, heavy fifteen, the shells nine), the bandages
-        // one by one, each next one a fifth's own chance, four the
-        // pile's own cap.
+        // Stackable goods lie as stacks of their own count: ammo
+        // in fixed numbers (light thirty-two, heavy fifteen,
+        // shells nine), bandages one by one with a one-in-five
+        // chance each for the next, four the stack cap.
         static constexpr uint8_t kEquipmentPool[]{
             proto::kLootBandage, proto::kLootMedkit,
             proto::kLootLightAmmo, proto::kLootHeavyAmmo,
@@ -252,8 +248,8 @@ void Containers::on_start(Host& h) {
             1, proto::kLootTierMax);
         std::uniform_int_distribution<int> bag_tier(
             2, proto::kLootTierMax);
-        // The armor stands among the goods' own draws: two draws
-        // past the pool's own five, a vest then a helmet.
+        // Armor joins the goods draws: two draws past the pool's
+        // five, a vest then a helmet.
         std::uniform_int_distribution<size_t> equipment_pick(
             0, sizeof kEquipmentPool / sizeof kEquipmentPool[0] + 1);
         std::uniform_int_distribution<int> armor_tier(
@@ -277,19 +273,18 @@ void Containers::on_start(Host& h) {
                     id = proto::loot_backpack_id(bag_tier(w.rng));
                     break;
                 }
-                // A gun the shelf draws stands loaded: the
-                // magazine its kind and tier carry rides the
-                // copy, the rounds the taking wears.
+                // A gun drawn from the shelf starts loaded: the
+                // magazine its kind and tier carry rides the copy
+                // as its count.
                 holds[i].push_back({id, proto::loot_is_gun(id)
                                            ? gun_clip(id)
                                            : static_cast<uint8_t>(1)});
             }
             for (int s = 0; s < k.equipment_slots; ++s) {
-                // The armor stands among the goods' own draws,
-                // and its tier a fair die, the guns' and the bags'
-                // own way. A fresh copy carries the durability
-                // its tier stands, the hurts it will take in the
-                // body's place.
+                // Armor joins the goods draws, its tier from a
+                // fair die, as with guns and bags. A fresh copy
+                // carries the durability of its tier, the hits it
+                // will take in the body's place.
                 const size_t draw = equipment_pick(w.rng);
                 uint8_t drawn;
                 uint8_t count = 1;
@@ -330,9 +325,9 @@ void Containers::on_start(Host& h) {
 }
 
 bool Containers::place_kind(size_t kind_index, StandingContainer& out) {
-    // The grounds the kind asks of, in a coin's order when it asks
-    // both: a crate takes the open sky and a covered floor with no
-    // preference between them.
+    // The grounds the kind asks for, in random order when it asks
+    // for both: a crate takes the open sky and a covered floor
+    // with no preference between them.
     int grounds[2];
     int n = 0;
     if (kinds[kind_index].stand & kStandInside)
@@ -357,12 +352,12 @@ bool Containers::place_one(size_t kind_index, int ground,
     for (int attempt = 0; attempt < kPlaceAttempts; ++attempt) {
         const int x = anywhere(w.rng);
         const int y = anywhere(w.rng);
-        // the starting zone's own ground: no container stands in it
+        // the starting zone's ground: no container is placed in it
         if (std::abs(x - training::kZtalkahSpawnX) <= kSpawnClear &&
             std::abs(y - training::kZtalkahSpawnY) <= kSpawnClear)
             continue;
         // no two containers share a cell, or lean on one another's:
-        // the wide kinds own cells a step off their own
+        // wide kinds own cells a step off their own
         bool close = false;
         for (const StandingContainer& s : standing)
             if (std::abs(static_cast<int>(s.x) - x) <= 2 &&
@@ -373,19 +368,21 @@ bool Containers::place_one(size_t kind_index, int ground,
         if (close) continue;
         const uint64_t col = w.phys_map.column(x, y);
         if (!col) continue;
-        // The map's own measure: z 0 the sky, 63 the bottom, a bit set
-        // where the voxel is solid. Outside stands on the column's own
-        // top; inside asks a cover with four blocks of air beneath it
-        // and a floor under those - any such room the column carries,
-        // taken by lot among them - and stands on the room's floor.
+        // The map's own measure: z 0 the sky, 63 the bottom, a bit
+        // set where the voxel is solid. Outside stands on the
+        // column's top; inside asks for a cover with four blocks of
+        // air beneath it and a floor under those - any such room
+        // the column carries, chosen by lot among them - and stands
+        // on the room's floor.
         int z = -1;
         if (ground == kStandInside) {
-            // A floor with at least four blocks of air over it and a
-            // cover somewhere above the air: the cabinet asks no
-            // ceiling at any one height, only that the room have its
-            // four and a roof. One column may carry a room a storey,
-            // and the box takes its pick among them: every floor of
-            // the building has a say, not the top one alone.
+            // A floor with at least four blocks of air over it and
+            // a cover somewhere above the air: the cabinet asks for
+            // no ceiling at any particular height, only that the
+            // room have its four and a roof. One column may carry
+            // a room per storey, and the box takes its pick among
+            // them: every floor of the building has a say, not the
+            // top one alone.
             int floors[64];
             int room_count = 0;
             for (int f = 6; f <= 61; ++f)
@@ -404,14 +401,13 @@ bool Containers::place_one(size_t kind_index, int ground,
                 }
         }
         if (z < 1) continue;
-        // The kind's own word for its neighbours. The body's own
-        // cells run from the ground plane's own (z - 1) down the
-        // height the model stands - the same arithmetic the
-        // footprint made, and a kind with no model keeps the two
-        // cells it always asked - and a wall around is a column
-        // that fills them: a furniture asks one at its back,
-        // solid the body's own height, and a crate asks none
-        // within two blocks of it.
+        // The kind's neighbour rule. The body's cells run from the
+        // ground plane's own cell (z - 1) up the height the model
+        // stands - the same arithmetic the footprint makes, and a
+        // kind with no model keeps the two cells it always asked -
+        // and a wall around is a column that fills them: furniture
+        // asks for one at its back, solid for the body's own
+        // height, and a crate asks for none within two blocks.
         const training::ContainerFootprint body =
             standing_footprint(kind, x, y, z, 0);
         const int body_top = kind.vox_z >= 1 && kind.scale > 0.0F
@@ -435,10 +431,11 @@ bool Containers::place_one(size_t kind_index, int ground,
                 if (solid) walls[wall_count++] = d;
             }
             if (wall_count == 0) continue;
-            // The model's back is its +y side - the MetalCabinet's
-            // own: its door looks down the model's -y - so the
-            // quarter turn that seats the back on the wall d is
-            // three counts behind it: +y comes to face d.
+            // The model's back is its +y side (the MetalCabinet's
+            // own: its door looks down the model's -y), so the
+            // quarter turn that places the back against wall
+            // direction d is three counts behind it: +y comes to
+            // face d.
             face = static_cast<uint8_t>(
                 (walls[std::uniform_int_distribution<int>(
                      0, wall_count - 1)(w.rng)] +
@@ -497,8 +494,8 @@ void Containers::say_inventory(int player) {
     if (player < 0 || player >= static_cast<int>(pockets.size())) return;
     auto& p = w.players[player];
     if (!p || !p->peer || p->loading || !p->playing()) return;
-    // The worn copy's magazine rides the word: the pockets say
-    // the rounds each gun keeps.
+    // The worn copy's magazine rides the packet: the inventory
+    // reports the rounds each gun keeps.
     sync_worn_clip(player);
     proto::InventoryState word;
     word.tier = tiers[player];
@@ -513,9 +510,9 @@ void Containers::sync_worn_clip(int player) {
         return;
     if (!w.players[player]) return;
     Player& p = *w.players[player];
-    // The first gun the pockets keep is the one the body wears; the
-    // rounds its hands hold - a trigger still held counted - ride
-    // its own copy, whatever the cases carry.
+    // The first gun kept in the pockets is the one the body wears;
+    // the rounds its hands hold (a held trigger included) are
+    // stored into its own copy, whatever the cases carry.
     for (proto::LootItem& held : pockets[player])
         if (proto::loot_is_gun(held.id)) {
             const int clip = p.gun.get_ammo(w.world_time);
@@ -530,11 +527,11 @@ int Containers::absorb(int player, int amount, int zone) {
     if (player < 0 || player >= static_cast<int>(pockets.size()))
         return amount;
     if (!w.players[player]) return amount;
-    // The armor's own word: a vest stands the body's own hurts, a
-    // swing's among them, and a helmet the head's. The first copy
-    // the pockets keep is the one the body wears, the guns' own
-    // way; what the copy's durability cannot stand reaches the
-    // body, and a copy worn out leaves the pockets.
+    // Armor absorption: a vest covers the body's zones, melee
+    // swings among them, a helmet the head's. The first copy kept
+    // in the pockets is the one the body wears, as with guns; what
+    // the copy's durability cannot absorb reaches the body, and a
+    // worn-out copy leaves the pockets.
     const bool want_vest = zone == kTorso || zone == kMelee;
     const bool want_helmet = zone == kHead;
     if (!want_vest && !want_helmet) return amount;
@@ -545,8 +542,8 @@ int Containers::absorb(int player, int amount, int zone) {
                       : !proto::loot_is_helmet(id))
             continue;
         const uint8_t tier = proto::loot_tier(id);
-        // The share the tier stands, the hurt's own nearest
-        // tenth: half the first, nine tenths the fifth.
+        // The share the tier absorbs, rounded to the nearest
+        // tenth: half at tier 1, nine tenths at tier 5.
         const int share =
             (amount * (4 + static_cast<int>(tier)) + 5) / 10;
         const int stood = std::min<int>(share, pk[k].count);
@@ -577,17 +574,17 @@ bool Containers::holds_item(int player, uint8_t item) const {
 }
 
 bool Containers::on_chat(Host&, int player, const std::string& text) {
-    // /loot <box> <item>: the pie menu's tile and the loot window both
-    // send it, and a hand that types it works the same. The window's
-    // own buttons add their words on top: " put" hands a thing to a
-    // box, " drop" says a thing is gone for good, " use" empties a
-    // pocket's own case. Anything else is not this feature's word.
+    // /loot <box> <item>: sent by both the pie menu tile and the loot
+    // window, and a hand that types it works the same. The window's
+    // buttons add their verbs on top: " put" hands a thing to a box,
+    // " drop" removes it for good, " use" empties a case. Anything
+    // else is not this feature's command.
     if (text.rfind("/loot", 0) != 0) return false;
     const char* args = text.c_str() + 5;
     char* end = nullptr;
-    // The pocket and the shelf words name the slot a copy stands in -
-    // two of a kind are two copies, each its own - so the numbers the
-    // words carry are slots, not ids.
+    // The pocket and shelf verbs name the slot a copy sits in - two
+    // of a kind are two copies, each its own - so the numbers
+    // carried are slots, not ids.
     if (std::strncmp(args, " put ", 5) == 0) {
         const long box = std::strtol(args + 5, &end, 10);
         const long slot = std::strtol(end, nullptr, 10);
@@ -622,8 +619,9 @@ bool Containers::on_chat(Host&, int player, const std::string& text) {
     }
     const long box = std::strtol(args, &end, 10);
     const long slot = std::strtol(end, nullptr, 10);
-    // A word gone wrong is consumed all the same: it never runs down the
-    // chat as a shout, and the take simply finds nothing to take.
+    // A malformed command is consumed all the same: it never runs
+    // down the chat as a shout, and the take simply finds nothing
+    // to take.
     if (box >= 0 && box < static_cast<long>(standing.size()) && slot >= 0 &&
         slot < 256)
         take(player, static_cast<int>(box), static_cast<int>(slot));
@@ -632,9 +630,9 @@ bool Containers::on_chat(Host&, int player, const std::string& text) {
 
 void Containers::on_join(Host&, int player) {
     if (player < 0 || player >= static_cast<int>(pockets.size())) return;
-    // The slot's new occupant starts empty, the rise's own first
-    // backpack on their back; the word says so when it can reach them,
-    // and the five-seconds word would besides.
+    // The slot's new occupant starts empty, the first backpack on
+    // their back; the packet says so when it can reach them, and
+    // the five-seconds resend would besides.
     pockets[player].clear();
     tiers[player] = 1;
     worn_gun[player] = 0;
@@ -651,18 +649,18 @@ bool Containers::take(int player, int box, int index) {
     auto& box_items = holds[box];
     if (index < 0 || index >= static_cast<int>(box_items.size()))
         return false;
-    // The shelf's own word names the copy: two of a kind stand
-    // on two slots, each its own.
+    // The shelf slot names the copy: two of a kind stand on two
+    // slots, each its own.
     auto it = box_items.begin() + index;
     const uint8_t item = it->id;
     if (item == 0) return false;
-    // The item's own category says what the taking does: a spade is
-    // worn, a gun is worn and the worn one goes back, a backpack is
-    // consumed as the tier it carries, a case fills a pocket.
+    // The item's category says what taking does: a spade is worn,
+    // a gun is worn and the old one goes back, a backpack is
+    // consumed as the tier it carries, a case item fills a pocket.
     if (item == proto::kLootSpade) {
-        // A pair of hands wears one spade: a box's spare lends nothing
-        // to a hand that already holds one, and the word says so
-        // rather than letting one hand hoard spades.
+        // One pair of hands wears one spade: a box's spare lends
+        // nothing to a hand that already holds one, and the message
+        // says so rather than letting one hand hoard spades.
         for (const proto::LootItem& held : pockets[player])
             if (held.id == proto::kLootSpade) {
                 w.system_chat("The hands already hold a spade.",
@@ -671,9 +669,9 @@ bool Containers::take(int player, int box, int index) {
             }
         box_items.erase(it);
         pockets[player].push_back({item, 1});
-        // A looted spade is worn at once, the server's own word to
-        // everyone: the hands were bare until the box gave them this,
-        // and the client draws what the server carries.
+        // A looted spade is worn at once, broadcast to everyone: the
+        // hands were bare until the box gave them this, and the
+        // client draws what the server carries.
         if (p.tool != kToolSpade) {
             if (p.tool == kToolWeapon) p.gun.set_shoot(false, w.world_time);
             p.tool = kToolSpade;
@@ -684,9 +682,9 @@ bool Containers::take(int player, int box, int index) {
             w.broadcast(tool, true);
         }
     } else if (proto::loot_is_gun(item)) {
-        // A body wears one gun and the backpack's own tier says
-        // how many it carries, the worn one counted; the
-        // cases are their own count, and a spare gun rides none.
+        // A body wears one gun and the backpack tier says how many
+        // it carries, the worn one counted; the cases keep their own
+        // count, and a spare gun takes none.
         uint8_t worn = 0;
         for (const proto::LootItem& held : pockets[player])
             if (proto::loot_is_gun(held.id)) {
@@ -704,17 +702,17 @@ bool Containers::take(int player, int box, int index) {
                           p.id);
             return false;
             }
-            // The gun leaves the shelf before the pockets keep
-            // it: a push may move the shelf's own memory, and an
+            // The gun leaves the shelf before the pockets keep it:
+            // a push may reallocate the shelf's memory, and an
             // iterator the box no longer keeps is no place to
             // erase from.
-            // The magazine the shelf stood the copy loaded with
-            // rides it into the pockets: a spare keeps its own.
+            // The magazine the shelf loaded the copy with rides it
+            // into the pockets: a spare keeps its own.
             const proto::LootItem entry = *it;
             box_items.erase(it);
             pockets[player].push_back(entry);
-            // The word says the spare found room, for the
-            // shelves alone may leave the reading unsure.
+            // The message says the spare found room, for the
+            // shelves alone may leave the reading unclear.
             w.system_chat("The backpack carries the spare gun.",
                           p.id);
             say_contents();
@@ -725,15 +723,15 @@ bool Containers::take(int player, int box, int index) {
         box_items.erase(it);
         pockets[player].push_back(entry);
         worn_gun[player] = item;
-        // The body wears the gun it looted, and the gun it fires is
-        // the one the box gave: the weapon's own word to everyone.
+        // The body wears the gun it looted, and the gun it fires
+        // is the one the box gave: broadcast to everyone.
         const int type =
             static_cast<int>(proto::loot_gun_kind(item));
         w.set_weapon(p, type);
-        // The loot's own rung: five above the store's, the tier the
-        // shelf drew for the gun. A fresh wear fills the reserve the
-        // rung says; the magazine is the copy's own, the rounds the
-        // shelf stood it loaded with.
+        // The loot rung: five above the store's, the tier the shelf
+        // drew for the gun. A fresh wear fills the reserve the rung
+        // says; the magazine is the copy's own, the rounds the shelf
+        // loaded it with.
         p.gun.tier = training::tiers::loot_rung(proto::loot_tier(item));
         p.gun.reset();
         p.gun.ammo =
@@ -757,9 +755,10 @@ bool Containers::take(int player, int box, int index) {
             w.broadcast(tool, true);
         }
     } else if (proto::loot_is_backpack(item)) {
-        // A backpack is worn the moment it is looted, and the item is
-        // the tier it carries: the pockets widen, and nothing lies
-        // in a slot. A smaller bag than the one worn lends nothing.
+        // A backpack is worn the moment it is looted, and the item
+        // is the tier it carries: the pockets widen, and nothing
+        // lies in a slot. A smaller bag than the one worn changes
+        // nothing.
         const uint8_t item_tier = proto::loot_tier(item);
         if (tiers[player] >= item_tier) {
             w.system_chat("The backpack worn already carries as much.",
@@ -769,12 +768,12 @@ bool Containers::take(int player, int box, int index) {
         tiers[player] = item_tier;
         box_items.erase(it);
     } else if (proto::loot_is_equipment(item)) {
-        // The goods that pile lie in stacks a kind, as many as
-        // the pockets keep: the pile pours into every stack of
-        // its kind, each the room it has, and a fresh stack
+        // Stackable goods lie in stacks of their kind, as many as
+        // the pockets keep: the stack pours into every stack of
+        // its kind, each taking the room it has, and a fresh stack
         // stands in a free case for what is left. A thing that
-        // piles not (the medkit, a case its whole own) takes a
-        // case each, the pockets the backpack has say how many
+        // does not pile (the medkit, a case of its own) takes a
+        // case each; the pockets the backpack has say how many
         // cases fit.
         const uint8_t cap = proto::loot_stack_max(item);
         int cases = 0;
@@ -798,9 +797,9 @@ bool Containers::take(int player, int box, int index) {
             } else if (cases <
                        static_cast<int>(
                            proto::loot_item_slots(tiers[player]))) {
-                // A free case takes a fresh stack, its own pile,
-                // capped at what a stack carries; the rest stays
-                // on the shelf for a later taking.
+                // A free case takes a fresh stack, capped at what
+                // a stack carries; the rest stays on the shelf for
+                // a later take.
                 const int move = std::min<int>(it->count, cap);
                 pockets[player].push_back(
                     proto::LootItem{item, static_cast<uint8_t>(move)});
@@ -839,11 +838,11 @@ bool Containers::take_off(int player, int index) {
     if (index < 0 || index >= static_cast<int>(pk.size()))
         return false;
     const uint8_t item = pk[index].id;
-    // A gun the pockets keep leaves either the weapon's own
-    // slot - when it is the one the body wears, the first gun
-    // the pockets stand - or the case that carried it, and
-    // only the first changes the hands. The magazine the hands
-    // kept rides the copy that leaves: each gun its own.
+    // A gun kept in the pockets leaves either the weapon slot -
+    // when it is the one the body wears, the first gun in the
+    // pockets - or the case that carried it, and only the first
+    // changes the hands. The magazine the hands kept is stored
+    // into the copy that leaves: each gun its own.
     int worn_at = -1;
     for (size_t k = 0; k < pk.size(); ++k)
         if (proto::loot_is_gun(pk[k].id)) {
@@ -860,10 +859,10 @@ bool Containers::take_off(int player, int index) {
     pk.erase(pk.begin() + index);
     // The hands hold what the pockets keep: a gun first, the spade
     // when no gun is kept, bare fists when neither is. The next gun
-    // the pockets keep wears at once when the worn one leaves,
+    // in the pockets is worn at once when the worn one leaves,
     // whatever tool the hands hold, for the body wears the first
-    // gun the pockets stand: its own magazine with it - the rounds
-    // its copy kept, the clip's own capacity the ceiling - and the
+    // gun in the pockets: its own magazine with it - the rounds
+    // its copy kept, the clip's capacity the ceiling - and the
     // pouch the body carried, for the pouch rides the body, not
     // the gun.
     uint8_t has_spade = 0, next_gun = 0;
@@ -922,14 +921,15 @@ bool Containers::wear(int player, int index) {
         return false;
     const uint8_t item = pk[index].id;
     if (!proto::loot_is_gun(item)) return false;
-    // The magazine the hands kept rides the copy that stands down,
-    // so a swap stores its own rounds and takes the next pair's.
+    // The magazine the hands kept is stored into the copy that
+    // stands down, so a swap stores its own rounds and takes the
+    // next one's.
     sync_worn_clip(player);
-    // The gun stands first among the pockets' guns - the window's
-    // own weapon slot reads the first one - wherever the pockets
-    // kept it, and the body wears it: the weapon's own word to
-    // everyone, the exchange's own way. The pocket's own word
-    // names the copy: two of a kind are two guns, each its own.
+    // The gun is moved first among the pockets' guns - the window's
+    // weapon slot reads the first one - wherever the pockets kept
+    // it, and the body wears it: broadcast to everyone, the
+    // exchange's way. The pocket slot names the copy: two of a
+    // kind are two guns, each its own.
     const proto::LootItem gun = pk[index];
     pk.erase(pk.begin() + index);
     size_t at = pk.size();
@@ -942,12 +942,12 @@ bool Containers::wear(int player, int index) {
     worn_gun[player] = item;
     const int type = static_cast<int>(proto::loot_gun_kind(item));
     // The pouch rides the body, not the gun: the reserve the hands
-    // carried is the one the new pair keeps.
+    // carried is the one the new gun keeps.
     const int reserve = std::max(0, p.gun.stock);
     w.set_weapon(p, type);
-    // The worn copy's own loot rung, the tier its shelf drew for
-    // it, and its own magazine: the rounds its pocket kept, the
-    // clip's own capacity the ceiling.
+    // The worn copy's loot rung, the tier its shelf drew for it,
+    // and its own magazine: the rounds its pocket kept, the
+    // clip's capacity the ceiling.
     p.gun.tier = training::tiers::loot_rung(proto::loot_tier(item));
     p.gun.ammo =
         std::min<int>(std::max(0, static_cast<int>(gun.count)),
@@ -981,11 +981,11 @@ bool Containers::swap(int player) {
     Player& p = *w.players[player];
     if (!p.playing() || p.zombie || !p.alive) return false;
     // The pockets' guns in their own order; fewer than two is
-    // nothing to turn. The worn one stands first among them, and
+    // nothing to cycle. The worn one stands first among them, and
     // the hand takes the second spare when three ride the pockets,
     // the first when only two do: the spares keep their own order,
     // each turn hands the worn one back a place, and every gun
-    // takes its turn at the hands.
+    // takes its turn in the hands.
     std::vector<int> guns;
     for (size_t k = 0; k < pockets[player].size(); ++k)
         if (proto::loot_is_gun(pockets[player][k].id))
@@ -1003,15 +1003,15 @@ bool Containers::put(int player, int box, int index) {
     if (index < 0 ||
         index >= static_cast<int>(pockets[player].size()))
         return false;
-    // The stack leaves the pockets whole, its own count riding it:
-    // a pile handed back keeps the pile it stands in, however it
-    // came by it - and a gun its own magazine. The pocket's own
-    // word names the copy: two of a kind stand on two slots.
+    // The stack leaves the pockets whole, its own count riding
+    // it: a stack handed back keeps the count it had, however it
+    // came by it - and a gun its own magazine. The pocket slot
+    // names the copy: two of a kind stand on two slots.
     const proto::LootItem entry = pockets[player][index];
     if (!take_off(player, index)) return false;
-    // The tier fills a box's shelves once, at the opening; what a
+    // The pools fill a box's shelves once, at the opening; what a
     // hand hands back always finds its place, however full they
-    // stand.
+    // are.
     holds[box].push_back(entry);
     say_contents();
     say_inventory(player);
@@ -1020,17 +1020,16 @@ bool Containers::put(int player, int box, int index) {
 
 bool Containers::drop(int player, int index) {
     if (!take_off(player, index)) return false;
-    // The ground's own drop is a later word; this one only says
-    // the thing is gone from the pockets, for good.
+    // Dropping onto the ground is a later milestone; this one only
+    // says the thing is gone from the pockets, for good.
     say_inventory(player);
     return true;
 }
 
 bool Containers::use(int player, int index) {
-    // Only a pocket's own goods are used: the guns and the spade
-    // are worn, not used. The goods' own effects are a later
-    // word; this one empties the case. The pocket's own word
-    // names the stack.
+    // Only pocket goods are used: guns and the spade are worn,
+    // not used. The goods' effects are a later milestone; this
+    // one empties the case. The pocket slot names the stack.
     if (player < 0 || player >= static_cast<int>(pockets.size()))
         return false;
     if (index < 0 ||
@@ -1038,8 +1037,8 @@ bool Containers::use(int player, int index) {
         return false;
     if (!proto::loot_is_equipment(pockets[player][index].id))
         return false;
-    // The armor is worn, not used: its own word is the hurt it
-    // stands, and no pocket's case empties it by a use.
+    // Armor is worn, not used: its job is absorbing hits, and no
+    // use empties it.
     if (proto::loot_is_armor(pockets[player][index].id)) {
         if (w.players[player])
             w.system_chat("The armor is worn, not used.",
@@ -1089,10 +1088,10 @@ void Containers::settle() {
                 ++s.z;
             }
             if (s.z == old_z) continue;
-            // The cells the box owned at its old seat go back to the
-            // map, and the ones it owns at its new seat are taken - a
-            // cell the map itself keeps solid stays the map's own,
-            // whichever way the box moved through it.
+            // The cells the box owned at its old position go back
+            // to the map, and the ones it owns at its new position
+            // are taken - a cell the map itself keeps solid stays
+            // the map's own, whichever way the box moved through it.
             const training::ContainerFootprint was =
                 standing_footprint(k, s.x, s.y, old_z, s.face);
             for (int cx = was.x0; cx <= was.x1; ++cx)
