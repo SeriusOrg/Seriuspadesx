@@ -59,6 +59,126 @@ namespace spades {
 		using gui::ui::UIElement;
 		using gui::ui::UIManager;
 		using gui::ui::SetColorNP;
+		namespace {
+			// The loot tiles are drawn with rounded corners and a
+			// border of strips, for the renderer's outline is one
+			// pixel thin: these two values set the corner radius and
+			// the border thickness, in pixels.
+			constexpr float kTileRadius = 6.0F;
+			constexpr float kTileBorder = 2.0F;
+
+			// The distance between a rounded corner's outer edge and
+			// the corner circle at the given row of the corner band:
+			// the row's two ends sit this far from the rectangle's
+			// sides.
+			float CornerInset(float radius, float row) {
+				const float dy = radius - row - 0.5F;
+				return radius -
+				  std::sqrt(radius * radius - dy * dy);
+			}
+
+			// Fills a rectangle with rounded corners in the current
+			// color, as horizontal strips: the rows of the two corner
+			// bands are shortened by the corner circle, the rest is
+			// one plain strip.
+			void FillRounded(IRenderer& r, const AABB2& rect,
+			                 float radius) {
+				if (rect.GetWidth() <= 0.0F ||
+				    rect.GetHeight() <= 0.0F)
+					return;
+				radius = std::min(radius, rect.GetWidth() * 0.5F);
+				radius = std::min(radius, rect.GetHeight() * 0.5F);
+				const int rows =
+				  static_cast<int>(std::floor(radius));
+				for (int i = 0; i < rows; ++i) {
+					const float inset = CornerInset(radius, i);
+					const float width =
+					  rect.GetWidth() - inset * 2.0F;
+					r.DrawImage(nullptr,
+					            AABB2(rect.min.x + inset,
+					                  rect.min.y + i, width,
+					                  1.0F));
+					r.DrawImage(nullptr,
+					            AABB2(rect.min.x + inset,
+					                  rect.max.y - i - 1.0F,
+					                  width, 1.0F));
+				}
+				const float rowsF = static_cast<float>(rows);
+				const float middle =
+				  rect.GetHeight() - rowsF * 2.0F;
+				if (middle > 0.0F)
+					r.DrawImage(
+					  nullptr,
+					  AABB2(rect.min.x, rect.min.y + rows,
+					        rect.GetWidth(), middle));
+			}
+
+			// Builds the strips a rounded rectangle's border is made
+			// of: the rows outside the inner edge span their whole
+			// rounded width, the corner rows between the two edges
+			// keep their two end pieces, and the plain sides fill the
+			// rest.
+			std::vector<AABB2> FrameStrips(const AABB2& rect,
+			                                float radius,
+			                                float thick) {
+				std::vector<AABB2> strips;
+				const float width = rect.GetWidth();
+				const float height = rect.GetHeight();
+				if (width < thick * 2.0F || height < thick * 2.0F)
+					return strips;
+				radius = std::min(radius, width * 0.5F);
+				radius = std::min(radius, height * 0.5F);
+				const int rows =
+				  static_cast<int>(std::floor(radius));
+				for (int i = 0; i < rows; ++i) {
+					const float inset =
+					  CornerInset(radius, i);
+					if (i < thick) {
+						strips.push_back(
+						  AABB2(rect.min.x + inset,
+						        rect.min.y + i,
+						        width - inset * 2.0F, 1.0F));
+						strips.push_back(
+						  AABB2(rect.min.x + inset,
+						        rect.max.y - i - 1.0F,
+						        width - inset * 2.0F, 1.0F));
+						continue;
+					}
+					const float inner = thick +
+					  CornerInset(radius - thick, i - thick);
+					const float ends = inner - inset;
+					if (ends <= 0.0F)
+						continue;
+					strips.push_back(
+						  AABB2(rect.min.x + inset,
+						        rect.min.y + i, ends, 1.0F));
+					strips.push_back(
+						  AABB2(rect.max.x - inset - ends,
+						        rect.min.y + i, ends, 1.0F));
+					strips.push_back(
+						  AABB2(rect.min.x + inset,
+						        rect.max.y - i - 1.0F,
+						        ends, 1.0F));
+					strips.push_back(
+						  AABB2(rect.max.x - inset - ends,
+						        rect.max.y - i - 1.0F,
+						        ends, 1.0F));
+				}
+				const float rowsF = static_cast<float>(rows);
+				const float middle =
+				  height - rowsF * 2.0F;
+				if (middle > 0.0F) {
+					strips.push_back(
+						  AABB2(rect.min.x, rect.min.y + rows,
+						        thick, middle));
+					strips.push_back(
+						  AABB2(rect.max.x - thick,
+						        rect.min.y + rows, thick,
+						        middle));
+				}
+				return strips;
+			}
+		}
 
 		LootWindow::LootWindow(UIElement* owner, ClientUI* ui)
 		    : UIElement(owner != nullptr ? &owner->GetManager()
@@ -404,10 +524,18 @@ namespace spades {
 				back.w = std::min(1.0F, back.w + 0.1F);
 			}
 			SetColorNP(r, back);
-			r.DrawImage(nullptr, rect);
+			FillRounded(r, rect, kTileRadius);
+			const std::vector<AABB2> frame =
+			  FrameStrips(rect, kTileRadius, kTileBorder);
+			SetColorNP(r,
+			           picked ? MakeVector4(0.95F, 0.95F, 0.95F, 0.9F)
+			                  : MakeVector4(0.7F, 0.7F, 0.7F, 0.45F));
+			for (const AABB2& part : frame)
+				r.DrawImage(nullptr, part);
 			if (tier == 5) {
-				// The gold glint: a band of light crosses the tile and
-				// loops, the manager's clock setting its position.
+				// The gold glint: the band of light crosses the tile
+				// and loops, the manager's clock setting its position.
+				// Only the border lights up, the fill stays flat.
 				const float span = rect.GetWidth() + 28.0F;
 				const float phase =
 				  std::fmod(GetManager().time, 2.4F) / 2.4F;
@@ -420,19 +548,28 @@ namespace spades {
 					  rect.max.x, centre + band * 4.0F + 2.0F);
 					if (x1 <= x0)
 						continue;
+					const AABB2 sweep(x0, rect.min.y, x1 - x0,
+					                  rect.GetHeight());
 					SetColorNP(r, MakeVector4(1, 1, 1,
 					                       band == 0 ? 0.32F
 					                                 : 0.12F));
-					r.DrawImage(nullptr,
-					               AABB2(x0, rect.min.y, x1 - x0,
-					                     rect.GetHeight()));
+					for (const AABB2& part : frame) {
+						const float xLow =
+						  std::max(part.min.x, sweep.min.x);
+						const float yLow =
+						  std::max(part.min.y, sweep.min.y);
+						const float xHigh =
+						  std::min(part.max.x, sweep.max.x);
+						const float yHigh =
+						  std::min(part.max.y, sweep.max.y);
+						if (xHigh <= xLow || yHigh <= yLow)
+							continue;
+						r.DrawImage(nullptr,
+						               AABB2(xLow, yLow, xHigh - xLow,
+						                     yHigh - yLow));
+					}
 				}
 			}
-			SetColorNP(r,
-			           picked ? MakeVector4(0.95F, 0.95F, 0.95F, 0.9F)
-			                  : MakeVector4(0.7F, 0.7F, 0.7F, 0.45F));
-			r.DrawOutlinedRect(rect.min.x, rect.min.y,
-			                   rect.max.x, rect.max.y);
 			Handle<IImage> img = ItemImage(r, item);
 			if (img) {
 				SetColorNP(r, MakeVector4(1, 1, 1, 1));
@@ -615,11 +752,12 @@ namespace spades {
 					// empty cases, labelled as such.
 					SetColorNP(r,
 					             MakeVector4(0.18F, 0.18F, 0.18F, 0.5F));
-					r.DrawImage(nullptr, rect);
+					FillRounded(r, rect, kTileRadius);
 					SetColorNP(r,
 					             MakeVector4(0.45F, 0.45F, 0.45F, 0.35F));
-					r.DrawOutlinedRect(rect.min.x, rect.min.y,
-					                   rect.max.x, rect.max.y);
+					for (const AABB2& part :
+					     FrameStrips(rect, kTileRadius, kTileBorder))
+						r.DrawImage(nullptr, part);
 					if (font != nullptr) {
 						const Vector2 size =
 						  font->Measure("Empty") * 0.8F;
@@ -657,11 +795,13 @@ namespace spades {
 						// still has room for.
 						SetColorNP(r,
 						             MakeVector4(0.18F, 0.18F, 0.18F, 0.5F));
-						r.DrawImage(nullptr, rect);
+						FillRounded(r, rect, kTileRadius);
 						SetColorNP(r,
 						             MakeVector4(0.45F, 0.45F, 0.45F, 0.35F));
-						r.DrawOutlinedRect(rect.min.x, rect.min.y,
-						                   rect.max.x, rect.max.y);
+						for (const AABB2& part :
+						     FrameStrips(rect, kTileRadius,
+						                 kTileBorder))
+							r.DrawImage(nullptr, part);
 						if (font != nullptr) {
 							const Vector2 size =
 							  font->Measure("Empty") * 0.8F;
