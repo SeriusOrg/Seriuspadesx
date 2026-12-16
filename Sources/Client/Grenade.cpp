@@ -22,6 +22,7 @@
 #include "GameConstants.h"
 #include "GameMap.h"
 #include "Grenade.h"
+#include "Player.h"
 #include "BossEntity.h"
 #include "IWorldListener.h"
 #include "World.h"

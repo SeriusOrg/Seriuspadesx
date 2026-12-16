@@ -2216,11 +2216,10 @@ namespace spades {
 			// hand threw is set off together. Nothing of the
 			// press was predicted - every eye, the pressing
 			// player's own with them, waits on this word.
-			World* w = GetWorld();
-			if (!w)
+			if (!GetWorld())
 				return;
 			const int ownerId = r.ReadByte();
-			for (const auto& g : w->GetAllGrenades()) {
+			for (const auto& g : GetWorld()->GetAllGrenades()) {
 				if (g->IsC4() && g->GetOwnerId() == ownerId)
 					g->Blast();
 			}
