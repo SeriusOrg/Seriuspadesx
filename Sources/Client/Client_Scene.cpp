@@ -698,9 +698,9 @@ namespace spades {
 					"Models/Items/SmokeGrenade.kv6";
 				if (FileManager::FileExists(kSmokeTin)) {
 					model = renderer->RegisterModel(kSmokeTin);
-					// The tin stands 0.6 blocks tall, its own
-					// twenty-one voxels drawn to that size.
-					scale = 0.6F / 21.0F;
+					// The tin draws at its own factor of the
+					// usual scale, back at the steel's size.
+					scale = usualScale * 0.6F;
 					skinSaid = "the loot mode's smoke tin";
 				}
 			}
@@ -724,9 +724,9 @@ namespace spades {
 					"Models/Items/C4.kv6";
 				if (FileManager::FileExists(kC4)) {
 					model = renderer->RegisterModel(kC4);
-					// The charge stands 0.5 blocks tall, its
-					// own eighteen voxels drawn to that size.
-					scale = 0.5F / 18.0F;
+					// The charge draws at its own factor of
+					// the usual scale, back at the steel's size.
+					scale = usualScale * 0.5F;
 					skinSaid = "the loot mode's C4";
 				}
 			}
@@ -764,9 +764,9 @@ namespace spades {
 				  "Models/Items/Grenade.kv6";
 				if (FileManager::FileExists(kFragTin)) {
 					model = renderer->RegisterModel(kFragTin);
-					// The tin stands four tenths of a block,
-					// its twenty-eight voxels drawn to that size.
-					scale = 0.4F / 28.0F;
+					// The tin draws at its own factor of the
+					// usual scale, close to the steel's size.
+					scale = usualScale * 0.4F;
 					skinSaid = "the loot mode's frag tin";
 				}
 			}

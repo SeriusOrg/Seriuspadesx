@@ -68,7 +68,7 @@ namespace spades {
 				}
 				@heldModel = smokeModel;
 				holdCenter = Vector3(3.5F, 2.0F, 1.5F);
-				heldScale = (0.6F / 21.0F) / 0.033F;
+				heldScale = 0.6F;
 			} else if (kind == 2) {
 				if (mineModel is null) {
 					@mineModel = renderer.RegisterModel(
@@ -86,7 +86,7 @@ namespace spades {
 				}
 				@heldModel = fragModel;
 				holdCenter = Vector3(3.0F, 2.0F, 4.0F);
-				heldScale = (0.4F / 28.0F) / 0.033F;
+				heldScale = 0.4F;
 			}
 
 			Matrix4 mat = CreateScaleMatrix(0.033F);
@@ -246,10 +246,10 @@ namespace spades {
 			if (readyState > 0.9999F) {
 				// The charge waits in the right palm, the remote
 				// in the left, both tipped with the view's sway.
-				// The charge stands half a block tall, its own
-				// eighteen voxels to that size.
+				// The charge draws at its own factor of the
+				// tool's own scale, back at the steel's size.
 				Matrix4 chargeMat = CreateTranslateMatrix(right) *
-				  CreateScaleMatrix(0.5F / 18.0F) *
+				  CreateScaleMatrix(0.033F * 0.5F) *
 				  CreateTranslateMatrix(Vector3(2.0F, 2.0F, 3.0F)) * tilt;
 				Matrix4 remoteMat = CreateTranslateMatrix(remote) *
 				  remoteYaw * CreateScaleMatrix(0.033F) *
