@@ -29,13 +29,15 @@
 
 namespace spades {
 	namespace client {
-		Grenade::Grenade(World& w, int ownerId, Vector3 pos, Vector3 vel, float fuse)
+		Grenade::Grenade(World& w, int ownerId, Vector3 pos, Vector3 vel,
+		                 float fuse, bool smoke)
 			: world{w}, ownerId{ownerId} {
 			SPADES_MARK_FUNCTION();
 
 			position = pos;
 			velocity = vel;
 			this->fuse = fuse;
+			this->smoke = smoke;
 			orientation = Quaternion{0.0F, 0.0F, 0.0F, 1.0F};
 		}
 

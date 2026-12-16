@@ -234,11 +234,16 @@ namespace spades {
 				if (p) {
 					p.value().SetSpadeHeld(lootState.spadeWorn);
 					p.value().SetWeaponHeld(lootState.hasWeapon());
-				// Spawn puts fifty bricks and three grenades in a pouch
-				// the loot mode never granted; the packet empties them so
-				// no phantom brick shows on the hotbar.
+				// Spawn puts fifty bricks in a pouch the loot mode never
+				// granted; the packet empties them so no phantom brick
+				// shows on the hotbar. The grenades are the pockets'
+				// stacks, the tin's count with the frag's, so the tool
+				// throws what the loot gave.
 					p.value().SetNumBlocks(0);
-					p.value().SetNumGrenades(0);
+					p.value().SetNumGrenades(
+						lootState.stackCount(kLootItemGrenade));
+					p.value().SetNumSmokes(
+						lootState.stackCount(kLootItemSmokeGrenade));
 				}
 			}
 			// An armory gun wears its own dress, whose scripts the

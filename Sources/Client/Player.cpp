@@ -82,6 +82,7 @@ namespace spades {
 
 			health = 100;
 			grenades = 3;
+			smokes = 0;
 			blockStocks = 50;
 			blockColor = MakeIntVector3(111, 111, 111);
 
@@ -1005,12 +1006,20 @@ namespace spades {
 
 				float const fuse = 3.0F - GetGrenadeCookTime();
 
-				auto nade = stmp::make_unique<Grenade>(world, playerId, muzzle, vel, fuse);
+				// The kind the tool wears rides the throw: the tin
+				// leaves as a tin, and the pockets' own count of
+				// that kind pays for it.
+				auto nade = stmp::make_unique<Grenade>(
+					world, playerId, muzzle, vel, fuse, grenadeSmoke);
 				if (world.GetListener())
 					world.GetListener()->PlayerThrewGrenade(*this, *nade);
 				world.AddGrenade(std::move(nade));
-				if (grenades > 0)
+				if (grenadeSmoke) {
+					if (smokes > 0)
+						smokes--;
+				} else if (grenades > 0) {
 					grenades--;
+				}
 			} else {
 				// grenade packet will be sent by server
 				if (world.GetListener())
@@ -1511,7 +1520,11 @@ namespace spades {
 				case ToolSpade: return true;
 				case ToolBlock:
 					return world.GetTime() > nextBlockTime && (blockStocks > 0 || editMode);
-				case ToolGrenade: return world.GetTime() > nextGrenadeTime && grenades > 0;
+				case ToolGrenade:
+					// The selected kind's own count gates the throw;
+					// the other kind's stack waits for the key's turn.
+					return world.GetTime() > nextGrenadeTime &&
+					       GetNumGrenades() > 0;
 				case ToolWeapon: return weapon->IsReadyToShoot();
 				default: return false;
 			}
@@ -1525,7 +1538,10 @@ namespace spades {
 				case ToolSpade: return spadeHeld;
 				case ToolFists: return true;   // the bare hands, once the server puts them in
 				case ToolBlock: return blockStocks > 0 || editMode;
-				case ToolGrenade: return grenades > 0;
+				case ToolGrenade:
+					// Ztalkah: either kind's stack opens the tool - the
+					// key picks the kind that has one to throw.
+					return grenades > 0 || smokes > 0;
 				// Ztalkah: no gun is worn until a box hands one over.
 				// A worn gun stays selectable at zero rounds there,
 				// for the swap key works from the weapon tool - an

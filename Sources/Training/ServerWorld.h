@@ -62,7 +62,8 @@ using proto::PacketId;
 [[maybe_unused]] constexpr int kWeaponKill = 0, kHeadshotKill = 1, kMeleeKill = 2, kGrenadeKill = 3,
                                kFallKill = 4, kTeamChangeKill = 5, kClassChangeKill = 6;
 [[maybe_unused]] constexpr int kBuildBlock = 0, kDestroyBlock = 1, kSpadeDestroy = 2, kGrenadeDestroy = 3;
-constexpr int kToolSpade = 0, kToolBlock = 1, kToolWeapon = 2, kToolFists = 4;
+constexpr int kToolSpade = 0, kToolBlock = 1, kToolWeapon = 2,
+    kToolGrenade = 3, kToolFists = 4;
 [[maybe_unused]] constexpr int kTorso = 0, kHead = 1, kArms = 2, kLegs = 3, kMelee = 4;
 constexpr int kErrorWrongVersion = 3, kErrorFull = 4;
 constexpr float kMaxBlockDistance = 6.0f;
@@ -887,6 +888,7 @@ struct Grenade {
     bool boss = false;   // the ball's own bolt: acid, and the ball owes it
     bool head = false;   // the fury's own throw: a boomer's head, a burst
                          // a quarter of a grenade's, on the people alone
+    bool smoke = false;  // the loot's smoke tin: a cloud, no blast
 };
 
 // One price the store's host changed from the default, by the item's

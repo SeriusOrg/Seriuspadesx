@@ -144,6 +144,9 @@ public:
     bool holds_spade(int player) const;
     // Whether this player wears a looted gun: the weapon tool's gate.
     bool holds_gun(int player) const;
+    // Whether the pockets keep a grenade of either kind, frag or
+    // smoke tin: the grenade tool's gate, asked by the server.
+    bool holds_bombs(int player) const;
     // A body rises bare: the pockets empty, the tier back at the
     // first backpack, the spade and the armor gone - death costs
     // everything the loot gave. The packet says so when it can
@@ -163,6 +166,10 @@ public:
     // to the last, the emptied ones gone for good, and the
     // inventory is sent. The reserve is the stacks, nothing else.
     void spend_ammo(int player, int rounds);
+    // Charges one thrown grenade to the pockets: the first stack
+    // of its kind gives one up, and the inventory is sent. False
+    // when no stack of the kind remains.
+    bool spend_grenade(int player, uint8_t item);
 
 private:
     // Finds one cell for one kind, on one of the grounds it asks

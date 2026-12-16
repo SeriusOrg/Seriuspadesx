@@ -36,6 +36,9 @@ namespace spades {
 			float fuse;
 			Vector3 position;
 			Vector3 velocity;
+			// The loot mode's own word: a smoke tin flies and
+			// lands as a cloud, not a blast.
+			bool smoke;
 
 			// FIXME: this actually shouldn't be here because
 			//		  the orientation is actually not a part of grenade physics...
@@ -44,7 +47,8 @@ namespace spades {
 			void Explode();
 
 		public:
-			Grenade(World&, int ownerId, Vector3 pos, Vector3 vel, float fuse);
+			Grenade(World&, int ownerId, Vector3 pos, Vector3 vel,
+			         float fuse, bool smoke = false);
 			~Grenade();
 
 			/** @return true when exploded. */
@@ -62,6 +66,7 @@ namespace spades {
 			Vector3 GetVelocity() const { return velocity; }
 			Quaternion GetOrientation() const { return orientation; }
 			float GetFuse() const { return fuse; }
+			bool IsSmoke() const { return smoke; }
 		};
 	} // namespace client
 } // namespace spades

@@ -247,11 +247,13 @@ void Containers::on_start(Host& h) {
         // Stackable goods lie as stacks of their own count: ammo
         // in fixed numbers (light thirty-two, heavy fifteen,
         // shells nine), bandages one by one with a one-in-five
-        // chance each for the next, four the stack cap.
+        // chance each for the next, four the stack cap; the
+        // grenades two a stack, frags and smoke tins alike.
         static constexpr uint8_t kEquipmentPool[]{
             proto::kLootBandage, proto::kLootMedkit,
             proto::kLootLightAmmo, proto::kLootHeavyAmmo,
-            proto::kLootShotgunAmmo};
+            proto::kLootShotgunAmmo, proto::kLootGrenade,
+            proto::kLootSmokeGrenade};
         std::uniform_int_distribution<size_t> weapon_pick(
             0, sizeof kWeaponPool / sizeof kWeaponPool[0] - 1);
         std::uniform_int_distribution<int> gun_tier(
@@ -341,6 +343,9 @@ void Containers::on_start(Host& h) {
                         count = 15;
                     else if (drawn == proto::kLootShotgunAmmo)
                         count = 9;
+                    else if (drawn == proto::kLootGrenade ||
+                             drawn == proto::kLootSmokeGrenade)
+                        count = 2;
                     else if (drawn == proto::kLootBandage) {
                         while (count < proto::loot_stack_max(drawn) &&
                                std::uniform_int_distribution<int>(1, 5)(
@@ -632,6 +637,27 @@ void Containers::spend_ammo(int player, int rounds) {
     say_inventory(player);
 }
 
+bool Containers::spend_grenade(int player, uint8_t item) {
+    if (player < 0 || player >= static_cast<int>(pockets.size()))
+        return false;
+    if (!w.players[player]) return false;
+    // One grenade of the kind leaves the stacks, the first stack
+    // to the last; an emptied stack is gone for good. The pockets
+    // are the whole reserve, so the word follows the spend at once.
+    auto& pk = pockets[player];
+    for (size_t k = 0; k < pk.size(); ++k) {
+        if (pk[k].id != item) continue;
+        if (pk[k].count > 1) {
+            pk[k].count = static_cast<uint8_t>(pk[k].count - 1);
+        } else {
+            pk.erase(pk.begin() + static_cast<long>(k));
+        }
+        say_inventory(player);
+        return true;
+    }
+    return false;
+}
+
 int Containers::absorb(int player, int amount, int zone) {
     if (amount <= 0) return amount;
     if (player < 0 || player >= static_cast<int>(pockets.size()))
@@ -676,6 +702,16 @@ bool Containers::holds_spade(int player) const {
     if (player < 0 || player >= static_cast<int>(worn_spade.size()))
         return false;
     return worn_spade[player] != 0;
+}
+
+bool Containers::holds_bombs(int player) const {
+    if (player < 0 || player >= static_cast<int>(pockets.size()))
+        return false;
+    for (const proto::LootItem& held : pockets[player])
+        if (held.id == proto::kLootGrenade ||
+            held.id == proto::kLootSmokeGrenade)
+            return true;
+    return false;
 }
 
 bool Containers::on_chat(Host&, int player, const std::string& text) {
@@ -1246,6 +1282,15 @@ bool Containers::use(int player, int index) {
     if (proto::loot_is_armor(pockets[player][index].id)) {
         if (w.players[player])
             w.system_chat("The armor is worn, not used.",
+                          w.players[player]->id);
+        return false;
+    }
+    // The grenades are thrown from the tool, not used from the
+    // panel: no use may empty a stack.
+    if (pockets[player][index].id == proto::kLootGrenade ||
+        pockets[player][index].id == proto::kLootSmokeGrenade) {
+        if (w.players[player])
+            w.system_chat("The grenades are thrown, not used.",
                           w.players[player]->id);
         return false;
     }

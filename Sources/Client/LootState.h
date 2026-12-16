@@ -47,11 +47,17 @@ constexpr std::uint8_t kLootItemHelmetBase = 32;
 // The armory's own ids: five a weapon, one a tier, the weapons
 // in the table's order. The run ends the table.
 constexpr std::uint8_t kLootItemArmoryBase = 37;
-// The last id the table knows - the armory run ends it: every
-// client array indexed by id is sized past it.
-constexpr std::uint8_t kLootItemIdMax =
+// The grenades, plain goods past the armory's run: the frag and
+// the smoke tin, thrown from the grenade tool, their stacks in
+// the cases the whole reserve.
+constexpr std::uint8_t kLootItemGrenade =
   kLootItemArmoryBase +
-  5 * static_cast<std::uint8_t>(training::armory::kWeaponCount) - 1;
+  5 * static_cast<std::uint8_t>(training::armory::kWeaponCount);
+constexpr std::uint8_t kLootItemSmokeGrenade =
+  kLootItemGrenade + 1;
+// The last id the table knows - the smoke tin ends it: every
+// client array indexed by id is sized past it.
+constexpr std::uint8_t kLootItemIdMax = kLootItemSmokeGrenade;
 
 /** One item lying in a box or a pocket, and the stack it sits in:
  * hand items count one, stackable goods count their own number.
@@ -130,7 +136,8 @@ inline bool LootIsWeaponShelf(std::uint8_t item) {
 inline bool LootIsEquipment(std::uint8_t item) {
 	return item == kLootItemBandage || item == kLootItemMedkit ||
 	       item == kLootItemLightAmmo || item == kLootItemHeavyAmmo ||
-	       item == kLootItemShotgunAmmo || LootIsArmor(item);
+	       item == kLootItemShotgunAmmo || item == kLootItemGrenade ||
+	       item == kLootItemSmokeGrenade || LootIsArmor(item);
 }
 /** The ammo item a gun feeds on: light ammo the SMG, shells the
  *  shotgun, heavy ammo the rifle, the armory entry's own for an
@@ -163,6 +170,8 @@ inline std::string LootItemDescribe(std::uint8_t item) {
 	case kLootItemLightAmmo: return "Feeds the SMG.";
 	case kLootItemHeavyAmmo: return "Feeds the rifle.";
 	case kLootItemShotgunAmmo: return "Feeds the shotgun.";
+	case kLootItemGrenade: return "Thrown: a blast on the fuse.";
+	case kLootItemSmokeGrenade: return "Thrown: a cloud, no blast.";
 	default: break;
 	}
 	if (LootIsBackpack(item))
@@ -186,6 +195,8 @@ inline std::string LootItemName(std::uint8_t item) {
 	case kLootItemLightAmmo: return "Light ammo";
 	case kLootItemHeavyAmmo: return "Heavy ammo";
 	case kLootItemShotgunAmmo: return "Shotgun shells";
+	case kLootItemGrenade: return "Frag grenades";
+	case kLootItemSmokeGrenade: return "Smoke grenades";
 	default: break;
 	}
 	if (LootIsArmory(item)) {
@@ -227,6 +238,8 @@ inline const char* LootItemModel(std::uint8_t item) {
 	case kLootItemLightAmmo: return "Models/Items/LightAmmo.kv6";
 	case kLootItemHeavyAmmo: return "Models/Items/HeavyAmmo.kv6";
 	case kLootItemShotgunAmmo: return "Models/Items/Shells.kv6";
+	case kLootItemSmokeGrenade:
+		return "Models/Items/SmokeGrenade.kv6";
 	default: break;
 	}
 	if (LootIsArmory(item))
@@ -275,8 +288,8 @@ inline Matrix4 LootItemModelPose(std::uint8_t item) {
 
 /** The stand-in cube's tint, false when the item draws a model:
  *  white bandages, green medkit, yellow light ammo, red heavy
- *  ammo, blue backpacks, steel spade, olive vests, gunmetal
- *  helmets. */
+ *  ammo, blue backpacks, steel spade, olive vests, olive
+ *  frags, gunmetal helmets. */
 inline bool LootItemTint(std::uint8_t item, Vector3& tint) {
 	switch (item) {
 	case kLootItemSpade:
@@ -296,6 +309,9 @@ inline bool LootItemTint(std::uint8_t item, Vector3& tint) {
 		return true;
 	case kLootItemShotgunAmmo:
 		tint = MakeVector3(0.95F, 0.5F, 0.1F);
+		return true;
+	case kLootItemGrenade:
+		tint = MakeVector3(0.32F, 0.4F, 0.18F);
 		return true;
 	default:
 		if (LootIsBackpack(item)) {
@@ -371,6 +387,16 @@ struct LootState {
 			if (LootIsGun(held.item))
 				return true;
 		return false;
+	}
+
+	/** The stacks' whole count of one item, the reserve a
+	 *  stackable good carries: the grenade tool's pouch. */
+	std::uint8_t stackCount(std::uint8_t item) const {
+		int sum = 0;
+		for (const LootStack& held : pockets)
+			if (held.item == item)
+				sum += held.count;
+		return static_cast<std::uint8_t>(sum > 255 ? 255 : sum);
 	}
 };
 

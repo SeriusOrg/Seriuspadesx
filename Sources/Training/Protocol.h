@@ -471,11 +471,19 @@ constexpr uint8_t loot_armory_code_tier(uint8_t code) {
     return (code - 1) % kLootTierMax + 1;
 }
 
+// The grenades, plain goods past the armory's run: the frag and
+// the smoke tin. The grenade tool throws either, one kind a
+// press of its key, and the pockets' stacks are the reserve.
+constexpr uint8_t kLootGrenade =
+  kLootArmoryBase + kLootArmoryCount * kLootTierMax;
+constexpr uint8_t kLootSmokeGrenade = kLootGrenade + 1;
+
 // One item on a shelf or in a pocket, and the stack it sits in: hand
 // items count one, stackable goods count their own number. The
 // stack limits say how high a pocket's stack may stand - light ammo
 // a hundred and twenty-eight, heavy sixty, shells thirty-six,
-// bandages four - and everything else is one to a case.
+// bandages four, grenades three - and everything else is one
+// to a case.
 struct LootItem {
     uint8_t id = 0;      // the item, zero means no item
     // The stack count - a gun's magazine, the rounds its copy
@@ -488,6 +496,7 @@ constexpr uint8_t loot_stack_max(uint8_t item) {
     if (item == kLootHeavyAmmo) return 60;
     if (item == kLootShotgunAmmo) return 36;
     if (item == kLootBandage) return 4;
+    if (item == kLootGrenade || item == kLootSmokeGrenade) return 3;
     return 1;
 }
 
@@ -586,7 +595,8 @@ constexpr bool loot_on_weapon_shelf(uint8_t item) {
 constexpr bool loot_is_equipment(uint8_t item) {
     return item == kLootBandage || item == kLootMedkit ||
            item == kLootLightAmmo || item == kLootHeavyAmmo ||
-           item == kLootShotgunAmmo || loot_is_armor(item);
+           item == kLootShotgunAmmo || item == kLootGrenade ||
+           item == kLootSmokeGrenade || loot_is_armor(item);
 }
 
 enum class ZtalkahSub : uint8_t {

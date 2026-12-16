@@ -143,6 +143,18 @@ namespace spades {
 			// keeps the classic gate.
 			p.SetWeaponNeedsRounds(
 			  !gui::TrainingHost::Get().IsZtalkah());
+			// Ztalkah: the grenades the body throws are the stacks
+			// the loot's word says, and nothing the birth granted.
+			// The tin's count rides the frag's own word.
+			if (lootState.received) {
+				p.SetNumGrenades(lootState.stackCount(
+					kLootItemGrenade));
+				p.SetNumSmokes(lootState.stackCount(
+					kLootItemSmokeGrenade));
+			} else if (gui::TrainingHost::Get().IsZtalkah()) {
+				p.SetNumGrenades(0);
+				p.SetNumSmokes(0);
+			}
 		}
 
 		void Client::JoinedGame() {

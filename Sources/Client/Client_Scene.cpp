@@ -685,6 +685,18 @@ namespace spades {
 				}
 			}
 
+			// The loot mode's smoke tin flies its own skin: the
+			// items' own model, when the pak carries it, the usual
+			// steel when it does not. No set's dress and no spit's
+			// green paints it - the tin is the loot's alone.
+			if (g.IsSmoke()) {
+				static const char *const kSmokeTin =
+					"Models/Items/SmokeGrenade.kv6";
+				if (FileManager::FileExists(kSmokeTin)) {
+					model = renderer->RegisterModel(kSmokeTin);
+					skinSaid = "the loot mode's smoke tin";
+				}
+			}
 			// A spit is a flight off the other side as well, not one a pak has
 			// to spell: any throw of the enemy team is drawn as a spit, and
 			// the skin alone keeps the model and the size it draws. A watcher
@@ -694,7 +706,8 @@ namespace spades {
 			// whole session, and a plain multiplayer match never carries it -
 			// there the enemy's grenades fly the way every other grenade
 			// does.
-			if (!spitFlight && GetStoreState().received && throwerId >= 0 &&
+			if (!spitFlight && !g.IsSmoke() &&
+			    GetStoreState().received && throwerId >= 0 &&
 			    static_cast<size_t>(throwerId) < world->GetNumPlayerSlots()) {
 				auto th = world->GetPlayer(static_cast<unsigned int>(throwerId));
 				if (th) {
