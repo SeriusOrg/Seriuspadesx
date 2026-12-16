@@ -65,6 +65,11 @@ namespace spades {
 			virtual void PlayerChangedTool(Player&) = 0;
 			virtual void PlayerPulledGrenadePin(Player&) = 0;
 			virtual void PlayerThrewGrenade(Player&, stmp::optional<const Grenade&>) = 0;
+			/** The C4's remote, pressed: the word that asks the
+			 *  server to set off every charge the pressing hand
+			 *  threw. The default answers nothing - only a
+			 *  client with a server to tell cares. */
+			virtual void PlayerBlastedC4(Player&) {}
 			virtual void PlayerMissedSpade(Player&) = 0;
 			virtual void PlayerHitBlockWithSpade(Player&, Vector3 hitPos, IntVector3 blockPos,
 			                                     IntVector3 normal) = 0;

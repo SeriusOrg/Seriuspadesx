@@ -60,8 +60,10 @@ namespace spades {
 			// face it was placed on holds it. The wick burns its
 			// ten seconds down; the watcher holds until an enemy
 			// walks its reach, then pays the same one second the
-			// server books for the blast.
-			if (kind >= 2) {
+			// server books for the blast. The C4 takes the
+			// grenade's own flight below, its fuse a wait only
+			// the remote's word ends.
+			if (kind == 2 || kind == 3) {
 				if (kind == 2 && fuse > 1.5F &&
 				    EnemyWithinReach())
 					fuse = 1.0F;

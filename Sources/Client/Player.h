@@ -122,9 +122,10 @@ namespace spades {
 			// classic field.
 			int smokes = 0;
 			int mines = 0;
+			int c4s = 0;
 			// Ztalkah: which kind the grenade tool spends: zero
-			// the frag, one the tin, two the mine. The tool's
-			// key turns it.
+			// the frag, one the tin, two the mine, three the
+			// C4. The tool's key turns it.
 			int grenadeKind = 0;
 			int blockStocks;
 			IntVector3 blockColor;
@@ -193,6 +194,10 @@ namespace spades {
 			/** The mine: placed on the aimed face, the watcher
 			 *  for a left press, the wick for a right. */
 			void PlaceMine(bool wick);
+
+			/** The C4's remote: the right press that asks the
+			 *  server to set off every charge this hand threw. */
+			void BlastC4s();
 
 		public:
 			Player(World&, int pId, WeaponType wType, int tId);
@@ -277,6 +282,9 @@ namespace spades {
 			/** The mines the pockets carry, whichever kind the
 			 *  tool wears. */
 			int GetNumMines() { return mines; }
+			/** The C4 charges the pockets carry, whichever kind
+			 *  the tool wears. */
+			int GetNumC4s() { return c4s; }
 			/** The server's own word for the pouch, said without a
 			 * restock's side effects. */
 			void SetNumGrenades(int n) { grenades = std::max(0, n); }
@@ -285,16 +293,20 @@ namespace spades {
 			void SetNumSmokes(int n) { smokes = std::max(0, n); }
 			/** The loot's own word for the mines. */
 			void SetNumMines(int n) { mines = std::max(0, n); }
+			/** The loot's own word for the C4. */
+			void SetNumC4s(int n) { c4s = std::max(0, n); }
 			/** Which kind the grenade tool spends: zero the frag,
-			 *  one the tin, two the mine. The tool's key turns
-			 *  it. */
+			 *  one the tin, two the mine, three the C4. The
+			 *  tool's key turns it. */
 			int GetGrenadeKind() const { return grenadeKind; }
 			void SetGrenadeKind(int kind) { grenadeKind = kind; }
-			/** One kind's own count, the frag the tin the mine. */
+			/** One kind's own count: the frag, the tin, the
+			 *  mine, the C4. */
 			int GrenadeKindCount(int kind) const {
 				switch (kind) {
 					case 1: return smokes;
 					case 2: return mines;
+					case 3: return c4s;
 					default: return grenades;
 				}
 			}
@@ -302,14 +314,14 @@ namespace spades {
 			 *  wears. */
 			int CountGrenadeKinds() const {
 				return (grenades > 0) + (smokes > 0) +
-					(mines > 0);
+					(mines > 0) + (c4s > 0);
 			}
 			/** The key's own round trip: the next kind that
-			 *  carries a stack, frag, tin, mine, back to the
-			 *  frag. */
+			 *  carries a stack, frag, tin, mine, C4, back to
+			 *  the frag. */
 			int NextGrenadeKind() const {
-				for (int step = 1; step <= 3; ++step) {
-					const int kind = (grenadeKind + step) % 3;
+				for (int step = 1; step <= 4; ++step) {
+					const int kind = (grenadeKind + step) % 4;
 					if (GrenadeKindCount(kind) > 0)
 						return kind;
 				}

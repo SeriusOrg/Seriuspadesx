@@ -153,10 +153,13 @@ namespace spades {
 					kLootItemSmokeGrenade));
 				p.SetNumMines(lootState.stackCount(
 					kLootItemMine));
+				p.SetNumC4s(lootState.stackCount(
+					kLootItemC4));
 			} else if (gui::TrainingHost::Get().IsZtalkah()) {
 				p.SetNumGrenades(0);
 				p.SetNumSmokes(0);
 				p.SetNumMines(0);
+				p.SetNumC4s(0);
 			}
 		}
 

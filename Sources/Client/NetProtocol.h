@@ -82,6 +82,10 @@ namespace spades {
 			// (one throw, applied as an impulse). Only the embedded TD server
 			// ever sends it.
 			PacketTypeCrushKick = 40,      // S2C
+			// The C4's remote: client to server the press alone,
+			// server to clients the owner's id - the word that
+			// blows every charge the named hand threw.
+			PacketTypeC4Blast = 41,        // C2S2P
 			PacketTypeExtensionInfo = 60,
 			PacketTypePlayerProperties = 64,
 			PacketTypeDamageMarker = 96, // S2C, extension id 32 (`64 + extension id`)

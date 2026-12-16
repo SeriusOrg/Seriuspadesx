@@ -1417,6 +1417,9 @@ namespace spades {
 						GetWorld()->AddGrenade(std::unique_ptr<Grenade>{g});
 					}
 					break;
+				case PacketTypeC4Blast:
+					HandleC4BlastPacket(r);
+					break;
 				case PacketTypeCrushKick: {
 					// The TD boss bite's word to the local body: a throw to
 					// spend on our own velocity - the body's place is ours to
@@ -2205,6 +2208,24 @@ namespace spades {
 			enet_peer_send(peer, 0, w.CreatePacket());
 		}
 
+		void NetClient::HandleC4BlastPacket(
+		    spades::client::NetPacketReader& r) {
+			SPADES_MARK_FUNCTION();
+
+			// The owner's id rides the word: every charge that
+			// hand threw is set off together. Nothing of the
+			// press was predicted - every eye, the pressing
+			// player's own with them, waits on this word.
+			World* w = GetWorld();
+			if (!w)
+				return;
+			const int ownerId = r.ReadByte();
+			for (const auto& g : w->GetAllGrenades()) {
+				if (g->IsC4() && g->GetOwnerId() == ownerId)
+					g->Blast();
+			}
+		}
+
 		void NetClient::SendGrenade(const Grenade& g) {
 			SPADES_MARK_FUNCTION();
 
@@ -2215,9 +2236,27 @@ namespace spades {
 			w.WriteVector3(g.GetVelocity());
 			// The loot mode's trailing kind byte: no byte the
 			// frag, one the tin, two the watcher, three the
-			// wick.
+			// wick, four the C4 charge.
 			if (g.GetKind() != 0)
 				w.WriteByte((uint8_t)g.GetKind());
+
+			// Record to demo before sending (server doesn't echo this back)
+			if (demoRecorder && demoRecorder->IsRecording()) {
+				const auto& data = w.GetData();
+				demoRecorder->RecordPacket(data.data(), data.size());
+			}
+
+			enet_peer_send(peer, 0, w.CreatePacket());
+		}
+
+		void NetClient::SendC4Blast() {
+			SPADES_MARK_FUNCTION();
+
+			// The press alone crosses: the server knows the
+			// hand the word came from, and its own broadcast
+			// back - ours with everyone else's - is the blast
+			// every eye sees.
+			NetPacketWriter w(PacketTypeC4Blast);
 
 			// Record to demo before sending (server doesn't echo this back)
 			if (demoRecorder && demoRecorder->IsRecording()) {

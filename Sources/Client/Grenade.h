@@ -78,9 +78,19 @@ namespace spades {
 			bool IsSmoke() const { return kind == 1; }
 			/** The loot mode's mine: no flight, a face holds
 			 *  it - a watcher, or a wick. */
-			bool IsMine() const { return kind >= 2; }
+			bool IsMine() const { return kind == 2 || kind == 3; }
 			bool IsWatchMine() const { return kind == 2; }
 			bool IsWickMine() const { return kind == 3; }
+			/** The loot mode's C4: the frag's own flight, then
+			 *  a wait no fuse ever burns down - the remote's
+			 *  word is the only end it has. */
+			bool IsC4() const { return kind == 4; }
+			/** The remote's press: the wait is over, the next
+			 *  tick pays the blast. */
+			void Blast() {
+				if (kind == 4)
+					fuse = 0.0F;
+			}
 			int GetKind() const { return kind; }
 		};
 	} // namespace client

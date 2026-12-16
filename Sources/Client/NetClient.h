@@ -182,6 +182,7 @@ namespace spades {
 			void HandleFlashlightPacket(NetPacketReader&);
 			void HandleSmokePacket(spades::client::NetPacketReader&);
 			void HandleZtalkahPacket(spades::client::NetPacketReader&);
+			void HandleC4BlastPacket(spades::client::NetPacketReader&);
 			void HandleEditModePacket(spades::client::NetPacketReader&);
 			/** Each player id's Edit Mode, kept here: it outlives the Player, which
 			 * is made again at every respawn, and may come before the player. */
@@ -292,6 +293,7 @@ namespace spades {
 			void SendWeaponInput(WeaponInput) override;
 			void SendHit(int targetPlayerId, HitType type) override;
 			void SendGrenade(const Grenade&) override;
+			void SendC4Blast() override;
 			void SendTool() override;
 			void SendHeldBlockColor() override;
 			void SendBlockAction(IntVector3, BlockActionType) override;

@@ -84,6 +84,11 @@ namespace spades {
 			virtual void SendWeaponInput(WeaponInput) = 0;
 			virtual void SendHit(int targetPlayerId, HitType) = 0;
 			virtual void SendGrenade(const Grenade&) = 0;
+			/** Asks the server to set off every C4 charge the
+			 *  local player threw, the loot mode's remote press.
+			 *  Nothing is sent outside the loot mode; demo
+			 *  playback answers nothing. */
+			virtual void SendC4Blast() {}
 			virtual void SendTool() = 0;
 			virtual void SendHeldBlockColor() = 0;
 			virtual void SendBlockAction(IntVector3, BlockActionType) = 0;

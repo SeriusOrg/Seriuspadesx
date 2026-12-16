@@ -84,6 +84,7 @@ namespace spades {
 			grenades = 3;
 			smokes = 0;
 			mines = 0;
+			c4s = 0;
 			blockStocks = 50;
 			blockColor = MakeIntVector3(111, 111, 111);
 
@@ -185,11 +186,18 @@ namespace spades {
 						PlaceMine(false);
 					if (newInput.secondary && !weapInput.secondary)
 						PlaceMine(true);
-				} else if (newInput.primary != weapInput.primary) {
-					if (newInput.primary) {
-						CookGrenade();
-					} else {
-						ThrowGrenade();
+				} else {
+					// The C4's right press is the remote's own
+					// word: every charge this hand threw goes off.
+					if (grenadeKind == 3 && newInput.secondary &&
+					    !weapInput.secondary)
+						BlastC4s();
+					if (newInput.primary != weapInput.primary) {
+						if (newInput.primary) {
+							CookGrenade();
+						} else {
+							ThrowGrenade();
+						}
 					}
 				}
 			} else if (tool == ToolBlock && isLocal) {
@@ -1026,17 +1034,24 @@ namespace spades {
 				float const fuse = 3.0F - GetGrenadeCookTime();
 
 				// The kind the tool wears rides the throw: the tin
-				// leaves as a tin, and the pockets' own count of
-				// that kind pays for it.
+				// leaves as a tin, the C4 as a waiting charge, and
+				// the pockets' own count of that kind pays for it.
+				// The C4's fuse is no burn: the remote's word is
+				// the only thing that ever ends its wait.
+				const bool c4 = grenadeKind == 3;
+				const int kind = grenadeKind == 1 ? 1 : (c4 ? 4 : 0);
 				auto nade = stmp::make_unique<Grenade>(
-					world, playerId, muzzle, vel, fuse,
-					grenadeKind == 1 ? 1 : 0);
+					world, playerId, muzzle, vel,
+					c4 ? 3600.0F : fuse, kind);
 				if (world.GetListener())
 					world.GetListener()->PlayerThrewGrenade(*this, *nade);
 				world.AddGrenade(std::move(nade));
 				if (grenadeKind == 1) {
 					if (smokes > 0)
 						smokes--;
+				} else if (c4) {
+					if (c4s > 0)
+						c4s--;
 				} else if (grenades > 0) {
 					grenades--;
 				}
@@ -1085,6 +1100,16 @@ namespace spades {
 			world.AddGrenade(std::move(nade));
 			mines--;
 			nextGrenadeTime = world.GetTime() + 1.0F;
+		}
+
+		void Player::BlastC4s() {
+			SPADES_MARK_FUNCTION();
+
+			// The word crosses whether or not a charge waits:
+			// the server knows the hand, and a press with
+			// nothing thrown moves nothing anywhere.
+			if (world.GetListener())
+				world.GetListener()->PlayerBlastedC4(*this);
 		}
 
 		void Player::UseSpade(bool dig) {
@@ -1598,7 +1623,8 @@ namespace spades {
 				case ToolGrenade:
 					// Ztalkah: any kind's stack opens the tool - the
 					// key picks the kind that has one to spend.
-					return grenades > 0 || smokes > 0 || mines > 0;
+					return grenades > 0 || smokes > 0 || mines > 0 ||
+						c4s > 0;
 				// Ztalkah: no gun is worn until a box hands one over.
 				// A worn gun stays selectable at zero rounds there,
 				// for the swap key works from the weapon tool - an
