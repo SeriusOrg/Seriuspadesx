@@ -29,6 +29,8 @@ namespace spades {
 		private Model@ model;
 		private Model@ c4Model;
 		private Model@ remoteModel;
+		private Model@ smokeModel;
+		private Model@ mineModel;
 
 		ViewGrenadeSkin(Renderer@ r, AudioDevice@ dev) {
 			super(r, dev);
@@ -41,9 +43,34 @@ namespace spades {
 			// the remote in the other, the hands where the bare
 			// hands sit. The kind is the client's own word, set
 			// every frame the skin is driven.
-			if (GrenadeToolKind() == 3) {
+			int kind = GrenadeToolKind();
+			if (kind == 3) {
 				AddToSceneC4();
 				return;
+			}
+
+			// The loot mode's tin and mine wear their own
+			// bodies in the hand as well: their models load
+			// the first time their kind is worn, a game
+			// without the loot's pak never reaching them.
+			// Each sits its own centre on the palm, the
+			// stock steel keeping its own place.
+			Model@ heldModel = model;
+			Vector3 holdCenter = Vector3(0.0F, 0.0F, 0.0F);
+			if (kind == 1) {
+				if (smokeModel is null) {
+					@smokeModel = renderer.RegisterModel(
+					  "Models/Items/SmokeGrenade.kv6");
+				}
+				@heldModel = smokeModel;
+				holdCenter = Vector3(3.5F, 2.0F, 1.5F);
+			} else if (kind == 2) {
+				if (mineModel is null) {
+					@mineModel = renderer.RegisterModel(
+					  "Models/Items/Mine.kv6");
+				}
+				@heldModel = mineModel;
+				holdCenter = Vector3(0.0F, 0.0F, 16.5F);
 			}
 
 			Matrix4 mat = CreateScaleMatrix(0.033F);
@@ -116,8 +143,9 @@ namespace spades {
 
 				ModelRenderParam param;
 				param.depthHack = true;
-				param.matrix = eyeMatrix * grenadeMat;
-				renderer.AddModel(model, param);
+				param.matrix = eyeMatrix * grenadeMat *
+				  CreateTranslateMatrix(holdCenter);
+				renderer.AddModel(heldModel, param);
 			} else { // throwing
 				float per = Min(readyState * 3.0F, 1.0F);
 
@@ -215,8 +243,13 @@ namespace spades {
 					remoteMat = invertScale * remoteMat;
 				}
 
-				param.matrix = eyeMatrix * chargeMat;
-				renderer.AddModel(c4Model, param);
+				// The pack empty, the right palm stays bare:
+				// only the remote answers for the charges in
+				// the field.
+				if (GrenadeC4Count() > 0) {
+					param.matrix = eyeMatrix * chargeMat;
+					renderer.AddModel(c4Model, param);
+				}
 				param.matrix = eyeMatrix * remoteMat;
 				renderer.AddModel(remoteModel, param);
 			} else {

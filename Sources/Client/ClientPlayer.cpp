@@ -979,6 +979,7 @@ namespace spades {
 					// throws, the remote the other presses -
 					// turns on the kind the tool wears.
 					SetGrenadeToolKind(p.GetGrenadeKind());
+					SetGrenadeC4Count(p.GetNumC4s());
 					interface.SetReadyState(1.0F - (p.GetTimeToNextGrenade() / primaryDelay));
 					interface.SetCookTime(p.IsCookingGrenade() ? p.GetGrenadeCookTime() : 0.0F);
 				} break;

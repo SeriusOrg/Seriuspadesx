@@ -45,6 +45,11 @@ namespace spades {
 	 * (GrenadeToolKind) while they draw. */
 	void SetGrenadeToolKind(int kind);
 
+	/** The charges left in the pack, told with the kind, so
+	 * the skin scripts read them (GrenadeC4Count) while they
+	 * draw: at zero the hand holds the remote alone. */
+	void SetGrenadeC4Count(int count);
+
 	/** The charm the gun's dress tier wears: the tier's own when a
 	 * dress is worn, `stock` when it is not. */
 	std::string WeaponCharmPath(int gun, const std::string& stock);

@@ -49,6 +49,12 @@ namespace spades {
 	// for the C4's own view rides on it.
 	static int g_grenade_tool_kind = 0;
 
+	// The charges left in the pack, told with the kind: the
+	// skin scripts read them (GrenadeC4Count) in the same
+	// breath they draw, an empty pack leaving the hand to
+	// the remote alone.
+	static int g_grenade_c4_count = 0;
+
 	void SetWeaponDress(int gun, const std::string& prefix) {
 		if (gun < 0 || gun > 4)
 			return;
@@ -71,6 +77,10 @@ namespace spades {
 		g_grenade_tool_kind = kind;
 	}
 
+	void SetGrenadeC4Count(int count) {
+		g_grenade_c4_count = count;
+	}
+
 	// What the skin scripts ask for: the radius the shot they are
 	// playing carries, zero leaving them their stock spread.
 	static float SoundRadius(int gun) {
@@ -83,6 +93,12 @@ namespace spades {
 	// wears, the C4's own view turning on it.
 	static int GrenadeToolKind() {
 		return g_grenade_tool_kind;
+	}
+
+	// What the skin scripts ask for: the charges still in
+	// the pack, the view's own palm empty of them at zero.
+	static int GrenadeC4Count() {
+		return g_grenade_c4_count;
 	}
 
 	void LoadWeaponDressScripts() { ScriptManager::GetInstance()->EnableDresses(); }
@@ -188,6 +204,10 @@ namespace spades {
 				r = eng->RegisterGlobalFunction(
 					  "int GrenadeToolKind()",
 					  asFUNCTION(GrenadeToolKind), asCALL_CDECL);
+					manager->CheckError(r);
+r = eng->RegisterGlobalFunction(
+					  "int GrenadeC4Count()",
+					  asFUNCTION(GrenadeC4Count), asCALL_CDECL);
 					manager->CheckError(r);
 					break;
 				default:

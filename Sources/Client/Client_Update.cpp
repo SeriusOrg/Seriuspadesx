@@ -470,6 +470,25 @@ namespace spades {
 					clock -= dt;
 					if (clock <= 0.0F) {
 						clock = nade->IsWickMine() ? 1.0F : 3.0F;
+							// The blink is a light first: a red flare the
+							// scene itself carries, bright and brief as a
+							// shot's own flash, so the tell reads at range
+							// and in the dark alike. The puff stays as the
+							// beacon's own core.
+							const Vector3 blink =
+							  nade->GetPosition() -
+							    MakeVector3(0.0F, 0.0F, 0.1F);
+							const float blinkDistSqr =
+							  (blink - lastSceneDef.viewOrigin)
+							    .GetSquaredLength2D();
+							if (blinkDistSqr < FOG_DISTANCE_SQ) {
+								DynamicLightParam l;
+								l.type = DynamicLightTypePoint;
+								l.origin = blink;
+								l.radius = 3.0F;
+								l.color = MakeVector3(2.2F, 0.2F, 0.1F);
+								flashDlights.push_back(l);
+							}
 						auto ent = stmp::make_unique<SmokeSpriteEntity>(
 						  *this,
 						  MakeVector4(0.95F, 0.1F, 0.08F, 0.9F), 12.0F,
