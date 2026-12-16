@@ -138,6 +138,11 @@ namespace spades {
 			p.SetWeaponHeld(lootState.received
 			                 ? lootState.hasWeapon()
 			                 : !gui::TrainingHost::Get().IsZtalkah());
+			// Ztalkah: an empty worn gun still equips, for the swap
+			// key works from the weapon tool; every other world
+			// keeps the classic gate.
+			p.SetWeaponNeedsRounds(
+			  !gui::TrainingHost::Get().IsZtalkah());
 		}
 
 		void Client::JoinedGame() {

@@ -105,6 +105,13 @@ namespace spades {
 			// The same for a looted gun: none is worn until a box hands
 			// one over; every other world owns one from the start.
 			bool weaponHeld = true;
+			// Ztalkah: whether the weapon tool asks for rounds at
+			// all. A looted gun stays in the hands at zero rounds -
+			// the swap key works from the weapon tool, so the tool
+			// must stay reachable with an empty magazine. Every
+			// other world keeps the classic gate: no rounds, no
+			// selecting the gun.
+			bool weaponNeedsRounds = true;
 			int playerId;
 			int teamId;
 
@@ -199,6 +206,9 @@ namespace spades {
 			/** Ztalkah: whether a looted gun is worn. The loot's own word
 			 * sets it; every other world leaves it true. */
 			void SetWeaponHeld(bool held) { weaponHeld = held; }
+			/** Ztalkah: false when a worn gun stays selectable at zero
+			 * rounds; every other world leaves it true. */
+			void SetWeaponNeedsRounds(bool needs) { weaponNeedsRounds = needs; }
 			/** True when this player's grenade tool is dressed as the
 			 * RPG and fires rockets (the local player only). */
 			void SetRocketLauncher(bool rocket) { rocketLauncher = rocket; }

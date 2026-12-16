@@ -1527,7 +1527,13 @@ namespace spades {
 				case ToolBlock: return blockStocks > 0 || editMode;
 				case ToolGrenade: return grenades > 0;
 				// Ztalkah: no gun is worn until a box hands one over.
-				case ToolWeapon: return weaponHeld && weapon->IsSelectable();
+				// A worn gun stays selectable at zero rounds there,
+				// for the swap key works from the weapon tool - an
+				// empty magazine must not lock the tool away.
+				case ToolWeapon:
+					return weaponHeld &&
+					       (weapon->IsSelectable() ||
+					        !weaponNeedsRounds);
 				default: return false;
 			}
 		}
