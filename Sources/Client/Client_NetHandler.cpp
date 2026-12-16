@@ -133,7 +133,7 @@ namespace spades {
 			// body born before the word arrives must not wear one it
 			// never looted.
 			p.SetSpadeHeld(lootState.received
-			                 ? lootState.has(kLootItemSpade)
+			                 ? lootState.spadeWorn
 			                 : !gui::TrainingHost::Get().IsZtalkah());
 			p.SetWeaponHeld(lootState.received
 			                 ? lootState.hasWeapon()

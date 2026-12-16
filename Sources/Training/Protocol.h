@@ -637,13 +637,14 @@ void write_contents(ByteWriter& bw, const ContentsState& state);
 // reader: `state` untouched on a false return.
 bool read_contents_body(ByteReader& br, ContentsState& state);
 
-// One player's pockets: the items this player looted. A looted spade
-// is worn at once, so the pocket list and the hand's tool are one, and
-// the packet carries the backpack tier besides - the weapon slots and
-// pockets it grants. The armor the body wears rides behind the
-// pockets: one helmet and one vest, each an id and the durability it
-// still stands, a zero id meaning none - armor never touches the
-// pockets, one copy is worn and no copy is kept spare.
+// One player's pockets: the items this player looted, and the
+// packet carries the backpack tier besides - the weapon slots and
+// pockets it grants. A looted spade is worn at once and no pocket
+// keeps it, so it rides its own flag; the armor the body wears
+// rides behind the pockets too: one helmet and one vest, each an
+// id and the durability it still stands, a zero id meaning none -
+// armor never touches the pockets, one copy is worn and no copy is
+// kept spare.
 struct InventoryState {
     uint8_t tier = 1;  // the backpack tier: the weapon slots and
                        // cases it carries, loot_weapon_slots and
@@ -651,6 +652,8 @@ struct InventoryState {
     std::vector<LootItem> items;
     LootItem helmet;  // the worn helmet, id 0 means none
     LootItem vest;    // the worn vest, id 0 means none
+    uint8_t spade = 0;  // the looted spade the hands wear, 0 means
+                        // the bare fists
 };
 void write_inventory(ByteWriter& bw, const InventoryState& state);
 bool read_inventory_body(ByteReader& br, InventoryState& state);

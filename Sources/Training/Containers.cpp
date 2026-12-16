@@ -545,6 +545,9 @@ void Containers::say_inventory(int player) {
     // each copy with the durability it still stands.
     word.helmet = worn_helmet[player];
     word.vest = worn_vest[player];
+    // The looted spade the hands wear rides last: no pocket keeps
+    // one, so the flag is what the client's tool gate reads.
+    word.spade = worn_spade[player] != 0 ? 1 : 0;
     ByteWriter bw;
     proto::write_inventory(bw, word);
     w.send(*p, bw);
@@ -627,53 +630,6 @@ void Containers::spend_ammo(int player, int rounds) {
     // is read off the stacks again: the sums stay what the
     // pockets say.
     say_inventory(player);
-}
-
-void Containers::arm_worn(Player& p) {
-    const int player = p.id;
-    if (player < 0 || player >= static_cast<int>(pockets.size()))
-        return;
-    if (p.zombie) return;
-    // The pockets survive the death, so the gun the body wore can
-    // go back on the hands: the first gun in the pockets, its own
-    // magazine - the rounds its copy kept, the clip's capacity
-    // the ceiling - and the reserve the ammo stacks hold.
-    uint8_t worn = 0;
-    int clip = 0;
-    for (const proto::LootItem& held : pockets[player])
-        if (proto::loot_is_gun(held.id)) {
-            worn = held.id;
-            clip = held.count;
-            break;
-        }
-    if (worn == 0) return;
-    const int type = static_cast<int>(proto::loot_gun_kind(worn));
-    worn_gun[player] = worn;
-    w.set_weapon(p, type);
-    p.gun.armory = proto::loot_is_armory(worn)
-                        ? proto::loot_armory_index(worn)
-                        : -1;
-    p.gun.tier =
-        proto::loot_is_armory(worn)
-            ? proto::loot_tier(worn)
-            : training::tiers::loot_rung(proto::loot_tier(worn));
-    p.gun.ammo = std::min<int>(std::max(0, clip), p.gun.spec().clip);
-    p.gun.stock = stack_rounds(player, proto::loot_gun_ammo(worn));
-    {
-        ByteWriter change;
-        change.write_u8(
-            static_cast<uint8_t>(proto::PacketId::ChangeWeapon));
-        change.write_u8(static_cast<uint8_t>(p.id));
-        change.write_u8(static_cast<uint8_t>(type));
-        change.write_u8(
-            p.gun.armory >= 0
-                ? proto::loot_armory_code(
-                      static_cast<uint8_t>(p.gun.armory),
-                      static_cast<uint8_t>(p.gun.tier))
-                : static_cast<uint8_t>(255));
-        w.broadcast(change, true);
-    }
-    w.send_gun_state(p);
 }
 
 int Containers::absorb(int player, int amount, int zone) {
@@ -791,16 +747,21 @@ bool Containers::on_chat(Host&, int player, const std::string& text) {
 }
 
 void Containers::on_join(Host&, int player) {
+    // The slot's new occupant starts bare, like a risen body.
+    reset_player(player);
+}
+
+void Containers::reset_player(int player) {
     if (player < 0 || player >= static_cast<int>(pockets.size())) return;
-    // The slot's new occupant starts empty, the first backpack on
-    // their back; the packet says so when it can reach them, and
-    // the five-seconds resend would besides.
+    // Death costs everything the loot gave: the pockets empty,
+    // the tier back at the first backpack, the spade and the armor
+    // gone. The packet says so when it can reach them, and the
+    // five-seconds resend would besides.
     pockets[player].clear();
     tiers[player] = 1;
     worn_gun[player] = 0;
     worn_spade[player] = 0;
-    // The body wears no armor either: a slot's new occupant starts
-    // bare, and the packet says so when it can reach them.
+    // The body wears no armor either.
     worn_helmet[player] = {};
     worn_vest[player] = {};
     say_inventory(player);
@@ -835,7 +796,7 @@ bool Containers::take(int player, int box, int index) {
         box_items.erase(it);
         // The spade is the hands' own upgrade, worn at once and
         // kept nowhere: no pocket holds it, no box takes it back,
-        // and the bare fists never return once it is looted.
+        // and only death returns the bare fists.
         worn_spade[player] = 1;
         // A looted spade is worn at once, broadcast to everyone:
         // the hands were bare until the box gave them this, and

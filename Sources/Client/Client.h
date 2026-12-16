@@ -1481,7 +1481,8 @@ namespace spades {
 			 *  beside the containers' half of the loot. */
 			void ApplyLootContents(std::vector<std::vector<LootStack>>);
 			void ApplyLootInventory(std::vector<LootStack>, std::uint8_t tier,
-			                        LootStack helmet, LootStack vest);
+			                        LootStack helmet, LootStack vest,
+			                        std::uint8_t spade);
 			const LootState& GetLootState() const { return lootState; }
 			/** The box the last loot slice named (an index into the
 			 *  standing word) and the name it goes by. */

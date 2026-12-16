@@ -464,6 +464,9 @@ void write_inventory(ByteWriter& bw, const InventoryState& state) {
     bw.write_u8(state.helmet.count);
     bw.write_u8(state.vest.id);
     bw.write_u8(state.vest.count);
+    // The looted spade the hands wear rides last: no pocket keeps
+    // one, so the flag says what the pockets cannot.
+    bw.write_u8(state.spade ? 1 : 0);
 }
 
 bool read_inventory_body(ByteReader& br, InventoryState& state) {
@@ -488,12 +491,14 @@ bool read_inventory_body(ByteReader& br, InventoryState& state) {
     // The armor the body wears follows the pockets: the helmet, then
     // the vest, each an id and the durability it still stands. A
     // zero id is no copy - the body wears none - and a copy worn
-    // out is simply not worn any more.
-    if (!br.can_read(4)) return false;
+    // out is simply not worn any more. The looted spade the hands
+    // wear rides last, behind the armor.
+    if (!br.can_read(5)) return false;
     made.helmet.id = br.read_u8();
     made.helmet.count = br.read_u8();
     made.vest.id = br.read_u8();
     made.vest.count = br.read_u8();
+    made.spade = br.read_u8();
     // The body is exactly as long as it says: nothing may follow.
     if (br.can_read(1)) return false;
     state = std::move(made);

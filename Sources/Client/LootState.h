@@ -352,6 +352,9 @@ struct LootState {
 	 * A zero item means the body wears none. */
 	LootStack helmet;
 	LootStack vest;
+	/** The looted spade the hands wear: the spade tool's gate. No
+	 * pocket keeps one, so the flag rides the packet alone. */
+	bool spadeWorn = false;
 	bool received = false;
 
 	/** Whether the pockets hold the item. */

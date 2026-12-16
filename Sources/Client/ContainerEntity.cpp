@@ -218,18 +218,21 @@ namespace spades {
 		void Client::ApplyLootInventory(std::vector<LootStack> items,
 		                                std::uint8_t tier,
 		                                LootStack helmet,
-		                                LootStack vest) {
+		                                LootStack vest,
+		                                std::uint8_t spade) {
 			lootState.pockets = std::move(items);
 			lootState.tier = tier;
 			lootState.helmet = helmet;
 			lootState.vest = vest;
+			lootState.spadeWorn = spade != 0;
 			lootState.received = true;
-			// The tool gates follow the pockets at once: a looted spade
-			// or gun is held, and the packet is what the hands obey.
+			// The tool gates follow the packet at once: the spade's
+			// own flag says whether the hands wear one, and a looted
+			// gun is held when the pockets keep it.
 			if (world) {
 				auto p = world->GetLocalPlayer();
 				if (p) {
-					p.value().SetSpadeHeld(lootState.has(kLootItemSpade));
+					p.value().SetSpadeHeld(lootState.spadeWorn);
 					p.value().SetWeaponHeld(lootState.hasWeapon());
 				// Spawn puts fifty bricks and three grenades in a pouch
 				// the loot mode never granted; the packet empties them so

@@ -913,12 +913,12 @@ struct Server::Impl final : public World {
         }
         bw.write_cstring(p.name);
         broadcast(bw, true);
-        // The loot mode's pockets survive the death, so the gun the
-        // body wore can go back on the hands after the rise: the
-        // ChangeWeapon word follows the CreatePlayer one, and the
-        // hands carry the copy's own magazine and the reserve the
-        // ammo stacks hold.
-        if (ztalkah_mode() && containers) containers->arm_worn(p);
+        // Ztalkah: death costs everything the loot gave. The risen
+        // body stands bare - the pockets empty, the tier back at
+        // the first backpack, the spade and the armor gone - and
+        // the inventory word that follows the CreatePlayer one
+        // tells the client so.
+        if (ztalkah_mode() && containers) containers->reset_player(p.id);
         // The slot remembers a face: whoever is no walker stands
         // where one may have stood, and a client that was told a
         // face for the slot still draws it. So the team word is
@@ -959,23 +959,16 @@ struct Server::Impl final : public World {
             if (p.brute >= 0 && zombies)
                 send_mark(p, feature::Zombies::brute_flare(p.brute), 1);
         } else if (ztalkah_mode()) {
-            // The risen player stands with the hands the loot
-            // keeps on them: the worn gun first, a looted spade
-            // otherwise - the bare fists only until a box fills
-            // them. Everyone, the spawned one first, is told so:
-            // the bare hands draw the arms alone.
-            int hands = kToolFists;
-            if (containers) {
-                if (containers->holds_gun(p.id))
-                    hands = kToolWeapon;
-                else if (containers->holds_spade(p.id))
-                    hands = kToolSpade;
-            }
-            p.tool = hands;
+            // The risen player stands with the bare fists - death
+            // took the gun, the spade and the armor, and a box
+            // fills the hands again. Everyone, the spawned one
+            // first, is told so: the bare hands draw the arms
+            // alone.
+            p.tool = kToolFists;
             ByteWriter tool;
             tool.write_u8(static_cast<uint8_t>(PacketId::SetTool));
             tool.write_u8(static_cast<uint8_t>(p.id));
-            tool.write_u8(static_cast<uint8_t>(hands));
+            tool.write_u8(static_cast<uint8_t>(kToolFists));
             broadcast(tool, true);
         }
     }

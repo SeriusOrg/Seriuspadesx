@@ -115,7 +115,8 @@ public:
     std::vector<std::vector<proto::LootItem>> holds;
     // Each player's pockets, by slot (kSlots of them): what they
     // looted and have not spent. A slot's new occupant starts
-    // empty, like the Shop account; a stack takes one pocket slot,
+    // empty, like the Shop account, and so does a risen body -
+    // death empties the pockets; a stack takes one pocket slot,
     // however high it is.
     std::vector<std::vector<proto::LootItem>> pockets;
     // Each player's backpack tier, 1 by default: it sets the weapon
@@ -127,14 +128,15 @@ public:
     std::vector<uint8_t> worn_gun;
     // Each player's looted spade: the hands' own upgrade, worn the
     // moment it is looted. No pocket keeps one and no box takes one
-    // back, and it survives the death as the pockets do - the bare
-    // fists stand in only until a box fills them.
+    // back, and it dies with the body: a risen one stands bare,
+    // until a box fills their hands again.
     std::vector<uint8_t> worn_spade;
     // Each player's worn armor, one helmet and one vest, each an id
     // and the durability the copy still stands, zero id meaning
     // none. Armor never touches the pockets: one copy is worn, no
     // copy is kept spare, and a copy taken from a box swaps with
-    // the one worn, the old one landing on the box's shelves.
+    // the one worn, the old one landing on the box's shelves. A
+    // risen body wears none: death takes the armor with the rest.
     std::vector<proto::LootItem> worn_helmet;
     std::vector<proto::LootItem> worn_vest;
     // Whether this player wears a looted spade: the spade tool's
@@ -142,6 +144,12 @@ public:
     bool holds_spade(int player) const;
     // Whether this player wears a looted gun: the weapon tool's gate.
     bool holds_gun(int player) const;
+    // A body rises bare: the pockets empty, the tier back at the
+    // first backpack, the spade and the armor gone - death costs
+    // everything the loot gave. The packet says so when it can
+    // reach the player. Called on every loot-mode respawn; a slot's
+    // new occupant starts the same way.
+    void reset_player(int player);
     // Absorbs one hit through the armor the player wears: the
     // vest covers the body's zones (melee swings included), the
     // helmet the head's. One copy of each is worn and none is kept
@@ -155,12 +163,6 @@ public:
     // to the last, the emptied ones gone for good, and the
     // inventory is sent. The reserve is the stacks, nothing else.
     void spend_ammo(int player, int rounds);
-    // Arms the gun the pockets still keep, worn before the body
-    // fell: the first gun in the pockets goes back on the hands
-    // with its own magazine and the reserve the ammo stacks hold.
-    // Called after a respawn's CreatePlayer, for the loot mode's
-    // pockets survive the death. Nothing when no gun is kept.
-    void arm_worn(Player& p);
 
 private:
     // Finds one cell for one kind, on one of the grounds it asks

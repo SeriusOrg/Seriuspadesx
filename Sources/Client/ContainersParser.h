@@ -118,13 +118,15 @@ namespace spades {
 
 		/** Reads the body of an Inventory sub packet the same way, into
 		 *  `items`: this player's pockets, `tier`: the backpack
-		 *  tier they are carried with, and `helmet` and `vest`: the
-		 *  armor the body wears, a zero item meaning none. */
+		 *  tier they are carried with, `helmet` and `vest`: the armor
+		 *  the body wears, a zero item meaning none, and `spade`:
+		 *  whether the hands wear a looted one. */
 		inline bool ParseInventoryBody(const std::uint8_t *data, std::size_t len,
 		                               std::vector<LootStack> &items,
 		                               std::uint8_t &tier,
 		                               LootStack &helmet,
-		                               LootStack &vest) {
+		                               LootStack &vest,
+		                               std::uint8_t &spade) {
 			proto::ByteReader br(data, len);
 			proto::InventoryState s;
 			if (!proto::read_inventory_body(br, s))
@@ -137,6 +139,7 @@ namespace spades {
 			tier = s.tier;
 			helmet = LootStack{s.helmet.id, s.helmet.count};
 			vest = LootStack{s.vest.id, s.vest.count};
+			spade = s.spade;
 			return true;
 		}
 
