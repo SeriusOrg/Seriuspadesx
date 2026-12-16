@@ -433,8 +433,10 @@ bool read_contents_body(ByteReader& br, ContentsState& state) {
             LootItem item;
             item.id = br.read_u8();
             item.count = br.read_u8();
-            // Zero is no item, and a stack of nothing is no stack.
-            if (item.id == 0 || item.count == 0) return false;
+            // A zero id is no item. A zero count is valid: it is
+            // a gun's empty magazine, and dropping the whole word
+            // for it would leave the box contents out of date.
+            if (item.id == 0) return false;
             h.items.push_back(item);
         }
         made.held.push_back(std::move(h));
@@ -471,8 +473,10 @@ bool read_inventory_body(ByteReader& br, InventoryState& state) {
         LootItem item;
         item.id = br.read_u8();
         item.count = br.read_u8();
-        // Zero is no item, and a stack of nothing is no stack.
-        if (item.id == 0 || item.count == 0) return false;
+        // A zero id is no item. A zero count is valid: it is a
+        // gun's empty magazine, and dropping the whole word for it
+        // would leave the pockets out of date.
+        if (item.id == 0) return false;
         made.items.push_back(item);
     }
     // The body is exactly as long as it says: nothing may follow.
