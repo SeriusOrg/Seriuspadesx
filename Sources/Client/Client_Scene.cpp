@@ -646,6 +646,10 @@ namespace spades {
 			// Whether this flight is a spit drawn in its own skin, whose trail
 			// is painted in green below.
 			bool spitFlight = false;
+			// Whether the mine rides its own flat skin: the plate
+			// rests on the surface it was placed on, not a ball's
+			// radius under it.
+			bool mineSkin = false;
 			// A thrower drawn in a model set of its own flies its set grenade
 			// too. The file the set lays out for the held one is used here as
 			// well (Tool/Grenade.kv6, or the set's own Grenade/Grenade.kv6),
@@ -694,6 +698,9 @@ namespace spades {
 					"Models/Items/SmokeGrenade.kv6";
 				if (FileManager::FileExists(kSmokeTin)) {
 					model = renderer->RegisterModel(kSmokeTin);
+					// The tin stands 0.6 blocks tall, its own
+					// twenty-one voxels drawn to that size.
+					scale = 0.6F / 21.0F;
 					skinSaid = "the loot mode's smoke tin";
 				}
 			}
@@ -705,6 +712,7 @@ namespace spades {
 					"Models/Items/Mine.kv6";
 				if (FileManager::FileExists(kMine)) {
 					model = renderer->RegisterModel(kMine);
+					mineSkin = true;
 					skinSaid = "the loot mode's mine";
 				}
 			}
@@ -716,6 +724,9 @@ namespace spades {
 					"Models/Items/C4.kv6";
 				if (FileManager::FileExists(kC4)) {
 					model = renderer->RegisterModel(kC4);
+					// The charge stands 0.5 blocks tall, its
+					// own eighteen voxels drawn to that size.
+					scale = 0.5F / 18.0F;
 					skinSaid = "the loot mode's C4";
 				}
 			}
@@ -737,6 +748,26 @@ namespace spades {
 					if (auto lp = world->GetLocalPlayer())
 						localTeam = lp->GetTeamId();
 					spitFlight = th->GetTeamId() != localTeam;
+				}
+			}
+			// The loot mode's own frag flies the detailed tin
+			// the items' pak carries, at the tin's own size:
+			// four tenths of a block the tall way, of its
+			// twenty-eight voxels. The usual steel stays for
+			// any install the pak has not reached. A spit in
+			// its own skin, the wire's own two ids and the
+			// other loot items keep their flights.
+			if (!spitFlight && !g.IsSmoke() && !g.IsMine() &&
+			    !g.IsC4() && throwerId != 254 &&
+			    throwerId != 255) {
+				static const char *const kFragTin =
+				  "Models/Items/Grenade.kv6";
+				if (FileManager::FileExists(kFragTin)) {
+					model = renderer->RegisterModel(kFragTin);
+					// The tin stands four tenths of a block,
+					// its twenty-eight voxels drawn to that size.
+					scale = 0.4F / 28.0F;
+					skinSaid = "the loot mode's frag tin";
 				}
 			}
 
@@ -826,10 +857,13 @@ namespace spades {
 
 			// Move the grenade slightly so that it doesn't look like sinking in the ground.
 			// It lies on its side when resting, so lift it by the radius of the model.
+			// A mine in its own skin lies flat: the plate's own
+			// depth below its pivot is the lift, so it rests
+			// flush on the surface the placing ray met.
 			const AABB3 box = model->GetBoundingBox();
 			const float radius = std::max(box.max.x, -box.min.x) * scale;
 			Vector3 position = g.GetPosition();
-			position.z -= radius;
+			position.z -= mineSkin ? box.max.z * scale : radius;
 
 			ModelRenderParam param;
 			param.matrix = Matrix4::Translate(position);

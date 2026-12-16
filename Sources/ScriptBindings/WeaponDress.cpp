@@ -112,6 +112,16 @@ namespace spades {
 		}
 	}
 
+	// What the skin scripts ask for: whether the items' own
+	// pak carries the loot mode's detailed frag tin, told
+	// once for the whole run - the hand wears the tin only
+	// where the pak has landed, the stock steel elsewhere.
+	static int GrenadeItemModel() {
+		static const bool present =
+		  PakFileExists("Models/Items/Grenade.kv6");
+		return present ? 1 : 0;
+	}
+
 	// What the skin scripts ask for: the path of the file they load,
 	// wearing the dress when its pak ships that file, the stock one
 	// when it does not, so a dress that misses a piece leaves the
@@ -208,6 +218,10 @@ namespace spades {
 r = eng->RegisterGlobalFunction(
 					  "int GrenadeC4Count()",
 					  asFUNCTION(GrenadeC4Count), asCALL_CDECL);
+					manager->CheckError(r);
+r = eng->RegisterGlobalFunction(
+					  "int GrenadeItemModel()",
+					  asFUNCTION(GrenadeItemModel), asCALL_CDECL);
 					manager->CheckError(r);
 					break;
 				default:
