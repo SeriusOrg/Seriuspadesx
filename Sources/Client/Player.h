@@ -198,6 +198,15 @@ namespace spades {
 			/** The C4's remote: the right press that asks the
 			 *  server to set off every charge this hand threw. */
 			void BlastC4s();
+			/** True when a charge this hand threw still waits
+			 *  in the world: the remote's own claim on the
+			 *  tool, the pockets emptied of spares. */
+			bool HasLiveC4() const;
+			/** The emptied kind's hand-over: the next kind the
+			 *  tool can still wear, else the gun, else the
+			 *  melee the hands keep. The C4 stays - its
+			 *  remote still owes a word. */
+			void HandOverEmptyKind();
 
 		public:
 			Player(World&, int pId, WeaponType wType, int tId);
@@ -310,11 +319,11 @@ namespace spades {
 					default: return grenades;
 				}
 			}
-			/** The kinds the pockets carry, whichever the tool
-			 *  wears. */
+			/** The kinds the tool can still wear: the stacks
+			 *  the pockets carry, plus a live C4's remote. */
 			int CountGrenadeKinds() const {
 				return (grenades > 0) + (smokes > 0) +
-					(mines > 0) + (c4s > 0);
+					(mines > 0) + (c4s > 0 || HasLiveC4());
 			}
 			/** The key's own round trip: the next kind that
 			 *  carries a stack, frag, tin, mine, C4, back to
@@ -322,7 +331,8 @@ namespace spades {
 			int NextGrenadeKind() const {
 				for (int step = 1; step <= 4; ++step) {
 					const int kind = (grenadeKind + step) % 4;
-					if (GrenadeKindCount(kind) > 0)
+					if (GrenadeKindCount(kind) > 0 ||
+					    (kind == 3 && HasLiveC4()))
 						return kind;
 				}
 				return grenadeKind;

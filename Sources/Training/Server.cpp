@@ -2085,8 +2085,10 @@ struct Server::Impl final : public World {
                                containers->holds_gun(p.id)) {
                         // a looted gun is worn
                     } else if (tool == kToolGrenade && containers &&
-                               containers->holds_bombs(p.id)) {
-                        // a looted bomb is carried
+                               (containers->holds_bombs(p.id) ||
+                                live_c4(p.id))) {
+                        // a looted bomb is carried, or the C4's
+                        // remote still owes its charges a word
                     } else {
                         break;
                     }
@@ -2426,6 +2428,16 @@ struct Server::Impl final : public World {
         bw.write_vec(Vec3{0.0f, 0.0f, 0.0f});
         bw.write_u8(static_cast<uint8_t>(wick ? 3 : 2));
         broadcast(bw, false, p.id);
+    }
+
+    // The remote's own claim on the tool: a charge this hand
+    // threw still waits, its pockets emptied of spares.
+    bool live_c4(int id) const {
+        for (const Grenade& g : grenades)
+            if (g.c4 && g.owner == id &&
+                g.explode_at > world_time)
+                return true;
+        return false;
     }
 
     // The remote's press: every charge the hand threw goes off
