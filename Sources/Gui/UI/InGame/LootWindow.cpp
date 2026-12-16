@@ -849,7 +849,11 @@ namespace spades {
 			int next_case = 0;
 			for (std::size_t i = 0; i < items.size(); ++i) {
 				const LootStack& thing = items[i];
-				if (LootIsGun(thing.item)) {
+				// A looted spade rides the gun lines: it is no gun
+				// and no case good, and the pockets that keep one
+				// would draw nothing without this.
+				if (LootIsGun(thing.item) ||
+				    thing.item == kLootItemSpade) {
 					guns.push_back(
 					    SlottedStack{static_cast<int>(i), thing});
 				} else if (LootIsEquipment(thing.item) &&
