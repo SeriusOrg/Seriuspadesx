@@ -700,7 +700,7 @@ namespace spades {
 					model = renderer->RegisterModel(kSmokeTin);
 					// The tin draws at its own factor of the
 					// usual scale, back at the steel's size.
-					scale = usualScale * 0.6F;
+					scale = usualScale * 0.45F;
 					skinSaid = "the loot mode's smoke tin";
 				}
 			}
@@ -726,7 +726,7 @@ namespace spades {
 					model = renderer->RegisterModel(kC4);
 					// The charge draws at its own factor of
 					// the usual scale, back at the steel's size.
-					scale = usualScale * 0.5F;
+					scale = usualScale * 0.6F;
 					skinSaid = "the loot mode's C4";
 				}
 			}
@@ -766,7 +766,7 @@ namespace spades {
 					model = renderer->RegisterModel(kFragTin);
 					// The tin draws at its own factor of the
 					// usual scale, close to the steel's size.
-					scale = usualScale * 0.4F;
+					scale = usualScale * 0.2F;
 					skinSaid = "the loot mode's frag tin";
 				}
 			}

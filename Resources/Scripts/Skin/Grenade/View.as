@@ -54,8 +54,8 @@ namespace spades {
 			// bodies in the hand as well: their models load
 			// the first time their kind is worn, a game
 			// without the loot's pak never reaching them.
-			// Each sits its own centre on the palm, the
-			// stock steel keeping its own place.
+			// The frag and the smoke sit their own width
+			// right of the palm, the stock steel keeping its own place.
 			Model@ heldModel = model;
 			Vector3 holdCenter = Vector3(0.0F, 0.0F, 0.0F);
 			// Each loot body sits at its own size: a share of
@@ -67,8 +67,8 @@ namespace spades {
 					  "Models/Items/SmokeGrenade.kv6");
 				}
 				@heldModel = smokeModel;
-				holdCenter = Vector3(3.5F, 2.0F, 1.5F);
-				heldScale = 0.6F;
+				holdCenter = Vector3(-7.5F, 2.0F, 1.5F);
+				heldScale = 0.45F;
 			} else if (kind == 2) {
 				if (mineModel is null) {
 					@mineModel = renderer.RegisterModel(
@@ -78,15 +78,15 @@ namespace spades {
 				holdCenter = Vector3(0.0F, 0.0F, 16.5F);
 			} else if (kind == 0 && GrenadeItemModel() != 0) {
 				// The loot's own detailed tin, where the items'
-				// pak carries it: its own body, centred on the
-				// palm, at its own size.
+				// pak carries it: its own body, its width right
+				// of the palm, at its own size.
 				if (fragModel is null) {
 					@fragModel = renderer.RegisterModel(
 					  "Models/Items/Grenade.kv6");
 				}
 				@heldModel = fragModel;
-				holdCenter = Vector3(3.0F, 2.0F, 4.0F);
-				heldScale = 0.4F;
+				holdCenter = Vector3(-19.0F, 2.0F, 4.0F);
+				heldScale = 0.2F;
 			}
 
 			Matrix4 mat = CreateScaleMatrix(0.033F);
@@ -230,13 +230,13 @@ namespace spades {
 			  armVec.z);
 
 			// The remote's own place in that hand: half its height
-			// above the fist, a width to the right of it, turned
-			// forty degrees the same way - model units at the
-			// tool's own 0.033 scale.
+			// above the fist, its width further left than it
+			// was, turned the other way about - model units
+			// at the tool's own 0.033 scale.
 			Vector3 remote = left + Vector3(
-			  -5.0F * 0.033F, 0.0F, -8.0F * 0.033F);
+			  3.0F * 0.033F, 0.0F, -8.0F * 0.033F);
 			Matrix4 remoteYaw = CreateRotateMatrix(
-			  Vector3(0.0F, 0.0F, 1.0F), rad(40.0F));
+			  Vector3(0.0F, 0.0F, 1.0F), rad(220.0F));
 
 			ModelRenderParam param;
 			param.depthHack = true;
@@ -247,10 +247,10 @@ namespace spades {
 				// The charge waits in the right palm, the remote
 				// in the left, both tipped with the view's sway.
 				// The charge draws at its own factor of the
-				// tool's own scale, back at the steel's size.
+				// tool's own scale, lifted half its height.
 				Matrix4 chargeMat = CreateTranslateMatrix(right) *
-				  CreateScaleMatrix(0.033F * 0.5F) *
-				  CreateTranslateMatrix(Vector3(2.0F, 2.0F, 3.0F)) * tilt;
+				  CreateScaleMatrix(0.033F * 0.6F) *
+				  CreateTranslateMatrix(Vector3(2.0F, 2.0F, -6.0F)) * tilt;
 				Matrix4 remoteMat = CreateTranslateMatrix(remote) *
 				  remoteYaw * CreateScaleMatrix(0.033F) *
 				  CreateTranslateMatrix(Vector3(2.5F, 0.0F, 4.0F)) * tilt;
