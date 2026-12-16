@@ -1219,18 +1219,22 @@ namespace spades {
 					  scaler;
 					const Matrix4 torso =
 					  Matrix4::Translate(0.0F, 0.0F, -1.0F) * scaler;
+					// The arms hang flush with the torso's own
+					// width, clear of its volume: the torso's
+					// pivot sits off its centre, so each side
+					// carries its own number.
 					const Matrix4 armScale = Matrix4::Scale(0.05F);
 					const Matrix4 armUpperLeft =
-					  Matrix4::Translate(-0.35F, -0.05F, -0.9F) *
+					  Matrix4::Translate(-0.55F, -0.05F, -0.9F) *
 					  armScale;
 					const Matrix4 armLowerLeft =
-					  Matrix4::Translate(-0.35F, -0.05F, -0.3F) *
+					  Matrix4::Translate(-0.55F, -0.05F, -0.3F) *
 					  armScale;
 					const Matrix4 armUpperRight =
-					  Matrix4::Translate(0.35F, -0.05F, -0.9F) *
+					  Matrix4::Translate(0.4F, -0.05F, -0.9F) *
 					  armScale;
 					const Matrix4 armLowerRight =
-					  Matrix4::Translate(0.35F, -0.05F, -0.3F) *
+					  Matrix4::Translate(0.4F, -0.05F, -0.3F) *
 					  armScale;
 					struct PartSpec {
 						const char* part;
