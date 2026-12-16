@@ -957,11 +957,11 @@ namespace spades {
 			int next_case = 0;
 			for (std::size_t i = 0; i < items.size(); ++i) {
 				const LootStack& thing = items[i];
-				// A looted spade rides the gun lines: it is no gun
-				// and no case good, and the pockets that keep one
-				// would draw nothing without this.
-				if (LootIsGun(thing.item) ||
-				    thing.item == kLootItemSpade) {
+				// The spade never reaches the pockets: it is the
+				// hands' own upgrade, worn the moment it is
+				// looted, so only guns and case goods stand
+				// here.
+				if (LootIsGun(thing.item)) {
 					guns.push_back(
 					    SlottedStack{static_cast<int>(i), thing});
 				} else if (LootIsEquipment(thing.item) &&
@@ -1201,9 +1201,13 @@ namespace spades {
 					const Vector3 tint = ConvertColorRGB(colour);
 					// The standing pose, the third-person view's own
 					// numbers: the legs apart, the torso a unit up,
-					// the head on it, the arms a tenth under the
-					// neck, every part drawn at a tenth of its file's
-					// voxels and mirrored to the game's own axes.
+					// the head on it, every body part drawn at a
+					// tenth of its file's voxels and mirrored to
+					// the game's own axes. The arms hang at the
+					// body's sides instead: the hand models the
+					// first-person body draws with, at their own
+					// half scale and axes, the upper half from the
+					// shoulder and the forearm under it.
 					const Matrix4 scaler =
 					  Matrix4::Scale(0.1F) *
 					  Matrix4::Scale(-1.0F, -1.0F, 1.0F);
@@ -1215,8 +1219,19 @@ namespace spades {
 					  scaler;
 					const Matrix4 torso =
 					  Matrix4::Translate(0.0F, 0.0F, -1.0F) * scaler;
-					const Matrix4 arms =
-					  Matrix4::Translate(0.0F, 0.0F, 0.1F) * torso;
+					const Matrix4 armScale = Matrix4::Scale(0.05F);
+					const Matrix4 armUpperLeft =
+					  Matrix4::Translate(-0.35F, -0.05F, -0.9F) *
+					  armScale;
+					const Matrix4 armLowerLeft =
+					  Matrix4::Translate(-0.35F, -0.05F, -0.3F) *
+					  armScale;
+					const Matrix4 armUpperRight =
+					  Matrix4::Translate(0.35F, -0.05F, -0.9F) *
+					  armScale;
+					const Matrix4 armLowerRight =
+					  Matrix4::Translate(0.35F, -0.05F, -0.3F) *
+					  armScale;
 					struct PartSpec {
 						const char* part;
 						const Matrix4& matrix;
@@ -1225,7 +1240,10 @@ namespace spades {
 						{"Leg", legLeft},
 						{"LegRight", legRight},
 						{"Torso", torso},
-						{"Arms", arms},
+						{"UpperArm", armUpperLeft},
+						{"Arm", armLowerLeft},
+						{"UpperArmRight", armUpperRight},
+						{"ArmRight", armLowerRight},
 						{"Head", torso},
 					};
 					gui::SkinPreviewScene scene;

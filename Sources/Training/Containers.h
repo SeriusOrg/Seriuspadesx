@@ -125,6 +125,11 @@ public:
     // Each player's worn gun: the first gun their pockets keep,
     // whatever the cases carry. Zero means no gun worn.
     std::vector<uint8_t> worn_gun;
+    // Each player's looted spade: the hands' own upgrade, worn the
+    // moment it is looted. No pocket keeps one and no box takes one
+    // back, and it survives the death as the pockets do - the bare
+    // fists stand in only until a box fills them.
+    std::vector<uint8_t> worn_spade;
     // Each player's worn armor, one helmet and one vest, each an id
     // and the durability the copy still stands, zero id meaning
     // none. Armor never touches the pockets: one copy is worn, no
@@ -132,9 +137,9 @@ public:
     // the one worn, the old one landing on the box's shelves.
     std::vector<proto::LootItem> worn_helmet;
     std::vector<proto::LootItem> worn_vest;
-    // Whether this player's pockets hold the item: the SetTool gate's
-    // question, asked by the server.
-    bool holds_item(int player, uint8_t item) const;
+    // Whether this player wears a looted spade: the spade tool's
+    // gate, asked by the server.
+    bool holds_spade(int player) const;
     // Whether this player wears a looted gun: the weapon tool's gate.
     bool holds_gun(int player) const;
     // Absorbs one hit through the armor the player wears: the

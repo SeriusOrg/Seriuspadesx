@@ -959,13 +959,23 @@ struct Server::Impl final : public World {
             if (p.brute >= 0 && zombies)
                 send_mark(p, feature::Zombies::brute_flare(p.brute), 1);
         } else if (ztalkah_mode()) {
-            // The player stands empty-handed, and everyone - the
-            // spawned one first - is told so: the bare hands draw
-            // the arms alone.
+            // The risen player stands with the hands the loot
+            // keeps on them: the worn gun first, a looted spade
+            // otherwise - the bare fists only until a box fills
+            // them. Everyone, the spawned one first, is told so:
+            // the bare hands draw the arms alone.
+            int hands = kToolFists;
+            if (containers) {
+                if (containers->holds_gun(p.id))
+                    hands = kToolWeapon;
+                else if (containers->holds_spade(p.id))
+                    hands = kToolSpade;
+            }
+            p.tool = hands;
             ByteWriter tool;
             tool.write_u8(static_cast<uint8_t>(PacketId::SetTool));
             tool.write_u8(static_cast<uint8_t>(p.id));
-            tool.write_u8(static_cast<uint8_t>(kToolFists));
+            tool.write_u8(static_cast<uint8_t>(hands));
             broadcast(tool, true);
         }
     }
@@ -2052,8 +2062,7 @@ struct Server::Impl final : public World {
                     if (tool == kToolFists) {
                         // the bare hands are everyone's own
                     } else if (tool == kToolSpade && containers &&
-                               containers->holds_item(p.id,
-                                                      proto::kLootSpade)) {
+                               containers->holds_spade(p.id)) {
                         // a looted spade is carried
                     } else if (tool == kToolWeapon && containers &&
                                containers->holds_gun(p.id)) {

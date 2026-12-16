@@ -355,6 +355,7 @@ void Containers::on_start(Host& h) {
     pockets.assign(kSlots, {});
     tiers.assign(kSlots, 1);
     worn_gun.assign(kSlots, 0);
+    worn_spade.assign(kSlots, 0);
     worn_helmet.assign(kSlots, {});
     worn_vest.assign(kSlots, {});
     h.note("stalkah: " + std::to_string(standing.size()) + " of " +
@@ -715,12 +716,10 @@ bool Containers::holds_gun(int player) const {
     return false;
 }
 
-bool Containers::holds_item(int player, uint8_t item) const {
-    if (player < 0 || player >= static_cast<int>(pockets.size()))
+bool Containers::holds_spade(int player) const {
+    if (player < 0 || player >= static_cast<int>(worn_spade.size()))
         return false;
-    for (const proto::LootItem& held : pockets[player])
-        if (held.id == item) return true;
-    return false;
+    return worn_spade[player] != 0;
 }
 
 bool Containers::on_chat(Host&, int player, const std::string& text) {
@@ -799,6 +798,7 @@ void Containers::on_join(Host&, int player) {
     pockets[player].clear();
     tiers[player] = 1;
     worn_gun[player] = 0;
+    worn_spade[player] = 0;
     // The body wears no armor either: a slot's new occupant starts
     // bare, and the packet says so when it can reach them.
     worn_helmet[player] = {};
@@ -828,17 +828,18 @@ bool Containers::take(int player, int box, int index) {
         // One pair of hands wears one spade: a box's spare lends
         // nothing to a hand that already holds one, and the message
         // says so rather than letting one hand hoard spades.
-        for (const proto::LootItem& held : pockets[player])
-            if (held.id == proto::kLootSpade) {
-                w.system_chat("The hands already hold a spade.",
-                              p.id);
-                return false;
-            }
+        if (worn_spade[player]) {
+            w.system_chat("The hands already hold a spade.", p.id);
+            return false;
+        }
         box_items.erase(it);
-        pockets[player].push_back({item, 1});
-        // A looted spade is worn at once, broadcast to everyone: the
-        // hands were bare until the box gave them this, and the
-        // client draws what the server carries.
+        // The spade is the hands' own upgrade, worn at once and
+        // kept nowhere: no pocket holds it, no box takes it back,
+        // and the bare fists never return once it is looted.
+        worn_spade[player] = 1;
+        // A looted spade is worn at once, broadcast to everyone:
+        // the hands were bare until the box gave them this, and
+        // the client draws what the server carries.
         if (p.tool != kToolSpade) {
             if (p.tool == kToolWeapon) p.gun.set_shoot(false, w.world_time);
             p.tool = kToolSpade;
@@ -1056,18 +1057,17 @@ bool Containers::take_off(int player, int index) {
         worn_gun[player] = 0;
     }
     pk.erase(pk.begin() + index);
-    // The hands hold what the pockets keep: a gun first, the spade
-    // when no gun is kept, bare fists when neither is. The next gun
-    // in the pockets is worn at once when the worn one leaves,
-    // whatever tool the hands hold, for the body wears the first
-    // gun in the pockets: its own magazine with it - the rounds
-    // its copy kept, the clip's capacity the ceiling - and the
-    // reserve the ammo stacks hold, for the pouch rides the body,
-    // not the gun.
-    uint8_t has_spade = 0, next_gun = 0;
+    // The hands hold what the loot keeps: a gun first, a looted
+    // spade when no gun is kept, bare fists when neither is. The
+    // next gun in the pockets is worn at once when the worn one
+    // leaves, whatever tool the hands hold, for the body wears the
+    // first gun in the pockets: its own magazine with it - the
+    // rounds its copy kept, the clip's capacity the ceiling - and
+    // the reserve the ammo stacks hold, for the pouch rides the
+    // body, not the gun.
+    uint8_t next_gun = 0;
     int next_clip = 0;
     for (const proto::LootItem& held : pk) {
-        if (held.id == proto::kLootSpade) has_spade = 1;
         if (proto::loot_is_gun(held.id) && next_gun == 0) {
             next_gun = held.id;
             next_clip = held.count;
@@ -1104,11 +1104,11 @@ bool Containers::take_off(int player, int index) {
         w.send_gun_state(p);
     }
     const bool was_the_tool =
-      (item == proto::kLootSpade && p.tool == kToolSpade) ||
-      (worn_leaves && p.tool == kToolWeapon);
+      worn_leaves && p.tool == kToolWeapon;
     if (was_the_tool) {
         const int tool =
-          next_gun ? kToolWeapon : (has_spade ? kToolSpade : kToolFists);
+          next_gun ? kToolWeapon
+                   : (worn_spade[player] ? kToolSpade : kToolFists);
         if (p.tool == kToolWeapon) p.gun.set_shoot(false, w.world_time);
         p.tool = tool;
         ByteWriter word;
@@ -1270,9 +1270,9 @@ bool Containers::drop(int player, int index) {
 }
 
 bool Containers::use(int player, int index) {
-    // Only pocket goods are used: guns and the spade are worn,
-    // not used. The goods' effects are a later milestone; this
-    // one empties the case. The pocket slot names the stack.
+    // Only pocket goods are used: a gun is worn, not used. The
+    // goods' effects are a later milestone; this one empties the
+    // case. The pocket slot names the stack.
     if (player < 0 || player >= static_cast<int>(pockets.size()))
         return false;
     if (index < 0 ||
