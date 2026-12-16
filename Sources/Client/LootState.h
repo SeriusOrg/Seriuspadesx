@@ -347,6 +347,11 @@ struct LootState {
 	/** The backpack tier: the weapon slots and cases the pockets
 	 * carry. */
 	std::uint8_t tier = 1;
+	/** The armor the body wears: one helmet and one vest, no copy
+	 * kept spare, the count the durability the copy still stands.
+	 * A zero item means the body wears none. */
+	LootStack helmet;
+	LootStack vest;
 	bool received = false;
 
 	/** Whether the pockets hold the item. */

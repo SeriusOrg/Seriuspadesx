@@ -19,14 +19,14 @@
  */
 
 // The Ztalkah loot page: the pie menu tile names the box, the window
-// shows what it holds and what the pockets hold, and /loot asks the
-// server to move a thing between the two. A tile can also be grabbed
-// with the left button and carried to the other panel: the drop sends
-// the same /loot command the buttons do. The wire repaints both
-// panels on every packet; the window itself asks nothing. Every item
-// gets its own picture: the guns their skins, everything else the dev
-// block lit in the tint that says what it is. An empty shelf draws
-// nothing.
+// shows what it holds, what the pockets hold and what the body wears,
+// and /loot asks the server to move a thing between them. A tile can
+// also be grabbed with the left button and carried to the other
+// panel: the drop sends the same /loot command the buttons do. The
+// wire repaints the panels on every packet; the window itself asks
+// nothing. Every item gets its own picture: the guns their skins,
+// everything else the dev block lit in the tint that says what it is.
+// An empty shelf draws nothing.
 
 #include "LootWindow.h"
 
@@ -40,6 +40,7 @@
 #include <Core/Bitmap.h>
 #include <Core/Debug.h>
 #include <Core/FileManager.h>
+#include <Core/Settings.h>
 #include <Core/VoxelModel.h>
 #include <Gui/SkinPreviewScene.h>
 #include <Gui/UI/Framework/UIManager.h>
@@ -54,6 +55,8 @@
 #include <Client/Fonts.h>
 #include <Client/IFont.h>
 #include <Client/IRenderer.h>
+#include <Client/PlayerOutfit.h>
+#include <Client/Player.h>
 #include <Client/Weapon.h>
 #include <Client/World.h>
 #include <Training/Armory.h>
@@ -65,6 +68,7 @@ namespace spades {
 		using gui::ui::UIElement;
 		using gui::ui::UIManager;
 		using gui::ui::SetColorNP;
+		SPADES_SETTING(cg_classicPlayerModels);
 		namespace {
 			// The loot tiles are drawn with rounded corners and a
 			// border of strips, for the renderer's outline is one
@@ -208,13 +212,16 @@ namespace spades {
 			isMouseInteractive = true;
 
 			const float w =
-			  std::min(manager->screenWidth - 32.0F, 950.0F);
+			  std::min(manager->screenWidth - 32.0F, 1340.0F);
 			const float h =
 			  std::min(manager->screenHeight - 48.0F, 610.0F);
 			const AABB2 contents((manager->screenWidth - w) * 0.5F,
 			                     (manager->screenHeight - h) * 0.5F, w, h);
-			const float gap = 48.0F;
-			const float panelW = (w - 40.0F - gap) * 0.5F;
+			// Three panels of one size: the box, the backpack and
+			// the loadout, the loadout as wide as the backpack it
+			// stands beside.
+			const float gap = 24.0F;
+			const float panelW = (w - 40.0F - gap * 2.0F) / 3.0F;
 			const float panelY = contents.min.y + 64.0F;
 			{
 				auto title = Handle<gui::ui::Label>::New(manager);
@@ -254,6 +261,16 @@ namespace spades {
 				                      panelY, panelW, 20));
 				pack_header = line.GetPointerOrNull();
 				AddChild(pack_header.GetPointerOrNull());
+			}
+			{
+				auto line = Handle<gui::ui::Label>::New(manager);
+				line->text = "Loadout";
+				line->shadowColor = MakeVector4(0, 0, 0, 0.4F);
+				line->SetBounds(AABB2(contents.min.x + 20.0F +
+				                      (panelW + gap) * 2.0F,
+				                      panelY, panelW, 20));
+				armor_header = line.GetPointerOrNull();
+				AddChild(armor_header.GetPointerOrNull());
 			}
 			{
 				auto button = Handle<Button>::New(manager);
@@ -337,10 +354,19 @@ namespace spades {
 
 		void LootWindow::MouseWheel(float delta) {
 			// The wheel scrolls the panel the cursor is over; the two
-			// shelves scroll independently.
+			// shelves scroll independently, and the loadout panel
+			// stands still, for it has nothing to scroll.
 			const float x = GetManager().mouseCursorPosition.x;
-			float& offset = x < packPanel.min.x ? boxOffset : packOffset;
-			offset = std::max(0.0F, offset - delta * 48.0F);
+			if (x < packPanel.min.x) {
+				boxOffset =
+				  std::max(0.0F, boxOffset - delta * 48.0F);
+			} else if (x < armorPanel.min.x) {
+				packOffset =
+				  std::max(0.0F, packOffset - delta * 48.0F);
+			} else {
+				UpdateHover(GetManager().mouseCursorPosition);
+				return;
+			}
 			// The rows moved under the cursor: the pause the
 			// tooltip waits on starts over on the row that stands
 			// there now.
@@ -433,6 +459,41 @@ namespace spades {
 					dragOrigin = clientPosition;
 					return;
 				}
+				// A worn helmet or vest can also be grabbed: the
+				// drag hands it back to the box, as a pocket row
+				// does. The panel ids 2 and 3 name the two slots.
+				Client* c = ui->client;
+				if (c != nullptr) {
+					const LootState& loot = c->GetLootState();
+					if (loot.helmet.item != 0 &&
+					    helmetSlot.Contains(clientPosition)) {
+						dragArmed = true;
+						dragActive = false;
+						dragPanel = 2;
+						dragIndex = -1;
+						dragItem = loot.helmet.item;
+						dragOrigin = clientPosition;
+						return;
+					}
+					if (loot.vest.item != 0 &&
+					    vestSlot.Contains(clientPosition)) {
+						dragArmed = true;
+						dragActive = false;
+						dragPanel = 3;
+						dragIndex = -1;
+						dragItem = loot.vest.item;
+						dragOrigin = clientPosition;
+						return;
+					}
+					// The preview's own press: the drag turns the
+					// body, and it stands back at its resting pose
+					// when the button comes back up.
+					if (previewRect.Contains(clientPosition)) {
+						previewTurn = true;
+						previewOrigin = clientPosition;
+						return;
+					}
+				}
 				// A click on a bare panel clears the picked rows.
 				pendingBoxIndex = -1;
 				pendingPackIndex = -1;
@@ -441,6 +502,13 @@ namespace spades {
 		}
 
 		void LootWindow::MouseMove(Vector2 clientPosition) {
+			// The preview's drag turns the body with the cursor, one
+			// turn of the yaw for every fifty pixels travelled.
+			if (previewTurn) {
+				previewYaw = kLootPreviewYaw +
+				             (clientPosition.x - previewOrigin.x) *
+				               0.02F;
+			}
 			// The armed press turns into the drag once the cursor has
 			// moved clear of the row it went down on, and a drag
 			// drops the picked rows: the thing travels in the hand,
@@ -459,6 +527,13 @@ namespace spades {
 
 		void LootWindow::MouseUp(gui::ui::MouseButton button,
 		                         Vector2 clientPosition) {
+			if (button == gui::ui::MouseButton::Left && previewTurn) {
+				// The turn ends where the button comes up: the
+				// body eases back to its resting pose on its
+				// own, and the press stands for no click.
+				previewTurn = false;
+				return;
+			}
 			if (button == gui::ui::MouseButton::Left && dragArmed) {
 				const bool travelled = dragActive;
 				const int panel = dragPanel;
@@ -472,12 +547,27 @@ namespace spades {
 				if (travelled) {
 					// The drop lands the thing on the panel it was
 					// carried to, with the same command the Take and
-					// Send buttons send. Any other landing reads as
-					// a cancelled drag.
+					// Send buttons send - an armor slot reads as its
+					// own landing, and the worn copy it drags lands
+					// on the box's shelves. Any other landing reads
+					// as a cancelled drag.
 					Client* c = ui->client;
 					if (c != nullptr) {
 						if (panel == 0 &&
 						    packPanel.Contains(clientPosition)) {
+							SayTake(index);
+						} else if (panel == 0 &&
+						           LootIsHelmet(item) &&
+						           helmetSlot.Contains(
+						             clientPosition)) {
+							// A helmet dropped on its slot is
+							// taken and worn at once, the
+							// server's own swap.
+							SayTake(index);
+						} else if (panel == 0 &&
+						           LootIsVest(item) &&
+						           vestSlot.Contains(
+						             clientPosition)) {
 							SayTake(index);
 						} else if (panel == 1 &&
 						           boxPanel.Contains(
@@ -486,6 +576,16 @@ namespace spades {
 							  c->GetLootContainerIndex();
 							if (box >= 0)
 								SayPut(box, index);
+						} else if ((panel == 2 || panel == 3) &&
+						           boxPanel.Contains(
+						             clientPosition)) {
+							// The worn copy comes off and
+							// lands on the box's shelves.
+							const int box =
+							  c->GetLootContainerIndex();
+							if (box >= 0)
+								SayUnwear(box,
+								          panel == 2);
 						}
 					}
 					return;
@@ -500,7 +600,9 @@ namespace spades {
 
 		void LootWindow::MouseCaptureLost() {
 			// The window lost the mouse with a button still down: the
-			// drag ends where it stands, nothing dropped.
+			// drag ends where it stands, nothing dropped, and the
+			// preview stands back at its resting pose.
+			previewTurn = false;
 			dragArmed = false;
 			dragActive = false;
 			dragPanel = -1;
@@ -651,6 +753,12 @@ namespace spades {
 		void LootWindow::SayWear(int index) {
 			ui->GetHelper().SayGlobal("/loot wear " +
 			                          std::to_string(index));
+		}
+
+		void LootWindow::SayUnwear(int box, bool helmet) {
+			ui->GetHelper().SayGlobal("/loot unwear " +
+			                          std::to_string(box) +
+			                          (helmet ? " helmet" : " vest"));
 		}
 
 		void LootWindow::DrawRow(client::IFont* font, IRenderer& r,
@@ -973,6 +1081,249 @@ namespace spades {
 			}
 		}
 
+		void LootWindow::DrawArmorPanel(IRenderer& r,
+		                                const LootState& loot) {
+			// The panel's slate, as with the shelves.
+			SetColorNP(r, MakeVector4(0.13F, 0.13F, 0.13F, 0.9F));
+			r.DrawImage(nullptr, armorPanel);
+			SetColorNP(r, MakeVector4(0.6F, 0.6F, 0.6F, 0.4F));
+			r.DrawOutlinedRect(armorPanel.min.x, armorPanel.min.y,
+			                   armorPanel.max.x, armorPanel.max.y);
+
+			// The two armor slots, a weapon slot's own size: the
+			// helmet above, the vest under it, six pixels apart.
+			auto* font = GetFont();
+			const float innerX = armorPanel.min.x + 10.0F;
+			const float innerW = armorPanel.GetWidth() - 20.0F;
+			helmetSlot = AABB2(innerX, armorPanel.min.y + 30.0F,
+			                   innerW, 42.0F);
+			vestSlot = AABB2(innerX, helmetSlot.max.y + 6.0F,
+			                 innerW, 42.0F);
+			DrawArmorSlot(r, font, helmetSlot, loot.helmet,
+			              "No helmet");
+			DrawArmorSlot(r, font, vestSlot, loot.vest,
+			              "No combat vest");
+
+			// The body itself, standing under the armor it wears.
+			const float top = vestSlot.max.y + 12.0F;
+			previewRect = AABB2(innerX, top, innerW,
+			                     armorPanel.max.y - 8.0F - top);
+			SetColorNP(r, MakeVector4(0.08F, 0.08F, 0.08F, 0.9F));
+			r.DrawImage(nullptr, previewRect);
+			SetColorNP(r, MakeVector4(0.6F, 0.6F, 0.6F, 0.4F));
+			r.DrawOutlinedRect(previewRect.min.x, previewRect.min.y,
+			                   previewRect.max.x,
+			                   previewRect.max.y);
+			DrawBodyPreview(r);
+		}
+
+		void LootWindow::DrawArmorSlot(IRenderer& r,
+		                               client::IFont* font,
+		                               const AABB2& rect,
+		                               const LootStack& armor,
+		                               const char* bare) {
+			if (armor.item == 0) {
+				// A bare slot, drawn and dim like the empty weapon
+				// slots, labelled with what the body goes without.
+				SetColorNP(r,
+				           MakeVector4(0.18F, 0.18F, 0.18F, 0.5F));
+				FillRounded(r, rect, kTileRadius);
+				SetColorNP(r,
+				           MakeVector4(0.45F, 0.45F, 0.45F, 0.35F));
+				for (const AABB2& part :
+				     FrameStrips(rect, kTileRadius, kTileBorder))
+					r.DrawImage(nullptr, part);
+				if (font != nullptr) {
+					const Vector2 size =
+					  font->Measure(bare) * 0.8F;
+					font->DrawShadow(
+					  bare,
+					  MakeVector2(
+					    rect.min.x +
+					      (rect.GetWidth() - size.x) * 0.5F,
+					    rect.min.y + (42.0F - size.y) * 0.5F),
+					  0.8F,
+					  MakeVector4(0.55F, 0.55F, 0.55F, 0.8F),
+					  MakeVector4(0, 0, 0, 0.4F));
+				}
+				return;
+			}
+			// A worn copy draws as any row does, its durability for
+			// the count: the tile says what it is and what it still
+			// stands.
+			DrawRow(font, r, rect, armor.item, armor.count, false);
+		}
+
+		void LootWindow::DrawBodyPreview(IRenderer& r) {
+			Client* c = ui->client;
+			if (c == nullptr || c->GetWorld() == nullptr)
+				return;
+			auto holder = c->GetWorld()->GetLocalPlayer();
+			if (!holder)
+				return;
+			Player& p = *holder;
+			const int id = p.GetId();
+			const int team = p.GetTeamId();
+			if (bodyPreview == nullptr || id != bodyPlayerId ||
+			    team != bodyTeamId) {
+				// The body's scene, rebuilt when the local player it
+				// stands for changes: the parts of the standing pose,
+				// the same matrices the third-person view lays them
+				// with, the outfit's colour on each.
+				bodyPlayerId = id;
+				bodyTeamId = team;
+				bodyPreview.reset();
+				bodyImage = {};
+				bodyFrame = -1;
+				bodyWidth = 0;
+				bodyHeight = 0;
+				try {
+					const PlayerOutfits& outfits =
+					  c->GetPlayerOutfits();
+					const std::string setName =
+					  outfits.GetModelName(id, team);
+					std::string modelPath = "Models/Player/";
+					if (p.IsZombie()) {
+						modelPath += "Zombie/";
+					} else if (!cg_classicPlayerModels) {
+						modelPath += p.GetWeapon().GetName();
+						modelPath += "/";
+					}
+					// The outfit's colour, the third-person view's own
+					// word: the colour the outfit's word dresses the
+					// player in, the player's own otherwise.
+					IntVector3 colour = p.GetColor();
+					const int worn =
+					  outfits.GetColourTeam(id, team);
+					if (worn != team && (worn == 0 || worn == 1))
+						colour =
+						  c->GetWorld()->GetTeamColor(worn);
+					const Vector3 tint = ConvertColorRGB(colour);
+					// The standing pose, the third-person view's own
+					// numbers: the legs apart, the torso a unit up,
+					// the head on it, the arms a tenth under the
+					// neck, every part drawn at a tenth of its file's
+					// voxels and mirrored to the game's own axes.
+					const Matrix4 scaler =
+					  Matrix4::Scale(0.1F) *
+					  Matrix4::Scale(-1.0F, -1.0F, 1.0F);
+					const Matrix4 legLeft =
+					  Matrix4::Translate(-0.25F, 0.0F, -0.1F) *
+					  scaler;
+					const Matrix4 legRight =
+					  Matrix4::Translate(0.25F, 0.0F, -0.1F) *
+					  scaler;
+					const Matrix4 torso =
+					  Matrix4::Translate(0.0F, 0.0F, -1.0F) * scaler;
+					const Matrix4 arms =
+					  Matrix4::Translate(0.0F, 0.0F, 0.1F) * torso;
+					struct PartSpec {
+						const char* part;
+						const Matrix4& matrix;
+					};
+					const PartSpec parts[] = {
+						{"Leg", legLeft},
+						{"LegRight", legRight},
+						{"Torso", torso},
+						{"Arms", arms},
+						{"Head", torso},
+					};
+					gui::SkinPreviewScene scene;
+					for (const PartSpec& spec : parts) {
+						const std::string usual =
+						  modelPath + spec.part + ".kv6";
+						const std::string path =
+						  outfits.ResolvePart(setName, spec.part,
+						                      usual);
+						auto stream = FileManager::OpenForReading(
+						  path.c_str());
+						if (!stream)
+							continue;
+						auto model = VoxelModel::LoadKV6(*stream);
+						stream.reset();
+						if (!model)
+							continue;
+						gui::SkinPreviewPart piece;
+						piece.model = model;
+						piece.matrix = spec.matrix;
+						piece.customColor = tint;
+						scene.parts.push_back(piece);
+					}
+					bodyPreview = std::make_unique<
+					  gui::ui::VoxelModelPreview>(scene);
+					if (bodyPreview->IsEmpty())
+						bodyPreview.reset();
+				} catch (const std::exception& e) {
+					// A picture that cannot be drawn must not block
+					// the page; logged once, for this runs every
+					// frame.
+					static bool complained = false;
+					if (!complained) {
+						complained = true;
+						SPLog("Ztalkah: the body's picture could not be "
+						      "built: %s",
+						      e.what());
+					}
+					bodyPreview.reset();
+				}
+			}
+			if (bodyPreview == nullptr ||
+			    previewRect.GetWidth() <= 0.0F ||
+			    previewRect.GetHeight() <= 0.0F)
+				return;
+			// The yaw the drag leaves, eased back to the resting pose
+			// once the button is up: the body stands at its
+			// three-quarter view again on its own.
+			const float now = GetManager().time;
+			if (!previewTurn) {
+				const float dt = std::max(0.0F, now - previewClock);
+				previewYaw += (kLootPreviewYaw - previewYaw) *
+				                std::min(1.0F, dt * 10.0F);
+			}
+			previewClock = now;
+			// The raster, redrawn only when the turn or the size
+			// moves: the store page's own way.
+			const float density =
+			  std::min({std::max(1.0F, r.ScreenPixelRatio()), 2.0F,
+			            512.0F / previewRect.GetWidth(),
+			            512.0F / previewRect.GetHeight()});
+			const int w = std::max(
+			  1, int(previewRect.GetWidth() * density));
+			const int h = std::max(
+			  1, int(previewRect.GetHeight() * density));
+			const int frame = int(previewYaw * 64.0F);
+			try {
+				const bool resized =
+				  w != bodyWidth || h != bodyHeight;
+				if (resized || frame != bodyFrame) {
+					auto pixels =
+					  bodyPreview->Rasterize(w, h, previewYaw);
+					auto bitmap =
+					  Handle<Bitmap>::New(pixels.data(), w, h);
+					if (!bodyImage || resized)
+						bodyImage = r.CreateImage(*bitmap);
+					else
+						bodyImage->Update(*bitmap, 0, 0);
+					bodyFrame = frame;
+					bodyWidth = w;
+					bodyHeight = h;
+				}
+				if (bodyImage) {
+					SetColorNP(r, MakeVector4(1, 1, 1, 1));
+					r.DrawImage(bodyImage, previewRect);
+				}
+			} catch (const std::exception& e) {
+				static bool complained = false;
+				if (!complained) {
+					complained = true;
+					SPLog("Ztalkah: the body's picture could not be "
+					      "drawn: %s", e.what());
+				}
+				bodyImage = {};
+				bodyFrame = -1;
+			}
+		}
+
 		void LootWindow::DrawTooltip(IRenderer& r, client::IFont* font,
 		                             const AABB2& tile,
 		                             std::uint8_t item, int count,
@@ -1090,7 +1441,7 @@ namespace spades {
 			          sh = GetManager().screenHeight;
 			SetColorNP(r, MakeVector4(0, 0, 0, 0.55F));
 			r.DrawImage(nullptr, AABB2(0, 0, sw, sh));
-			const float w = std::min(sw - 32.0F, 950.0F);
+			const float w = std::min(sw - 32.0F, 1340.0F);
 			const float h = std::min(sh - 48.0F, 610.0F);
 			const AABB2 contents((sw - w) * 0.5F, (sh - h) * 0.5F, w, h);
 			// Dark grey, not black: the page stands out over the
@@ -1101,13 +1452,18 @@ namespace spades {
 			r.DrawOutlinedRect(contents.min.x, contents.min.y,
 			                   contents.max.x, contents.max.y);
 
-			const float gap = 48.0F;
-			const float panelW = (w - 40.0F - gap) * 0.5F;
+			// Three panels of one size: the box, the backpack and
+			// the loadout, as the constructor lays the headers.
+			const float gap = 24.0F;
+			const float panelW = (w - 40.0F - gap * 2.0F) / 3.0F;
 			const float panelY = contents.min.y + 64.0F;
 			const float panelH = contents.max.y - 52.0F - panelY;
 			boxPanel = AABB2(contents.min.x + 20.0F, panelY, panelW, panelH);
 			packPanel = AABB2(contents.min.x + 20.0F + panelW + gap,
 			                  panelY, panelW, panelH);
+			armorPanel = AABB2(
+			  contents.min.x + 20.0F + (panelW + gap) * 2.0F,
+			  panelY, panelW, panelH);
 
 			// Both panels read the loot state afresh every frame: the
 			// wire's answer repaints the window unprompted.
@@ -1160,6 +1516,15 @@ namespace spades {
 			         pendingBoxIndex);
 			DrawSlots(r, packPanel, packItems, tier, packRows,
 			           packOffset, pendingPackIndex);
+			// The loadout panel reads the loot state afresh as
+			// well: the armor slots repaint with every packet,
+			// and the body's preview stands under them.
+			{
+				const LootState bare;
+				const LootState& loot =
+				  c != nullptr ? c->GetLootState() : bare;
+				DrawArmorPanel(r, loot);
+			}
 			take_button->caption = pendingBoxIndex >= 0 ? "Take" : "-";
 			send_button->caption =
 			  pendingPackIndex >= 0
@@ -1190,12 +1555,26 @@ namespace spades {
 				}
 				const AABB2* lit = nullptr;
 				if (c != nullptr) {
-					if (dragPanel == 0 && packPanel.Contains(pos))
+					if (dragPanel == 0 && packPanel.Contains(pos)) {
 						lit = &packPanel;
-					else if (dragPanel == 1 &&
-					         boxPanel.Contains(pos) &&
-					         c->GetLootContainerIndex() >= 0)
+					} else if (dragPanel == 0 &&
+					           LootIsHelmet(dragItem) &&
+					           helmetSlot.Contains(pos)) {
+						// The slot the dragged armor would land in.
+						lit = &helmetSlot;
+					} else if (dragPanel == 0 &&
+					           LootIsVest(dragItem) &&
+					           vestSlot.Contains(pos)) {
+						lit = &vestSlot;
+					} else if (dragPanel == 1 &&
+					           boxPanel.Contains(pos) &&
+					           c->GetLootContainerIndex() >= 0) {
 						lit = &boxPanel;
+					} else if ((dragPanel == 2 || dragPanel == 3) &&
+					           boxPanel.Contains(pos) &&
+					           c->GetLootContainerIndex() >= 0) {
+						lit = &boxPanel;
+					}
 				}
 				if (lit != nullptr) {
 					SetColorNP(r, MakeVector4(1, 1, 1, 0.35F));

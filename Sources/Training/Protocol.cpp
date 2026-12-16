@@ -458,6 +458,12 @@ void write_inventory(ByteWriter& bw, const InventoryState& state) {
         bw.write_u8(state.items[k].id);
         bw.write_u8(state.items[k].count);
     }
+    // The armor the body wears rides behind the pockets: the helmet,
+    // then the vest, each an id and the durability it still stands.
+    bw.write_u8(state.helmet.id);
+    bw.write_u8(state.helmet.count);
+    bw.write_u8(state.vest.id);
+    bw.write_u8(state.vest.count);
 }
 
 bool read_inventory_body(ByteReader& br, InventoryState& state) {
@@ -479,6 +485,15 @@ bool read_inventory_body(ByteReader& br, InventoryState& state) {
         if (item.id == 0) return false;
         made.items.push_back(item);
     }
+    // The armor the body wears follows the pockets: the helmet, then
+    // the vest, each an id and the durability it still stands. A
+    // zero id is no copy - the body wears none - and a copy worn
+    // out is simply not worn any more.
+    if (!br.can_read(4)) return false;
+    made.helmet.id = br.read_u8();
+    made.helmet.count = br.read_u8();
+    made.vest.id = br.read_u8();
+    made.vest.count = br.read_u8();
     // The body is exactly as long as it says: nothing may follow.
     if (br.can_read(1)) return false;
     state = std::move(made);

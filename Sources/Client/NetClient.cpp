@@ -1160,11 +1160,14 @@ namespace spades {
 			const std::size_t body_len = r.GetNumRemainingBytes();
 			std::vector<LootStack> items;
 			std::uint8_t tier = 1;
-			if (!ParseInventoryBody(body, body_len, items, tier)) {
+			LootStack helmet, vest;
+			if (!ParseInventoryBody(body, body_len, items, tier,
+			                        helmet, vest)) {
 				SPLog("Dropped an Inventory word the client could not read");
 				return;
 			}
-			client->ApplyLootInventory(std::move(items), tier);
+			client->ApplyLootInventory(std::move(items), tier, helmet,
+			                           vest);
 		}
 	}
 

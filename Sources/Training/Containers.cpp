@@ -355,6 +355,8 @@ void Containers::on_start(Host& h) {
     pockets.assign(kSlots, {});
     tiers.assign(kSlots, 1);
     worn_gun.assign(kSlots, 0);
+    worn_helmet.assign(kSlots, {});
+    worn_vest.assign(kSlots, {});
     h.note("stalkah: " + std::to_string(standing.size()) + " of " +
            std::to_string(count) + " containers standing");
     resend_next = 0.0;
@@ -538,6 +540,10 @@ void Containers::say_inventory(int player) {
     proto::InventoryState word;
     word.tier = tiers[player];
     word.items = pockets[player];
+    // The armor the body wears rides the packet behind the pockets,
+    // each copy with the durability it still stands.
+    word.helmet = worn_helmet[player];
+    word.vest = worn_vest[player];
     ByteWriter bw;
     proto::write_inventory(bw, word);
     w.send(*p, bw);
@@ -675,33 +681,30 @@ int Containers::absorb(int player, int amount, int zone) {
         return amount;
     if (!w.players[player]) return amount;
     // Armor absorption: a vest covers the body's zones, melee
-    // swings among them, a helmet the head's. The first copy kept
-    // in the pockets is the one the body wears, as with guns; what
-    // the copy's durability cannot absorb reaches the body, and a
-    // worn-out copy leaves the pockets.
+    // swings among them, a helmet the head's. One copy of each is
+    // worn and none is kept spare, so the worn copy is the one that
+    // stands in the body's place; what its durability cannot absorb
+    // reaches the body, and a worn-out copy leaves the body bare.
     const bool want_vest = zone == kTorso || zone == kMelee;
     const bool want_helmet = zone == kHead;
     if (!want_vest && !want_helmet) return amount;
-    auto& pk = pockets[player];
-    for (size_t k = 0; k < pk.size(); ++k) {
-        const uint8_t id = pk[k].id;
-        if (want_vest ? !proto::loot_is_vest(id)
-                      : !proto::loot_is_helmet(id))
-            continue;
-        const uint8_t tier = proto::loot_tier(id);
-        // The share the tier absorbs, rounded to the nearest
-        // tenth: half at tier 1, nine tenths at tier 5.
-        const int share =
-            (amount * (4 + static_cast<int>(tier)) + 5) / 10;
-        const int stood = std::min<int>(share, pk[k].count);
-        if (stood <= 0) continue;
-        pk[k].count = static_cast<uint8_t>(pk[k].count - stood);
-        if (pk[k].count == 0)
-            pk.erase(pk.begin() + k);
-        say_inventory(player);
-        return amount - stood;
-    }
-    return amount;
+    std::vector<proto::LootItem>& worn =
+        want_helmet ? worn_helmet : worn_vest;
+    if (player >= static_cast<int>(worn.size())) return amount;
+    if (worn[player].id == 0) return amount;
+    const uint8_t tier = proto::loot_tier(worn[player].id);
+    // The share the tier absorbs, rounded to the nearest
+    // tenth: half at tier 1, nine tenths at tier 5.
+    const int share =
+        (amount * (4 + static_cast<int>(tier)) + 5) / 10;
+    const int stood = std::min<int>(share, worn[player].count);
+    if (stood <= 0) return amount;
+    worn[player].count =
+        static_cast<uint8_t>(worn[player].count - stood);
+    if (worn[player].count == 0)
+        worn[player] = proto::LootItem{};
+    say_inventory(player);
+    return amount - stood;
 }
 
 bool Containers::holds_gun(int player) const {
@@ -764,6 +767,19 @@ bool Containers::on_chat(Host&, int player, const std::string& text) {
             wear(player, static_cast<int>(slot));
         return true;
     }
+    if (std::strncmp(args, " unwear ", 8) == 0) {
+        // The armor slots' own verb: the worn copy comes off and
+        // lands on the named box's shelves. The word names the
+        // piece, for the slots are two and the wire carries no
+        // slot numbers for armor.
+        const long box = std::strtol(args + 8, &end, 10);
+        const bool helmet = std::strcmp(end, " helmet") == 0;
+        const bool vest = std::strcmp(end, " vest") == 0;
+        if (box >= 0 && box < static_cast<long>(standing.size()) &&
+            (helmet || vest))
+            unwear(player, static_cast<int>(box), helmet);
+        return true;
+    }
     const long box = std::strtol(args, &end, 10);
     const long slot = std::strtol(end, nullptr, 10);
     // A malformed command is consumed all the same: it never runs
@@ -783,6 +799,10 @@ void Containers::on_join(Host&, int player) {
     pockets[player].clear();
     tiers[player] = 1;
     worn_gun[player] = 0;
+    // The body wears no armor either: a slot's new occupant starts
+    // bare, and the packet says so when it can reach them.
+    worn_helmet[player] = {};
+    worn_vest[player] = {};
     say_inventory(player);
 }
 
@@ -930,6 +950,22 @@ bool Containers::take(int player, int box, int index) {
         }
         tiers[player] = item_tier;
         box_items.erase(it);
+    } else if (proto::loot_is_armor(item)) {
+        // Armor is worn, never pocketed: one helmet and one vest,
+        // no copy kept spare, any tier welcome - a fresh vest of a
+        // lower tier can be worth more than a worn one of a higher.
+        // The copy taken swaps with the one worn, the old copy
+        // landing on the box's shelves with the durability it
+        // still stands.
+        std::vector<proto::LootItem>& worn =
+            proto::loot_is_helmet(item) ? worn_helmet : worn_vest;
+        if (player >= static_cast<int>(worn.size()))
+            return false;
+        const proto::LootItem entry = *it;
+        box_items.erase(it);
+        if (worn[player].id != 0)
+            holds[box].push_back(worn[player]);
+        worn[player] = entry;
     } else if (proto::loot_is_equipment(item)) {
         // Stackable goods lie in stacks of their kind, as many as
         // the pockets keep: the stack pours into every stack of
@@ -1155,6 +1191,28 @@ bool Containers::wear(int player, int index) {
         tool.write_u8(static_cast<uint8_t>(kToolWeapon));
         w.broadcast(tool, true);
     }
+    say_inventory(player);
+    return true;
+}
+
+bool Containers::unwear(int player, int box, bool helmet) {
+    if (player < 0 || player >= static_cast<int>(pockets.size()))
+        return false;
+    if (!w.players[player]) return false;
+    Player& p = *w.players[player];
+    if (!p.playing() || p.zombie || !p.alive) return false;
+    if (box < 0 || box >= static_cast<int>(standing.size()))
+        return false;
+    // The worn copy comes off whole, its durability riding it, and
+    // lands on the box's shelves: what a hand hands back always
+    // finds its place, however full they are.
+    std::vector<proto::LootItem>& worn =
+        helmet ? worn_helmet : worn_vest;
+    if (player >= static_cast<int>(worn.size())) return false;
+    if (worn[player].id == 0) return false;
+    holds[box].push_back(worn[player]);
+    worn[player] = proto::LootItem{};
+    say_contents();
     say_inventory(player);
     return true;
 }

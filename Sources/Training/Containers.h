@@ -125,6 +125,13 @@ public:
     // Each player's worn gun: the first gun their pockets keep,
     // whatever the cases carry. Zero means no gun worn.
     std::vector<uint8_t> worn_gun;
+    // Each player's worn armor, one helmet and one vest, each an id
+    // and the durability the copy still stands, zero id meaning
+    // none. Armor never touches the pockets: one copy is worn, no
+    // copy is kept spare, and a copy taken from a box swaps with
+    // the one worn, the old one landing on the box's shelves.
+    std::vector<proto::LootItem> worn_helmet;
+    std::vector<proto::LootItem> worn_vest;
     // Whether this player's pockets hold the item: the SetTool gate's
     // question, asked by the server.
     bool holds_item(int player, uint8_t item) const;
@@ -132,11 +139,11 @@ public:
     bool holds_gun(int player) const;
     // Absorbs one hit through the armor the player wears: the
     // vest covers the body's zones (melee swings included), the
-    // helmet the head's; the first copy kept in the pockets is
-    // the one worn, as with guns. The tier sets the absorbed
-    // share and the count carries the durability; a worn-out
-    // copy leaves the pockets and the update is sent. Returns
-    // the damage that still reaches the body.
+    // helmet the head's. One copy of each is worn and none is kept
+    // spare, so the worn copy is the one that stands in the body's
+    // place. The tier sets the absorbed share and the count carries
+    // the durability; a worn-out copy leaves the body bare and the
+    // update is sent. Returns the damage that still reaches the body.
     int absorb(int player, int amount, int zone);
     // Charges a finished reload to the pockets: `rounds` leave
     // the ammo stacks of the worn gun's own kind, the first stack
@@ -178,7 +185,8 @@ private:
     void sync_worn_reserve(int player);
     // Moves one item out of a box into a player's pockets: worn at
     // once when it is a hand item (spade, gun), kept when it fills
-    // a case, consumed when it is a bigger backpack. Two copies of
+    // a case, consumed when it is a bigger backpack. Armor is worn
+    // the moment it is looted, swapping with the copy worn. Two copies of
     // a kind sit on two slots, each its own, so `index` is the
     // shelf slot. False when the box holds no such slot.
     bool take(int player, int box, int index);
@@ -205,6 +213,11 @@ private:
     // magazine - so `index` is the pocket slot. False when the
     // named pocket slot holds no gun.
     bool wear(int player, int index);
+
+    // Takes the worn armor off and lands it on a box's shelves,
+    // with the durability it still stands: the drag from an armor
+    // slot to the box panel sends this. False when none is worn.
+    bool unwear(int player, int box, bool helmet);
 
     // Cycles the pockets' guns: the next one after the worn one is
     // worn, wrapping from the last to the first. False when the

@@ -21,6 +21,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -32,6 +33,11 @@
 #include <Gui/UI/Widgets/Label.h>
 
 namespace spades {
+	namespace gui {
+		namespace ui {
+			class VoxelModelPreview;
+		}
+	}
 
 	namespace client {
 		class ClientUI;
@@ -47,19 +53,27 @@ namespace spades {
 			LootStack stack;
 		};
 
+		// The body preview's resting pose: the body seen from its
+		// front left, a three-quarter view, the face turned toward
+		// the panel's left edge.
+		constexpr float kLootPreviewYaw = 2.4F;
+
 		/**
 		 * The Ztalkah loot window: the pie menu's top tile opens it on
 		 * the container the eye was on. The left panel shows what that
-		 * box holds, the right one what this player's pockets hold; a
-		 * picked item and Take ask the server with /loot, and so
+		 * box holds, the middle one what this player's pockets hold,
+		 * and the right one the loadout: the armor the body wears on
+		 * two slots, the body itself under them, turned by a drag and
+		 * standing back at its resting pose when the button comes up.
+		 * A picked item and Take ask the server with /loot, and so
 		 * does a tile grabbed with the left button and carried to
 		 * the other panel; the packets that come back (the mode's
-		 * own sub packets) repaint both panels while the window is
+		 * own sub packets) repaint the panels while the window is
 		 * open. It holds no loot state
 		 * of its own: the wire is the only writer, the window only
-		 * shows what the wire last said. The wheel scrolls each panel
-		 * separately, the one the cursor is over; an empty shelf is
-		 * not drawn at all.
+		 * shows what the wire last said. The wheel scrolls the box
+		 * and the backpack panels separately, the one the cursor is
+		 * over; an empty shelf is not drawn at all.
 		 */
 		class LootWindow : public gui::ui::UIElement {
 			ClientUI* ui;
@@ -68,6 +82,7 @@ namespace spades {
 			Handle<gui::ui::Label> status_label;
 			Handle<gui::ui::Label> box_header;
 			Handle<gui::ui::Label> pack_header;
+			Handle<gui::ui::Label> armor_header;
 			Handle<gui::ui::Button> take_button;
 			Handle<gui::ui::Button> send_button;
 			Handle<gui::ui::Button> back_button;
@@ -124,6 +139,34 @@ namespace spades {
 			AABB2 boxPanel, packPanel;
 			float boxOffset = 0.0F, packOffset = 0.0F;
 
+			// The third panel, right of the backpack and its own
+			// size: the armor the body wears on two slots, the body
+			// itself under them in a turning preview. The rects are
+			// laid out every frame, as the panels are, so the
+			// mouse reads what the last frame drew.
+			AABB2 armorPanel;
+			AABB2 helmetSlot, vestSlot;
+			AABB2 previewRect;
+
+			// The preview's turn: the yaw the drag leaves it at,
+			// the press it follows and where it began. The yaw
+			// eases back to the resting pose on release.
+			float previewYaw = kLootPreviewYaw;
+			bool previewTurn = false;
+			Vector2 previewOrigin = MakeVector2(0.0F, 0.0F);
+			float previewClock = 0.0F;
+
+			// The body's assembled scene and its drawn image, kept
+			// while the same local player stands for them; the
+			// frame and the size remember the raster, so only a
+			// turn or a resize redraws it. The ids remember whose
+			// body the scene was built from: -1 none yet.
+			std::unique_ptr<gui::ui::VoxelModelPreview> bodyPreview;
+			Handle<IImage> bodyImage;
+			int bodyFrame = -1;
+			int bodyWidth = 0, bodyHeight = 0;
+			int bodyPlayerId = -1, bodyTeamId = -1;
+
 			// Every item's drawn image, built once and kept.
 			Handle<IImage> itemImage[kLootItemIdMax + 1];
 			bool itemImageTried[kLootItemIdMax + 1] = {};
@@ -146,6 +189,21 @@ namespace spades {
 			              const std::vector<LootStack>& items,
 			              std::uint8_t tier, std::vector<Row>& rows,
 			              float& offset, int& pending);
+			// The third panel: the worn helmet and vest on two
+			// slots, labelled when the body wears none, and the
+			// body's own preview under them.
+			void DrawArmorPanel(IRenderer&, const LootState& loot);
+			// One armor slot: a worn copy draws as any row does,
+			// its durability for the count; a bare one is drawn
+			// and dim, labelled with what the body goes without.
+			void DrawArmorSlot(IRenderer&, client::IFont*,
+			                   const AABB2& rect,
+			                   const LootStack& armor,
+			                   const char* bare);
+			// The body's preview: the scene is rebuilt when the
+			// local player it stands for changes, the raster only
+			// when the turn or the size moves.
+			void DrawBodyPreview(IRenderer& r);
 			// The click a press that never travelled stands for:
 			// a pick, and the second on the same row soon after is
 			// the double click, meaning take, put back, use or
@@ -161,6 +219,9 @@ namespace spades {
 			void SayDrop(int index);
 			void SayUse(int index);
 			void SayWear(int index);
+			// The command a drag from an armor slot sends: the worn
+			// copy lands on the box's shelves.
+			void SayUnwear(int box, bool helmet);
 			// The tooltip's own bookkeeping: which row the cursor
 			// stands on and how long it has stood still on it.
 			void UpdateHover(Vector2 clientPosition);

@@ -216,9 +216,13 @@ namespace spades {
 		}
 
 		void Client::ApplyLootInventory(std::vector<LootStack> items,
-		                                std::uint8_t tier) {
+		                                std::uint8_t tier,
+		                                LootStack helmet,
+		                                LootStack vest) {
 			lootState.pockets = std::move(items);
 			lootState.tier = tier;
+			lootState.helmet = helmet;
+			lootState.vest = vest;
 			lootState.received = true;
 			// The tool gates follow the pockets at once: a looted spade
 			// or gun is held, and the packet is what the hands obey.
