@@ -262,12 +262,12 @@ inline Matrix4 LootItemModelPose(std::uint8_t item) {
 	const Vector3 nose = (right - down) * 0.70710678F;
 	const Vector3 across = (right + down) * 0.70710678F;
 	// The rotation itself, given by its target axes: the file's z
-	// axis (the opening's way, opposite the nose) maps to the lower
-	// right, the row to the across axis, and the third is the cross
-	// of the two - a rotation, never a mirror.
-	const Vector3 colX = Vector3::Cross(across, nose * -1.0F);
+	// axis (the model's nose) maps to the upper right, the row
+	// to the across axis, and the third is the cross of the two -
+	// a rotation, never a mirror.
+	const Vector3 colX = Vector3::Cross(across, nose);
 	const Vector3 colY = across;
-	const Vector3 colZ = nose * -1.0F;
+	const Vector3 colZ = nose;
 	return Matrix4(colX.x, colX.y, colX.z, 0.0F, colY.x, colY.y,
 	               colY.z, 0.0F, colZ.x, colZ.y, colZ.z, 0.0F, 0.0F,
 	               0.0F, 0.0F, 1.0F);

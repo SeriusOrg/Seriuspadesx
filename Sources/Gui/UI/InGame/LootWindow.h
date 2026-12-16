@@ -56,7 +56,7 @@ namespace spades {
 		// The body preview's resting pose: the body seen from its
 		// front left, a three-quarter view, the face turned toward
 		// the panel's left edge.
-		constexpr float kLootPreviewYaw = 2.4F;
+		constexpr float kLootPreviewYaw = 0.8F;
 
 		/**
 		 * The Ztalkah loot window: the pie menu's top tile opens it on
