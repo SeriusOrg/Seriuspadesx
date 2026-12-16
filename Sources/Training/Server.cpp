@@ -1684,6 +1684,9 @@ struct Server::Impl final : public World {
         // thirty blocks off reach back and eat its own thrower.
         const float scale = g.rocket ? 1.5f : 1.0f;
         const float reach_scale = g.rocket ? 0.5f : 1.0f;
+        // The C4's bite in the blocks: the grenade's own cube
+        // tripled, the hurt on the people left the grenade's.
+        const float bite = g.c4 ? 3.0f : scale;
         for (auto& pp : players) {
             if (!pp || !pp->alive) continue;
             if (pp.get() != owner && pp->team == owner->team) continue;
@@ -1699,14 +1702,14 @@ struct Server::Impl final : public World {
         const int z = static_cast<int>(std::floor(pos.z));
         std::vector<Cell> removed;
         // The bite in the blocks: the grenade's own cube, grown by
-        // the rocket's one and a half into a rounded pocket - the
-        // cells out to one and a half times the cube's own corner,
-        // the 5x5x5 span without its heavy corners. The 3x3x3 heart
-        // rides out on the grenade's own packet (every client
-        // unmakes that cube by itself); the ring the rocket adds
-        // beyond it rides out one block at a time, the same word
-        // the horde's spades speak.
-        const float reach = scale * std::sqrt(3.0f);
+        // the rocket's one and a half or the C4's own triple into
+        // a rounded pocket - the cells out to that many times the
+        // cube's own corner, the rocket's the 5x5x5 span without
+        // its heavy corners. The 3x3x3 heart rides out on the
+        // grenade's own packet (every client unmakes that cube by
+        // itself); the ring either adds beyond it rides out one
+        // block at a time, the same word the horde's spades speak.
+        const float reach = bite * std::sqrt(3.0f);
         const int span = static_cast<int>(reach);
         std::vector<Cell> ring;
         for (int dx = -span; dx <= span; ++dx)
@@ -1725,7 +1728,7 @@ struct Server::Impl final : public World {
                     if (core_zone_cell(nx, ny, nz)) continue;  // ground too
                     const bool outside = dx < -1 || dx > 1 || dy < -1
                                          || dy > 1 || dz < -1 || dz > 1;
-                    if (g.rocket && outside) {
+                    if ((g.rocket || g.c4) && outside) {
                         if (!map.solid(nx, ny, nz)) continue;
                         ring.push_back(Cell{nx, ny, nz});
                     }

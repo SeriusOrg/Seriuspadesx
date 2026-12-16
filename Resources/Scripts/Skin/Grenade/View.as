@@ -132,9 +132,10 @@ namespace spades {
 
 		// The C4's own view: the charge in the right palm, the
 		// remote in the left, the hands where the bare hands sit
-		// (the fists' skin gives the word). The charge rides the
-		// throw's own swing and is gone from the hand until the
-		// tool is ready again; the remote stays put.
+		// (the fists' skin gives the word), the left arm swung out
+		// from the shoulder, the whole rig breathing. The charge
+		// rides the throw's own swing and is gone from the hand
+		// until the tool is ready again; the remote stays put.
 		void AddToSceneC4() {
 			// The models load the first time the kind is worn:
 			// a game without the loot's pak never builds them.
@@ -159,8 +160,38 @@ namespace spades {
 			base.z += per * 0.4F;
 			base.x *= 1.0F - per * 0.5F;
 
+			// The idle breath: a slow rise and fall with a slower
+			// sway beside it, small enough to read as life and
+			// not as motion. time is the base tool's own clock.
+			float breath = sin(time * 1.6F);
+			base.z += breath * 0.012F;
+			base.y += breath * 0.004F;
+			base.x += sin(time * 0.7F) * 0.008F;
+
 			Vector3 right = base + Vector3(-0.28F, 0.0F, -0.02F);
 			Vector3 left = base + Vector3(0.18F, 0.0F, 0.03F);
+
+			// The left arm's angle: the C++ draws both arms from
+			// shoulders fixed at (0.4, 0, 0.25) and bends them
+			// wherever the hands report. Swinging the left hand
+			// twenty degrees around that shoulder angles the arm
+			// out and lifts the hand clear of the body's lines.
+			Vector3 shoulder = Vector3(0.4F, 0.0F, 0.25F);
+			Vector3 armVec = left - shoulder;
+			float armSwing = rad(-20.0F);   // outward, x = left
+			left = shoulder + Vector3(
+			  armVec.x * cos(armSwing) - armVec.y * sin(armSwing),
+			  armVec.x * sin(armSwing) + armVec.y * cos(armSwing),
+			  armVec.z);
+
+			// The remote's own place in that hand: half its height
+			// above the fist, a width to the right of it, turned
+			// forty degrees the same way - model units at the
+			// tool's own 0.033 scale.
+			Vector3 remote = left + Vector3(
+			  -5.0F * 0.033F, 0.0F, -8.0F * 0.033F);
+			Matrix4 remoteYaw = CreateRotateMatrix(
+			  Vector3(0.0F, 0.0F, 1.0F), rad(40.0F));
 
 			ModelRenderParam param;
 			param.depthHack = true;
@@ -173,8 +204,8 @@ namespace spades {
 				Matrix4 chargeMat = CreateTranslateMatrix(right) *
 				  CreateScaleMatrix(0.033F) *
 				  CreateTranslateMatrix(Vector3(2.0F, 2.0F, 3.0F)) * tilt;
-				Matrix4 remoteMat = CreateTranslateMatrix(left) *
-				  CreateScaleMatrix(0.033F) *
+				Matrix4 remoteMat = CreateTranslateMatrix(remote) *
+				  remoteYaw * CreateScaleMatrix(0.033F) *
 				  CreateTranslateMatrix(Vector3(2.5F, 0.0F, 4.0F)) * tilt;
 
 				if (leftHanded) {
@@ -197,8 +228,8 @@ namespace spades {
 				right = Vector3(-0.2F * weapSide, p2,
 				  -0.9F + tper * 1.8F);
 
-				Matrix4 remoteMat = CreateTranslateMatrix(left) *
-				  CreateScaleMatrix(0.033F) *
+				Matrix4 remoteMat = CreateTranslateMatrix(remote) *
+				  remoteYaw * CreateScaleMatrix(0.033F) *
 				  CreateTranslateMatrix(Vector3(2.5F, 0.0F, 4.0F)) * tilt;
 
 				if (leftHanded) {
