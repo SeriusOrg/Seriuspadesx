@@ -2205,32 +2205,41 @@ namespace spades {
 
 			// The loot mode's smoke tin ends in a standing
 			// cloud, not a blast: no blocks torn, no wave on
-			// the map, a slow gray shroud that thins on its
-			// own. The hiss, when the set carries one, is
-			// the whole sound of it.
+			// the map, a slow gray shroud that climbs its
+			// fifteen blocks and spreads ten, thinning on
+			// its own. The hiss, when the set carries one,
+			// is the whole sound of it.
 			if (g.IsSmoke()) {
 				const Vector4 gray =
 				  MakeVector4(0.78F, 0.78F, 0.78F, 0.85F);
-				for (int i = 0; i < 10; ++i) {
+				// The shroud stands a column, not a puff:
+				// the sprites ride the tin's own smoke line
+				// from the ground up, each a few blocks wide
+				// and still swelling when the oldest thins
+				// away.
+				for (int i = 0; i < 26; ++i) {
 					auto ent = stmp::make_unique<SmokeSpriteEntity>(
 					  *this, gray, 12.0F,
 					  SmokeSpriteEntity::Type::Steady);
 					const Vector3 jitter =
 					  MakeVector3(
-						    (SampleRandomFloat() - 0.5F) * 0.8F,
-						    (SampleRandomFloat() - 0.5F) * 0.8F,
-						    (SampleRandomFloat() - 0.5F) * 0.8F);
+					    (SampleRandomFloat() - 0.5F) * 4.4F,
+					    (SampleRandomFloat() - 0.5F) * 4.4F,
+					    -SampleRandomFloat() * 12.0F);
 					ent->SetTrajectory(
 					  g.GetPosition() + jitter,
 					  MakeVector3(
-						    (SampleRandomFloat() - 0.5F) * 0.1F,
-						    (SampleRandomFloat() - 0.5F) * 0.1F,
-						    -(0.12F + SampleRandomFloat() * 0.1F)),
+					    (SampleRandomFloat() - 0.5F) * 0.1F,
+					    (SampleRandomFloat() - 0.5F) * 0.1F,
+					    -(0.10F + SampleRandomFloat() * 0.08F)),
 					  0.2F, 0.0F);
 					ent->SetRotation(SampleRandomFloat() * kTwoPi);
-					ent->SetRadius(0.7F, 0.15F, 1.0F);
+					ent->SetRadius(
+					  2.0F + SampleRandomFloat() * 0.5F,
+					  0.12F, 1.0F);
 					ent->SetLifeTime(
-					  9.0F + SampleRandomFloat() * 2.0F, 0.5F, 2.5F);
+					  12.0F + SampleRandomFloat() * 4.0F,
+					  0.5F, 2.5F);
 					ent->SetBlockHitAction(BlockHitAction::Ignore);
 					AddLocalEntity(std::move(ent));
 				}

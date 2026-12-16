@@ -248,8 +248,8 @@ void Containers::on_start(Host& h) {
         // in fixed numbers (light thirty-two, heavy fifteen,
         // shells nine), bandages one by one with a one-in-five
         // chance each for the next, four the stack cap; the
-        // bombs two a stack, frag, tin and mine alike; the C4
-        // one, one more a fifth of the time.
+        // bombs one, one more a fifth of the time - two a
+        // stack on the shelves, three the pocket's own cap.
         static constexpr uint8_t kEquipmentPool[]{
             proto::kLootBandage, proto::kLootMedkit,
             proto::kLootLightAmmo, proto::kLootHeavyAmmo,
@@ -347,10 +347,9 @@ void Containers::on_start(Host& h) {
                         count = 9;
                     else if (drawn == proto::kLootGrenade ||
                              drawn == proto::kLootSmokeGrenade ||
-                             drawn == proto::kLootMine)
-                        count = 2;
-                    else if (drawn == proto::kLootC4) {
-                        // one the charge, one more a fifth of
+                             drawn == proto::kLootMine ||
+                             drawn == proto::kLootC4) {
+                        // one the bomb, one more a fifth of
                         // the time
                         if (std::uniform_int_distribution<int>(1, 5)(
                               w.rng) == 1)

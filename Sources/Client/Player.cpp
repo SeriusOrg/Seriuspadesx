@@ -1055,6 +1055,8 @@ namespace spades {
 				} else if (grenades > 0) {
 					grenades--;
 				}
+				// The emptied kind's hand-over.
+				HandOverEmptyKind();
 			} else {
 				// grenade packet will be sent by server
 				if (world.GetListener())
@@ -1100,6 +1102,8 @@ namespace spades {
 			world.AddGrenade(std::move(nade));
 			mines--;
 			nextGrenadeTime = world.GetTime() + 1.0F;
+			// The emptied kind's hand-over.
+			HandOverEmptyKind();
 		}
 
 		void Player::BlastC4s() {
@@ -1110,6 +1114,32 @@ namespace spades {
 			// nothing thrown moves nothing anywhere.
 			if (world.GetListener())
 				world.GetListener()->PlayerBlastedC4(*this);
+		}
+
+		bool Player::HasLiveC4() const {
+			SPADES_MARK_FUNCTION_DEBUG();
+			for (const auto& held : world.GetAllGrenades())
+				if (held->IsC4() &&
+				    held->GetOwnerId() == playerId)
+					return true;
+			return false;
+		}
+
+		void Player::HandOverEmptyKind() {
+			SPADES_MARK_FUNCTION();
+			if (grenadeKind == 3 ||
+			    GrenadeKindCount(grenadeKind) > 0)
+				return;
+			if (CountGrenadeKinds() > 0) {
+				SetGrenadeKind(NextGrenadeKind());
+				return;
+			}
+			if (IsToolSelectable(ToolWeapon))
+				SetTool(ToolWeapon);
+			else if (IsToolSelectable(ToolSpade))
+				SetTool(ToolSpade);
+			else
+				SetTool(ToolFists);
 		}
 
 		void Player::UseSpade(bool dig) {
@@ -1622,9 +1652,12 @@ namespace spades {
 				case ToolBlock: return blockStocks > 0 || editMode;
 				case ToolGrenade:
 					// Ztalkah: any kind's stack opens the tool - the
-					// key picks the kind that has one to spend.
+					// key picks the kind that has one to spend. A
+					// live C4 keeps it open with pockets
+					// emptied: the remote still owes its charges
+					// a word.
 					return grenades > 0 || smokes > 0 || mines > 0 ||
-						c4s > 0;
+						c4s > 0 || HasLiveC4();
 				// Ztalkah: no gun is worn until a box hands one over.
 				// A worn gun stays selectable at zero rounds there,
 				// for the swap key works from the weapon tool - an
