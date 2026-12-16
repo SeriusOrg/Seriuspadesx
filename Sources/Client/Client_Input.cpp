@@ -1024,15 +1024,17 @@ namespace spades {
 					}
 				} else if (CheckKey(cg_keyToolGrenade, name) && down) {
 					if (!localPlayerIsSpectator && localPlayerIsAlive) {
-						// Ztalkah: the grenade word on the grenade tool turns
-						// the pockets' other kind, one a press, when both
-						// ride the pockets; from any other tool the word
-						// equips the kind that has a stack to throw.
-						if (p.IsToolGrenade() && p.HasBothGrenadeKinds()) {
-							p.SetGrenadeSmoke(!p.GetGrenadeSmoke());
+						// Ztalkah: the grenade word on the grenade tool
+						// turns the pockets' next kind, one a press, when
+						// more than one rides them (frag, tin, mine); from
+						// any other tool the word equips the kind that
+						// has a stack to spend.
+						if (p.IsToolGrenade() &&
+							p.CountGrenadeKinds() > 1) {
+							p.SetGrenadeKind(p.NextGrenadeKind());
 						} else if (p.IsToolSelectable(Player::ToolGrenade)) {
 							if (p.GetNumGrenades() <= 0)
-								p.SetGrenadeSmoke(!p.GetGrenadeSmoke());
+								p.SetGrenadeKind(p.NextGrenadeKind());
 							SetSelectedTool(Player::ToolGrenade);
 						} else {
 							ShowAlert(_Tr("Client", "Out of Grenades"), AlertType::Error);

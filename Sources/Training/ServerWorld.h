@@ -889,6 +889,8 @@ struct Grenade {
     bool head = false;   // the fury's own throw: a boomer's head, a burst
                          // a quarter of a grenade's, on the people alone
     bool smoke = false;  // the loot's smoke tin: a cloud, no blast
+    bool mine = false;   // the loot's mine: a watcher or a wick, no flight
+    bool wick = false;   // the mine's own wick: ten seconds, not a watch
 };
 
 // One price the store's host changed from the default, by the item's

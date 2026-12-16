@@ -459,6 +459,47 @@ namespace spades {
 					trace.positions.push_back(nade->GetPosition());
 				}
 
+				// The placed mines blink their tell: a slow red
+				// pulse for the watcher, a quick one for the wick,
+				// so the holder reads his own trap and the enemy
+				// reads his danger.
+				for (const auto& nade : grenades) {
+					if (!nade->IsMine())
+						continue;
+					float& clock = mineFlashes[nade.get()];
+					clock -= dt;
+					if (clock <= 0.0F) {
+						clock = nade->IsWickMine() ? 1.0F : 3.0F;
+						auto ent = stmp::make_unique<SmokeSpriteEntity>(
+						  *this,
+						  MakeVector4(0.95F, 0.1F, 0.08F, 0.9F), 12.0F,
+						  SmokeSpriteEntity::Type::Steady);
+						ent->SetAdditive(true);
+						ent->SetTrajectory(
+							  nade->GetPosition() -
+							    MakeVector3(0.0F, 0.0F, 0.1F),
+							  MakeVector3(0.0F, 0.0F, 0.0F), 1.0F, 0.0F);
+						ent->SetRadius(0.22F, 0.6F, 1.0F);
+						ent->SetLifeTime(0.25F, 0.0F, 0.1F);
+						ent->SetBlockHitAction(BlockHitAction::Ignore);
+						AddLocalEntity(std::move(ent));
+					}
+				}
+				for (auto it = mineFlashes.begin();
+					     it != mineFlashes.end();) {
+					bool found = false;
+					for (const auto& nade : grenades) {
+						if (nade.get() == it->first) {
+							found = true;
+							break;
+						}
+					}
+					if (!found)
+						it = mineFlashes.erase(it);
+					else
+						++it;
+				}
+
 				// spawn snow particles when christmas season is active
 				if (isChristmasOn)
 					EmitSnowflakes(lastSceneDef.viewOrigin);
@@ -1976,3 +2017,504 @@ namespace spades {
 		}
 
 		void Client::BulletNearPlayer(spades::client::Player& by) {
+			SPADES_MARK_FUNCTION();
+
+			// register near shots
+			weaponStats.shots[by.GetWeaponType()]++;
+		}
+
+		void Client::BulletHitBlock(Vector3 hitPos, IntVector3 blockPos, IntVector3 normal) {
+			SPADES_MARK_FUNCTION();
+
+			static constexpr std::array<const char*, 4> snds = {
+			  "Sounds/Weapons/Impacts/Ricochet1.opus", "Sounds/Weapons/Impacts/Ricochet2.opus",
+			  "Sounds/Weapons/Impacts/Ricochet3.opus", "Sounds/Weapons/Impacts/Ricochet4.opus"
+			};
+			static constexpr std::array<const char*, 4> wsnds = {
+			  "Sounds/Weapons/Impacts/Water1.opus", "Sounds/Weapons/Impacts/Water2.opus",
+			  "Sounds/Weapons/Impacts/Water3.opus", "Sounds/Weapons/Impacts/Water4.opus"
+			};
+
+			const auto& shiftedHitPos = hitPos + (MakeVector3(normal) * 0.1F);
+
+			if (impactMarks)
+				impactMarks->Add(hitPos, blockPos, normal, false);
+
+			if (blockPos.z >= 63) {
+				BulletHitWaterSurface(shiftedHitPos);
+
+				if (!IsMuted()) {
+					Handle<IAudioChunk> c = audioDevice->RegisterSound(SampleRandomElement(wsnds));
+					AudioParam param;
+					param.volume = 2.0F;
+					param.pitch = 0.9F + SampleRandomFloat() * 0.2F;
+					audioDevice->Play(c.GetPointerOrNull(), shiftedHitPos, param);
+				}
+			} else {
+				uint32_t col = map->GetColor(blockPos.x, blockPos.y, blockPos.z);
+
+				// apply block darkening
+				int health = col >> 24;
+				uint32_t f = (std::max(health, 32) << 8) / 100;
+				col = DarkenColor(col, f);
+				col = map->GetColorJit(col); // randomize color
+
+				EmitBlockFragments(shiftedHitPos, IntVectorFromColor(col));
+
+				if (!IsMuted()) {
+					Handle<IAudioChunk> c =
+					  audioDevice->RegisterSound("Sounds/Weapons/Impacts/Block.opus");
+					AudioParam param;
+					param.volume = 2.0F;
+					audioDevice->Play(c.GetPointerOrNull(), shiftedHitPos, param);
+
+					param.pitch = 0.9F + SampleRandomFloat() * 0.2F;
+					c = audioDevice->RegisterSound(SampleRandomElement(snds));
+					audioDevice->Play(c.GetPointerOrNull(), shiftedHitPos, param);
+				}
+			}
+		}
+
+		void Client::AddBulletTracer(spades::client::Player& p,
+			spades::Vector3 muzzlePos, spades::Vector3 hitPos) {
+			SPADES_MARK_FUNCTION();
+
+			int tracersMode = cg_tracers;
+			if (tracersMode == 0)
+				return;
+
+			// distance cull
+			float distSqr = (muzzlePos - lastSceneDef.viewOrigin).GetSquaredLength2D();
+			if (distSqr > TRACER_CULL_DIST_SQ)
+				return;
+
+			// If disabled, do not display bullet tracers when in firstperson perspective
+			bool isFirstPerson = IsPlayerInFirstPerson(p.GetId());
+			if (tracersMode == 2 && isFirstPerson)
+				return;
+
+			// The line segment containing `muzzlePos` and `hitPos` represents the accurate
+			// trajectory of the fired bullet (as far as the game physics is concerned), but
+			// displaying it as-is would make it seem like it was fired from a skull gun. Rewrite
+			// the starting point with the visual muzzle point of the current weapon skin.
+			if (static_cast<std::size_t>(p.GetId()) >= clientPlayers.size() ||
+			    !clientPlayers[p.GetId()])
+				return;
+			Handle<ClientPlayer> clientPlayer = clientPlayers[p.GetId()];
+			muzzlePos = isFirstPerson ? clientPlayer->GetMuzzlePositionInFirstPersonView()
+									  : clientPlayer->GetMuzzlePosition();
+
+			float vel;
+			bool shotgun = false;
+			switch (p.GetWeaponType()) {
+				case RIFLE_WEAPON: vel = 700.0F; break;
+				case SMG_WEAPON: vel = 360.0F; break;
+				case SHOTGUN_WEAPON:
+					vel = 550.0F;
+					shotgun = true;
+					break;
+				default: vel = 0.0F; break;
+			}
+
+			// Not to give the false illusion that the bullets travel slow
+			if (isFirstPerson)
+				vel *= 2.0F;
+
+			AddLocalEntity(stmp::make_unique<Tracer>(*this, muzzlePos, hitPos, vel, shotgun));
+			AddLocalEntity(stmp::make_unique<MapViewTracer>(muzzlePos, hitPos));
+		}
+
+		void Client::BlocksFell(std::vector<IntVector3> blocks) {
+			SPADES_MARK_FUNCTION();
+
+			if (blocks.empty())
+				return;
+
+			const auto& origin = MakeVector3(blocks[0]) + 0.5F;
+
+			Handle<IAudioChunk> c = audioDevice->RegisterSound("Sounds/Misc/BlockBounce.opus");
+			AddLocalEntity(stmp::make_unique<FallingBlock>(this, c.GetPointerOrNull(), blocks));
+
+			if (!IsMuted()) {
+				c = audioDevice->RegisterSound("Sounds/Misc/BlockFall.opus");
+				audioDevice->Play(c.GetPointerOrNull(), origin, AudioParam());
+			}
+		}
+
+		void Client::GrenadeBounced(const Grenade& g) {
+			SPADES_MARK_FUNCTION();
+
+			const auto& origin = g.GetPosition();
+
+			if (!IsMuted() && origin.z < 63.0F) {
+				Handle<IAudioChunk> c =
+				  audioDevice->RegisterSound("Sounds/Weapons/Grenade/Bounce.opus");
+				audioDevice->Play(c.GetPointerOrNull(), origin, AudioParam());
+			}
+		}
+
+		void Client::GrenadeDroppedIntoWater(const Grenade& g) {
+			SPADES_MARK_FUNCTION();
+
+			if (!IsMuted()) {
+				Handle<IAudioChunk> c =
+				  audioDevice->RegisterSound("Sounds/Weapons/Grenade/DropWater.opus");
+				audioDevice->Play(c.GetPointerOrNull(), g.GetPosition(), AudioParam());
+			}
+		}
+
+		void Client::GrenadeExploded(const Grenade& g) {
+			SPADES_MARK_FUNCTION();
+
+			// The ball's acid bolt lands the way the spitter's spit lands:
+			// quiet, except the impact sound from the spit's own pak - the
+			// pool the server paints is the whole landing, and the sound of
+			// steel would imply powder that is not there. AddGrenadeToScene
+			// flies the same skin, by the same id.
+			const int throwerId = g.GetOwnerId();
+			if (throwerId == 254) {
+				if (!IsMuted() && FileManager::FileExists(
+				      "Sounds/Weapons/Grenade/"
+				      "AcidSpitImpact.opus")) {
+					Handle<IAudioChunk> c =
+					  audioDevice->RegisterSound(
+					    "Sounds/Weapons/Grenade/"
+					    "AcidSpitImpact.opus");
+					const float blocks =
+					  (lastSceneDef.viewOrigin -
+					   g.GetPosition())
+					    .GetLength();
+					AudioParam param;
+					param.volume =
+					  6.0F / (1.0F + blocks / 10.0F);
+					audioDevice->PlayLocal(c.GetPointerOrNull(),
+					                       param);
+				}
+				return; // the bolt lands quietly, a spit
+			}
+
+			// The loot mode's smoke tin ends in a standing
+			// cloud, not a blast: no blocks torn, no wave on
+			// the map, a slow gray shroud that thins on its
+			// own. The hiss, when the set carries one, is
+			// the whole sound of it.
+			if (g.IsSmoke()) {
+				const Vector4 gray =
+				  MakeVector4(0.78F, 0.78F, 0.78F, 0.85F);
+				for (int i = 0; i < 10; ++i) {
+					auto ent = stmp::make_unique<SmokeSpriteEntity>(
+					  *this, gray, 12.0F,
+					  SmokeSpriteEntity::Type::Steady);
+					const Vector3 jitter =
+					  MakeVector3(
+						    (SampleRandomFloat() - 0.5F) * 0.8F,
+						    (SampleRandomFloat() - 0.5F) * 0.8F,
+						    (SampleRandomFloat() - 0.5F) * 0.8F);
+					ent->SetTrajectory(
+					  g.GetPosition() + jitter,
+					  MakeVector3(
+						    (SampleRandomFloat() - 0.5F) * 0.1F,
+						    (SampleRandomFloat() - 0.5F) * 0.1F,
+						    -(0.12F + SampleRandomFloat() * 0.1F)),
+					  0.2F, 0.0F);
+					ent->SetRotation(SampleRandomFloat() * kTwoPi);
+					ent->SetRadius(0.7F, 0.15F, 1.0F);
+					ent->SetLifeTime(
+					  9.0F + SampleRandomFloat() * 2.0F, 0.5F, 2.5F);
+					ent->SetBlockHitAction(BlockHitAction::Ignore);
+					AddLocalEntity(std::move(ent));
+				}
+				if (!IsMuted() && FileManager::FileExists(
+					      "Sounds/Weapons/Grenade/Smoke.opus")) {
+					Handle<IAudioChunk> c = audioDevice->RegisterSound(
+						  "Sounds/Weapons/Grenade/Smoke.opus");
+					const float blocks =
+					  (lastSceneDef.viewOrigin - g.GetPosition())
+						    .GetLength();
+					AudioParam param;
+					param.volume = 6.0F / (1.0F + blocks / 10.0F);
+					audioDevice->PlayLocal(c.GetPointerOrNull(), param);
+				}
+				return; // a tin, not a bomb
+			}
+
+			// The fury's own head ends in the grenade's whole show, plus a
+			// small plume of black smoke over it - dark and brief, emitted
+			// once at the burst and left to rise. The burst below covers
+			// the rest, the way any grenade's does.
+			if (throwerId == 255) {
+				const Vector4 black =
+				  MakeVector4(0.05F, 0.05F, 0.06F, 0.85F);
+				auto ent = stmp::make_unique<SmokeSpriteEntity>(
+				  *this, black, 60.0F,
+				  SmokeSpriteEntity::Type::Steady);
+				ent->SetTrajectory(
+				  g.GetPosition(),
+				  MakeVector3((SampleRandomFloat() - 0.5F) * 0.3F,
+				              (SampleRandomFloat() - 0.5F) * 0.3F,
+				              -0.6F - SampleRandomFloat() * 0.4F),
+				  0.5F, 0.0F);
+				ent->SetRotation(SampleRandomFloat() * kTwoPi);
+				ent->SetRadius(0.45F + SampleRandomFloat() * 0.15F,
+				               0.8F, 1.0F);
+				ent->SetLifeTime(1.0F + SampleRandomFloat() * 0.6F,
+				                 0.05F, 0.45F);
+				ent->SetBlockHitAction(BlockHitAction::Ignore);
+				AddLocalEntity(std::move(ent));
+			}
+
+			// A grenade flown in a set of its own lands as its spit: the pool
+			// the server paints is the whole landing, and the sound of steel
+			// would imply powder that is not there. AddGrenadeToScene
+			// flies the same skin.
+			if (throwerId >= 0 &&
+			    static_cast<size_t>(throwerId) < clientPlayers.size()) {
+				ClientPlayer *thrower =
+				  clientPlayers[static_cast<size_t>(throwerId)]
+				    .GetPointerOrNull();
+				if (thrower) {
+					const std::string set = thrower->OutfitFolder();
+					if (!set.empty()) {
+						static const char *const kPaths[2] = {
+						  "Tool/Grenade.kv6", "Grenade/Grenade.kv6"};
+						for (const char *part : kPaths) {
+							if (FileManager::FileExists((set + part).c_str())) {
+								// The spit lands quiet, except the impact sound its own pak
+								// provides at Sounds/Weapons/Grenade: the splash belongs to
+								// the set as much as the skin. The sound is played plain and
+								// local: a spatial sound off a blockface reads muffled in this
+								// engine's listener, so the distance falloff is applied by hand,
+								// over the blocks between the ear and the pool - loud at close
+								// range, a whisper across the field, never muffled by walls.
+								if (!IsMuted() && FileManager::FileExists(
+								      "Sounds/Weapons/Grenade/"
+								      "AcidSpitImpact.opus")) {
+									Handle<IAudioChunk> c =
+									  audioDevice->RegisterSound(
+									    "Sounds/Weapons/Grenade/"
+									    "AcidSpitImpact.opus");
+									const float blocks =
+									  (lastSceneDef.viewOrigin - g.GetPosition())
+									    .GetLength();
+									AudioParam param;
+									param.volume =
+									  6.0F / (1.0F + blocks / 10.0F);
+									audioDevice->PlayLocal(c.GetPointerOrNull(),
+									                       param);
+								}
+								return; // the spit lands quietly
+							}
+						}
+					}
+				}
+			}
+
+			const auto& origin = g.GetPosition();
+
+			// register minimap sound: the blast is heard where it
+			// lands, not from the thrower's feet
+			RegisterMinimapSound(origin, kWaveRangeGrenadeExplode);
+
+			if (origin.z >= 63.0F) {
+				GrenadeExplosionUnderwater(origin);
+
+				if (!IsMuted()) {
+					Handle<IAudioChunk> c =
+					  audioDevice->RegisterSound("Sounds/Weapons/Grenade/WaterExplode.opus");
+					AudioParam param;
+					param.volume = 10.0F;
+					audioDevice->Play(c.GetPointerOrNull(), origin, param);
+
+					c = audioDevice->RegisterSound("Sounds/Weapons/Grenade/WaterExplodeFar.opus");
+					param.volume = 6.0F;
+					param.referenceDistance = 10.0F;
+					audioDevice->Play(c.GetPointerOrNull(), origin, param);
+
+					c = audioDevice->RegisterSound("Sounds/Weapons/Grenade/WaterExplodeStereo.opus");
+					param.volume = 2.0F;
+					audioDevice->Play(c.GetPointerOrNull(), origin, param);
+				}
+			} else {
+				GrenadeExplosion(origin);
+
+				// A blast near the player is felt in both hands, harder the nearer
+				// (the damage, if any, has its own rumble)
+				if (IsVRActive() && world) {
+					stmp::optional<Player&> lp = world->GetLocalPlayer();
+					if (lp && lp->IsAlive()) {
+						const float d = (origin - lp->GetEye()).GetLength();
+						if (d < 16.0F) {
+							const float k = 1.0F - d / 16.0F;
+							VRPulse(-1, 0.25F + 0.75F * k * k, 0.15F + 0.2F * k,
+							        VRHapticShape::Thump);
+						}
+					}
+				}
+
+				if (!IsMuted()) {
+					Handle<IAudioChunk> c, cs;
+					switch (SampleRandomInt(0, 1)) {
+						case 0:
+							c = audioDevice->RegisterSound("Sounds/Weapons/Grenade/Explode1.opus");
+							cs = audioDevice->RegisterSound("Sounds/Weapons/Grenade/ExplodeStereo1.opus");
+							break;
+						case 1:
+							c = audioDevice->RegisterSound("Sounds/Weapons/Grenade/Explode2.opus");
+							cs = audioDevice->RegisterSound("Sounds/Weapons/Grenade/ExplodeStereo2.opus");
+							break;
+					}
+
+					AudioParam param;
+					param.volume = 30.0F;
+					param.referenceDistance = 5.0F;
+					audioDevice->Play(c.GetPointerOrNull(), origin, param);
+
+					param.referenceDistance = 1.0F;
+					audioDevice->Play(cs.GetPointerOrNull(), origin, param);
+
+					c = audioDevice->RegisterSound("Sounds/Weapons/Grenade/ExplodeFar.opus");
+					param.volume = 6.0F;
+					param.referenceDistance = 40.0F;
+					audioDevice->Play(c.GetPointerOrNull(), origin, param);
+
+					c = audioDevice->RegisterSound("Sounds/Weapons/Grenade/ExplodeFarStereo.opus");
+					param.referenceDistance = 10.0F;
+					audioDevice->Play(c.GetPointerOrNull(), origin, param);
+
+					// debri sound
+					c = audioDevice->RegisterSound("Sounds/Weapons/Grenade/Debris.opus");
+					param.volume = 5.0F;
+					param.referenceDistance = 3.0F;
+					IntVector3 outPos;
+					Vector3 soundPos = origin;
+					if (map->CastRay(soundPos, MakeVector3(0, 0, 1), 8.0F, outPos))
+						soundPos.z = (float)outPos.z - 0.2F;
+					audioDevice->Play(c.GetPointerOrNull(), soundPos, param);
+				}
+
+				// predict grenade hits: always the hitmark, and the damage number only
+				// when the server does not report the damage it applied (a predicted
+				// value can differ from the server's)
+				if ((int)cg_damageIndicators >= 2) {
+					stmp::optional<Player&> maybeLocalPlayer = world->GetLocalPlayer();
+					if (!maybeLocalPlayer)
+						return; // no local player
+
+					Player& localPlayer = maybeLocalPlayer.value();
+					if (g.GetOwnerId() != localPlayer.GetId())
+						return; // not our grenade
+
+					bool isFFA = world->IsModeFFA();
+
+					for (size_t i = 0; i < world->GetNumPlayerSlots(); i++) {
+						auto maybePlayer = world->GetPlayer(static_cast<unsigned int>(i));
+						if (!maybePlayer)
+							continue;
+
+						Player& player = maybePlayer.value();
+						if (player.IsLocalPlayer())
+							continue;
+						if (!player.IsAlive() || player.IsSpectator())
+							continue;
+
+						bool isFriendlyFire = player.IsTeammate(localPlayer) && !isFFA;
+						if (isFriendlyFire)
+							continue;
+
+						const auto& playerPos = player.GetEye();
+						const int dmg = g.GetDamage(playerPos);
+						if (dmg <= 0)
+							continue;
+
+						Vector3 dir = g.GetPosition() - playerPos;
+						const float dist = dir.GetLength();
+						dir = dir.Normalize();
+
+						IntVector3 hitPos;
+						if (map->CastRay(playerPos, dir, dist, hitPos))
+							continue;
+
+						// check if victim is behind a wall
+						const auto& eye = lastSceneDef.viewOrigin;
+						const auto& toVictim = playerPos - eye;
+						const float distToVictim = toVictim.GetLength();
+						GameMap::RayCastResult mapResult;
+						mapResult = map->CastRay2(eye, toVictim, (int)distToVictim + 1);
+						if (mapResult.hit && (mapResult.hitPos - eye).GetLength() < distToVictim)
+							continue;
+
+						// add damage number, unless the server reports the damage it
+						// applied, which then is the only source of the numbers
+						if (!activeNet->ServerReportsDamage()) {
+							DamageIndicator indicator = DamageIndicator::Make(
+							  player.GetId(), dmg, playerPos, time, false);
+							indicator.showAt = time + DamageIndicatorDelay();
+							damageIndicators.push_back(indicator);
+						}
+
+						// spawn hitmark
+						hitFeedbackIconState = 1.0F;
+						hitFeedbackFriendly = isFriendlyFire;
+					}
+				}
+			}
+		}
+
+		void Client::LocalPlayerBlockAction(spades::IntVector3 v, BlockActionType type) {
+			SPADES_MARK_FUNCTION();
+			activeNet->SendBlockAction(v, type);
+		}
+		void Client::LocalPlayerCreatedLineBlock(spades::IntVector3 v1, spades::IntVector3 v2) {
+			SPADES_MARK_FUNCTION();
+			activeNet->SendBlockLine(v1, v2);
+		}
+
+		void Client::LocalPlayerHurt(HurtType type, spades::Vector3 source) {
+			SPADES_MARK_FUNCTION();
+
+			// The rumble waits for the health, so it knows how hard the hit was
+			// (VRHurtFeedback); here, where it came from.
+			vrHurtSourceKnown = type != HurtTypeFall && source.GetSquaredLength() >= 0.01F;
+			vrHurtSource = source;
+			vrHurtSourceTime = time;
+
+			if (source.GetSquaredLength() < 0.01F) {
+				// should this be handled on the server side?
+				stmp::optional<Player&> p = world->GetLocalPlayer();
+				if (p && p->GetWade() && type != HurtTypeFall)
+					ShowAlert(_Tr("Client", "You are taking damage. Find solid ground!"), AlertType::Warning, 1.5F, true);
+				return;
+			}
+
+			stmp::optional<Player&> p = world->GetLocalPlayer();
+			if (!p)
+				return;
+			Vector3 rel = source - p->GetEye();
+			rel.z = 0.0F;
+			rel = rel.Normalize();
+			hurtRingView->Add(rel);
+		}
+
+		void Client::LocalPlayerEditModeChanged(bool on) {
+			if (on)
+				ShowAlert(_Tr("Client", "Edit Mode: unlimited blocks, build anywhere, even in "
+				                        "the air"),
+				          AlertType::Notice, 5.0F);
+			else
+				ShowAlert(_Tr("Client", "Edit Mode is off"), AlertType::Notice, 3.0F);
+		}
+
+		void Client::LocalPlayerBuildError(BuildFailureReason reason) {
+			SPADES_MARK_FUNCTION();
+
+			switch (reason) {
+				case BuildFailureReason::InsufficientBlocks:
+					ShowAlert(_Tr("Client", "Insufficient blocks."), AlertType::Error);
+					break;
+				case BuildFailureReason::InvalidPosition:
+					ShowAlert(_Tr("Client", "You cannot place a block there."), AlertType::Error);
+					break;
+			}
+		}
+	} // namespace client
+} // namespace spades

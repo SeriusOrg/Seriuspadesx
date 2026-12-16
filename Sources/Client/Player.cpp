@@ -83,6 +83,7 @@ namespace spades {
 			health = 100;
 			grenades = 3;
 			smokes = 0;
+			mines = 0;
 			blockStocks = 50;
 			blockColor = MakeIntVector3(111, 111, 111);
 
@@ -172,10 +173,19 @@ namespace spades {
 			} else if (tool == ToolGrenade && isLocal) {
 				if (world.GetTime() < nextGrenadeTime)
 					newInput.primary = false;
-				if (grenades <= 0)
+				// The selected kind's own count gates the tool:
+				// the pockets' stacks, not the classic pouch.
+				if (GetNumGrenades() <= 0)
 					newInput.primary = false;
 
-				if (newInput.primary != weapInput.primary) {
+				// The mine is placed, not cooked: the left press
+				// plants the watcher, the right a wick.
+				if (grenadeKind == 2) {
+					if (newInput.primary && !weapInput.primary)
+						PlaceMine(false);
+					if (newInput.secondary && !weapInput.secondary)
+						PlaceMine(true);
+				} else if (newInput.primary != weapInput.primary) {
 					if (newInput.primary) {
 						CookGrenade();
 					} else {
@@ -977,6 +987,15 @@ namespace spades {
 			if (!cookingGrenade)
 				return;
 
+			// The mine never rides a cook: a stray throw word
+			// plants it instead, the watcher its own left
+			// press plants.
+			if (grenadeKind == 2) {
+				cookingGrenade = false;
+				PlaceMine(false);
+				return;
+			}
+
 			if (IsLocalPlayer()) {
 				Vector3 const dir = GetToolDirection();
 				// The RPG's tube: press and release fire a rocket, not a throw. No
@@ -1010,11 +1029,12 @@ namespace spades {
 				// leaves as a tin, and the pockets' own count of
 				// that kind pays for it.
 				auto nade = stmp::make_unique<Grenade>(
-					world, playerId, muzzle, vel, fuse, grenadeSmoke);
+					world, playerId, muzzle, vel, fuse,
+					grenadeKind == 1 ? 1 : 0);
 				if (world.GetListener())
 					world.GetListener()->PlayerThrewGrenade(*this, *nade);
 				world.AddGrenade(std::move(nade));
-				if (grenadeSmoke) {
+				if (grenadeKind == 1) {
 					if (smokes > 0)
 						smokes--;
 				} else if (grenades > 0) {
@@ -1028,6 +1048,43 @@ namespace spades {
 
 			cookingGrenade = false;
 			nextGrenadeTime = world.GetTime() + GetToolPrimaryDelay(tool);
+		}
+
+		void Player::PlaceMine(bool wick) {
+			SPADES_MARK_FUNCTION();
+
+			if (mines <= 0)
+				return;
+			if (world.GetTime() < nextGrenadeTime)
+				return;
+			// The aimed face holds it: a cast the arm's own
+			// reach long, the mine sat on the face it meets.
+			const Handle<GameMap>& map = world.GetMap();
+			if (!map)
+				return;
+			const Vector3 muzzle = GetToolOrigin();
+			const Vector3 dir = GetToolDirection();
+			const GameMap::RayCastResult hit =
+				map->CastRay2(muzzle, dir, 8);
+			if (!hit.hit)
+				return;
+			const Vector3 blockCenter(
+				static_cast<float>(hit.hitBlock.x) + 0.5F,
+				static_cast<float>(hit.hitBlock.y) + 0.5F,
+				static_cast<float>(hit.hitBlock.z) + 0.5F);
+			const Vector3 pos = blockCenter +
+				Vector3(static_cast<float>(hit.normal.x),
+					static_cast<float>(hit.normal.y),
+					static_cast<float>(hit.normal.z)) *
+					0.5F;
+			auto nade = stmp::make_unique<Grenade>(
+				world, playerId, pos, Vector3(0, 0, 0),
+				wick ? 10.0F : 3600.0F, wick ? 3 : 2);
+			if (world.GetListener())
+				world.GetListener()->PlayerThrewGrenade(*this, *nade);
+			world.AddGrenade(std::move(nade));
+			mines--;
+			nextGrenadeTime = world.GetTime() + 1.0F;
 		}
 
 		void Player::UseSpade(bool dig) {
@@ -1521,8 +1578,8 @@ namespace spades {
 				case ToolBlock:
 					return world.GetTime() > nextBlockTime && (blockStocks > 0 || editMode);
 				case ToolGrenade:
-					// The selected kind's own count gates the throw;
-					// the other kind's stack waits for the key's turn.
+					// The selected kind's own count gates the spend;
+					// the other kinds' stacks wait for the key's turn.
 					return world.GetTime() > nextGrenadeTime &&
 					       GetNumGrenades() > 0;
 				case ToolWeapon: return weapon->IsReadyToShoot();
@@ -1539,9 +1596,9 @@ namespace spades {
 				case ToolFists: return true;   // the bare hands, once the server puts them in
 				case ToolBlock: return blockStocks > 0 || editMode;
 				case ToolGrenade:
-					// Ztalkah: either kind's stack opens the tool - the
-					// key picks the kind that has one to throw.
-					return grenades > 0 || smokes > 0;
+					// Ztalkah: any kind's stack opens the tool - the
+					// key picks the kind that has one to spend.
+					return grenades > 0 || smokes > 0 || mines > 0;
 				// Ztalkah: no gun is worn until a box hands one over.
 				// A worn gun stays selectable at zero rounds there,
 				// for the swap key works from the weapon tool - an

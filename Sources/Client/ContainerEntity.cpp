@@ -244,6 +244,8 @@ namespace spades {
 						lootState.stackCount(kLootItemGrenade));
 					p.value().SetNumSmokes(
 						lootState.stackCount(kLootItemSmokeGrenade));
+					p.value().SetNumMines(
+						lootState.stackCount(kLootItemMine));
 				}
 			}
 			// An armory gun wears its own dress, whose scripts the

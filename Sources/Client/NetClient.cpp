@@ -1407,11 +1407,13 @@ namespace spades {
 							break;
 						}
 						// The trailing kind byte, when the word carries
-						// one: a smoke tin, not a frag.
-						const bool smoke =
-						  r.GetNumRemainingBytes() >= 1 && r.ReadByte() != 0;
-						Grenade* g =
-						  new Grenade(*GetWorld(), pId, pos, vel, fuse, smoke);
+						// one: a smoke tin, or a mine - a watcher, or
+						// a wick.
+						const int kind =
+							r.GetNumRemainingBytes() >= 1
+								? r.ReadByte() : 0;
+						Grenade* g = new Grenade(
+							*GetWorld(), pId, pos, vel, fuse, kind);
 						GetWorld()->AddGrenade(std::unique_ptr<Grenade>{g});
 					}
 					break;
@@ -1920,3 +1922,1039 @@ namespace spades {
 						break;
 					}
 					if (mode->ModeType() != IGameMode::m_CTF)
+						SPRaise("Received PacketTypeIntelCapture in non-CTF gamemode");
+
+					int pId = r.ReadByte();
+					Player& p = GetPlayer(pId);
+					int teamId = p.GetTeamId();
+
+					auto& ctf = dynamic_cast<CTFGameMode&>(mode.value());
+					CTFGameMode::Team& team = ctf.GetTeam(teamId);
+					team.score++;
+					team.hasIntel = false;
+
+					client->PlayerCapturedIntel(p);
+					GetWorld()->GetPlayerPersistent(pId).score += 10;
+
+					bool winning = r.ReadByte() != 0;
+					if (winning) {
+						client->TeamWon(teamId);
+						ctf.ResetIntelHoldingStatus();
+					}
+				} break;
+				case PacketTypeIntelPickup: {
+					stmp::optional<IGameMode&> mode = GetWorld()->GetMode();
+					if (!mode) {
+						SPLog("Ignoring PacketTypeIntelPickup"
+							  "because game mode isn't specified yet");
+						break;
+					}
+					if (mode->ModeType() != IGameMode::m_CTF)
+						SPRaise("Received PacketTypeIntelPickup in non-CTF gamemode");
+
+					int pId = r.ReadByte();
+					Player& p = GetPlayer(pId);
+
+					auto& ctf = dynamic_cast<CTFGameMode&>(mode.value());
+					CTFGameMode::Team& team = ctf.GetTeam(p.GetTeamId());
+					team.hasIntel = true;
+					team.carrierId = pId;
+					client->PlayerPickedIntel(p);
+				} break;
+				case PacketTypeIntelDrop: {
+					stmp::optional<IGameMode&> mode = GetWorld()->GetMode();
+					if (!mode) {
+						SPLog("Ignoring PacketTypeIntelDrop"
+							  "because game mode isn't specified yet");
+						break;
+					}
+					if (mode->ModeType() != IGameMode::m_CTF)
+						SPRaise("Received PacketTypeIntelDrop in non-CTF gamemode");
+
+					Player& p = GetPlayer(r.ReadByte());
+					int teamId = p.GetTeamId();
+
+					auto& ctf = dynamic_cast<CTFGameMode&>(mode.value());
+					ctf.GetTeam(teamId).hasIntel = false;
+					ctf.GetTeam(1 - teamId).flagPos = r.ReadVector3();
+					client->PlayerDropIntel(p);
+				} break;
+				case PacketTypeRestock: {
+					r.ReadByte(); // skip player id
+					Player& p = GetLocalPlayer();
+					p.Restock();
+				} break;
+				case PacketTypeFogColour: {
+					if (GetWorld()) {
+						r.ReadByte(); // skip alpha value
+						GetWorld()->SetFogColor(r.ReadIntColor());
+					}
+				} break;
+				case PacketTypeWeaponReload: {
+					Player& p = GetPlayer(r.ReadByte());
+					if (&p != GetLocalPlayerOrNull()) {
+						p.Reload();
+					} else {
+						int clip = r.ReadByte();
+						int reserve = r.ReadByte();
+						p.ReloadDone(clip, reserve);
+					}
+				} break;
+				case PacketTypeChangeTeam: {
+					r.ReadByte(); // skip player id
+					r.ReadByte(); // skip team id
+
+					/*
+						Player& p = GetPlayer(pId);
+						if (team < 0 || team > 2)
+							SPRaise("Received invalid team: %d", team);
+						p.SetTeam(team);
+					*/
+				} break;
+				case PacketTypeChangeWeapon: {
+					int pId = r.ReadByte();
+					int weapon = r.ReadByte();
+					
+					// Ztalkah: the server wears the gun a hand looted and its
+					// word switches the gun this body holds - vanilla never
+					// sends this packet, so the word is the loot's alone. The
+					// skins follow at the swing ClientPlayer rides, the tiers
+					// the local body re-reads, and the rounds the server's
+					// own word stands.
+					Player& p = GetPlayer(pId);
+					p.SetWeaponType(GetWeaponType(weapon));
+					// The loot's fourth byte names the armory entry
+					// the gun stands for, the entry and its tier
+					// packed together (255: a stock gun). A word
+					// without the byte - an older recording, a
+					// foreign server - leaves the gun stock.
+					if (r.GetNumRemainingBytes() >= 1) {
+						const std::uint8_t code = r.ReadByte();
+						Weapon& w = p.GetWeapon();
+						if (code >= 1 &&
+						    code <= 5 * static_cast<std::uint8_t>(
+						                 training::armory::kWeaponCount)) {
+							w.SetArmory((code - 1) / 5);
+							w.SetTier((code - 1) % 5 + 1);
+						} else {
+							w.SetArmory(-1);
+							w.SetTier(0);
+						}
+					}
+					if (&p == GetLocalPlayerOrNull())
+						client->ApplyWeaponTiers();
+				} break;
+				case PacketTypePlayerProperties: {
+					r.ReadByte(); // skip subId
+					int pId = r.ReadByte();
+					int hp = r.ReadByte();
+					int blocks = r.ReadByte();
+					int grenades = r.ReadByte();
+					int clip = r.ReadByte();
+					int reserve = r.ReadByte();
+					int score = r.ReadInt();
+
+					Player& p = GetPlayer(pId);
+					Weapon& w = p.GetWeapon();
+
+					if (pId == GetWorld()->GetLocalPlayerIndex())
+						p.Restock(hp, grenades, blocks);
+					w.Restock(clip, reserve);
+					GetWorld()->GetPlayerPersistent(pId).score = score;
+				} break;
+				default:
+					printf("WARNING: dropped packet %d\n", (int)r.GetType());
+					r.DumpDebug();
+			}
+		}
+
+		void NetClient::SendVersionEnhanced(const std::set<std::uint8_t>& propertyIds) {
+			NetPacketWriter w(PacketTypeExistingPlayer);
+			w.WriteByte((uint8_t)'x');
+
+			for (std::uint8_t propertyId : propertyIds) {
+				w.WriteByte(propertyId);
+
+				auto lengthLabel = w.GetPosition();
+				w.WriteByte((uint8_t)0); // dummy data for "Payload Length"
+
+				auto beginLabel = w.GetPosition();
+				switch (static_cast<VersionInfoPropertyId>(propertyId)) {
+					case VersionInfoPropertyId::ApplicationNameAndVersion:
+						w.WriteByte((uint8_t)OPENSPADES_VERSION_MAJOR);
+						w.WriteByte((uint8_t)OPENSPADES_VERSION_MINOR);
+						w.WriteByte((uint8_t)OPENSPADES_VERSION_PATCH);
+						w.WriteString("OpenSpades");
+						break;
+					case VersionInfoPropertyId::UserLocale:
+						w.WriteString(GetCurrentLocaleAndRegion());
+						break;
+					case VersionInfoPropertyId::ClientFeatureFlags1: {
+						auto flags = ClientFeatureFlags1::None;
+						if (cg_unicode)
+							flags |= ClientFeatureFlags1::SupportsUnicode;
+						w.WriteInt(static_cast<uint32_t>(flags));
+					} break;
+					default:
+						// Just return empty payload for an unrecognized property
+						break;
+				}
+
+				w.Update(lengthLabel, (uint8_t)(w.GetPosition() - beginLabel));
+				enet_peer_send(peer, 0, w.CreatePacket());
+			}
+		}
+
+		void NetClient::SendJoin(int team, WeaponType weapType, std::string name, int score) {
+			SPADES_MARK_FUNCTION();
+
+			NetPacketWriter w(PacketTypeExistingPlayer);
+			w.WriteByte((uint8_t)0); // Player ID, but shouldn't matter here
+			w.WriteByte((uint8_t)team);
+			w.WriteByte((uint8_t)GetWeaponId(weapType));
+			w.WriteByte((uint8_t)2); // TODO: change tool
+			w.WriteInt((uint32_t)score);
+			w.WriteColor(GetWorld()->GetTeamColor(team));
+			w.WriteString(name, 16);
+			enet_peer_send(peer, 0, w.CreatePacket());
+		}
+
+		void NetClient::SendPosition(spades::Vector3 v) {
+			SPADES_MARK_FUNCTION();
+
+			NetPacketWriter w(PacketTypePositionData);
+			w.WriteVector3(v);
+			enet_peer_send(peer, 0, w.CreatePacket());
+		}
+
+		void NetClient::SendOrientation(spades::Vector3 v) {
+			SPADES_MARK_FUNCTION();
+
+			NetPacketWriter w(PacketTypeOrientationData);
+			w.WriteVector3(v);
+			enet_peer_send(peer, 0, w.CreatePacket());
+		}
+
+		void NetClient::SendPlayerInput(PlayerInput inp) {
+			SPADES_MARK_FUNCTION();
+
+			uint8_t bits =
+				inp.moveForward << 0 |
+				inp.moveBackward << 1 |
+				inp.moveLeft << 2 |
+				inp.moveRight << 3 |
+				inp.jump << 4 |
+				inp.crouch << 5 |
+				inp.sneak << 6 |
+				inp.sprint << 7;
+
+			if ((unsigned int)bits == lastPlayerInput)
+				return;
+
+			lastPlayerInput = bits;
+
+			NetPacketWriter w(PacketTypeInputData);
+			w.WriteByte((uint8_t)GetLocalPlayer().GetId());
+			w.WriteByte(bits);
+
+			// Record to demo before sending (server doesn't echo this back)
+			if (demoRecorder && demoRecorder->IsRecording()) {
+				const auto& data = w.GetData();
+				demoRecorder->RecordPacket(data.data(), data.size());
+			}
+
+			enet_peer_send(peer, 0, w.CreatePacket());
+		}
+
+		void NetClient::SendWeaponInput(WeaponInput inp) {
+			SPADES_MARK_FUNCTION();
+
+			uint8_t bits = inp.primary << 0 | inp.secondary << 1;
+
+			if ((unsigned int)bits == lastWeaponInput)
+				return;
+
+			lastWeaponInput = bits;
+
+			NetPacketWriter w(PacketTypeWeaponInput);
+			w.WriteByte((uint8_t)GetLocalPlayer().GetId());
+			w.WriteByte(bits);
+
+			// Record to demo before sending (server doesn't echo this back)
+			if (demoRecorder && demoRecorder->IsRecording()) {
+				const auto& data = w.GetData();
+				demoRecorder->RecordPacket(data.data(), data.size());
+			}
+
+			enet_peer_send(peer, 0, w.CreatePacket());
+		}
+
+		void NetClient::SendHit(int targetPlayerId, HitType type) {
+			SPADES_MARK_FUNCTION();
+
+			NetPacketWriter w(PacketTypeHitPacket);
+			w.WriteByte((uint8_t)targetPlayerId);
+			switch (type) {
+				case HitTypeTorso: w.WriteByte((uint8_t)0); break;
+				case HitTypeHead: w.WriteByte((uint8_t)1); break;
+				case HitTypeArms: w.WriteByte((uint8_t)2); break;
+				case HitTypeLegs: w.WriteByte((uint8_t)3); break;
+				case HitTypeMelee: w.WriteByte((uint8_t)4); break;
+				default: SPInvalidEnum("type", type);
+			}
+			enet_peer_send(peer, 0, w.CreatePacket());
+		}
+
+		void NetClient::SendGrenade(const Grenade& g) {
+			SPADES_MARK_FUNCTION();
+
+			NetPacketWriter w(PacketTypeGrenadePacket);
+			w.WriteByte((uint8_t)GetLocalPlayer().GetId());
+			w.WriteFloat(g.GetFuse());
+			w.WriteVector3(g.GetPosition());
+			w.WriteVector3(g.GetVelocity());
+			// The loot mode's trailing kind byte: no byte the
+			// frag, one the tin, two the watcher, three the
+			// wick.
+			if (g.GetKind() != 0)
+				w.WriteByte((uint8_t)g.GetKind());
+
+			// Record to demo before sending (server doesn't echo this back)
+			if (demoRecorder && demoRecorder->IsRecording()) {
+				const auto& data = w.GetData();
+				demoRecorder->RecordPacket(data.data(), data.size());
+			}
+
+			enet_peer_send(peer, 0, w.CreatePacket());
+		}
+
+		void NetClient::SendTool() {
+			SPADES_MARK_FUNCTION();
+
+			NetPacketWriter w(PacketTypeSetTool);
+			w.WriteByte((uint8_t)GetLocalPlayer().GetId());
+			w.WriteByte((uint8_t)GetToolId(GetLocalPlayer().GetTool()));
+
+			// Record to demo before sending (server doesn't echo this back)
+			if (demoRecorder && demoRecorder->IsRecording()) {
+				const auto& data = w.GetData();
+				demoRecorder->RecordPacket(data.data(), data.size());
+			}
+
+			enet_peer_send(peer, 0, w.CreatePacket());
+		}
+
+		void NetClient::SendHeldBlockColor() {
+			SPADES_MARK_FUNCTION();
+
+			NetPacketWriter w(PacketTypeSetColour);
+			w.WriteByte((uint8_t)GetLocalPlayer().GetId());
+			w.WriteColor(GetLocalPlayer().GetBlockColor());
+
+			// Record to demo before sending (server doesn't echo this back)
+			if (demoRecorder && demoRecorder->IsRecording()) {
+				const auto& data = w.GetData();
+				demoRecorder->RecordPacket(data.data(), data.size());
+			}
+
+			enet_peer_send(peer, 0, w.CreatePacket());
+		}
+
+		void NetClient::SendBlockAction(spades::IntVector3 v, BlockActionType type) {
+			SPADES_MARK_FUNCTION();
+
+			NetPacketWriter w(PacketTypeBlockAction);
+			w.WriteByte((uint8_t)GetLocalPlayer().GetId());
+			switch (type) {
+				case BlockActionCreate: w.WriteByte((uint8_t)0); break;
+				case BlockActionTool: w.WriteByte((uint8_t)1); break;
+				case BlockActionDig: w.WriteByte((uint8_t)2); break;
+				case BlockActionGrenade: w.WriteByte((uint8_t)3); break;
+				default: SPInvalidEnum("type", type);
+			}
+			w.WriteIntVector3(v);
+			enet_peer_send(peer, 0, w.CreatePacket());
+		}
+
+		void NetClient::SendBlockLine(spades::IntVector3 v1, spades::IntVector3 v2) {
+			SPADES_MARK_FUNCTION();
+
+			NetPacketWriter w(PacketTypeBlockLine);
+			w.WriteByte((uint8_t)GetLocalPlayer().GetId());
+			w.WriteIntVector3(v1);
+			w.WriteIntVector3(v2);
+			enet_peer_send(peer, 0, w.CreatePacket());
+		}
+
+		void NetClient::SendChat(std::string text, bool global) {
+			SPADES_MARK_FUNCTION();
+
+			// the fork's local toy commands (/turretlocal, /sentrylocal)
+			// are not the server's to hear: drawn, spawned and fired by
+			// this client alone, never a byte on the wire. Only where the
+			// server runs the store; elsewhere they are ordinary chat.
+			if (client && client->GetStoreState().received && SentryEntity::TryLocalCommand(*client, text))
+				return;
+
+			NetPacketWriter w(PacketTypeChatMessage);
+			w.WriteByte((uint8_t)GetLocalPlayer().GetId());
+			w.WriteByte((uint8_t)(global ? 0 : 1));
+			w.WriteString(text);
+			w.WriteByte((uint8_t)0);
+			enet_peer_send(peer, 0, w.CreatePacket());
+		}
+
+		void NetClient::SendChatUTF8(const std::string& text, bool global) {
+			SPADES_MARK_FUNCTION();
+
+			// the local toy commands stay local here too, whatever their
+			// colour codes, and only where the server runs the store
+			if (client && client->GetStoreState().received && SentryEntity::TryLocalCommand(*client, text))
+				return;
+
+			// Only printable ASCII reads the same in CP437 and UTF-8: a control byte
+			// is a symbol in CP437 but a colour code in UTF-8, so a line holding one
+			// keeps the 0xff prefix to keep its UTF-8 meaning.
+			bool ascii = std::all_of(text.begin(), text.end(), [](char c) {
+				auto u = static_cast<unsigned char>(c);
+				return u >= 0x20 && u < 0x7F;
+			});
+
+			NetPacketWriter w(PacketTypeChatMessage);
+			w.WriteByte((uint8_t)GetLocalPlayer().GetId());
+			w.WriteByte((uint8_t)(global ? 0 : 1));
+			if (!ascii)
+				w.WriteByte((uint8_t)UTFSign);
+			w.WriteRawString(text);
+			w.WriteByte((uint8_t)0);
+			enet_peer_send(peer, 0, w.CreatePacket());
+		}
+
+		void NetClient::SendReload() {
+			SPADES_MARK_FUNCTION();
+
+			NetPacketWriter w(PacketTypeWeaponReload);
+			w.WriteByte((uint8_t)GetLocalPlayer().GetId());
+			w.WriteByte((uint8_t)0); // clip_ammo; not used?
+			w.WriteByte((uint8_t)0); // reserve_ammo; not used?
+
+			// Record to demo before sending (server response is delayed)
+			if (demoRecorder && demoRecorder->IsRecording()) {
+				const auto& data = w.GetData();
+				demoRecorder->RecordPacket(data.data(), data.size());
+			}
+
+			enet_peer_send(peer, 0, w.CreatePacket());
+		}
+
+		void NetClient::SendTeamChange(int team) {
+			SPADES_MARK_FUNCTION();
+
+			NetPacketWriter w(PacketTypeChangeTeam);
+			w.WriteByte((uint8_t)GetLocalPlayer().GetId());
+			w.WriteByte((uint8_t)team);
+			enet_peer_send(peer, 0, w.CreatePacket());
+		}
+
+		void NetClient::SendWeaponChange(WeaponType type) {
+			SPADES_MARK_FUNCTION();
+
+			NetPacketWriter w(PacketTypeChangeWeapon);
+			w.WriteByte((uint8_t)GetLocalPlayer().GetId());
+			w.WriteByte((uint8_t)GetWeaponId(type));
+			enet_peer_send(peer, 0, w.CreatePacket());
+		}
+
+		void NetClient::SendFlashlight(bool on) {
+			SPADES_MARK_FUNCTION();
+
+			if (!HasExtension(ExtensionTypeFlashlight))
+				return;
+
+			// Not recorded: the switch the server grants comes back and is recorded then.
+			std::vector<char> data = EncodeFlashlightLight(GetLocalPlayer().GetId(), on);
+			enet_peer_send(peer, 0,
+			               enet_packet_create(data.data(), data.size(), ENET_PACKET_FLAG_RELIABLE));
+		}
+
+		void NetClient::SendMapCached() {
+			SPADES_MARK_FUNCTION();
+
+			// The AoS 0.76 protocol allows the client to load a map from a local cache
+			// if possible. After receiving MapStart, the client should respond with
+			// MapCached to indicate whether the map with a given checksum exists in the
+			// cache or not. We didn't implement a local cache, so we always ask the
+			// server to send fresh map data.
+			NetPacketWriter w(PacketTypeMapCached);
+			w.WriteByte((uint8_t)0);
+			enet_peer_send(peer, 0, w.CreatePacket());
+		}
+
+		void NetClient::SendHandShakeValid(int challenge) {
+			SPADES_MARK_FUNCTION();
+
+			NetPacketWriter w(PacketTypeHandShakeReturn);
+			w.WriteInt((uint32_t)challenge);
+
+			SPLog("Sending hand shake back.");
+			enet_peer_send(peer, 0, w.CreatePacket());
+		}
+
+		void NetClient::SendVersion() {
+			SPADES_MARK_FUNCTION();
+
+			std::string osInfo = VersionInfo::GetVersionInfo();
+			std::string archInfo = VersionInfo::GetAppArchitecture();
+
+			osInfo.append(" | " ZEROSPADES_VER_STR);
+			osInfo.append(" (" + archInfo + ")");
+			// In a headset, which kind: "PCVR" or "QuestVR".
+			if (*VRClientTag())
+				osInfo.append(std::string(" ") + VRClientTag());
+
+			NetPacketWriter w(PacketTypeVersionSend);
+			w.WriteByte((uint8_t)'o');
+			w.WriteByte((uint8_t)OPENSPADES_VERSION_MAJOR);
+			w.WriteByte((uint8_t)OPENSPADES_VERSION_MINOR);
+			w.WriteByte((uint8_t)OPENSPADES_VERSION_PATCH);
+			w.WriteString(osInfo);
+
+			SPLog("Sending version back.");
+			enet_peer_send(peer, 0, w.CreatePacket());
+		}
+
+		void NetClient::SendTeamplayPing(Vector3 position, const std::string& reason) {
+			SPADES_MARK_FUNCTION();
+
+			// The caller is expected to have checked the feature bits, but the
+			// negotiation is this class's own business, so it is enforced here.
+			if (!HasExtension(ExtensionTypeTeamplay))
+				return;
+
+			NetPacketWriter w(PacketTypeTeamplay);
+			w.WriteByte((uint8_t)TeamplaySubPing);
+
+			// The Player ID is ignored in this direction; the server fills it in
+			// authoritatively. Sent as 255 so a server reading it sees "unset" rather
+			// than a plausible-looking impersonation of some other player.
+			w.WriteByte((uint8_t)kServerPlayerId);
+
+			w.WriteVector3(position);
+
+			// How long the ping lasts is the server's call alone, so a client sends `0`
+			// and the server fills in what it thinks the ping is worth. Where it is
+			// shown is the server's call too, and `0` asks it to decide.
+			w.WriteFloat(0.0F);
+			w.WriteByte((uint8_t)0);
+
+			// Only the server sets a ping's colour, so these three go out empty and are
+			// ignored on arrival like the two fields above them.
+			w.WriteColor(MakeIntVector3(0, 0, 0));
+
+			w.WriteByte(Teamplay::kReservedMessageId);
+
+			// The Reason is UTF-8 text, not the base protocol's Code Page 437, so the
+			// bytes go out as they are.
+			w.WriteRawString(Teamplay::SanitizeReason(reason));
+
+			enet_peer_send(peer, 0, w.CreatePacket());
+		}
+
+		void NetClient::SendSupportedExtensions() {
+			SPADES_MARK_FUNCTION();
+
+			NetPacketWriter w(PacketTypeExtensionInfo);
+			w.WriteByte(static_cast<uint8_t>(extensions.size()));
+			for (const auto& i : extensions) {
+				w.WriteByte(static_cast<uint8_t>(i.first));	 // ext id
+				w.WriteByte(static_cast<uint8_t>(i.second)); // ext version
+			}
+
+			SPLog("Sending extension support.");
+			enet_peer_send(peer, 0, w.CreatePacket());
+		}
+
+		void NetClient::FinishMapLoad(NetPacketReader& stateData) {
+			SPADES_MARK_FUNCTION();
+
+			status = NetClientStatusConnected;
+			statusString = _Tr("NetClient", "Connected");
+
+			try {
+				MapLoaded();
+			} catch (const std::exception& ex) {
+				if (strstr(ex.what(), "File truncated") || strstr(ex.what(), "EOF reached")) {
+					SPLog("Map decoder returned error:\n%s", ex.what());
+					Disconnect();
+					statusString = _Tr("NetClient", "Error");
+					throw;
+				}
+			} catch (...) {
+				Disconnect();
+				statusString = _Tr("NetClient", "Error");
+				throw;
+			}
+
+			HandleGamePacket(stateData);
+		}
+
+		void NetClient::ReleasePacketsAwaitingSky() {
+			SPADES_MARK_FUNCTION();
+			SPAssert(status == NetClientStatusReceivingMap);
+
+			// Taken out first: handling them must not find them still held.
+			std::vector<std::vector<char>> packets = std::move(packetsAwaitingSky);
+			packetsAwaitingSky.clear();
+
+			NetPacketReader stateData(packets.front());
+			FinishMapLoad(stateData);
+
+			for (std::size_t i = 1; i < packets.size(); i++) {
+				NetPacketReader r(packets[i]);
+				HandleGamePacket(r);
+			}
+		}
+
+		void NetClient::MapLoaded() {
+			SPADES_MARK_FUNCTION();
+
+			SPAssert(mapLoader);
+
+			// Move `mapLoader` to a local variable so that the associated resources
+			// are released as soon as possible when no longer needed
+			std::unique_ptr<GameMapLoader> mapLoader = std::move(this->mapLoader);
+			mapLoadMonitor.reset();
+
+			SPLog("Waiting for the game map decoding to complete...");
+			mapLoader->MarkEOF();
+			mapLoader->WaitComplete();
+			GameMap* map = mapLoader->TakeGameMap().Unmanage();
+			SPLog("The game map was decoded successfully.");
+
+			// now initialize world
+			World* w = new World(properties);
+			w->SetMap(map);
+			map->Release();
+			SPLog("World initialized.");
+
+			client->SetWorld(w);
+
+			SPAssert(GetWorld());
+
+			SPLog("World loaded. Processing saved packets (%d)...", (int)savedPackets.size());
+
+			std::fill(savedPlayerTeam.begin(), savedPlayerTeam.end(), -1);
+
+			// do saved packets
+			try {
+				for (const auto& packets : savedPackets) {
+					NetPacketReader r(packets);
+					HandleGamePacket(r);
+				}
+				savedPackets.clear();
+				SPLog("Done.");
+			} catch (...) {
+				savedPackets.clear();
+				throw;
+			}
+		}
+
+		float NetClient::GetMapReceivingProgress() {
+			SPAssert(status == NetClientStatusReceivingMap);
+
+			return mapLoader->GetProgress();
+		}
+
+		std::string NetClient::GetStatusString() {
+			if (status == NetClientStatusReceivingMap) {
+				// Display extra information
+				auto text = mapLoadMonitor->GetDisplayedText();
+				if (!text.empty())
+					return Format("{0} ({1})", statusString, text);
+			}
+
+			return statusString;
+		}
+
+		NetClient::BandwidthMonitor::BandwidthMonitor(ENetHost* host)
+			: host(host), lastDown(0.0), lastUp(0.0) {
+			sw.Reset();
+		}
+
+		void NetClient::BandwidthMonitor::Update() {
+			if (sw.GetTime() > 0.5) {
+				lastUp = host->totalSentData / sw.GetTime();
+				lastDown = host->totalReceivedData / sw.GetTime();
+				host->totalSentData = 0;
+				host->totalReceivedData = 0;
+				sw.Reset();
+			}
+		}
+
+		NetClient::MapDownloadMonitor::MapDownloadMonitor(GameMapLoader& mapLoader)
+			: numBytesDownloaded{0}, mapLoader{mapLoader}, receivedFirstByte{false} {}
+
+		void NetClient::MapDownloadMonitor::AccumulateBytes(unsigned int numBytes) {
+			// It might take a while before receiving the first byte. Take this into account to
+			// get a more accurate estimate of download time.
+			if (!receivedFirstByte) {
+				sw.Reset();
+				receivedFirstByte = true;
+			}
+
+			numBytesDownloaded += numBytes;
+		}
+
+		std::string NetClient::MapDownloadMonitor::GetDisplayedText() {
+			if (!receivedFirstByte)
+				return {};
+
+			float secsElapsed = static_cast<float>(sw.GetTime());
+			if (secsElapsed <= 0.0F)
+				return {};
+
+			float progress = mapLoader.GetProgress();
+			float bytesPerSec = static_cast<float>(numBytesDownloaded) / secsElapsed;
+			float progressPerSec = progress / secsElapsed;
+
+			std::string text = Format("{0} KB, {1} KB/s",
+				(numBytesDownloaded + 500) / 1000, ((int)bytesPerSec + 500) / 1000);
+
+			// Estimate the remaining time
+			float secondsRemaining = (1.0F - progress) / progressPerSec;
+			if (secondsRemaining < 86400.0F) {
+				int seconds = (int)secondsRemaining + 1;
+
+				text += ", ";
+				if (seconds < 120)
+					text += _TrN("NetClient", "{0} second remaining",
+						"{0} seconds remaining", seconds);
+				else
+					text += _TrN("NetClient", "{0} minute remaining",
+						"{0} minutes remaining", seconds / 60);
+			}
+
+			return text;
+		}
+
+		void NetClient::WriteInitialDemoState() {
+			SPADES_MARK_FUNCTION();
+
+			if (!demoRecorder || !demoRecorder->IsRecording())
+				return;
+
+			World* world = GetWorld() ? &GetWorld().value() : nullptr;
+			if (!world) {
+				SPLog("Cannot write initial demo state: no world");
+				return;
+			}
+
+			GameMap* map = world->GetMap().GetPointerOrNull();
+			if (!map) {
+				SPLog("Cannot write initial demo state: no map");
+				return;
+			}
+
+			SPLog("Writing initial demo state...");
+
+			// compress and write map data
+			{
+				// Save map to memory stream
+				DynamicMemoryStream rawMapStream;
+				map->Save(&rawMapStream);
+				rawMapStream.SetPosition(0);
+
+				// Compress the map data
+				DynamicMemoryStream compressedStream;
+				{
+					DeflateStream deflate(&compressedStream, CompressModeCompress, false);
+					const size_t bufSize = 65536;
+					std::vector<char> buf(bufSize);
+					size_t read;
+					while ((read = rawMapStream.Read(buf.data(), bufSize)) > 0) {
+						deflate.Write(buf.data(), read);
+					}
+					deflate.DeflateEnd();
+				}
+				compressedStream.SetPosition(0);
+				size_t compressedSize = compressedStream.GetLength();
+
+				// Write MapStart packet
+				{
+					NetPacketWriter w(PacketTypeMapStart);
+					w.WriteInt(static_cast<uint32_t>(compressedSize));
+					const auto& data = w.GetData();
+					demoRecorder->RecordPacket(data.data(), data.size());
+				}
+
+				// Write MapChunk packets (8KB chunks like the server does)
+				const size_t chunkSize = 8192;
+				std::vector<char> chunkBuf(chunkSize + 1);
+				chunkBuf[0] = static_cast<char>(PacketTypeMapChunk);
+				size_t read;
+				while ((read = compressedStream.Read(chunkBuf.data() + 1, chunkSize)) > 0) {
+					demoRecorder->RecordPacket(chunkBuf.data(), read + 1);
+				}
+			}
+
+			// write StateData packet
+			{
+				NetPacketWriter w(PacketTypeStateData);
+
+				// Local player ID
+				int localPlayerId = world->GetLocalPlayerIndex().value_or(0);
+				w.WriteByte(static_cast<uint8_t>(localPlayerId));
+
+				// Fog color (BGR format)
+				w.WriteColor(world->GetFogColor());
+
+				// Team colors and names
+				for (int t = 0; t < 2; t++) {
+					w.WriteColor(world->GetTeam(t).color);
+				}
+				for (int t = 0; t < 2; t++) {
+					w.WriteString(world->GetTeam(t).name, 10);
+				}
+
+				// Game mode
+				stmp::optional<IGameMode&> mode = world->GetMode();
+				if (mode && mode->ModeType() == IGameMode::m_CTF) {
+					auto& ctf = dynamic_cast<CTFGameMode&>(*mode);
+					w.WriteByte(0); // CTF mode
+
+					CTFGameMode::Team& team1 = ctf.GetTeam(0);
+					CTFGameMode::Team& team2 = ctf.GetTeam(1);
+
+					w.WriteByte(static_cast<uint8_t>(team1.score));
+					w.WriteByte(static_cast<uint8_t>(team2.score));
+					w.WriteByte(static_cast<uint8_t>(ctf.GetCaptureLimit()));
+
+					int intelFlags = (team1.hasIntel ? 1 : 0) | (team2.hasIntel ? 2 : 0);
+					w.WriteByte(static_cast<uint8_t>(intelFlags));
+
+					// Team 2's intel (blue team's flag)
+					if (team2.hasIntel) {
+						w.WriteByte(static_cast<uint8_t>(team2.carrierId));
+						// Padding
+						for (int i = 0; i < 11; i++) w.WriteByte(0);
+					} else {
+						w.WriteVector3(team1.flagPos);
+					}
+
+					// Team 1's intel (green team's flag)
+					if (team1.hasIntel) {
+						w.WriteByte(static_cast<uint8_t>(team1.carrierId));
+						// Padding
+						for (int i = 0; i < 11; i++) w.WriteByte(0);
+					} else {
+						w.WriteVector3(team2.flagPos);
+					}
+
+					// Base positions
+					w.WriteVector3(team1.basePos);
+					w.WriteVector3(team2.basePos);
+				} else if (mode && mode->ModeType() == IGameMode::m_TC) {
+					auto& tc = dynamic_cast<TCGameMode&>(*mode);
+					w.WriteByte(1); // TC mode
+
+					int numTerritories = tc.GetNumTerritories();
+					w.WriteByte(static_cast<uint8_t>(numTerritories));
+					for (int i = 0; i < numTerritories; i++) {
+						TCGameMode::Territory& t = tc.GetTerritory(i);
+						w.WriteVector3(t.pos);
+						w.WriteByte(static_cast<uint8_t>(t.ownerTeamId));
+					}
+				} else {
+					// Default to CTF with empty state
+					w.WriteByte(0);
+					for (int i = 0; i < 52; i++) w.WriteByte(0);
+				}
+
+				const auto& data = w.GetData();
+				demoRecorder->RecordPacket(data.data(), data.size());
+			}
+
+			// write ExistingPlayer packets for all players
+			for (unsigned int i = 0; i < world->GetNumPlayerSlots(); i++) {
+				stmp::optional<Player&> maybePlayer = world->GetPlayer(i);
+				if (!maybePlayer)
+					continue;
+
+				Player& p = *maybePlayer;
+
+				NetPacketWriter w(PacketTypeExistingPlayer);
+				w.WriteByte(static_cast<uint8_t>(i)); // player ID
+				w.WriteByte(static_cast<uint8_t>(p.GetTeamId())); // team
+				w.WriteByte(static_cast<uint8_t>(GetWeaponId(p.GetWeaponType()))); // weapon
+				w.WriteByte(static_cast<uint8_t>(GetToolId(p.GetTool()))); // tool
+				w.WriteInt(static_cast<uint32_t>(world->GetPlayerPersistent(i).score)); // kill count (score)
+				w.WriteColor(p.GetBlockColor()); // block color
+				w.WriteString(world->GetPlayerPersistent(i).name); // name
+
+				const auto& data = w.GetData();
+				demoRecorder->RecordPacket(data.data(), data.size());
+			}
+
+			WriteInitialTeamplayDemoState();
+			WriteInitialFlashlightDemoState();
+			WriteInitialPlayerOutfitDemoState();
+			WriteInitialDaytimeWeatherDemoState();
+
+			SPLog("Initial demo state written successfully");
+		}
+
+		void NetClient::WriteInitialDaytimeWeatherDemoState() {
+			SPADES_MARK_FUNCTION();
+
+			if (!timeOfDay)
+				return;
+
+			std::vector<char> data = EncodeDaytimeWeatherSky(*timeOfDay);
+			demoRecorder->RecordPacket(data.data(), data.size());
+		}
+
+		void NetClient::WriteInitialTeamplayDemoState() {
+			SPADES_MARK_FUNCTION();
+
+			if (!HasExtension(ExtensionTypeTeamplay))
+				return;
+
+			const Teamplay& teamplay = client->GetTeamplay();
+
+			// The Config belongs to the connection and was sent before a recording that
+			// starts mid-game, so the demo opens with the one in force.
+			{
+				NetPacketWriter w(PacketTypeTeamplay);
+				w.WriteByte((uint8_t)TeamplaySubConfig);
+				w.WriteByte(teamplay.GetFeatures());
+				w.WriteFloat(teamplay.GetNorth().x);
+				w.WriteFloat(teamplay.GetNorth().y);
+
+				const auto& data = w.GetData();
+				demoRecorder->RecordPacket(data.data(), data.size());
+			}
+
+			// Marks are state, so each one in force goes in with the time it has left,
+			// the way a server re-sends an active mark to a player who joins late. Pings
+			// are events and are not carried over.
+			for (const auto& entry : teamplay.GetMarks()) {
+				const Teamplay::Mark& mark = entry.second;
+
+				uint8_t flags = 0;
+				if (mark.clearOnRespawn)
+					flags |= Teamplay::MarkFlagClearOnRespawn;
+				if (mark.showName)
+					flags |= Teamplay::MarkFlagShowName;
+
+				NetPacketWriter w(PacketTypeTeamplay);
+				w.WriteByte((uint8_t)TeamplaySubESPMark);
+				w.WriteByte(static_cast<uint8_t>(entry.first));
+				w.WriteFloat(mark.endless ? std::numeric_limits<float>::infinity()
+										  : mark.timeLeft);
+				w.WriteByte(mark.sentSurfaces);
+				w.WriteByte(flags);
+				w.WriteColor(mark.color);
+				w.WriteByte(Teamplay::kReservedMessageId);
+				w.WriteRawString(mark.reason);
+
+				const auto& data = w.GetData();
+				demoRecorder->RecordPacket(data.data(), data.size());
+			}
+		}
+
+		void NetClient::WriteInitialPlayerOutfitDemoState() {
+			SPADES_MARK_FUNCTION();
+
+			if (!HasExtension(ExtensionTypePlayerOutfit))
+				return;
+
+			// The outfits in force, as the server sends them to a player joining now.
+			const PlayerOutfits& outfits = client->GetPlayerOutfits();
+			auto record = [this](NetPacketWriter& w) {
+				const auto& data = w.GetData();
+				demoRecorder->RecordPacket(data.data(), data.size());
+			};
+			{
+				NetPacketWriter w(PacketTypePlayerOutfit);
+				w.WriteByte(PlayerOutfits::kSubTeamOutfits);
+				for (const auto& entry : outfits.GetTeamOutfits()) {
+					w.WriteByte(static_cast<std::uint8_t>(entry.first));
+					w.WriteByte(static_cast<std::uint8_t>(entry.second));
+				}
+				record(w);
+			}
+			for (const auto& entry : outfits.GetPlayerOutfits()) {
+				NetPacketWriter w(PacketTypePlayerOutfit);
+				w.WriteByte(PlayerOutfits::kSubSetOutfit);
+				w.WriteByte(static_cast<std::uint8_t>(entry.first));
+				w.WriteByte(static_cast<std::uint8_t>(entry.second));
+				record(w);
+			}
+		}
+
+		void NetClient::WriteInitialFlashlightDemoState() {
+			SPADES_MARK_FUNCTION();
+
+			if (!HasExtension(ExtensionTypeFlashlight))
+				return;
+
+			auto record = [this](const std::vector<char>& data) {
+				demoRecorder->RecordPacket(data.data(), data.size());
+			};
+
+			// What the server would send a player joining now.
+			record(EncodeFlashlightLightState(GetWorld().value()));
+			if (const auto& serverDefault = flashlightBeams.GetDefault())
+				record(EncodeFlashlightLightConfig(kServerPlayerId, *serverDefault));
+			for (const auto& entry : flashlightBeams.GetPlayers())
+				record(EncodeFlashlightLightConfig(entry.first, entry.second));
+		}
+
+		bool NetClient::StartDemoRecording(const std::string& filename, const std::string& context) {
+			SPADES_MARK_FUNCTION();
+
+			if (!demoRecorder) {
+				SPLog("Demo recorder not initialized");
+				return false;
+			}
+
+			if (status != NetClientStatusConnected) {
+				SPLog("Cannot start demo recording: not connected to a server");
+				return false;
+			}
+
+			std::string fname = filename.empty() ? DemoRecorder::GenerateFilename(context) : filename;
+			if (!demoRecorder->StartRecording(fname, protocolVersion))
+				return false;
+
+			// Write initial game state (map, players, etc.) to the demo
+			WriteInitialDemoState();
+
+			return true;
+		}
+
+		void NetClient::StopDemoRecording() {
+			SPADES_MARK_FUNCTION();
+
+			if (demoRecorder && demoRecorder->IsRecording())
+				demoRecorder->StopRecording();
+		}
+
+		bool NetClient::IsDemoRecording() const {
+			return demoRecorder && demoRecorder->IsRecording();
+		}
+
+		float NetClient::GetDemoRecordingTime() const {
+			return demoRecorder ? demoRecorder->GetRecordingTime() : 0.0F;
+		}
+
+		uint64_t NetClient::GetDemoPacketCount() const {
+			return demoRecorder ? demoRecorder->GetPacketCount() : 0;
+		}
+
+		const std::string& NetClient::GetDemoFilename() const {
+			static std::string empty;
+			return demoRecorder ? demoRecorder->GetFilename() : empty;
+		}
+	} // namespace client
+} // namespace spades

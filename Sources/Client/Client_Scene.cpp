@@ -697,6 +697,17 @@ namespace spades {
 					skinSaid = "the loot mode's smoke tin";
 				}
 			}
+			// The loot mode's mine rides its own skin the same
+			// way: the items' own model when the pak carries
+			// it, the usual steel when it does not.
+			if (g.IsMine()) {
+				static const char *const kMine =
+					"Models/Items/Mine.kv6";
+				if (FileManager::FileExists(kMine)) {
+					model = renderer->RegisterModel(kMine);
+					skinSaid = "the loot mode's mine";
+				}
+			}
 			// A spit is a flight off the other side as well, not one a pak has
 			// to spell: any throw of the enemy team is drawn as a spit, and
 			// the skin alone keeps the model and the size it draws. A watcher
@@ -706,7 +717,7 @@ namespace spades {
 			// whole session, and a plain multiplayer match never carries it -
 			// there the enemy's grenades fly the way every other grenade
 			// does.
-			if (!spitFlight && !g.IsSmoke() &&
+			if (!spitFlight && !g.IsSmoke() && !g.IsMine() &&
 			    GetStoreState().received && throwerId >= 0 &&
 			    static_cast<size_t>(throwerId) < world->GetNumPlayerSlots()) {
 				auto th = world->GetPlayer(static_cast<unsigned int>(throwerId));

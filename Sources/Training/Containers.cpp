@@ -248,12 +248,12 @@ void Containers::on_start(Host& h) {
         // in fixed numbers (light thirty-two, heavy fifteen,
         // shells nine), bandages one by one with a one-in-five
         // chance each for the next, four the stack cap; the
-        // grenades two a stack, frags and smoke tins alike.
+        // bombs two a stack, frag, tin and mine alike.
         static constexpr uint8_t kEquipmentPool[]{
             proto::kLootBandage, proto::kLootMedkit,
             proto::kLootLightAmmo, proto::kLootHeavyAmmo,
             proto::kLootShotgunAmmo, proto::kLootGrenade,
-            proto::kLootSmokeGrenade};
+            proto::kLootSmokeGrenade, proto::kLootMine};
         std::uniform_int_distribution<size_t> weapon_pick(
             0, sizeof kWeaponPool / sizeof kWeaponPool[0] - 1);
         std::uniform_int_distribution<int> gun_tier(
@@ -344,7 +344,8 @@ void Containers::on_start(Host& h) {
                     else if (drawn == proto::kLootShotgunAmmo)
                         count = 9;
                     else if (drawn == proto::kLootGrenade ||
-                             drawn == proto::kLootSmokeGrenade)
+                             drawn == proto::kLootSmokeGrenade ||
+                             drawn == proto::kLootMine)
                         count = 2;
                     else if (drawn == proto::kLootBandage) {
                         while (count < proto::loot_stack_max(drawn) &&
@@ -709,7 +710,8 @@ bool Containers::holds_bombs(int player) const {
         return false;
     for (const proto::LootItem& held : pockets[player])
         if (held.id == proto::kLootGrenade ||
-            held.id == proto::kLootSmokeGrenade)
+            held.id == proto::kLootSmokeGrenade ||
+            held.id == proto::kLootMine)
             return true;
     return false;
 }
@@ -1285,12 +1287,13 @@ bool Containers::use(int player, int index) {
                           w.players[player]->id);
         return false;
     }
-    // The grenades are thrown from the tool, not used from the
+    // The bombs are spent from the tool, not used from the
     // panel: no use may empty a stack.
     if (pockets[player][index].id == proto::kLootGrenade ||
-        pockets[player][index].id == proto::kLootSmokeGrenade) {
+        pockets[player][index].id == proto::kLootSmokeGrenade ||
+        pockets[player][index].id == proto::kLootMine) {
         if (w.players[player])
-            w.system_chat("The grenades are thrown, not used.",
+            w.system_chat("The bombs are thrown or placed, not used.",
                           w.players[player]->id);
         return false;
     }

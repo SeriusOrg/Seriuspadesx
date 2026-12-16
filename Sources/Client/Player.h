@@ -117,12 +117,15 @@ namespace spades {
 
 			int health;
 			int grenades;
-			// Ztalkah: the smoke tins, thrown from the same tool.
-			// The frag's own count keeps the classic field.
+			// Ztalkah: the smoke tins and the mines, spent from
+			// the same tool. The frag's own count keeps the
+			// classic field.
 			int smokes = 0;
-			// Ztalkah: which kind the grenade tool throws: false
-			// the frag, true the tin. The tool's key turns it.
-			bool grenadeSmoke = false;
+			int mines = 0;
+			// Ztalkah: which kind the grenade tool spends: zero
+			// the frag, one the tin, two the mine. The tool's
+			// key turns it.
+			int grenadeKind = 0;
 			int blockStocks;
 			IntVector3 blockColor;
 
@@ -187,6 +190,9 @@ namespace spades {
 
 			void CookGrenade();
 			void ThrowGrenade();
+			/** The mine: placed on the aimed face, the watcher
+			 *  for a left press, the wick for a right. */
+			void PlaceMine(bool wick);
 
 		public:
 			Player(World&, int pId, WeaponType wType, int tId);
@@ -261,27 +267,53 @@ namespace spades {
 
 			// ammo counts
 			int GetNumBlocks() { return blockStocks; }
-			/** The grenades the tool throws: the selected kind's own
-			 *  count, the tin's when the tool wears the tin. */
-			int GetNumGrenades() { return grenadeSmoke ? smokes : grenades; }
+			/** The grenades the tool spends: the selected kind's
+			 *  own count, the tin's or the mine's when the tool
+			 *  wears that kind. */
+			int GetNumGrenades() { return GrenadeKindCount(grenadeKind); }
 			/** The tins the pockets carry, whichever kind the
-			 *  tool throws. */
+			 *  tool wears. */
 			int GetNumSmokes() { return smokes; }
+			/** The mines the pockets carry, whichever kind the
+			 *  tool wears. */
+			int GetNumMines() { return mines; }
 			/** The server's own word for the pouch, said without a
 			 * restock's side effects. */
 			void SetNumGrenades(int n) { grenades = std::max(0, n); }
 			/** The loot's own word for the tins: the stacks the
 			 *  pockets keep. */
 			void SetNumSmokes(int n) { smokes = std::max(0, n); }
-			/** Which kind the grenade tool throws: false the frag,
-			 *  true the tin. The tool's own key turns it. */
-			bool GetGrenadeSmoke() const { return grenadeSmoke; }
-			void SetGrenadeSmoke(bool smoke) { grenadeSmoke = smoke; }
-			/** Whether the pockets carry both kinds: only then
-			 *  does the tool's key have a second kind to turn
-			 *  to. */
-			bool HasBothGrenadeKinds() const {
-				return grenades > 0 && smokes > 0;
+			/** The loot's own word for the mines. */
+			void SetNumMines(int n) { mines = std::max(0, n); }
+			/** Which kind the grenade tool spends: zero the frag,
+			 *  one the tin, two the mine. The tool's key turns
+			 *  it. */
+			int GetGrenadeKind() const { return grenadeKind; }
+			void SetGrenadeKind(int kind) { grenadeKind = kind; }
+			/** One kind's own count, the frag the tin the mine. */
+			int GrenadeKindCount(int kind) const {
+				switch (kind) {
+					case 1: return smokes;
+					case 2: return mines;
+					default: return grenades;
+				}
+			}
+			/** The kinds the pockets carry, whichever the tool
+			 *  wears. */
+			int CountGrenadeKinds() const {
+				return (grenades > 0) + (smokes > 0) +
+					(mines > 0);
+			}
+			/** The key's own round trip: the next kind that
+			 *  carries a stack, frag, tin, mine, back to the
+			 *  frag. */
+			int NextGrenadeKind() const {
+				for (int step = 1; step <= 3; ++step) {
+					const int kind = (grenadeKind + step) % 3;
+					if (GrenadeKindCount(kind) > 0)
+						return kind;
+				}
+				return grenadeKind;
 			}
 		/** The server's own word for the bricks; Ztalkah's rise carries
 		 * none, whatever the birth put there. */
