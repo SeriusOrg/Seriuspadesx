@@ -708,6 +708,17 @@ namespace spades {
 					skinSaid = "the loot mode's mine";
 				}
 			}
+			// The loot mode's C4 charge rides its own skin the
+			// same way: the items' own model when the pak
+			// carries it, the usual steel when it does not.
+			if (g.IsC4()) {
+				static const char *const kC4 =
+					"Models/Items/C4.kv6";
+				if (FileManager::FileExists(kC4)) {
+					model = renderer->RegisterModel(kC4);
+					skinSaid = "the loot mode's C4";
+				}
+			}
 			// A spit is a flight off the other side as well, not one a pak has
 			// to spell: any throw of the enemy team is drawn as a spit, and
 			// the skin alone keeps the model and the size it draws. A watcher

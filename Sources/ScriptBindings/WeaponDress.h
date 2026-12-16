@@ -39,6 +39,12 @@ namespace spades {
 	 * the gun is loud. The stock value keeps the stock spread. */
 	void SetWeaponSoundRadius(int gun, float radius);
 
+	/** The kind the grenade tool wears - zero the frag, one the
+	 * tin, two the mine, three the C4 - set every time a view
+	 * skin is driven, so the skin scripts read it
+	 * (GrenadeToolKind) while they draw. */
+	void SetGrenadeToolKind(int kind);
+
 	/** The charm the gun's dress tier wears: the tier's own when a
 	 * dress is worn, `stock` when it is not. */
 	std::string WeaponCharmPath(int gun, const std::string& stock);

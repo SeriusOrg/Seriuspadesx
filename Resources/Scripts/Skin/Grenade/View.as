@@ -27,6 +27,8 @@ namespace spades {
 		float ReadyState { set { readyState = value; } }
 
 		private Model@ model;
+		private Model@ c4Model;
+		private Model@ remoteModel;
 
 		ViewGrenadeSkin(Renderer@ r, AudioDevice@ dev) {
 			super(r, dev);
@@ -35,6 +37,15 @@ namespace spades {
 		}
 
 		void AddToScene() {
+			// The loot mode's C4 kind: the charge in one hand,
+			// the remote in the other, the hands where the bare
+			// hands sit. The kind is the client's own word, set
+			// every frame the skin is driven.
+			if (GrenadeToolKind() == 3) {
+				AddToSceneC4();
+				return;
+			}
+
 			Matrix4 mat = CreateScaleMatrix(0.033F);
 
 			float weapSide = GetWeaponSide();
@@ -117,6 +128,91 @@ namespace spades {
 				p2 = 0.9F - p2 * p2 * 2.5F;
 				rightHand = Vector3(-0.2F * weapSide, p2, -0.9F + per * 1.8F);
 			}
+		}
+
+		// The C4's own view: the charge in the right palm, the
+		// remote in the left, the hands where the bare hands sit
+		// (the fists' skin gives the word). The charge rides the
+		// throw's own swing and is gone from the hand until the
+		// tool is ready again; the remote stays put.
+		void AddToSceneC4() {
+			// The models load the first time the kind is worn:
+			// a game without the loot's pak never builds them.
+			if (c4Model is null) {
+				@c4Model = renderer.RegisterModel(
+				  "Models/Items/C4.kv6");
+				@remoteModel = renderer.RegisterModel(
+				  "Models/Items/C4Remote.kv6");
+			}
+
+			float weapSide = GetWeaponSide();
+			bool leftHanded = weapSide < 0.0F;
+
+			// The bare hands' own places, sprint and putdown and
+			// all - the fists' skin gives the word here.
+			float sprint = baseSprintSpring.position;
+			float putdown = baseRaiseSpring.position;
+			float per = sprint + putdown - sprint * putdown;
+
+			Vector3 base = GetViewOffset(Vector3(0.1F, 0.6F, 0.32F));
+			base.y -= per * 0.35F;
+			base.z += per * 0.4F;
+			base.x *= 1.0F - per * 0.5F;
+
+			Vector3 right = base + Vector3(-0.28F, 0.0F, -0.02F);
+			Vector3 left = base + Vector3(0.18F, 0.0F, 0.03F);
+
+			ModelRenderParam param;
+			param.depthHack = true;
+
+			Matrix4 tilt = GetSwingTiltMatrix();
+
+			if (readyState > 0.9999F) {
+				// The charge waits in the right palm, the remote
+				// in the left, both tipped with the view's sway.
+				Matrix4 chargeMat = CreateTranslateMatrix(right) *
+				  CreateScaleMatrix(0.033F) *
+				  CreateTranslateMatrix(Vector3(2.0F, 2.0F, 3.0F)) * tilt;
+				Matrix4 remoteMat = CreateTranslateMatrix(left) *
+				  CreateScaleMatrix(0.033F) *
+				  CreateTranslateMatrix(Vector3(2.5F, 0.0F, 4.0F)) * tilt;
+
+				if (leftHanded) {
+					Matrix4 invertScale =
+					  CreateScaleMatrix(Vector3(-1.0F, 1.0F, 1.0F));
+					chargeMat = invertScale * chargeMat;
+					remoteMat = invertScale * remoteMat;
+				}
+
+				param.matrix = eyeMatrix * chargeMat;
+				renderer.AddModel(c4Model, param);
+				param.matrix = eyeMatrix * remoteMat;
+				renderer.AddModel(remoteModel, param);
+			} else {
+				// The throw: the charge rides the grenade's own
+				// swing, gone from the hand; the remote stays.
+				float tper = Min(readyState * 3.0F, 1.0F);
+				float p2 = tper - 0.6F;
+				p2 = 0.9F - p2 * p2 * 2.5F;
+				right = Vector3(-0.2F * weapSide, p2,
+				  -0.9F + tper * 1.8F);
+
+				Matrix4 remoteMat = CreateTranslateMatrix(left) *
+				  CreateScaleMatrix(0.033F) *
+				  CreateTranslateMatrix(Vector3(2.5F, 0.0F, 4.0F)) * tilt;
+
+				if (leftHanded) {
+					Matrix4 invertScale =
+					  CreateScaleMatrix(Vector3(-1.0F, 1.0F, 1.0F));
+					remoteMat = invertScale * remoteMat;
+				}
+
+				param.matrix = eyeMatrix * remoteMat;
+				renderer.AddModel(remoteModel, param);
+			}
+
+			leftHand = left;
+			rightHand = right;
 		}
 	}
 

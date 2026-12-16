@@ -1243,6 +1243,16 @@ namespace spades {
 			}
 		}
 
+		void Client::PlayerBlastedC4(spades::client::Player& p) {
+			SPADES_MARK_FUNCTION();
+
+			// The local hand's press is all that crosses: the
+			// blast every eye sees comes back on the server's
+			// own broadcast, ours with everyone else's.
+			if (p.IsLocalPlayer())
+				activeNet->SendC4Blast();
+		}
+
 		void Client::PlayerThrewGrenade(spades::client::Player& p,
 			stmp::optional<const Grenade&> g) {
 			SPADES_MARK_FUNCTION();

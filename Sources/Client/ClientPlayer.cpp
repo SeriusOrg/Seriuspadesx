@@ -975,6 +975,10 @@ namespace spades {
 				} break;
 				case Player::ToolGrenade: {
 					ScriptIGrenadeSkin interface(skin);
+					// The C4's own view - the charge one hand
+					// throws, the remote the other presses -
+					// turns on the kind the tool wears.
+					SetGrenadeToolKind(p.GetGrenadeKind());
 					interface.SetReadyState(1.0F - (p.GetTimeToNextGrenade() / primaryDelay));
 					interface.SetCookTime(p.IsCookingGrenade() ? p.GetGrenadeCookTime() : 0.0F);
 				} break;

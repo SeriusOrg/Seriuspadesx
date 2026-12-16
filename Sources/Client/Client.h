@@ -1644,6 +1644,7 @@ namespace spades {
 			void PlayerChangedTool(Player&) override;
 			void PlayerPulledGrenadePin(Player&) override;
 			void PlayerThrewGrenade(Player&, stmp::optional<const Grenade&>) override;
+			void PlayerBlastedC4(Player&) override;
 			void PlayerMissedSpade(Player&) override;
 			void PlayerRestocked(Player&) override;
 
