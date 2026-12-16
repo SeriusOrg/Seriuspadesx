@@ -61,6 +61,10 @@ enum class PacketId : uint8_t {
     // player position is that client's authority and a server-side
     // position change never reaches it.
     CrushKick         = 40,
+    // The C4's remote: one packet the pressing client sends, and
+    // one broadcast back - the owner's id, so every eye blows
+    // the same charges.
+    C4Blast           = 41,
     ExtensionInfo     = 60,
     // An extension's packets are numbered 64 + its extension id, so the
     // Teamplay extension (48, below) owns 112. Only ever sent to a
@@ -480,6 +484,10 @@ constexpr uint8_t kLootSmokeGrenade = kLootGrenade + 1;
 // The mine rides the same tool: placed on a face, a watcher for
 // the walkers or a ten-second wick, its stacks in the pockets.
 constexpr uint8_t kLootMine = kLootSmokeGrenade + 1;
+// The C4 rides the same tool as well: thrown as a charge that
+// waits where it lands, the remote's press the whole fuse it
+// ever has.
+constexpr uint8_t kLootC4 = kLootMine + 1;
 
 // One item on a shelf or in a pocket, and the stack it sits in: hand
 // items count one, stackable goods count their own number. The
@@ -500,7 +508,7 @@ constexpr uint8_t loot_stack_max(uint8_t item) {
     if (item == kLootShotgunAmmo) return 36;
     if (item == kLootBandage) return 4;
     if (item == kLootGrenade || item == kLootSmokeGrenade ||
-        item == kLootMine)
+        item == kLootMine || item == kLootC4)
         return 3;
     return 1;
 }
@@ -602,6 +610,7 @@ constexpr bool loot_is_equipment(uint8_t item) {
            item == kLootLightAmmo || item == kLootHeavyAmmo ||
            item == kLootShotgunAmmo || item == kLootGrenade ||
            item == kLootSmokeGrenade || item == kLootMine ||
+           item == kLootC4 ||
            loot_is_armor(item);
 }
 

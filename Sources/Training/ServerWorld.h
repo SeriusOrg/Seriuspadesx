@@ -891,6 +891,7 @@ struct Grenade {
     bool smoke = false;  // the loot's smoke tin: a cloud, no blast
     bool mine = false;   // the loot's mine: a watcher or a wick, no flight
     bool wick = false;   // the mine's own wick: ten seconds, not a watch
+    bool c4 = false;     // the loot's C4: thrown to wait, the remote frees it
 };
 
 // One price the store's host changed from the default, by the item's

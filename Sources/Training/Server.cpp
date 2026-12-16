@@ -2066,6 +2066,7 @@ struct Server::Impl final : public World {
             } break;
             case PacketId::HitPacket: on_hit(p, br); break;
             case PacketId::GrenadePacket: on_grenade(p, br); break;
+            case PacketId::C4Blast: on_c4_blast(p); break;
             case PacketId::SetTool: {
                 if (!br.can_read(2) || !p.named) break;
                 br.read_u8();
@@ -2255,8 +2256,9 @@ struct Server::Impl final : public World {
         if (!std::isfinite(fuse) || !finite3(pos) || !finite3(vel)) return;
         // The trailing kind byte, the loot's own word: no byte
         // the usual frag, one the smoke tin, two the watcher
-        // mine, three the mine on a wick.
+        // mine, three the mine on a wick, four the C4 charge.
         const uint8_t kind = br.can_read(1) ? br.read_u8() : 0;
+        if (kind > 4) return;   // a word the loot never says
         // The ball's hide stands in every flight this throw may take: a
         // grenade bounces off it and a rocket bursts on its skin. The
         // list is the balls' standing at the release.
@@ -2327,6 +2329,44 @@ struct Server::Impl final : public World {
             broadcast(bw, false, p.id);
             return;
         }
+        // The C4 charge: the flight is the frag's own, and the
+        // landing a wait - no fuse burns, the remote's press is
+        // the only word that ever ends it. The booking sits far
+        // past any match; the blast word brings it home.
+        if (kind == 4) {
+            if (!ztalkah_mode() || !containers) return;
+            if (!containers->spend_grenade(p.id, proto::kLootC4))
+                return;
+            if (!near3(pos, p.body.pos, 10.0f)) pos = p.body.pos;
+            Vec3 rel{vel.x - p.body.vel.x, vel.y - p.body.vel.y,
+                     vel.z - p.body.vel.z};
+            const float l = std::sqrt(rel.x * rel.x + rel.y * rel.y
+                                      + rel.z * rel.z);
+            if (l > 2.0f) {
+                rel = Vec3{rel.x / l * 2.0f, rel.y / l * 2.0f,
+                           rel.z / l * 2.0f};
+                vel = Vec3{rel.x + p.body.vel.x, rel.y + p.body.vel.y,
+                           rel.z + p.body.vel.z};
+            }
+            // The same arc and the same bounces a grenade
+            // rides, held to the resting place the last
+            // bounce leaves it on.
+            const nade::Impact at = nade::simulate(
+                &phys_map, pos, vel, 3600.0f, &balls);
+            grenades.push_back(Grenade{p.id, p.team, at.pos,
+                                       world_time + 3600.0,
+                                       false, false, false, false,
+                                       false, false, false, true});
+            ByteWriter bw;
+            bw.write_u8(static_cast<uint8_t>(PacketId::GrenadePacket));
+            bw.write_u8(static_cast<uint8_t>(p.id));
+            bw.write_f32(3600.0f);
+            bw.write_vec(pos);
+            bw.write_vec(vel);
+            bw.write_u8(4);
+            broadcast(bw, false, p.id);
+            return;
+        }
         // The mines: placed on a face, not thrown.
         if (kind >= 2) {
             on_mine(p, pos, kind == 3);
@@ -2386,6 +2426,28 @@ struct Server::Impl final : public World {
         bw.write_vec(Vec3{0.0f, 0.0f, 0.0f});
         bw.write_u8(static_cast<uint8_t>(wick ? 3 : 2));
         broadcast(bw, false, p.id);
+    }
+
+    // The remote's press: every charge the hand threw goes off
+    // together, the same tick. The word carries no body - the
+    // connection names the hand - and nothing of the press is
+    // predicted: every eye, the pressing player's own with them,
+    // waits on the broadcast back.
+    void on_c4_blast(Player& p) {
+        if (!ztalkah_mode()) return;
+        bool tripped = false;
+        for (Grenade& g : grenades) {
+            if (g.c4 && g.owner == p.id &&
+                g.explode_at > world_time) {
+                g.explode_at = world_time;
+                tripped = true;
+            }
+        }
+        if (!tripped) return;
+        ByteWriter bw;
+        bw.write_u8(static_cast<uint8_t>(PacketId::C4Blast));
+        bw.write_u8(static_cast<uint8_t>(p.id));
+        broadcast(bw, false);
     }
 
     void on_block_action(Player& p, ByteReader& br) {

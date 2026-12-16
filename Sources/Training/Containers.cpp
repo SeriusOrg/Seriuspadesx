@@ -248,12 +248,14 @@ void Containers::on_start(Host& h) {
         // in fixed numbers (light thirty-two, heavy fifteen,
         // shells nine), bandages one by one with a one-in-five
         // chance each for the next, four the stack cap; the
-        // bombs two a stack, frag, tin and mine alike.
+        // bombs two a stack, frag, tin and mine alike; the C4
+        // one, one more a fifth of the time.
         static constexpr uint8_t kEquipmentPool[]{
             proto::kLootBandage, proto::kLootMedkit,
             proto::kLootLightAmmo, proto::kLootHeavyAmmo,
             proto::kLootShotgunAmmo, proto::kLootGrenade,
-            proto::kLootSmokeGrenade, proto::kLootMine};
+            proto::kLootSmokeGrenade, proto::kLootMine,
+            proto::kLootC4};
         std::uniform_int_distribution<size_t> weapon_pick(
             0, sizeof kWeaponPool / sizeof kWeaponPool[0] - 1);
         std::uniform_int_distribution<int> gun_tier(
@@ -347,6 +349,13 @@ void Containers::on_start(Host& h) {
                              drawn == proto::kLootSmokeGrenade ||
                              drawn == proto::kLootMine)
                         count = 2;
+                    else if (drawn == proto::kLootC4) {
+                        // one the charge, one more a fifth of
+                        // the time
+                        if (std::uniform_int_distribution<int>(1, 5)(
+                              w.rng) == 1)
+                            ++count;
+                    }
                     else if (drawn == proto::kLootBandage) {
                         while (count < proto::loot_stack_max(drawn) &&
                                std::uniform_int_distribution<int>(1, 5)(
@@ -711,7 +720,8 @@ bool Containers::holds_bombs(int player) const {
     for (const proto::LootItem& held : pockets[player])
         if (held.id == proto::kLootGrenade ||
             held.id == proto::kLootSmokeGrenade ||
-            held.id == proto::kLootMine)
+            held.id == proto::kLootMine ||
+            held.id == proto::kLootC4)
             return true;
     return false;
 }
@@ -1291,10 +1301,12 @@ bool Containers::use(int player, int index) {
     // panel: no use may empty a stack.
     if (pockets[player][index].id == proto::kLootGrenade ||
         pockets[player][index].id == proto::kLootSmokeGrenade ||
-        pockets[player][index].id == proto::kLootMine) {
+        pockets[player][index].id == proto::kLootMine ||
+        pockets[player][index].id == proto::kLootC4) {
         if (w.players[player])
-            w.system_chat("The bombs are thrown or placed, not used.",
-                          w.players[player]->id);
+            w.system_chat(
+              "The bombs are thrown, placed or triggered, not used.",
+              w.players[player]->id);
         return false;
     }
     if (!take_off(player, index)) return false;
