@@ -282,6 +282,10 @@ void Containers::on_start(Host& h) {
             0, sizeof kEquipmentPool / sizeof kEquipmentPool[0] + 1);
         std::uniform_int_distribution<int> armor_tier(
             1, proto::kLootTierMax);
+        // The tuning rides ahead of the first fill: the training
+        // host stands its world before the client's own ctor
+        // reads the file, so the shelf draws ask for it here.
+        training::armory::LoadTuning();
         // The armory's draws: one a tier each entry allows, picked
         // by the same fair die. An empty table leaves the shelves
         // to the classes' own guns.

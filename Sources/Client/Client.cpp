@@ -25,6 +25,7 @@
 #include <ctime>
 #include <fstream>
 #include <limits>
+#include <mutex>
 
 #include "Client.h"
 #include <Gui/TrainingHost.h>
@@ -92,256 +93,6 @@ namespace spades {
 
 	namespace client {
 
-		// The armory's live numbers, as the game's files carry them:
-		// the [armory.<name>] sections of stalkah.toml, read here
-		// once before any world opens. The training server thread
-		// and every screen read the same rows after, so the file's
-		// numbers are the ones the whole game plays with, and a new
-		// run reads the new values in. A weapon the file names by a
-		// name the table does not carry, or a key the shape below
-		// does not know, is skipped, as the toml's reader always
-		// does.
-		static void LoadArmoryTuning() {
-			std::string text;
-			try {
-				if (FileManager::FileExists("stalkah.toml"))
-					text = FileManager::ReadAllBytes("stalkah.toml");
-			} catch (const std::exception& ex) {
-				SPLog("cannot read stalkah.toml: %s", ex.what());
-				return;
-			}
-			// A file the manager cannot find leaves the table's
-			// own numbers in place - silent until this line, so a
-			// stale pak or an empty copy now says so in the log.
-			if (text.empty()) {
-				SPLog(
-					"stalkah.toml not found: the armory keeps "
-					"the table's own numbers");
-				return;
-			}
-			const host::feature::Toml toml =
-			  host::feature::Toml::parse(text);
-			// The table's names folded, as the reader folds the
-			// section's own: [armory.ballista] names the Ballista.
-			auto lowered = [](const char* s) {
-				std::string out;
-				for (const char* p = s; *p != '\0'; ++p)
-					out.push_back(*p >= 'A' && *p <= 'Z'
-					                ? static_cast<char>(*p - 'A'
-					                                    + 'a')
-					                : *p);
-				return out;
-			};
-			for (const auto& sec : toml.sections()) {
-				if (sec.first.rfind("armory.", 0) != 0)
-					continue;
-				const std::string name = sec.first.substr(7);
-				int w = -1;
-				for (int i = 0;
-				     i < training::armory::kWeaponCount; ++i)
-					if (lowered(
-					      training::armory::kWeapons[i].name)
-					    == name) {
-						w = i;
-						break;
-					}
-				if (w < 0) {
-					SPLog("stalkah.toml: no armory weapon "
-					      "named '%s'",
-					      name.c_str());
-					continue;
-				}
-				// A tier the section touches starts from the
-				// table's own row, takes the fields the section
-				// names, and stands in only once every key of
-				// its tier is read.
-				training::tiers::GunSpec rows[5];
-				for (int t = 0; t < 5; ++t)
-					rows[t] =
-					  training::armory::kWeapons[w].tiers[t];
-				// The table's own row kept aside, to tell
-				// what the file moves below.
-				training::tiers::GunSpec tbl[5];
-				for (int t = 0; t < 5; ++t)
-					tbl[t] = rows[t];
-				bool touched[5] = {};
-				float zoom = 0.0F;
-				bool zoomTouched = false;
-				// The tiers the section names, the weapon's own
-				// word on where it belongs: a t<tier> line of a
-				// tier the list leaves out is ignored below,
-				// and the list writes the shelf's draws over
-				// the table's row. A section without the line
-				// keeps the table's own.
-				bool allowed[5] = {};
-				bool tiersTouched = false;
-				for (const host::feature::Toml::Entry& e :
-				     sec.second) {
-					if (e.first != "tiers" ||
-					    e.second.numbers.empty())
-						continue;
-					tiersTouched = true;
-					for (const double n : e.second.numbers)
-						if (n >= 1.0 && n <= 5.0)
-							allowed[static_cast<int>(n) -
-							               1] = true;
-				}
-				for (const host::feature::Toml::Entry& e :
-				     sec.second) {
-					const std::string& key = e.first;
-					if (key == "zoom") {
-						zoom = static_cast<float>(
-						  e.second.number);
-						zoomTouched = true;
-						continue;
-					}
-					if (key.size() < 4 || key[0] != 't' ||
-					    key[1] < '1' || key[1] > '5' ||
-					    key[2] != '.')
-						continue;
-					const int t = key[1] - '1';
-					if (tiersTouched && !allowed[t])
-						continue;
-					const std::string field = key.substr(3);
-					const auto& v = e.second;
-					bool ok = false;
-					if (field == "delay" &&
-					    v.numbers.size() == 1) {
-						rows[t].delay =
-						  static_cast<float>(v.number);
-						ok = true;
-					} else if (field == "clip" &&
-					           v.numbers.size() == 1) {
-						rows[t].clip =
-						  static_cast<int>(v.number);
-						ok = true;
-					} else if (field == "stock" &&
-					           v.numbers.size() == 1) {
-						rows[t].stock =
-						  static_cast<int>(v.number);
-						ok = true;
-					} else if (field == "reload" &&
-					           v.numbers.size() == 1) {
-						rows[t].reload_time =
-						  static_cast<float>(v.number);
-						ok = true;
-					} else if (field == "slow" &&
-					           v.numbers.size() == 1) {
-						rows[t].slow = v.number != 0.0;
-						ok = true;
-					} else if (field == "damage" &&
-					           v.numbers.size() == 4) {
-						for (int d = 0; d < 4; ++d)
-							rows[t].damage[d] =
-							  static_cast<int>(
-							    v.numbers[d]);
-						ok = true;
-					} else if (field == "recoil" &&
-					           v.numbers.size() == 1) {
-						rows[t].recoil =
-						  static_cast<float>(v.number);
-						ok = true;
-					} else if (field == "radius" &&
-					           v.numbers.size() == 1) {
-						rows[t].sound_radius =
-						  static_cast<float>(v.number);
-						ok = true;
-					}
-					if (ok)
-						touched[t] = true;
-				}
-				// What the file moved off the table's own, and
-				// only that, goes into the log: the row as it
-				// stands - the file's word where it spoke,
-				// the table's where it stayed silent - is the
-				// one to freeze into the table when the
-				// tuning settles.
-				auto sameRow = [](
-				  const training::tiers::GunSpec& a,
-				  const training::tiers::GunSpec& b) {
-					return a.delay == b.delay &&
-					       a.clip == b.clip &&
-					       a.stock == b.stock &&
-					       a.reload_time ==
-					         b.reload_time &&
-					       a.slow == b.slow &&
-					       a.damage[0] ==
-					         b.damage[0] &&
-					       a.damage[1] ==
-					         b.damage[1] &&
-					       a.damage[2] ==
-					         b.damage[2] &&
-					       a.damage[3] ==
-					         b.damage[3] &&
-					       a.recoil == b.recoil &&
-					       a.sound_radius ==
-					         b.sound_radius;
-				};
-				for (int t = 0; t < 5; ++t)
-					if (touched[t]) {
-						if (!sameRow(rows[t], tbl[t]))
-							SPLog(
-							  "stalkah.toml: %s tier %d: "
-							  "delay %g clip %d stock %d "
-							  "reload %g slow %d "
-							  "damage %d, %d, %d, %d "
-							  "recoil %g radius %g",
-							  training::armory::kWeapons[w]
-							    .name,
-							  t + 1, rows[t].delay,
-							  rows[t].clip, rows[t].stock,
-							  rows[t].reload_time,
-							  rows[t].slow ? 1 : 0,
-							  rows[t].damage[0],
-							  rows[t].damage[1],
-							  rows[t].damage[2],
-							  rows[t].damage[3],
-							  rows[t].recoil,
-							  rows[t].sound_radius);
-						training::armory::SetTier(
-						  w, t + 1, rows[t]);
-					}
-				if (zoomTouched) {
-					if (zoom !=
-					    training::armory::kWeapons[w].zoom)
-						SPLog(
-							  "stalkah.toml: %s zoom: %g "
-							  "(table %g)",
-							  training::armory::kWeapons[w]
-							    .name,
-							  zoom,
-							  training::armory::kWeapons[w]
-							    .zoom);
-					training::armory::SetZoom(w, zoom);
-				}
-				if (tiersTouched) {
-					bool sameDrawn = true;
-					for (int t = 0; t < 5; ++t)
-						sameDrawn =
-						  sameDrawn &&
-						  allowed[t] ==
-						    training::armory::kWeapons[w]
-						      .tier_drawn[t];
-					if (!sameDrawn) {
-						std::string tiers;
-						for (int t = 0; t < 5; ++t)
-							if (allowed[t]) {
-								if (!tiers.empty())
-									tiers += ", ";
-								tiers +=
-								  std::to_string(t + 1);
-								}
-						SPLog(
-							  "stalkah.toml: %s draws "
-							  "at tiers %s",
-							  training::armory::kWeapons[w]
-							    .name,
-							  tiers.c_str());
-					}
-					training::armory::SetDrawn(w, allowed);
-				}
-			}
-		}
 
 		Client::Client(Handle<IRenderer> r, Handle<IAudioDevice> audioDev,
 					   const ServerAddress& host, Handle<FontManager> fontManager,
@@ -408,7 +159,7 @@ namespace spades {
 			  teamOverlayAlpha(0.0F) {
 			SPADES_MARK_FUNCTION();
 			SPLog("Initializing...");
-			LoadArmoryTuning();
+			training::armory::LoadTuning();
 
 			renderer->SetFogColor(MakeVector3(0, 0, 0));
 			renderer->SetFogDistance(128.0F);
@@ -2274,3 +2025,262 @@ namespace spades {
 		}
 	} // namespace client
 } // namespace spades
+
+namespace training {
+namespace armory {
+
+// The armory's live numbers, as the game's files carry them:
+// the [armory.<name>] sections of stalkah.toml, read once a
+// run wherever first asked for. The training host stands and
+// fills its world before the client's own ctor runs, so the
+// shelf fill asks first; on a remote host the ctor's ask is
+// the one that reads. A weapon the file names by a name the
+// table does not carry, or a key the shape below does not
+// know, is skipped, as the toml's reader always does.
+void LoadTuning() {
+	static std::once_flag once;
+	std::call_once(once, [] {
+		std::string text;
+		try {
+			if (FileManager::FileExists("stalkah.toml"))
+				text = FileManager::ReadAllBytes("stalkah.toml");
+		} catch (const std::exception& ex) {
+			SPLog("cannot read stalkah.toml: %s", ex.what());
+			return;
+		}
+		// A file the manager cannot find leaves the table's
+		// own numbers in place - silent until this line, so a
+		// stale pak or an empty copy now says so in the log.
+		if (text.empty()) {
+			SPLog(
+				"stalkah.toml not found: the armory keeps "
+				"the table's own numbers");
+			return;
+		}
+		const host::feature::Toml toml =
+		  host::feature::Toml::parse(text);
+		// The table's names folded, as the reader folds the
+		// section's own: [armory.ballista] names the Ballista.
+		auto lowered = [](const char* s) {
+			std::string out;
+			for (const char* p = s; *p != '\0'; ++p)
+				out.push_back(*p >= 'A' && *p <= 'Z'
+				                ? static_cast<char>(*p - 'A'
+				                                    + 'a')
+				                : *p);
+			return out;
+		};
+		for (const auto& sec : toml.sections()) {
+			if (sec.first.rfind("armory.", 0) != 0)
+				continue;
+			const std::string name = sec.first.substr(7);
+			int w = -1;
+			for (int i = 0;
+			     i < training::armory::kWeaponCount; ++i)
+				if (lowered(
+				      training::armory::kWeapons[i].name)
+				    == name) {
+					w = i;
+					break;
+				}
+			if (w < 0) {
+				SPLog("stalkah.toml: no armory weapon "
+				      "named '%s'",
+				      name.c_str());
+				continue;
+			}
+			// A tier the section touches starts from the
+			// table's own row, takes the fields the section
+			// names, and stands in only once every key of
+			// its tier is read.
+			training::tiers::GunSpec rows[5];
+			for (int t = 0; t < 5; ++t)
+				rows[t] =
+				  training::armory::kWeapons[w].tiers[t];
+			// The table's own row kept aside, to tell
+			// what the file moves below.
+			training::tiers::GunSpec tbl[5];
+			for (int t = 0; t < 5; ++t)
+				tbl[t] = rows[t];
+			bool touched[5] = {};
+			float zoom = 0.0F;
+			bool zoomTouched = false;
+			// The tiers the section names, the weapon's own
+			// word on where it belongs: a t<tier> line of a
+			// tier the list leaves out is ignored below,
+			// and the list writes the shelf's draws over
+			// the table's row. A section without the line
+			// keeps the table's own.
+			bool allowed[5] = {};
+			bool tiersTouched = false;
+			for (const host::feature::Toml::Entry& e :
+			     sec.second) {
+				if (e.first != "tiers" ||
+				    e.second.numbers.empty())
+					continue;
+				tiersTouched = true;
+				for (const double n : e.second.numbers)
+					if (n >= 1.0 && n <= 5.0)
+						allowed[static_cast<int>(n) -
+						               1] = true;
+			}
+			for (const host::feature::Toml::Entry& e :
+			     sec.second) {
+				const std::string& key = e.first;
+				if (key == "zoom") {
+					zoom = static_cast<float>(
+					  e.second.number);
+					zoomTouched = true;
+					continue;
+				}
+				if (key.size() < 4 || key[0] != 't' ||
+				    key[1] < '1' || key[1] > '5' ||
+				    key[2] != '.')
+					continue;
+				const int t = key[1] - '1';
+				if (tiersTouched && !allowed[t])
+					continue;
+				const std::string field = key.substr(3);
+				const auto& v = e.second;
+				bool ok = false;
+				if (field == "delay" &&
+				    v.numbers.size() == 1) {
+					rows[t].delay =
+					  static_cast<float>(v.number);
+					ok = true;
+				} else if (field == "clip" &&
+				           v.numbers.size() == 1) {
+					rows[t].clip =
+					  static_cast<int>(v.number);
+					ok = true;
+				} else if (field == "stock" &&
+				           v.numbers.size() == 1) {
+					rows[t].stock =
+					  static_cast<int>(v.number);
+					ok = true;
+				} else if (field == "reload" &&
+				           v.numbers.size() == 1) {
+					rows[t].reload_time =
+					  static_cast<float>(v.number);
+					ok = true;
+				} else if (field == "slow" &&
+				           v.numbers.size() == 1) {
+					rows[t].slow = v.number != 0.0;
+					ok = true;
+				} else if (field == "damage" &&
+				           v.numbers.size() == 4) {
+					for (int d = 0; d < 4; ++d)
+						rows[t].damage[d] =
+						  static_cast<int>(
+						    v.numbers[d]);
+					ok = true;
+				} else if (field == "recoil" &&
+				           v.numbers.size() == 1) {
+					rows[t].recoil =
+					  static_cast<float>(v.number);
+					ok = true;
+				} else if (field == "radius" &&
+				           v.numbers.size() == 1) {
+					rows[t].sound_radius =
+					  static_cast<float>(v.number);
+					ok = true;
+				}
+				if (ok)
+					touched[t] = true;
+			}
+			// What the file moved off the table's own, and
+			// only that, goes into the log: the row as it
+			// stands - the file's word where it spoke,
+			// the table's where it stayed silent - is the
+			// one to freeze into the table when the
+			// tuning settles.
+			auto sameRow = [](
+			  const training::tiers::GunSpec& a,
+			  const training::tiers::GunSpec& b) {
+				return a.delay == b.delay &&
+				       a.clip == b.clip &&
+				       a.stock == b.stock &&
+				       a.reload_time ==
+				         b.reload_time &&
+				       a.slow == b.slow &&
+				       a.damage[0] ==
+				         b.damage[0] &&
+				       a.damage[1] ==
+				         b.damage[1] &&
+				       a.damage[2] ==
+				         b.damage[2] &&
+				       a.damage[3] ==
+				         b.damage[3] &&
+				       a.recoil == b.recoil &&
+				       a.sound_radius ==
+				         b.sound_radius;
+			};
+			for (int t = 0; t < 5; ++t)
+				if (touched[t]) {
+					if (!sameRow(rows[t], tbl[t]))
+						SPLog(
+						  "stalkah.toml: %s tier %d: "
+						  "delay %g clip %d stock %d "
+						  "reload %g slow %d "
+						  "damage %d, %d, %d, %d "
+						  "recoil %g radius %g",
+						  training::armory::kWeapons[w]
+						    .name,
+						  t + 1, rows[t].delay,
+						  rows[t].clip, rows[t].stock,
+						  rows[t].reload_time,
+						  rows[t].slow ? 1 : 0,
+						  rows[t].damage[0],
+						  rows[t].damage[1],
+						  rows[t].damage[2],
+						  rows[t].damage[3],
+						  rows[t].recoil,
+						  rows[t].sound_radius);
+					training::armory::SetTier(
+					  w, t + 1, rows[t]);
+				}
+			if (zoomTouched) {
+				if (zoom !=
+				    training::armory::kWeapons[w].zoom)
+					SPLog(
+						  "stalkah.toml: %s zoom: %g "
+						  "(table %g)",
+						  training::armory::kWeapons[w]
+						    .name,
+						  zoom,
+						  training::armory::kWeapons[w]
+						    .zoom);
+				training::armory::SetZoom(w, zoom);
+			}
+			if (tiersTouched) {
+				bool sameDrawn = true;
+				for (int t = 0; t < 5; ++t)
+					sameDrawn =
+					  sameDrawn &&
+					  allowed[t] ==
+					    training::armory::kWeapons[w]
+					      .tier_drawn[t];
+				if (!sameDrawn) {
+					std::string tiers;
+					for (int t = 0; t < 5; ++t)
+						if (allowed[t]) {
+							if (!tiers.empty())
+								tiers += ", ";
+							tiers +=
+							  std::to_string(t + 1);
+							}
+					SPLog(
+						  "stalkah.toml: %s draws "
+						  "at tiers %s",
+						  training::armory::kWeapons[w]
+						    .name,
+						  tiers.c_str());
+				}
+				training::armory::SetDrawn(w, allowed);
+			}
+		}
+	});
+}
+
+} // namespace armory
+} // namespace training
