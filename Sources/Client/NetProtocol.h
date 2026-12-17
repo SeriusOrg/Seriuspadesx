@@ -86,6 +86,11 @@ namespace spades {
 			// server to clients the owner's id - the word that
 			// blows every charge the named hand threw.
 			PacketTypeC4Blast = 41,        // C2S2P
+		// The shot mine: client to server the plate's place,
+		// server to clients the same place - the word that
+		// trips the plate on every eye, the host's own burst
+		// behind it.
+		PacketTypeMineShot = 42,       // C2S2P
 			PacketTypeExtensionInfo = 60,
 			PacketTypePlayerProperties = 64,
 			PacketTypeDamageMarker = 96, // S2C, extension id 32 (`64 + extension id`)

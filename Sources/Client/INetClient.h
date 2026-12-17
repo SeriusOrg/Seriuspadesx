@@ -89,6 +89,11 @@ namespace spades {
 			 *  Nothing is sent outside the loot mode; demo
 			 *  playback answers nothing. */
 			virtual void SendC4Blast() {}
+		/** Asks the server to set off the mine the local
+		 *  player's shot met, the loot mode's own word: the
+		 *  place names the plate. Nothing is sent outside the
+		 *  loot mode; demo playback answers nothing. */
+		virtual void SendMineShot(Vector3) {}
 			virtual void SendTool() = 0;
 			virtual void SendHeldBlockColor() = 0;
 			virtual void SendBlockAction(IntVector3, BlockActionType) = 0;

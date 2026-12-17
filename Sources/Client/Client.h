@@ -1668,6 +1668,9 @@ namespace spades {
 			// A local shot landed on a breakable prop: the server
 			// hears the box's index and counts the hits itself.
 			void LocalPlayerHitProp(int containerIndex) override;
+			// A local shot tripped a placed mine: the server hears
+			// the plate's place and pays the burst itself.
+			void LocalPlayerShotMine(Vector3 pos) override;
 			void AddBulletTracer(Player& player, Vector3 muzzlePos, Vector3 hitPos) override;
 			void GrenadeExploded(const Grenade&) override;
 			void GrenadeBounced(const Grenade&) override;

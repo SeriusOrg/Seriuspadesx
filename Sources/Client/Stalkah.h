@@ -68,10 +68,13 @@ namespace spades {
 			static void SeatMine(Grenade&, IntVector3 seat);
 
 			/** A pellet's own test: any mine the shot passes
-			 *  within half a block of answers the next tick. */
+			 *  within half a block of answers the next tick. The
+		 *  places it trips come back out: the shot's own
+		 *  word to the server. */
 			static void ShotVsMines(World&, const Vector3& muzzle,
 				const Vector3& dir,
-				const GameMap::RayCastResult&);
+				const GameMap::RayCastResult&,
+			std::vector<Vector3>* tripped = nullptr);
 
 			/** The kinds the loot mode's grenades are born with:
 			 *  no byte the frag, one the tin, two the watcher,
@@ -99,6 +102,9 @@ namespace spades {
 			/** The C4-blast word off the wire: every charge the
 			 *  named hand threw goes off together. */
 			static void WireBlastC4(World*, NetPacketReader&);
+			/** The shot-mine word off the wire: the plate the
+			 *  place names goes off on this eye as well. */
+			static void WireShotMine(World*, NetPacketReader&);
 			/** The Ztalkah packet's whole reading: the word the
 			 *  base client only hands over. */
 			static void ZtalkahWord(Client*, NetPacketReader&,

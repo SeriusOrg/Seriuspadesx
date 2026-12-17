@@ -65,6 +65,11 @@ enum class PacketId : uint8_t {
     // one broadcast back - the owner's id, so every eye blows
     // the same charges.
     C4Blast           = 41,
+    // The shot mine: one packet the shooting client sends with
+    // the plate's place, and one broadcast back with the same -
+    // the host pays the burst, the word trips the plate on every
+    // eye.
+    MineShot          = 42,
     ExtensionInfo     = 60,
     // An extension's packets are numbered 64 + its extension id, so the
     // Teamplay extension (48, below) owns 112. Only ever sent to a

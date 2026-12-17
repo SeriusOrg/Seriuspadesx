@@ -100,6 +100,10 @@ namespace spades {
 			 * breakable prop: the index names the container the
 			 * server is told about. */
 			virtual void LocalPlayerHitProp(int /*containerIndex*/) {}
+			/** Called when the local player's shot trips a placed
+			 *  mine: the position names the plate the server is
+			 *  told about. */
+			virtual void LocalPlayerShotMine(Vector3 /*pos*/) {}
 			virtual void AddBulletTracer(Player& player, Vector3 muzzlePos, Vector3 hitPos) = 0;
 
 			virtual void GrenadeExploded(const Grenade&) = 0;

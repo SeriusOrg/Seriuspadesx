@@ -298,7 +298,8 @@ namespace spades {
 
 		void Stalkah::ShotVsMines(World& w, const Vector3& muzzle,
 			const Vector3& dir,
-			const GameMap::RayCastResult& result) {
+			const GameMap::RayCastResult& result,
+		std::vector<Vector3>* tripped) {
 			// A pellet passing within the plate's own width
 			// trips it, the map's word still standing - a
 			// face between the muzzle and the plate keeps
@@ -318,8 +319,12 @@ namespace spades {
 					along = rayLen;
 				if ((muzzle + dir * along -
 					     held->GetPosition())
-					       .GetSquaredLength() < 0.25F)
+					       .GetSquaredLength() < 0.25F &&
+					held->fuse > 0.0F) {
 					held->fuse = 0.0F;
+						if (tripped)
+							tripped->push_back(held->GetPosition());
+					}
 			}
 		}
 
@@ -476,7 +481,28 @@ namespace spades {
 			}
 		}
 
-		bool Stalkah::IsMode(Client& c) {
+		
+
+		void Stalkah::WireShotMine(World* w, NetPacketReader& r) {
+			SPADES_MARK_FUNCTION();
+
+			// The place rides the word: the plate the shot met
+			// goes off here as well - the shooter's own eye
+			// already saw it, the broadcast keeps every other
+			// eye the same.
+			if (!w)
+				return;
+			r.ReadByte();
+			const Vector3 pos = r.ReadVector3();
+			for (const auto& g : w->GetAllGrenades()) {
+				if (!IsMine(*g))
+					continue;
+				if ((g->GetPosition() - pos).GetSquaredLength() < 1.0F)
+					g->fuse = 0.0F;
+			}
+	}
+
+bool Stalkah::IsMode(Client& c) {
 			// The wire says the mode too, for a second client over the
 			// LAN where no training host runs; the host alone says it
 			// before the handshake does.

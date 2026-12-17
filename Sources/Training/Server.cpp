@@ -2075,6 +2075,7 @@ struct Server::Impl final : public World {
             case PacketId::HitPacket: on_hit(p, br); break;
             case PacketId::GrenadePacket: on_grenade(p, br); break;
             case PacketId::C4Blast: on_c4_blast(p); break;
+            case PacketId::MineShot: on_mine_shot(p, br); break;
             case PacketId::SetTool: {
                 if (!br.can_read(2) || !p.named) break;
                 br.read_u8();
@@ -2467,6 +2468,32 @@ struct Server::Impl final : public World {
         ByteWriter bw;
         bw.write_u8(static_cast<uint8_t>(PacketId::C4Blast));
         bw.write_u8(static_cast<uint8_t>(p.id));
+        broadcast(bw, false);
+    }
+
+    // The shot's own word on a plate: the place the shot met it.
+    // The host holds the real burst - the hurt, the bite in the
+    // blocks - so the word names the plate, the tick below pays
+    // it, and the broadcast trips the same plate on every eye.
+    void on_mine_shot(Player& p, ByteReader& br) {
+        if (!ztalkah_mode()) return;
+        if (!br.can_read(13)) return;
+        br.read_u8();
+        const Vec3 pos = br.read_vec();
+        bool tripped = false;
+        for (Grenade& g : grenades) {
+            if (!g.mine || g.explode_at <= world_time) continue;
+            const float dx = g.pos.x - pos.x;
+            const float dy = g.pos.y - pos.y;
+            const float dz = g.pos.z - pos.z;
+            if (dx * dx + dy * dy + dz * dz >= 1.0f) continue;
+            g.explode_at = world_time;
+            tripped = true;
+        }
+        if (!tripped) return;
+        ByteWriter bw;
+        bw.write_u8(static_cast<uint8_t>(PacketId::MineShot));
+        bw.write_vec(pos);
         broadcast(bw, false);
     }
 

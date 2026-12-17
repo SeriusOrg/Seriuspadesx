@@ -703,6 +703,7 @@ namespace spades {
 			// shooter names the nearest box their pellets found,
 			// once per trigger pull, and the server counts the hits.
 			int propBreak = -1;
+			std::vector<Vector3> shotMines;
 			float propBreakDist = 0.0F;
 
 			Vector3 pelletDir = dir;
@@ -729,7 +730,7 @@ namespace spades {
 					// whole test lives in Stalkah, the map's own
 					// word still standing between it and the plate.
 					Stalkah::ShotVsMines(world, muzzle, dir,
-					                       mapResult);
+					                       mapResult, &shotMines);
 
 				bool nearPlayer = false;
 				stmp::optional<Player&> hitPlayer;
@@ -923,6 +924,12 @@ namespace spades {
 			// box, its own count of the hits decides the fall.
 			if (listener && isLocal && propBreak >= 0)
 				listener->LocalPlayerHitProp(propBreak);
+
+				// The shot tripped a placed mine: the server books the
+				// burst, the plate's place its own word.
+				if (listener && isLocal)
+					for (const Vector3& minePos : shotMines)
+						listener->LocalPlayerShotMine(minePos);
 
 			// do hit test debugging
 			if (isLocal && !playerHits.empty()) {

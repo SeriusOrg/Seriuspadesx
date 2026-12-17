@@ -2041,6 +2041,14 @@ namespace spades {
 		activeNet->SendChat("/break " + std::to_string(containerIndex), true);
 	}
 
+		void Client::LocalPlayerShotMine(Vector3 pos) {
+			SPADES_MARK_FUNCTION();
+
+			// The shot names the plate; the server books the burst and
+			// every eye, ours with the rest, sees the same word back.
+			activeNet->SendMineShot(pos);
+	}
+
 	void Client::AddBulletTracer(spades::client::Player& p,
 			spades::Vector3 muzzlePos, spades::Vector3 hitPos) {
 			SPADES_MARK_FUNCTION();

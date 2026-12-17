@@ -1355,6 +1355,9 @@ namespace spades {
 				case PacketTypeC4Blast:
 					Stalkah::WireBlastC4(GetWorld() ? &*GetWorld() : nullptr, r);
 					break;
+				case PacketTypeMineShot:
+					Stalkah::WireShotMine(GetWorld() ? &*GetWorld() : nullptr, r);
+				break;
 				case PacketTypeCrushKick: {
 					// The TD boss bite's word to the local body: a throw to
 					// spend on our own velocity - the body's place is ours to
@@ -2184,6 +2187,24 @@ namespace spades {
 
 			enet_peer_send(peer, 0, w.CreatePacket());
 		}
+
+		void NetClient::SendMineShot(Vector3 pos) {
+			SPADES_MARK_FUNCTION();
+
+			// The place alone crosses: the server holds the burst,
+			// and its own broadcast back - ours with everyone
+			// else's - trips the same plate on every eye.
+			NetPacketWriter w(PacketTypeMineShot);
+			w.WriteVector3(pos);
+
+			// Record to demo before sending (server doesn't echo this back)
+			if (demoRecorder && demoRecorder->IsRecording()) {
+				const auto& data = w.GetData();
+				demoRecorder->RecordPacket(data.data(), data.size());
+			}
+
+			enet_peer_send(peer, 0, w.CreatePacket());
+	}
 
 		void NetClient::SendTool() {
 			SPADES_MARK_FUNCTION();
