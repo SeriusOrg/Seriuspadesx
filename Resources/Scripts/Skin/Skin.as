@@ -45,6 +45,9 @@
 #include "Block/View.as"
 #include "Grenade/ThirdPerson.as"
 #include "Grenade/RPG.as"
+// The loot mode's own grenade view skin, included ahead of the
+// stock file so its class is declared before the factory reads it.
+#include "Grenade/StalkahView.as"
 #include "Grenade/View.as"
 #include "Rifle/ThirdPerson.as"
 #include "Rifle/View.as"
