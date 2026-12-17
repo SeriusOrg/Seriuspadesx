@@ -19,7 +19,7 @@
  */
  
  namespace spades {
-	class ViewSMGSkin: 
+	class AUGTorqueSMGSkin: 
 	IToolSkin, IViewToolSkin, IWeaponSkin,
 	BasicViewWeapon {
 		
@@ -36,20 +36,16 @@
 		private Vector3 caseEjectAttachment = Vector3(2.5F, -35.0F, -5.0F);
 		private Vector3 charmAttachment = Vector3(2.9F, 7.5F, -1.5F);
 		
-		ViewSMGSkin(Renderer@ r, AudioDevice@ dev){
+		AUGTorqueSMGSkin(Renderer@ r, AudioDevice@ dev){
 			super(r);
 			@audioDevice = dev;
-			@gunModel = renderer.RegisterModel
-				("Models/Weapons/SMG/WeaponNoMagazine.kv6");
-			@magazineModel = renderer.RegisterModel
-				("Models/Weapons/SMG/Magazine.kv6");
+			@gunModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/WeaponNoMagazine.kv6"));
+			@magazineModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Magazine.kv6"));
 				
-			@fireSound = dev.RegisterSound
-				("Sounds/Weapons/SMG/FireLocal.opus");
-			@reloadSound = dev.RegisterSound
-				("Sounds/Weapons/SMG/ReloadLocal.opus");
+			@fireSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireLocal.opus"));
+			@reloadSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/ReloadLocal.opus"));
 
-			@scopeImage = renderer.RegisterImage("Gfx/Weapons/AUG/Scope.png"); // drawn when cg_pngScope is on
+			@scopeImage = renderer.RegisterImage(WeaponDressPath(1, "Gfx/Weapons/AUG/Scope.png")); // drawn when cg_pngScope is on
 			charmRaiseSpring.position = 1;
 		}
 		
@@ -204,7 +200,7 @@
 		
 	}
 	
-	IWeaponSkin@ CreateViewSMGSkin(Renderer@ r, AudioDevice@ dev) {
-		return ViewSMGSkin(r, dev);
+	IWeaponSkin@ CreateAUGTorqueViewSMGSkin(Renderer@ r, AudioDevice@ dev) {
+		return AUGTorqueSMGSkin(r, dev);
 	}
 }

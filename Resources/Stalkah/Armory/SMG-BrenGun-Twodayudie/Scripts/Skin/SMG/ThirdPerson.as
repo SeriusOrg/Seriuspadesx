@@ -19,7 +19,7 @@
  */
 
  namespace spades {
-	class ThirdPersonSMGSkin:
+	class BrenGunThirdPersonSMGSkin:
 	IToolSkin, IThirdPersonToolSkin, IWeaponSkin, IWeaponSkin2 {
 		private float sprintState;
 		private float raiseState;
@@ -103,46 +103,30 @@
 		private AudioChunk@[] fireLargeReverbSounds(4);
 		private AudioChunk@ reloadSound;
 
-		ThirdPersonSMGSkin(Renderer@ r, AudioDevice@ dev) {
+		BrenGunThirdPersonSMGSkin(Renderer@ r, AudioDevice@ dev) {
 			@renderer = r;
 			@audioDevice = dev;
-			@model = renderer.RegisterModel
-				("Models/Weapons/SMG/Weapon.kv6");
+			@model = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Weapon.kv6"));
 
 
-			@fireMediumSounds[0] = dev.RegisterSound
-				("Sounds/Weapons/SMG/V2Third1.opus");
-			@fireMediumSounds[1] = dev.RegisterSound
-				("Sounds/Weapons/SMG/V2Third2.opus");
-			@fireMediumSounds[2] = dev.RegisterSound
-				("Sounds/Weapons/SMG/V2Third3.opus");
-			@fireMediumSounds[3] = dev.RegisterSound
-				("Sounds/Weapons/SMG/V2Third4.opus");
+			@fireMediumSounds[0] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Third1.opus"));
+			@fireMediumSounds[1] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Third2.opus"));
+			@fireMediumSounds[2] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Third3.opus"));
+			@fireMediumSounds[3] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Third4.opus"));
 
-			@fireSmallReverbSounds[0] = dev.RegisterSound
-				("Sounds/Weapons/SMG/V2AmbienceSmall1.opus");
-			@fireSmallReverbSounds[1] = dev.RegisterSound
-				("Sounds/Weapons/SMG/V2AmbienceSmall2.opus");
-			@fireSmallReverbSounds[2] = dev.RegisterSound
-				("Sounds/Weapons/SMG/V2AmbienceSmall3.opus");
-			@fireSmallReverbSounds[3] = dev.RegisterSound
-				("Sounds/Weapons/SMG/V2AmbienceSmall4.opus");
+			@fireSmallReverbSounds[0] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2AmbienceSmall1.opus"));
+			@fireSmallReverbSounds[1] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2AmbienceSmall2.opus"));
+			@fireSmallReverbSounds[2] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2AmbienceSmall3.opus"));
+			@fireSmallReverbSounds[3] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2AmbienceSmall4.opus"));
 
-			@fireLargeReverbSounds[0] = dev.RegisterSound
-				("Sounds/Weapons/SMG/V2AmbienceLarge1.opus");
-			@fireLargeReverbSounds[1] = dev.RegisterSound
-				("Sounds/Weapons/SMG/V2AmbienceLarge2.opus");
-			@fireLargeReverbSounds[2] = dev.RegisterSound
-				("Sounds/Weapons/SMG/V2AmbienceLarge3.opus");
-			@fireLargeReverbSounds[3] = dev.RegisterSound
-				("Sounds/Weapons/SMG/V2AmbienceLarge4.opus");
+			@fireLargeReverbSounds[0] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2AmbienceLarge1.opus"));
+			@fireLargeReverbSounds[1] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2AmbienceLarge2.opus"));
+			@fireLargeReverbSounds[2] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2AmbienceLarge3.opus"));
+			@fireLargeReverbSounds[3] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2AmbienceLarge4.opus"));
 
-			@fireFarSound = dev.RegisterSound
-				("Sounds/Weapons/SMG/FireFar.opus");
-			@fireStereoSound = dev.RegisterSound
-				("Sounds/Weapons/SMG/FireStereo.opus");
-			@reloadSound = dev.RegisterSound
-				("Sounds/Weapons/SMG/Reload.opus");
+			@fireFarSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireFar.opus"));
+			@fireStereoSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireStereo.opus"));
+			@reloadSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/Reload.opus"));
 
 		}
 
@@ -196,7 +180,7 @@
 		}
 	}
 
-	IWeaponSkin@ CreateThirdPersonSMGSkin(Renderer@ r, AudioDevice@ dev) {
-		return ThirdPersonSMGSkin(r, dev);
+	IWeaponSkin@ CreateBrenGunThirdPersonSMGSkin(Renderer@ r, AudioDevice@ dev) {
+		return BrenGunThirdPersonSMGSkin(r, dev);
 	}
 }

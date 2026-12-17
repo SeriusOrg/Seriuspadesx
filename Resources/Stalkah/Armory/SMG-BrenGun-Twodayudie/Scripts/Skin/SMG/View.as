@@ -19,7 +19,7 @@
  */
 
  namespace spades {
-	class ViewSMGSkin:
+	class BrenGunSMGSkin:
 	IToolSkin, IViewToolSkin, IWeaponSkin, IWeaponSkin2,
 	BasicViewWeapon {
 
@@ -92,37 +92,24 @@
 			return (per*per*per + 1);
 		}
 
-		ViewSMGSkin(Renderer@ r, AudioDevice@ dev){
+		BrenGunSMGSkin(Renderer@ r, AudioDevice@ dev){
 			super(r);
 			@audioDevice = dev;
-			@gunModel = renderer.RegisterModel
-				("Models/Weapons/SMG/WeaponNoMag.kv6");
-			@magazineModel = renderer.RegisterModel
-				("Models/Weapons/SMG/magazine.kv6");
-			@barrelModel = renderer.RegisterModel
-				("Models/Weapons/SMG/barrelNbipod.kv6");
-			@stockModel = renderer.RegisterModel
-				("Models/Weapons/SMG/stock.kv6");
-			@sightModel1 = renderer.RegisterModel
-				("Models/Weapons/SMG/Sight1.kv6");
-			@sightModel2 = renderer.RegisterModel
-				("Models/Weapons/SMG/Sight2.kv6");
-			@sightModel3 = renderer.RegisterModel
-				("Models/Weapons/SMG/Sight3.kv6");
+			@gunModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/WeaponNoMag.kv6"));
+			@magazineModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/magazine.kv6"));
+			@barrelModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/barrelNbipod.kv6"));
+			@stockModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/stock.kv6"));
+			@sightModel1 = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Sight1.kv6"));
+			@sightModel2 = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Sight2.kv6"));
+			@sightModel3 = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Sight3.kv6"));
 
-						@fireSound = dev.RegisterSound
-				("Sounds/Weapons/SMG/FireLocal.opus");
-			@fireFarSound = dev.RegisterSound
-				("Sounds/Weapons/SMG/Fire3rd.opus");
-			@fireStereoSound = dev.RegisterSound
-				("Sounds/Weapons/SMG/FireLocal.opus");
-			@reloadSound = dev.RegisterSound
-				("Sounds/Weapons/SMG/ReloadLocal.opus");
+						@fireSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireLocal.opus"));
+			@fireFarSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/Fire3rd.opus"));
+			@fireStereoSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireLocal.opus"));
+			@reloadSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/ReloadLocal.opus"));
 
-			@fireSmallReverbSound = dev.RegisterSound
-				("Sounds/Weapons/SMG/Fire3rd.opus");
-			@fireLargeReverbSound = dev.RegisterSound
-				("Sounds/Weapons/SMG/Fire3rd.opus");
+			@fireSmallReverbSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/Fire3rd.opus"));
+			@fireLargeReverbSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/Fire3rd.opus"));
 
 			charmRaiseSpring.position = 1;
 		}
@@ -768,8 +755,8 @@
 		}
 	}
 
-	IWeaponSkin@ CreateViewSMGSkin(Renderer@ r, AudioDevice@ dev) {
-		return ViewSMGSkin(r, dev);
+	IWeaponSkin@ CreateBrenGunViewSMGSkin(Renderer@ r, AudioDevice@ dev) {
+		return BrenGunSMGSkin(r, dev);
 	}
 
 }
