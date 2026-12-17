@@ -1160,7 +1160,44 @@ namespace spades {
 			DrawBodyPreview(r);
 		}
 
-		bool LootWindow::SceneBodyPreview() {
+		void LootWindow::DrawArmorSlot(IRenderer& r,
+		                               client::IFont* font,
+		                               const AABB2& rect,
+		                               const LootStack& armor,
+		                               const char* bare) {
+			if (armor.item == 0) {
+				// A bare slot, drawn and dim like the empty weapon
+				// slots, labelled with what the body goes without.
+				SetColorNP(r,
+				           MakeVector4(0.18F, 0.18F, 0.18F, 0.5F));
+				FillRounded(r, rect, kTileRadius);
+				SetColorNP(r,
+				           MakeVector4(0.45F, 0.45F, 0.45F, 0.35F));
+				for (const AABB2& part :
+				     FrameStrips(rect, kTileRadius, kTileBorder))
+					r.DrawImage(nullptr, part);
+				if (font != nullptr) {
+					const Vector2 size =
+					  font->Measure(bare) * 0.8F;
+					font->DrawShadow(
+					  bare,
+					  MakeVector2(
+					    rect.min.x +
+					      (rect.GetWidth() - size.x) * 0.5F,
+					    rect.min.y + (42.0F - size.y) * 0.5F),
+					  0.8F,
+					  MakeVector4(0.55F, 0.55F, 0.55F, 0.8F),
+					  MakeVector4(0, 0, 0, 0.4F));
+				}
+				return;
+			}
+			// A worn copy draws as any row does, its durability for
+			// the count: the tile says what it is and what it still
+			// stands.
+			DrawRow(font, r, rect, armor.item, armor.count, false);
+		}
+
+bool LootWindow::SceneBodyPreview() {
 			// The live scene stands in for the raster picture
 			// when the player it would stand for is alive at
 			// the camera and no headset claims the view.
