@@ -19,7 +19,7 @@
  */
 
  namespace spades {
-	class ThirdPersonRifleSkin:
+	class Kar98kThirdPersonRifleSkin:
 	IToolSkin, IThirdPersonToolSkin, IWeaponSkin, IWeaponSkin2 {
 		private float sprintState;
 		private float raiseState;
@@ -103,7 +103,7 @@
 		private AudioChunk@ fireLargeReverbSound;
 		private AudioChunk@ reloadSound;
 
-		ThirdPersonRifleSkin(Renderer@ r, AudioDevice@ dev) {
+		Kar98kThirdPersonRifleSkin(Renderer@ r, AudioDevice@ dev) {
 			@renderer = r;
 			@audioDevice = dev;
 			@model = renderer.RegisterModel
@@ -184,7 +184,7 @@
 		}
 	}
 
-	IWeaponSkin@ CreateThirdPersonRifleSkin(Renderer@ r, AudioDevice@ dev) {
-		return ThirdPersonRifleSkin(r, dev);
+	IWeaponSkin@ CreateKar98kThirdPersonRifleSkin(Renderer@ r, AudioDevice@ dev) {
+		return Kar98kThirdPersonRifleSkin(r, dev);
 	}
 }

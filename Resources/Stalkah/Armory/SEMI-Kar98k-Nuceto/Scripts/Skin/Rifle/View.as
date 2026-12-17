@@ -19,7 +19,7 @@
  */
 
  namespace spades {
-	class ViewRifleSkin : BasicViewWeapon {
+	class Kar98kRifleSkin : BasicViewWeapon {
 		private AudioDevice@ audioDevice;
 		private Model@ gunModel;
 		private Model@ gunModel2;
@@ -41,7 +41,7 @@
 		private double lastSprintState = 0;
 		private double lastRaiseState = 0;
 		
-		ViewRifleSkin(Renderer@ r, AudioDevice@ dev){
+		Kar98kRifleSkin(Renderer@ r, AudioDevice@ dev){
 			super(r);
 			@audioDevice = dev;
 			@gunModel = renderer.RegisterModel
@@ -71,7 +71,7 @@
 			@fireLargeReverbSound = dev.RegisterSound
 				("Sounds/Weapons/Rifle/V2AmbienceLarge.opus");
 			
-			@scopeImage = renderer.RegisterImage("Gfx/Rifle.png");
+			@scopeImage = renderer.RegisterImage(WeaponDressPath(0, "Gfx/Rifle.png"));
 			
 			// initial raise spring
 			charmRaiseSpring.position = 1;
@@ -456,7 +456,7 @@
 		}
 	}
 
-	IWeaponSkin@ CreateViewRifleSkin(Renderer@ r, AudioDevice@ dev) {
-		return ViewRifleSkin(r, dev);
+	IWeaponSkin@ CreateKar98kViewRifleSkin(Renderer@ r, AudioDevice@ dev) {
+		return Kar98kRifleSkin(r, dev);
 	}
 }

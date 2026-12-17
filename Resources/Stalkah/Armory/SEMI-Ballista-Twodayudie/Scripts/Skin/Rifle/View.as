@@ -19,7 +19,7 @@
  */
 
 namespace spades {
-	class ViewRifleSkin : BasicViewWeapon {
+	class BallistaRifleSkin : BasicViewWeapon {
 		private AudioDevice@ audioDevice;
 		private Model@ gunModel1;
 		private Model@ gunModel2;
@@ -247,28 +247,28 @@ namespace spades {
 			return rightHandOffset;
 		}
 
-		ViewRifleSkin(Renderer@ r, AudioDevice@ dev) {
+		BallistaRifleSkin(Renderer@ r, AudioDevice@ dev) {
 			super(r);
 			@audioDevice = dev;
-			@gunModel1 = renderer.RegisterModel("Models/Weapons/Rifle/WeaponNoMagazine.kv6");
-			@gunModel2 = renderer.RegisterModel("Models/Weapons/Rifle/Barrel.kv6");
-			@gunModel3 = renderer.RegisterModel("Models/Weapons/Rifle/Stock.kv6");
-			@magazineModel = renderer.RegisterModel("Models/Weapons/Rifle/Magazine.kv6");
-			@scopeModel = renderer.RegisterModel("Models/Weapons/Rifle/Scope.kv6");
-			@scopeModel1 = renderer.RegisterModel("Models/Weapons/Rifle/ScopeFront.kv6");
-			@scopeModel2 = renderer.RegisterModel("Models/Weapons/Rifle/ScopeRear.kv6");
-			@singleVoxelModel = renderer.RegisterModel("Models/Weapons/Rifle/SingleVoxel.kv6");
-			@boltModel = renderer.RegisterModel("Models/Weapons/Rifle/Bolt.kv6");
+			@gunModel1 = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/WeaponNoMagazine.kv6"));
+			@gunModel2 = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Barrel.kv6"));
+			@gunModel3 = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Stock.kv6"));
+			@magazineModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Magazine.kv6"));
+			@scopeModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Scope.kv6"));
+			@scopeModel1 = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/ScopeFront.kv6"));
+			@scopeModel2 = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/ScopeRear.kv6"));
+			@singleVoxelModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/SingleVoxel.kv6"));
+			@boltModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Bolt.kv6"));
 
-			@fireSound = dev.RegisterSound("Sounds/Weapons/Rifle/FireLocal.opus");
-			@fireFarSound = dev.RegisterSound("Sounds/Weapons/Rifle/FireFar.opus");
-			@fireStereoSound = dev.RegisterSound("Sounds/Weapons/Rifle/FireStereo.opus");
-			@reloadSound = dev.RegisterSound("Sounds/Weapons/Rifle/ReloadLocal.opus");
+			@fireSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/FireLocal.opus"));
+			@fireFarSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/FireFar.opus"));
+			@fireStereoSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/FireStereo.opus"));
+			@reloadSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/ReloadLocal.opus"));
 
-			@fireSmallReverbSound = dev.RegisterSound("Sounds/Weapons/Rifle/V2AmbienceSmall.opus");
-			@fireLargeReverbSound = dev.RegisterSound("Sounds/Weapons/Rifle/V2AmbienceLarge.opus");
+			@fireSmallReverbSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/V2AmbienceSmall.opus"));
+			@fireLargeReverbSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/V2AmbienceLarge.opus"));
 
-			@scopeImage = renderer.RegisterImage("Gfx/Rifle.png");
+			@scopeImage = renderer.RegisterImage(WeaponDressPath(0, "Gfx/Rifle.png"));
 
 			// initial raise spring
 			raiseSpring.position = 1;
@@ -621,7 +621,7 @@ namespace spades {
 		}
 	}
 
-	IWeaponSkin@ CreateViewRifleSkin(Renderer@ r, AudioDevice@ dev) {
-		return ViewRifleSkin(r, dev);
+	IWeaponSkin@ CreateBallistaViewRifleSkin(Renderer@ r, AudioDevice@ dev) {
+		return BallistaRifleSkin(r, dev);
 	}
 }
