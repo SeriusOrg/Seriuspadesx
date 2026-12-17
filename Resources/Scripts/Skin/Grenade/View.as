@@ -32,9 +32,15 @@ namespace spades {
 		private Model@ smokeModel;
 		private Model@ mineModel;
 		private Model@ fragModel;
+		// The mine's arrival clock: the moment the raise
+		// settled on a ready pose, -1 while it plays.
+		private float mineReadyAt;
 
 		ViewGrenadeSkin(Renderer@ r, AudioDevice@ dev) {
 			super(r, dev);
+
+			// The clock starts unready.
+			mineReadyAt = -1.0F;
 
 			@model = renderer.RegisterModel(WeaponDressPath(4, "Models/Weapons/Grenade/Grenade.kv6"));
 		}
@@ -75,7 +81,7 @@ namespace spades {
 					  "Models/Items/Mine.kv6");
 				}
 				@heldModel = mineModel;
-				holdCenter = Vector3(0.0F, 0.0F, 16.5F);
+				holdCenter = Vector3(0.0F, 0.0F, -16.5F);
 			} else if (kind == 0 && GrenadeItemModel() != 0) {
 				// The loot's own detailed tin, where the items'
 				// pak carries it: its own body, its width right
@@ -85,7 +91,7 @@ namespace spades {
 					  "Models/Items/Grenade.kv6");
 				}
 				@heldModel = fragModel;
-				holdCenter = Vector3(-19.0F, 2.0F, 4.0F);
+				holdCenter = Vector3(-22.0F, 12.0F, 1.0F);
 				heldScale = 0.2F;
 			}
 
@@ -106,6 +112,17 @@ namespace spades {
 			mat = CreateRotateMatrix(Vector3(1.0F, 0.0F, 0.0F), putdown * -0.5F) * mat;
 			mat = CreateRotateMatrix(Vector3(0.0F, 1.0F, 0.0F), putdown * -0.2F) * mat;
 			mat = CreateTranslateMatrix(Vector3(0.3F, -0.5F, 0.1F) * putdown) * mat;
+
+			// The mine's own arrival: the clock starts when the
+			// raise settles and resets whenever the tool leaves
+			// the ready pose - the plate shows itself half a
+			// second after the hand is up.
+			if (kind == 2) {
+				if (readyState <= 0.9999F)
+					mineReadyAt = -1.0F;
+				else if (mineReadyAt < 0.0F)
+					mineReadyAt = time;
+			}
 
 			if (readyState > 0.9999F) {
 				float bring = Min((readyState - 1.0F) * 2.0F, 1.0F);
@@ -157,12 +174,17 @@ namespace spades {
 				else
 					leftHand = Mix(pinOffset, throwPos, pin - 1.0F);
 
-				ModelRenderParam param;
-				param.depthHack = true;
-				param.matrix = eyeMatrix * grenadeMat *
-				  CreateScaleMatrix(heldScale) *
-				  CreateTranslateMatrix(holdCenter);
-				renderer.AddModel(heldModel, param);
+				// The mine holds back its half second: the empty
+				// hand rises first, the plate lands in the palm
+				// when the clock has told its half second.
+				if (kind != 2 || time - mineReadyAt >= 0.5F) {
+					ModelRenderParam param;
+					param.depthHack = true;
+					param.matrix = eyeMatrix * grenadeMat *
+					  CreateScaleMatrix(heldScale) *
+					  CreateTranslateMatrix(holdCenter);
+					renderer.AddModel(heldModel, param);
+				}
 			} else { // throwing
 				float per = Min(readyState * 3.0F, 1.0F);
 
@@ -253,7 +275,7 @@ namespace spades {
 				  CreateTranslateMatrix(Vector3(2.0F, 2.0F, -6.0F)) * tilt;
 				Matrix4 remoteMat = CreateTranslateMatrix(remote) *
 				  remoteYaw * CreateScaleMatrix(0.033F) *
-				  CreateTranslateMatrix(Vector3(2.5F, 0.0F, 4.0F)) * tilt;
+				  CreateTranslateMatrix(Vector3(-2.5F, 0.0F, 4.0F)) * tilt;
 
 				if (leftHanded) {
 					Matrix4 invertScale =
@@ -282,7 +304,7 @@ namespace spades {
 
 				Matrix4 remoteMat = CreateTranslateMatrix(remote) *
 				  remoteYaw * CreateScaleMatrix(0.033F) *
-				  CreateTranslateMatrix(Vector3(2.5F, 0.0F, 4.0F)) * tilt;
+				  CreateTranslateMatrix(Vector3(-2.5F, 0.0F, 4.0F)) * tilt;
 
 				if (leftHanded) {
 					Matrix4 invertScale =

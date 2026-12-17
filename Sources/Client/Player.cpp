@@ -702,6 +702,29 @@ namespace spades {
 				// first do map raycast
 				GameMap::RayCastResult mapResult;
 				mapResult = map->CastRay2(muzzle, dir, 256);
+					// The loot mode's mine catches the shot: a pellet
+					// passing within the plate's own width trips it,
+					// the map's word still standing - a face between
+					// the muzzle and the plate keeps it seated.
+					const float rayLen = mapResult.hit
+						? (mapResult.hitPos - muzzle).GetLength()
+							: 256.0F;
+					for (const auto& held :
+						world.GetAllGrenades()) {
+						if (!held->IsMine())
+							continue;
+						const Vector3 rel =
+							held->GetPosition() - muzzle;
+						float along = Dot(rel, dir);
+						if (along < 0.0F)
+							along = 0.0F;
+						if (along > rayLen)
+							along = rayLen;
+						if ((muzzle + dir * along -
+							held->GetPosition())
+								.GetSquaredLength() < 0.25F)
+							held->Trip();
+					}
 
 				bool nearPlayer = false;
 				stmp::optional<Player&> hitPlayer;
@@ -1097,6 +1120,9 @@ namespace spades {
 			auto nade = stmp::make_unique<Grenade>(
 				world, playerId, pos, Vector3(0, 0, 0),
 				wick ? 10.0F : 3600.0F, wick ? 3 : 2);
+				// The mine remembers the block it was sat on:
+				// the seat's own end ends the wait.
+				nade->SetSupport(hit.hitBlock);
 			if (world.GetListener())
 				world.GetListener()->PlayerThrewGrenade(*this, *nade);
 			world.AddGrenade(std::move(nade));

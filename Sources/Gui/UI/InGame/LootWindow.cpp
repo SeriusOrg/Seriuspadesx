@@ -1219,22 +1219,24 @@ namespace spades {
 					  scaler;
 					const Matrix4 torso =
 					  Matrix4::Translate(0.0F, 0.0F, -1.0F) * scaler;
-					// The arms hang flush with the torso's own
-					// width, clear of its volume: the torso's
-					// pivot sits off its centre, so each side
-					// carries its own number.
+					// The arms hang clear of the body: the torso
+					// keeps its own width - its pivot sits off its
+					// centre - and a tenth of a block of daylight
+					// opens between each side and its arm, so the
+					// preview reads as a body with limbs, not a
+					// solid doll.
 					const Matrix4 armScale = Matrix4::Scale(0.05F);
 					const Matrix4 armUpperLeft =
-					  Matrix4::Translate(-0.55F, -0.05F, -0.9F) *
+					  Matrix4::Translate(-0.75F, -0.05F, -0.9F) *
 					  armScale;
 					const Matrix4 armLowerLeft =
-					  Matrix4::Translate(-0.55F, -0.05F, -0.3F) *
+					  Matrix4::Translate(-0.75F, -0.05F, -0.3F) *
 					  armScale;
 					const Matrix4 armUpperRight =
-					  Matrix4::Translate(0.4F, -0.05F, -0.9F) *
+					  Matrix4::Translate(0.5F, -0.05F, -0.9F) *
 					  armScale;
 					const Matrix4 armLowerRight =
-					  Matrix4::Translate(0.4F, -0.05F, -0.3F) *
+					  Matrix4::Translate(0.5F, -0.05F, -0.3F) *
 					  armScale;
 					struct PartSpec {
 						const char* part;
@@ -1303,6 +1305,14 @@ namespace spades {
 				                std::min(1.0F, dt * 10.0F);
 			}
 			previewClock = now;
+			// The idle breath: a slow, small sway on the
+			// yaw, two sines so it never loops on itself -
+			// the body reads as standing alive, not frozen.
+			// It rides the turn's own raster: a new frame
+			// only when the sway moves it.
+			const float idle =
+			  std::sin(now * 0.7F) * 0.045F +
+			  std::sin(now * 0.19F) * 0.03F;
 			// The raster, redrawn only when the turn or the size
 			// moves: the store page's own way.
 			const float density =
@@ -1313,13 +1323,13 @@ namespace spades {
 			  1, int(previewRect.GetWidth() * density));
 			const int h = std::max(
 			  1, int(previewRect.GetHeight() * density));
-			const int frame = int(previewYaw * 64.0F);
+			const int frame = int((previewYaw + idle) * 64.0F);
 			try {
 				const bool resized =
 				  w != bodyWidth || h != bodyHeight;
 				if (resized || frame != bodyFrame) {
 					auto pixels =
-					  bodyPreview->Rasterize(w, h, previewYaw);
+					  bodyPreview->Rasterize(w, h, previewYaw + idle);
 					auto bitmap =
 					  Handle<Bitmap>::New(pixels.data(), w, h);
 					if (!bodyImage || resized)

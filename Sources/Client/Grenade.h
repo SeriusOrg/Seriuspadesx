@@ -43,6 +43,11 @@ namespace spades {
 			// The mine owner's team, read once at the birth:
 			// the watcher tells its walkers by it.
 			int teamId;
+			// The mine's own seat: the block its placing
+			// ray met, whose leaving the map - torn by a
+			// blast or dug away - ends the wait.
+			IntVector3 support;
+			bool supportSet = false;
 
 			// FIXME: this actually shouldn't be here because
 			//		  the orientation is actually not a part of grenade physics...
@@ -89,6 +94,19 @@ namespace spades {
 			 *  tick pays the blast. */
 			void Blast() {
 				if (kind == 4)
+					fuse = 0.0F;
+			}
+			/** The mine's seat, the block its placing ray
+			 *  met: the seat's taking damage is the mine's
+			 *  own end. */
+			void SetSupport(IntVector3 blk) {
+				support = blk;
+				supportSet = true;
+			}
+			/** The wait is over, whatever word ended it: the
+			 *  next tick pays the blast. */
+			void Trip() {
+				if (kind == 2 || kind == 3)
 					fuse = 0.0F;
 			}
 			int GetKind() const { return kind; }

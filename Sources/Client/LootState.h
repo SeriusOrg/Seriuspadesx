@@ -254,6 +254,8 @@ inline const char* LootItemModel(std::uint8_t item) {
 	case kLootItemLightAmmo: return "Models/Items/LightAmmo.kv6";
 	case kLootItemHeavyAmmo: return "Models/Items/HeavyAmmo.kv6";
 	case kLootItemShotgunAmmo: return "Models/Items/Shells.kv6";
+	case kLootItemGrenade:
+		return "Models/Items/Grenade.kv6";
 	case kLootItemSmokeGrenade:
 		return "Models/Items/SmokeGrenade.kv6";
 	case kLootItemMine:

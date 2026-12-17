@@ -472,9 +472,10 @@ namespace spades {
 			};
 			std::unordered_map<Grenade*, GrenadeTracer> grenadeTracers;
 
-			// The placed mines' flash clocks: the watcher's
-			// slow tell, the wick's fast one.
-			std::unordered_map<Grenade*, float> mineFlashes;
+			// The placed mines' beep ledger: the fuse each
+			// mine read the frame before, so a crossing is
+			// heard exactly once.
+			std::unordered_map<Grenade*, float> mineBeeps;
 
 			CoherentNoiseSampler1D coherentNoiseSamplers[3];
 			void KickCamera(float strength);

@@ -459,53 +459,64 @@ namespace spades {
 					trace.positions.push_back(nade->GetPosition());
 				}
 
-				// The placed mines blink their tell: a slow red
-				// pulse for the watcher, a quick one for the wick,
-				// so the holder reads his own trap and the enemy
-				// reads his danger.
+				// The placed mines speak their tell: a beep a
+				// second while they sit, the watcher's last
+				// second and the wick's last two turning to
+				// the quick word - the ear reads at the plate
+				// itself what the red blink once said.
 				for (const auto& nade : grenades) {
 					if (!nade->IsMine())
 						continue;
-					float& clock = mineFlashes[nade.get()];
-					clock -= dt;
-					if (clock <= 0.0F) {
-						clock = nade->IsWickMine() ? 1.0F : 3.0F;
-							// The blink is a light first: a red flare the
-							// scene itself carries, bright and brief as a
-							// shot's own flash, so the tell reads at range
-							// and in the dark alike. The puff stays as the
-							// beacon's own core.
-							const Vector3 blink =
-							  nade->GetPosition() -
-							    MakeVector3(0.0F, 0.0F, 0.1F);
-							const float blinkDistSqr =
-							  (blink - lastSceneDef.viewOrigin)
-							    .GetSquaredLength2D();
-							if (blinkDistSqr < FOG_DISTANCE_SQ) {
-								DynamicLightParam l;
-								l.type = DynamicLightTypePoint;
-								l.origin = blink;
-								l.radius = 3.0F;
-								l.color = MakeVector3(2.2F, 0.2F, 0.1F);
-								flashDlights.push_back(l);
-							}
-						auto ent = stmp::make_unique<SmokeSpriteEntity>(
-						  *this,
-						  MakeVector4(0.95F, 0.1F, 0.08F, 0.9F), 12.0F,
-						  SmokeSpriteEntity::Type::Steady);
-						ent->SetAdditive(true);
-						ent->SetTrajectory(
-							  nade->GetPosition() -
-							    MakeVector3(0.0F, 0.0F, 0.1F),
-							  MakeVector3(0.0F, 0.0F, 0.0F), 1.0F, 0.0F);
-						ent->SetRadius(0.22F, 0.6F, 1.0F);
-						ent->SetLifeTime(0.25F, 0.0F, 0.1F);
-						ent->SetBlockHitAction(BlockHitAction::Ignore);
-						AddLocalEntity(std::move(ent));
+					const float fuse = nade->GetFuse();
+					float& prev = mineBeeps[nade.get()];
+					int beep = 0; // 1 the quick word, 2 the slow
+					if (nade->IsWickMine()) {
+						// the wick burns its ten: a beep a second,
+						// the last two the quick word, a third of a
+						// second apart
+						if (fuse > 2.0F) {
+							if (static_cast<int>(fuse) <
+								static_cast<int>(prev))
+								beep = 2;
+						} else {
+							static const float kLast[6] = {
+								2.0F, 1.67F, 1.34F, 1.01F, 0.68F, 0.35F};
+							for (float mark : kLast)
+								if (prev > mark && fuse <= mark) {
+									beep = 1;
+									break;
+								}
+						}
+					} else {
+						// the watcher holds on its long fuse: a beep
+						// a second it holds, the enemy's step snaps
+						// it to a one-second triple
+						if (fuse > 1.5F) {
+							if (static_cast<int>(fuse) <
+								static_cast<int>(prev))
+								beep = 2;
+						} else {
+							static const float kTrip[3] = {
+								0.99F, 0.7F, 0.4F};
+							for (float mark : kTrip)
+								if (prev > mark && fuse <= mark) {
+									beep = 1;
+									break;
+								}
+						}
+					}
+					prev = fuse;
+					if (beep != 0 && !IsMuted()) {
+						Handle<IAudioChunk> c =
+							audioDevice->RegisterSound(
+								beep == 1 ? "Sounds/Feedback/Beep1.opus"
+									: "Sounds/Feedback/Beep2.opus");
+						audioDevice->Play(c.GetPointerOrNull(),
+							nade->GetPosition(), AudioParam());
 					}
 				}
-				for (auto it = mineFlashes.begin();
-					     it != mineFlashes.end();) {
+				for (auto it = mineBeeps.begin();
+					     it != mineBeeps.end();) {
 					bool found = false;
 					for (const auto& nade : grenades) {
 						if (nade.get() == it->first) {
@@ -514,7 +525,7 @@ namespace spades {
 						}
 					}
 					if (!found)
-						it = mineFlashes.erase(it);
+						it = mineBeeps.erase(it);
 					else
 						++it;
 				}
@@ -2174,6 +2185,17 @@ namespace spades {
 			SPADES_MARK_FUNCTION();
 
 			const auto& origin = g.GetPosition();
+			// A blast near a sitting mine trips it as well:
+			// the shock is a word the plate answers the
+			// next tick, the same the shot and the dug-
+			// away seat speak.
+			for (const auto& nade : world->GetAllGrenades()) {
+				if (!nade->IsMine())
+					continue;
+				if ((nade->GetPosition() - origin)
+					.GetSquaredLength() < 25.0F)
+					nade->Trip();
+			}
 
 			if (!IsMuted() && origin.z < 63.0F) {
 				Handle<IAudioChunk> c =
@@ -2223,42 +2245,79 @@ namespace spades {
 			}
 
 			// The loot mode's smoke tin ends in a standing
-			// cloud, not a blast: no blocks torn, no wave on
-			// the map, a slow gray shroud that climbs its
-			// fifteen blocks and spreads ten, thinning on
-			// its own. The hiss, when the set carries one,
+			// cloud, not a blast: no blocks torn, no wave
+			// on the map. The shroud grows its own way:
+			// the spread first, a wide ring of low sprites
+			// swelling fast to its ten-block reach, then
+			// the climb, the higher sprites waking later
+			// so the column reads as rising slow to its
+			// fifteen. From ten seconds it thins away
+			// from the ground up, the low sprites fading
+			// first, the crown hanging on a few seconds
+			// more. The hiss, when the set carries one,
 			// is the whole sound of it.
 			if (g.IsSmoke()) {
 				const Vector4 gray =
 				  MakeVector4(0.78F, 0.78F, 0.78F, 0.85F);
-				// The shroud stands a column, not a puff:
-				// the sprites ride the tin's own smoke line
-				// from the ground up, each a few blocks wide
-				// and still swelling when the oldest thins
-				// away.
-				for (int i = 0; i < 26; ++i) {
+				// The spread: a wide ring of low sprites,
+				// swelling fast at first, damped to rest at
+				// the reach - the low ones living just past
+				// ten seconds, thinning away first from the
+				// ground.
+				for (int i = 0; i < 24; ++i) {
 					auto ent = stmp::make_unique<SmokeSpriteEntity>(
-					  *this, gray, 12.0F,
-					  SmokeSpriteEntity::Type::Steady);
+						*this, gray, 12.0F,
+						SmokeSpriteEntity::Type::Steady);
 					const Vector3 jitter =
-					  MakeVector3(
-					    (SampleRandomFloat() - 0.5F) * 4.4F,
-					    (SampleRandomFloat() - 0.5F) * 4.4F,
-					    -SampleRandomFloat() * 12.0F);
+						MakeVector3(
+							(SampleRandomFloat() - 0.5F) * 9.0F,
+							(SampleRandomFloat() - 0.5F) * 9.0F,
+							-SampleRandomFloat() * 2.5F);
 					ent->SetTrajectory(
-					  g.GetPosition() + jitter,
-					  MakeVector3(
-					    (SampleRandomFloat() - 0.5F) * 0.1F,
-					    (SampleRandomFloat() - 0.5F) * 0.1F,
-					    -(0.10F + SampleRandomFloat() * 0.08F)),
-					  0.2F, 0.0F);
+						g.GetPosition() + jitter,
+						MakeVector3(
+							(SampleRandomFloat() - 0.5F) * 0.1F,
+							(SampleRandomFloat() - 0.5F) * 0.1F,
+							-(0.03F + SampleRandomFloat() * 0.04F)),
+							0.4F, 0.0F);
 					ent->SetRotation(SampleRandomFloat() * kTwoPi);
 					ent->SetRadius(
-					  2.0F + SampleRandomFloat() * 0.5F,
-					  0.12F, 1.0F);
+						2.6F + SampleRandomFloat() * 0.6F,
+						1.2F, 0.5F);
 					ent->SetLifeTime(
-					  12.0F + SampleRandomFloat() * 4.0F,
-					  0.5F, 2.5F);
+						13.0F + SampleRandomFloat() * 0.5F,
+						0.4F, 3.0F);
+					ent->SetBlockHitAction(BlockHitAction::Ignore);
+					AddLocalEntity(std::move(ent));
+				}
+				// The climb: the sprites stand the column, each
+				// higher one waking later than the one below,
+				// so the shroud reads as rising slow - and the
+				// crown outlives the ground, the fade working
+				// its way up.
+				for (int i = 0; i < 14; ++i) {
+					const float h = i / 13.0F; // ground to crown
+					auto ent = stmp::make_unique<SmokeSpriteEntity>(
+						*this, gray, 12.0F,
+						SmokeSpriteEntity::Type::Steady);
+					ent->SetTrajectory(
+						g.GetPosition() +
+							MakeVector3(
+								(SampleRandomFloat() - 0.5F) * 2.5F,
+								(SampleRandomFloat() - 0.5F) * 2.5F,
+								-1.5F - h * 13.0F),
+							MakeVector3(
+								(SampleRandomFloat() - 0.5F) * 0.05F,
+								(SampleRandomFloat() - 0.5F) * 0.05F,
+								-(0.06F + SampleRandomFloat() * 0.05F)),
+								0.3F, 0.0F);
+					ent->SetRotation(SampleRandomFloat() * kTwoPi);
+					ent->SetRadius(
+						2.2F + SampleRandomFloat() * 0.6F,
+						0.25F, 0.9F);
+					ent->SetLifeTime(
+						13.0F + h * 3.0F,
+						0.4F + h * 7.0F, 3.0F);
 					ent->SetBlockHitAction(BlockHitAction::Ignore);
 					AddLocalEntity(std::move(ent));
 				}
