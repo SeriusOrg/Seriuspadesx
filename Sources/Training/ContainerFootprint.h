@@ -26,9 +26,13 @@ struct ContainerFootprint {
 // `scale` blocks per voxel, resting on ground plane z (z grows down:
 // the plane's own cell is z, the box occupies z - 1 and above). x and y
 // are the cell carried on the wire; the anchor sits inside it.
+// A positive `hitbox` caps the cells at that many blocks of
+// height below the plane, however tall the model is: a table
+// lends the map one block however high its top stands.
 inline ContainerFootprint container_footprint(int vox_x, int vox_y,
                                               int vox_z, float scale,
-                                              int x, int y, int z) {
+                                              int x, int y, int z,
+                                              float hitbox = 0.0F) {
     ContainerFootprint out;
     if (vox_x < 1 || vox_y < 1 || vox_z < 1 || !(scale > 0.0F))
         return out;  // invalid box: no anchor, no cells
@@ -66,6 +70,14 @@ inline ContainerFootprint container_footprint(int vox_x, int vox_y,
     // when only a small part of it is filled.
     out.z_top =
       static_cast<int>(std::floor(static_cast<float>(z) - h + 0.01F));
+    if (hitbox > 0.0F) {
+        // A prop may lend the map fewer cells than its model
+        // is tall: the cap stands the column on the box's own
+        // height, the same rounding the full height gets.
+        const int cap = static_cast<int>(
+          std::floor(static_cast<float>(z) - hitbox + 0.01F));
+        if (out.z_top < cap) out.z_top = cap;
+    }
     if (out.z_top > z - 1) out.z_top = z - 1;
     if (out.z_top < 0) out.z_top = 0;
     return out;

@@ -17,6 +17,11 @@ count = 400
 # allow.
 # weight: the share of the count.
 # scale: how big the clients draw the model, blocks per model voxel.
+# hitbox: the height the box's cells lend the map, in blocks,
+# the model's own when left out - a table can lend one block
+# however tall its top is. hits: the shots a breakable prop
+# takes before it falls, 0 or absent: no shot or blast ever
+# fells it.
 [container.wooden-crate]
 name = Wooden crate
 model = Models/MapObjects/Containers/WoodenCrate.kv6
@@ -57,6 +62,64 @@ scale = 0.1154
 weight = 2
 weapons = 3
 equipment = 6
+
+# The furniture the loot mode scatters with the crates: two
+# lootable pieces, then three props nobody loots - a shot or
+# a blast fells them, and they lend the map their cells until
+# then.
+[container.wooden-commode]
+name = Wooden commode
+model = Models/MapObjects/Containers/WoodenCommode.kv6
+category = inside
+placement = furniture
+scale = 0.05
+weight = 2
+weapons = 1
+equipment = 2
+
+[container.wooden-wardrobe]
+name = Wooden wardrobe
+model = Models/MapObjects/Containers/WoodenWardrobe.kv6
+category = inside
+placement = furniture
+scale = 0.05
+weight = 1
+weapons = 1
+equipment = 4
+
+[container.wooden-table]
+name = Wooden table
+model = Models/MapObjects/Containers/WoodenTable.kv6
+category = inside
+placement = crate
+scale = 0.05
+weight = 2
+weapons = 0
+equipment = 0
+hitbox = 1
+hits = 2
+
+[container.wooden-chair]
+name = Wooden chair
+model = Models/MapObjects/Containers/WoodenChair.kv6
+category = inside
+placement = furniture
+scale = 0.05
+weight = 2
+weapons = 0
+equipment = 0
+hits = 1
+
+[container.armchair]
+name = Armchair
+model = Models/MapObjects/Containers/PurpleArmchair.kv6
+category = inside
+placement = furniture
+scale = 0.05
+weight = 1
+weapons = 0
+equipment = 0
+hits = 2
 
 # One armory weapon a [armory.<name>] section, <name> the weapon's
 # own name spelled in any case: the section writes over the table's

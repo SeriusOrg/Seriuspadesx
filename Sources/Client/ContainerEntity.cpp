@@ -47,10 +47,41 @@ namespace spades {
 
 		ContainerEntity::ContainerEntity(Client &client, Handle<IModel> model,
 		                                  Vector3 position, float scale,
-		                                  int face, int index,
+		                                  int face, int index, int hits,
 		                                  const std::string &name)
 		    : client(client), model(std::move(model)), position(position),
-		      scale(scale), face(face), index(index), name(name) {
+		      scale(scale), face(face), index(index), hits(hits),
+		      name(name) {
+			// The shot test's box: the drawn box baked into world
+			// space - the same translate, turn and scale Render3D
+			// draws with, and a quarter turn only ever swaps the x
+			// and y extents, so the bake is exact.
+			if (model) {
+				const AABB3 bb = model->GetBoundingBox();
+				const float cx = (bb.max.x + bb.min.x) * 0.5F * scale;
+				const float cy = (bb.max.y + bb.min.y) * 0.5F * scale;
+				float ox = cx, oy = cy;
+				if ((face & 3) == 1) {
+					ox = -cy;
+					oy = cx;
+				} else if ((face & 3) == 2) {
+					ox = -cx;
+					oy = -cy;
+				} else if ((face & 3) == 3) {
+					ox = cy;
+					oy = -cx;
+				}
+				float ex = (bb.max.x - bb.min.x) * 0.5F * scale;
+				float ey = (bb.max.y - bb.min.y) * 0.5F * scale;
+				if (face & 1)
+					std::swap(ex, ey);
+				box.min = MakeVector3(position.x + ox - ex,
+				                      position.y + oy - ey,
+				                      position.z -
+				                        (bb.max.z - bb.min.z) * scale);
+				box.max = MakeVector3(position.x + ox + ex,
+				                      position.y + oy + ey, position.z);
+			}
 			Registry().push_back(this);
 		}
 
@@ -141,7 +172,8 @@ namespace spades {
 				const training::ContainerFootprint f =
 				  training::container_footprint(
 				    turned ? dims.y : dims.x, turned ? dims.x : dims.y,
-				    dims.z, word_model.scale, c.x, c.y, c.z);
+				    dims.z, word_model.scale, c.x, c.y, c.z,
+				    static_cast<float>(word_model.hitbox) * 0.1F);
 				const Vector3 pos(f.anchor_x, f.anchor_y,
 				                  static_cast<float>(c.z));
 				// A model that never loaded lends no collision cells - an
@@ -158,6 +190,7 @@ namespace spades {
 				cli.AddLocalEntity(stmp::make_unique<ContainerEntity>(
 					cli, std::move(model), pos, word_model.scale,
 					static_cast<int>(c.face), static_cast<int>(i),
+					static_cast<int>(word_model.hits),
 					word_model.name));
 			}
 			SPLog("Ztalkah: %d containers standing, %d kinds",
@@ -167,6 +200,62 @@ namespace spades {
 
 		void Client::ApplyContainers(ServerContainerWorld word) {
 			ContainerEntity::ApplyServerContainers(*this, word);
+		}
+
+		int ContainerEntity::ShotHit(const Vector3 &start,
+		                           const Vector3 &dir, float maxDist,
+		                           Vector3 *hitPos) {
+			// The aim's own lesson: rays never see a container's
+			// cells, so the baked boxes answer - and only the
+			// breakable ones, for a crate's cells are the map's
+			// business, not a shot's.
+			int best = -1;
+			float bestDist = maxDist;
+			Vector3 bestPos;
+			for (const ContainerEntity *e : Registry()) {
+				if (e->dead || e->hits <= 0 || !e->model)
+					continue;
+				// The slab test: the ray's reach through the box,
+				// in on the nearest face and out on the far one -
+				// an empty span is a miss.
+				float tmin = 0.0F, tmax = maxDist;
+				const float o[3] = {start.x, start.y, start.z};
+				const float d[3] = {dir.x, dir.y, dir.z};
+				const float lo[3] = {e->box.min.x, e->box.min.y,
+				                     e->box.min.z};
+				const float hi[3] = {e->box.max.x, e->box.max.y,
+				                     e->box.max.z};
+				bool miss = false;
+				for (int i = 0; i < 3; ++i) {
+					if (std::abs(d[i]) < 1.0E-8F) {
+						if (o[i] < lo[i] || o[i] > hi[i]) {
+							miss = true;
+							break;
+						}
+						continue;
+					}
+					float t1 = (lo[i] - o[i]) / d[i];
+					float t2 = (hi[i] - o[i]) / d[i];
+					if (t1 > t2) std::swap(t1, t2);
+					tmin = std::max(tmin, t1);
+					tmax = std::min(tmax, t2);
+					if (tmin > tmax) {
+						miss = true;
+						break;
+					}
+				}
+				if (miss) continue;
+				const Vector3 p = start + dir * tmin;
+				const float dist = (p - start).GetLength();
+				if (dist <= bestDist) {
+					best = e->index;
+					bestDist = dist;
+					bestPos = p;
+				}
+			}
+			if (hitPos && best >= 0)
+				*hitPos = bestPos;
+			return best;
 		}
 
 		int ContainerEntity::AimedContainer(const Vector3 &eye,

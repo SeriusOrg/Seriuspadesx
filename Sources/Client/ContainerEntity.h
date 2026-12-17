@@ -55,6 +55,11 @@ namespace spades {
 			struct Model {
 				std::string name, path;
 				float scale = 0.25F;  // the draw scale, blocks per voxel
+				// A breakable prop's own numbers: the cell cap in
+				// tenths of a block (0: the model's own height) and
+				// the hits it takes before it falls (0: no shot or
+				// blast ever fells it).
+				std::uint8_t hitbox = 0, hits = 0;
 			};
 			std::vector<Model> models;
 			std::vector<ServerContainer> containers;
@@ -74,11 +79,13 @@ namespace spades {
 			int face = 0;          // the quarter turn the box stands at
 			int index = -1;        // the container's index in the standing set
 			std::string name;      // the name the interface shows
+			AABB3 box;             // the drawn box, baked into world space
+			int hits = 0;          // the kind's own hits; 0: unbreakable
 			bool dead = false;
 
 		public:
 			ContainerEntity(Client &client, Handle<IModel> model, Vector3 position,
-			                 float scale, int face, int index,
+			                 float scale, int face, int index, int hits,
 			                 const std::string &name);
 			~ContainerEntity();
 
@@ -98,6 +105,13 @@ namespace spades {
 			 *  looked at. */
 			static int AimedContainer(const Vector3 &eye, const Vector3 &front,
 			                          float reach);
+			/** The first breakable prop a ray meets within
+			 *  `maxDist` blocks, against the standing registry's
+			 *  baked boxes alone - only the breakable ones answer,
+			 *  for a crate's cells are the map's own business. -1
+			 *  and an untouched `hitPos` when no prop is met. */
+			static int ShotHit(const Vector3 &start, const Vector3 &dir,
+			                   float maxDist, Vector3 *hitPos);
 			/** The container's name, or the empty string when no
 			 *  container of that index is standing. */
 			static std::string ContainerName(int index);

@@ -625,6 +625,12 @@ struct ContainerState {
         std::string name;   // the name the interface shows
         std::string model;  // the kv6 the clients draw
         float scale = 0.25F;  // the draw scale, blocks per model voxel
+        // A breakable prop's own numbers: the height its cells
+        // lend the map, in tenths of a block (0: the model's
+        // own height), and the hits it takes before it falls
+        // (0: nobody breaks it). Two bytes on the wire, after
+        // the scale.
+        uint8_t hitbox = 0, hits = 0;
     };
     struct Standing {
         uint8_t model = 0;  // an index into the packet's model table

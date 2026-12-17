@@ -2033,7 +2033,15 @@ namespace spades {
 			}
 		}
 
-		void Client::AddBulletTracer(spades::client::Player& p,
+		void Client::LocalPlayerHitProp(int containerIndex) {
+		SPADES_MARK_FUNCTION();
+
+		// The shot names the box; the server counts the hits and
+		// says when the thing falls.
+		activeNet->SendChat("/break " + std::to_string(containerIndex), true);
+	}
+
+	void Client::AddBulletTracer(spades::client::Player& p,
 			spades::Vector3 muzzlePos, spades::Vector3 hitPos) {
 			SPADES_MARK_FUNCTION();
 

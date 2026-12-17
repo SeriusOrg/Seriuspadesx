@@ -56,7 +56,7 @@ training::ContainerFootprint standing_footprint(const ContainerKind& k,
     const bool turned = (face & 1) != 0;
     return training::container_footprint(
         turned ? k.vox_y : k.vox_x, turned ? k.vox_x : k.vox_y,
-        k.vox_z, k.scale, x, y, z);
+        k.vox_z, k.scale, x, y, z, k.hitbox);
 }
 
 }  // namespace
@@ -111,6 +111,14 @@ void Containers::load_tuning(const Toml& toml) {
                 else
                     k.place = kPlaceAny;
             }
+            else if (e.first == "hitbox" && e.second.number > 0)
+                k.hitbox = e.second.number > 8
+                                ? 8
+                                : static_cast<float>(e.second.number);
+            else if (e.first == "hits" && e.second.number >= 0)
+                k.hits = e.second.number > 255
+                             ? 255
+                             : static_cast<int>(e.second.number);
         }
         // A kind with nothing to draw is no kind at all; the section
         // name's tail names the ones the file leaves unnamed.
@@ -283,6 +291,12 @@ void Containers::on_start(Host& h) {
         std::uniform_int_distribution<size_t> armory_pick(
             0, armoryDraws.empty() ? 0 : armoryDraws.size() - 1);
         holds.assign(standing.size(), {});
+        // A breakable's hits stand with its shelves: the file's
+        // count per kind, zero for the boxes nobody breaks.
+        hits_left.assign(standing.size(), 0);
+        for (size_t i = 0; i < standing.size(); ++i)
+            hits_left[i] = static_cast<uint8_t>(
+              kinds[standing[i].kind].hits);
         for (size_t i = 0; i < standing.size(); ++i) {
             const ContainerKind& k = kinds[standing[i].kind];
             for (int s = 0; s < k.weapon_slots; ++s) {
@@ -521,8 +535,16 @@ bool Containers::place_one(size_t kind_index, int ground,
 void Containers::say() {
     if (kinds.empty()) return;
     proto::ContainerState word;
-    for (const ContainerKind& k : kinds)
-        word.models.push_back({k.name, k.model, k.scale});
+    for (const ContainerKind& k : kinds) {
+        // The wire speaks tenths of a block for the cell cap,
+        // and the byte's own world ends at twenty-five and a
+        // half blocks - taller than any map's furniture stands.
+        int cap = static_cast<int>(k.hitbox * 10.0F + 0.5F);
+        if (cap > 255) cap = 255;
+        word.models.push_back({k.name, k.model, k.scale,
+                               static_cast<uint8_t>(cap),
+                               static_cast<uint8_t>(k.hits)});
+    }
     for (const StandingContainer& s : standing)
         word.standing.push_back({s.kind, s.x, s.y, s.z, s.face});
     ByteWriter bw;
@@ -730,6 +752,18 @@ bool Containers::on_chat(Host&, int player, const std::string& text) {
     // buttons add their verbs on top: " put" hands a thing to a box,
     // " drop" removes it for good, " use" empties a case. Anything
     // else is not this feature's command.
+    // /break <box>: the local shooter's own report of a shot
+    // that found a prop's box - the client never decides when
+    // a thing falls, the server counts the hits and the map
+    // agrees.
+    if (text.rfind("/break", 0) == 0) {
+        char* end = nullptr;
+        const long box = std::strtol(text.c_str() + 6, &end, 10);
+        if (end != text.c_str() + 6 &&
+            box >= 0 && box < static_cast<long>(standing.size()))
+            hit_box(static_cast<int>(box));
+        return true;
+    }
     if (text.rfind("/loot", 0) != 0) return false;
     const char* args = text.c_str() + 5;
     char* end = nullptr;
@@ -1373,6 +1407,76 @@ void Containers::settle() {
         }
     }
     if (fell) say();
+}
+
+bool Containers::hit_box(int box) {
+    if (box < 0 || box >= static_cast<int>(standing.size()))
+        return false;
+    if (box >= static_cast<int>(hits_left.size()) ||
+        hits_left[box] == 0)
+        return false;  // the kind never made this box breakable
+    if (--hits_left[box] == 0) break_box(box);
+    return true;
+}
+
+void Containers::break_box(int box) {
+    if (box < 0 || box >= static_cast<int>(standing.size())) return;
+    const StandingContainer s = standing[box];
+    const ContainerKind& k = kinds[s.kind];
+    // The cells the box lent go back to the map - the settle's
+    // own freeing, for the box falls whole, not a block at a
+    // time.
+    if (k.vox_x >= 1 && k.vox_y >= 1 && k.vox_z >= 1) {
+        const training::ContainerFootprint f =
+            standing_footprint(k, s.x, s.y, s.z, s.face);
+        for (int cx = f.x0; cx <= f.x1; ++cx)
+            for (int cy = f.y0; cy <= f.y1; ++cy)
+                for (int cz = f.z_top; cz < s.z; ++cz)
+                    if (!w.map.solid(cx, cy, cz))
+                        w.phys_map.set_block(cx, cy, cz, false);
+    }
+    // The standing list compacts behind the fallen box: whatever
+    // keeps a box's index follows it down, and the wire says
+    // so.
+    standing.erase(standing.begin() + box);
+    if (box < static_cast<int>(holds.size()))
+        holds.erase(holds.begin() + box);
+    if (box < static_cast<int>(hits_left.size()))
+        hits_left.erase(hits_left.begin() + box);
+    say();
+    say_contents();
+}
+
+void Containers::break_in_blast(float x, float y, float z,
+                               float reach) {
+    // A blast reaches the ground the boxes stand on: every
+    // breakable box whose cells the circle touches takes a hit
+    // - back to front, so the fallen never shift under the
+    // loop.
+    if (reach <= 0.0F) return;
+    for (int box = static_cast<int>(standing.size()) - 1;
+         box >= 0; --box) {
+        if (box >= static_cast<int>(hits_left.size()) ||
+            hits_left[box] == 0)
+            continue;
+        const StandingContainer& s = standing[box];
+        const ContainerKind& k = kinds[s.kind];
+        if (k.vox_x < 1 || k.vox_y < 1 || k.vox_z < 1) continue;
+        const training::ContainerFootprint f =
+            standing_footprint(k, s.x, s.y, s.z, s.face);
+        bool touched = false;
+        for (int cx = f.x0; cx <= f.x1 && !touched; ++cx)
+            for (int cy = f.y0; cy <= f.y1 && !touched; ++cy) {
+                const float dx =
+                    static_cast<float>(cx) + 0.5F - x;
+                const float dy =
+                    static_cast<float>(cy) + 0.5F - y;
+                const float dz = static_cast<float>(s.z) - z;
+                if (dx * dx + dy * dy + dz * dz <= reach * reach)
+                    touched = true;
+            }
+        if (touched) hit_box(box);
+    }
 }
 
 }  // namespace feature

@@ -70,6 +70,8 @@ namespace spades {
 				out.name = m.name;
 				out.path = m.model;
 				out.scale = m.scale;
+				out.hitbox = m.hitbox;
+				out.hits = m.hits;
 				made.models.push_back(std::move(out));
 			}
 			for (const auto &c : s.standing) {

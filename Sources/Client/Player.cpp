@@ -21,6 +21,7 @@
 
 #include "Player.h"
 
+#include "ContainerEntity.h"
 #include "GameConstants.h"
 #include "GameMap.h"
 #include "GameMapWrapper.h"
@@ -690,6 +691,12 @@ namespace spades {
 			// The custom state data, optionally set by `BulletHitPlayer`'s implementation
 			std::unique_ptr<IBulletHitScanState> stateCell;
 
+			// A breakable prop may stand in the shot's way: the local
+			// shooter names the nearest box their pellets found,
+			// once per trigger pull, and the server counts the hits.
+			int propBreak = -1;
+			float propBreakDist = 0.0F;
+
 			Vector3 pelletDir = dir;
 			for (int i = 0; i < pellets; i++) {
 				// AoS 0.75's way (pelletDir shouldn't be normalized!)
@@ -698,6 +705,14 @@ namespace spades {
 				pelletDir.z += ((SampleRandomInt(0, 32767) - SampleRandomInt(0, 32767)) / 16383.0F) * spread;
 
 				dir = pelletDir.Normalize();
+
+				// A breakable prop catches the pellet: its baked box
+				// answers the ray, and the nearer of it, the map and
+				// a body takes the shot.
+				Vector3 propPos;
+				const int propIndex = ContainerEntity::ShotHit(
+				  muzzle, dir, 128.0F, &propPos);
+				const float propDist = (propPos - muzzle).GetLength2D();
 
 				// first do map raycast
 				GameMap::RayCastResult mapResult;
@@ -806,7 +821,16 @@ namespace spades {
 				Vector3 finalHitPos = muzzle + dir * 128.0F;
 				float hitBlockDist2D = (mapResult.hitPos - muzzle).GetLength2D();
 
-				if (mapResult.hit && hitBlockDist2D <= FOG_DISTANCE &&
+				if (propIndex >= 0 &&
+				    (!mapResult.hit || propDist < hitBlockDist2D) &&
+				    (!hitPlayer || propDist < hitPlayerDist2D)) {
+					finalHitPos = propPos;
+					if (isLocal &&
+					    (propBreak < 0 || propDist < propBreakDist)) {
+						propBreak = propIndex;
+						propBreakDist = propDist;
+					}
+				} else if (mapResult.hit && hitBlockDist2D <= FOG_DISTANCE &&
 					(!hitPlayer || hitBlockDist2D < hitPlayerDist2D)) {
 					finalHitPos = mapResult.hitPos;
 
@@ -886,6 +910,11 @@ namespace spades {
 				if (listener)
 					listener->AddBulletTracer(*this, muzzle, finalHitPos);
 			} // one pellet done
+
+			// The shot found a breakable prop: the server hears the
+			// box, its own count of the hits decides the fall.
+			if (listener && isLocal && propBreak >= 0)
+				listener->LocalPlayerHitProp(propBreak);
 
 			// do hit test debugging
 			if (isLocal && !playerHits.empty()) {

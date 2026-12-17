@@ -53,6 +53,13 @@ struct ContainerKind {
     // The neighbour rule the kind asks for: a wall at its back
     // (furniture) or no wall within two blocks (crate).
     int place = kPlaceAny;
+    // A breakable prop's own numbers: `hitbox` caps the cells
+    // its box lends the map, in blocks (0: the model's own
+    // height), and `hits` is the shots and blasts it takes
+    // before it falls. Zero hits: a box no shot or blast
+    // ever fells.
+    float hitbox = 0.0F;
+    int hits = 0;
 };
 
 // One container standing in the world.
@@ -102,6 +109,16 @@ public:
     // is sent anew. The server calls this after every map edit.
     void settle();
 
+    // A shot landed on a breakable prop: one hit off its
+    // count, and the last one fells it - its cells return to
+    // the map and the standing set is sent. False when no
+    // such breakable box stands.
+    bool hit_box(int box);
+    // A blast reaches the boxes' cells: every breakable box
+    // the circle touches takes a hit, the fallen ones freed
+    // on the spot.
+    void break_in_blast(float x, float y, float z, float reach);
+
     // The kinds the file named (or the defaults), the containers
     // standing on the map, and how many the mode scatters.
     std::vector<ContainerKind> kinds;
@@ -113,6 +130,10 @@ public:
     // the world opens; stackable goods lie as one stack of their
     // own count.
     std::vector<std::vector<proto::LootItem>> holds;
+    // Each standing box's remaining hits, aligned with
+    // `standing` by index: a box whose kind never set a count
+    // stands at 0, and one that spent them is gone for good.
+    std::vector<uint8_t> hits_left;
     // Each player's pockets, by slot (kSlots of them): what they
     // looted and have not spent. A slot's new occupant starts
     // empty, like the Shop account, and so does a risen body -
@@ -183,6 +204,9 @@ private:
     // The whole contents packet (sub 1), to every player the mode
     // can reach.
     void say_contents();
+    // Fells one box for good: its cells return to the map, its
+    // shelves go with it, and the standing set is sent.
+    void break_box(int box);
     // One player's pockets alone (sub 2), sent to that player only.
     void say_inventory(int player);
     // The worn gun's magazine, written into the pocket that keeps

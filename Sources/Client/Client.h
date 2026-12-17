@@ -1665,6 +1665,9 @@ namespace spades {
 				std::unique_ptr<IBulletHitScanState>& stateCell) override;
 			void BulletNearPlayer(Player& by) override;
 			void BulletHitBlock(Vector3, IntVector3 blockPos, IntVector3 normal) override;
+			// A local shot landed on a breakable prop: the server
+			// hears the box's index and counts the hits itself.
+			void LocalPlayerHitProp(int containerIndex) override;
 			void AddBulletTracer(Player& player, Vector3 muzzlePos, Vector3 hitPos) override;
 			void GrenadeExploded(const Grenade&) override;
 			void GrenadeBounced(const Grenade&) override;
