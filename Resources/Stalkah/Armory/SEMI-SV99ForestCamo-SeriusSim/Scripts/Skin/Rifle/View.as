@@ -21,7 +21,7 @@
 // [SV99_Forest_Camo 1.1 by Serius 2026-11-19]
 
 namespace spades {
-	class ViewRifleSkin : BasicViewWeapon {
+	class SV99RifleSkin : BasicViewWeapon {
 		private AudioDevice@ audioDevice;
 
 		private Model@ gunModel;
@@ -276,33 +276,33 @@ namespace spades {
 			return rightHandOffset;
 		}
 
-		ViewRifleSkin(Renderer@ r, AudioDevice@ dev) {
+		SV99RifleSkin(Renderer@ r, AudioDevice@ dev) {
 			super(r);
 			@audioDevice = dev;
 
 			// load models
-			@gunModel = renderer.RegisterModel("Models/Weapons/Rifle/WeaponNoMagazine.kv6");
-			@magazineModel = renderer.RegisterModel("Models/Weapons/Rifle/Magazine.kv6");
-			@bulletModel = renderer.RegisterModel("Models/Weapons/Rifle/Bullet.kv6");
-			@rearSightModel = renderer.RegisterModel("Models/Weapons/Rifle/SightRear.kv6");
-			@frontSightModel = renderer.RegisterModel("Models/Weapons/Rifle/SightFront.kv6");
-			@reflexSightModel = renderer.RegisterModel("Models/Weapons/Rifle/SightReflex.kv6");
-			@leverModel = renderer.RegisterModel("Models/Weapons/Rifle/Lever.kv6");
-			@lensModel = renderer.RegisterModel("Models/Weapons/Rifle/Lens.kv6");
+			@gunModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/WeaponNoMagazine.kv6"));
+			@magazineModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Magazine.kv6"));
+			@bulletModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Bullet.kv6"));
+			@rearSightModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/SightRear.kv6"));
+			@frontSightModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/SightFront.kv6"));
+			@reflexSightModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/SightReflex.kv6"));
+			@leverModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Lever.kv6"));
+			@lensModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Lens.kv6"));
 			// replace the stock hanging charm with SC.kv6
-			@charmModel = renderer.RegisterModel("Models/Weapons/Rifle/SC.kv6");
+			@charmModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/SC.kv6"));
 
 			// load sounds
-			@fireSound = dev.RegisterSound("Sounds/Weapons/Rifle/FireLocal.opus");
-			@fireFarSound = dev.RegisterSound("Sounds/Weapons/Rifle/FireFar.opus");
-			@fireStereoSound = dev.RegisterSound("Sounds/Weapons/Rifle/FireStereo.opus");
-			@fireSmallReverbSound = dev.RegisterSound("Sounds/Weapons/Rifle/V2AmbienceSmall.opus");
-			@fireLargeReverbSound = dev.RegisterSound("Sounds/Weapons/Rifle/V2AmbienceLarge.opus");
-			@reloadSound = dev.RegisterSound("Sounds/Weapons/Rifle/ReloadLocal.opus");
+			@fireSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/FireLocal.opus"));
+			@fireFarSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/FireFar.opus"));
+			@fireStereoSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/FireStereo.opus"));
+			@fireSmallReverbSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/V2AmbienceSmall.opus"));
+			@fireLargeReverbSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/V2AmbienceLarge.opus"));
+			@reloadSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/ReloadLocal.opus"));
 
 			// load images
-			@scopeImage = renderer.RegisterImage("Gfx/noscope.png");
-			@smokeImage = renderer.RegisterImage("Textures/WaterExpl.png");
+			@scopeImage = renderer.RegisterImage(WeaponDressPath(0, "Gfx/noscope.png"));
+			@smokeImage = renderer.RegisterImage(WeaponDressPath(0, "Textures/WaterExpl.png"));
 
 			// initial raise spring
 			raiseSpring.position = 1;
@@ -862,7 +862,7 @@ namespace spades {
 		}
 	}
 
-	IWeaponSkin@ CreateViewRifleSkin(Renderer@ r, AudioDevice@ dev) {
-		return ViewRifleSkin(r, dev);
+	IWeaponSkin@ CreateSV99ViewRifleSkin(Renderer@ r, AudioDevice@ dev) {
+		return SV99RifleSkin(r, dev);
 	}
 }

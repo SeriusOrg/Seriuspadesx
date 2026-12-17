@@ -21,7 +21,7 @@
 // [SV99_Forest_Camo 1.1 by Serius 2026-11-19]
 
 namespace spades {
-	class ThirdPersonRifleSkin : IToolSkin, IThirdPersonToolSkin, IWeaponSkin, IWeaponSkin2,  IWeaponSkin3 {
+	class SV99ThirdPersonRifleSkin : IToolSkin, IThirdPersonToolSkin, IWeaponSkin, IWeaponSkin2,  IWeaponSkin3 {
 		private float sprintState;
 		private float raiseState;
 		private Vector3 teamColor;
@@ -77,18 +77,18 @@ namespace spades {
 		private AudioChunk@ fireLargeReverbSound;
 		private AudioChunk@ reloadSound;
 
-		ThirdPersonRifleSkin(Renderer@ r, AudioDevice@ dev) {
+		SV99ThirdPersonRifleSkin(Renderer@ r, AudioDevice@ dev) {
 			@renderer = r;
 			@audioDevice = dev;
-			@model = renderer.RegisterModel("Models/Weapons/Rifle/Weapon.kv6");
-			@fireSounds[0] = dev.RegisterSound("Sounds/Weapons/Rifle/Fire1.opus");
-			@fireSounds[1] = dev.RegisterSound("Sounds/Weapons/Rifle/Fire2.opus");
-			@fireSounds[2] = dev.RegisterSound("Sounds/Weapons/Rifle/Fire3.opus");
-			@fireFarSound = dev.RegisterSound("Sounds/Weapons/Rifle/FireFar.opus");
-			@fireStereoSound = dev.RegisterSound("Sounds/Weapons/Rifle/FireStereo.opus");
-			@fireSmallReverbSound = dev.RegisterSound("Sounds/Weapons/Rifle/V2AmbienceSmall.opus");
-			@fireLargeReverbSound = dev.RegisterSound("Sounds/Weapons/Rifle/V2AmbienceLarge.opus");
-			@reloadSound = dev.RegisterSound("Sounds/Weapons/Rifle/Reload.opus");
+			@model = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Weapon.kv6"));
+			@fireSounds[0] = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/Fire1.opus"));
+			@fireSounds[1] = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/Fire2.opus"));
+			@fireSounds[2] = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/Fire3.opus"));
+			@fireFarSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/FireFar.opus"));
+			@fireStereoSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/FireStereo.opus"));
+			@fireSmallReverbSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/V2AmbienceSmall.opus"));
+			@fireLargeReverbSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/V2AmbienceLarge.opus"));
+			@reloadSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/Reload.opus"));
 		}
 
 		void Update(float dt) {}
@@ -144,7 +144,7 @@ namespace spades {
 		}
 	}
 
-	IWeaponSkin@ CreateThirdPersonRifleSkin(Renderer@ r, AudioDevice@ dev) {
-		return ThirdPersonRifleSkin(r, dev);
+	IWeaponSkin@ CreateSV99ThirdPersonRifleSkin(Renderer@ r, AudioDevice@ dev) {
+		return SV99ThirdPersonRifleSkin(r, dev);
 	}
 }
