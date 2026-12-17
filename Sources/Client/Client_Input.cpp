@@ -1032,6 +1032,11 @@ namespace spades {
 						if (p.IsToolGrenade() &&
 							p.CountGrenadeKinds() > 1) {
 							p.SetGrenadeKind(p.NextGrenadeKind());
+						} else if (p.IsToolGrenade() && !p.HasLiveC4()) {
+							// Ztalkah: the grenade word on a lone kind hands
+							// the post back - the bare hands take it, the
+							// pocket keeps its stack.
+							SetSelectedTool(Player::ToolFists);
 						} else if (p.IsToolSelectable(Player::ToolGrenade)) {
 							if (p.GetNumGrenades() <= 0)
 								p.SetGrenadeKind(p.NextGrenadeKind());
@@ -1179,11 +1184,14 @@ namespace spades {
 							do {
 								switch (t) {
 									case Player::ToolSpade: t = Player::ToolGrenade; break;
-									case Player::ToolBlock: t = Player::ToolSpade; break;
+									case Player::ToolBlock: t = Player::ToolFists; break;
+									case Player::ToolFists: t = Player::ToolSpade; break;
 									case Player::ToolWeapon: t = Player::ToolBlock; break;
 									case Player::ToolGrenade: t = Player::ToolWeapon; break;
 								}
-							} while (!p.IsToolSelectable(t));
+							} while (!p.IsToolSelectable(t) ||
+							         (t == Player::ToolFists &&
+							          !IsZtalkahMode()));
 							SetSelectedTool(t);
 						}
 					} else if (name == (rev ? "WheelUp" : "WheelDown")) {
@@ -1198,12 +1206,15 @@ namespace spades {
 							Player::ToolType t = p.GetTool();
 							do {
 								switch (t) {
-									case Player::ToolSpade: t = Player::ToolBlock; break;
+									case Player::ToolSpade: t = Player::ToolFists; break;
+									case Player::ToolFists: t = Player::ToolBlock; break;
 									case Player::ToolBlock: t = Player::ToolWeapon; break;
 									case Player::ToolWeapon: t = Player::ToolGrenade; break;
 									case Player::ToolGrenade: t = Player::ToolSpade; break;
 								}
-							} while (!p.IsToolSelectable(t));
+							} while (!p.IsToolSelectable(t) ||
+							         (t == Player::ToolFists &&
+							          !IsZtalkahMode()));
 							SetSelectedTool(t);
 						}
 					}

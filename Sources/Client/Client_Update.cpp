@@ -227,12 +227,13 @@ namespace spades {
 		}
 
 		void Client::SetSelectedTool(Player::ToolType type, bool quiet) {
-			// Ztalkah's bare hands are the whole kit until loot says otherwise:
-			// every key and the scroll are told no, and the hands stay what the
-			// server put in them.
+			// Ztalkah's bare hands stay the kit's floor: a tool joins
+			// them when the body can spend it, which the keys and the
+			// scroll ask on their own.
 			if (world->GetLocalPlayer() &&
 			    world->GetLocalPlayer()->GetTool() == Player::ToolFists &&
-			    type != Player::ToolFists)
+			    type != Player::ToolFists &&
+			    !world->GetLocalPlayer()->IsToolSelectable(type))
 				return;
 			if (type == world->GetLocalPlayer()->GetTool())
 				return;
@@ -1118,8 +1119,14 @@ namespace spades {
 		void Client::PlayerChangedTool(spades::client::Player& p) {
 			SPADES_MARK_FUNCTION();
 
-			if (p.IsLocalPlayer())
+			if (p.IsLocalPlayer()) {
+				// Ztalkah's host keeps its own word of the hands: the
+				// tool the body takes is told, so the melee and the
+				// block actions speak the tool it holds.
+				if (IsZtalkahMode())
+					activeNet->SendTool();
 				return; // played by ClientPlayer::Update
+			}
 
 			if (!IsMuted()) {
 				const int playerId = p.GetId();
