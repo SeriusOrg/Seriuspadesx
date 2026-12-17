@@ -178,8 +178,8 @@ namespace armory {
             // tiers start from the class ladder's loot rungs.
             "USPTorque",
             "Semi-automatic pistol.",
-            "Armory/SEMI-USPTorque-Nuceto/",
-            "Armory/SEMI-USPTorque-Nuceto/Models/Weapons/Rifle/Bottom.kv6",
+            "Armory/SMG-USPTorque-Nuceto/",
+            "Armory/SMG-USPTorque-Nuceto/Models/Weapons/SMG/Bottom.kv6",
             1,
             1,
             4,

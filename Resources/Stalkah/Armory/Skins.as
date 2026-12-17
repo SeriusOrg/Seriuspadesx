@@ -39,11 +39,11 @@ namespace spades {
 		return ThirdPersonRifleSkin(r, dev);
 	}
 
-	// The SMGs: tiers 19-25, the table's rows nine to fifteen.
-	// The pistol's row (16) keeps the stock SMG's skin until its
-	// pak's own tree moves to the SMG's.
+	// The SMGs: tiers 16 and 19-25, the table's rows six and
+	// nine to fifteen.
 	IWeaponSkin@ ArmorySMGSkin(int tier, Renderer@ r, AudioDevice@ dev) {
 		switch (tier) {
+		case 16: return USPTorqueSMGSkin(r, dev);
 		case 19: return AK47SMGSkin(r, dev);
 		case 20: return AUGTorqueSMGSkin(r, dev);
 		case 21: return BrenGunSMGSkin(r, dev);
