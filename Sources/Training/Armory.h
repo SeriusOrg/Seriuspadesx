@@ -114,8 +114,8 @@ namespace armory {
             },
         },
         {   // The RPG7: rocket launcher. The paths
-            // point at the pak's own folder; the tiers start
-            // from the class ladder's loot rungs.
+            // point at the pak's own folder; the shelf draws it
+            // nowhere - the true rocket's own blast comes later.
             "RPG7",
             "Rocket launcher.",
             "Armory/SEMI-RPG7-KYROPEandSeriusSim/",
@@ -124,7 +124,7 @@ namespace armory {
             0,
             5,
             0.0F,
-            {true, true, true, true, true},
+            {false, false, false, false, false},
             {
                 {0.5F, 10, 50, 2.5F, false, {49, 100, 33, 33}, 1.0F, 80.0F},
                 {0.5F, 11, 50, 2.5F, false, {54, 110, 36, 36}, 0.9F, 80.0F},
