@@ -220,8 +220,9 @@ void Containers::on_start(Host& h) {
     }
     // The second milestone's loot table: every shelf the kind carries
     // fills when the world opens, drawn from the pools. A weapon
-    // shelf draws from the hands' table - the spade, the three guns,
-    // the bigger backpacks - and a case draws the pocket goods. A
+    // shelf draws from the hands' table - the spade, the armory's
+    // own guns, the bigger backpacks - and a case draws the pocket
+    // goods. A
     // world re-opened refills its boxes, and the pockets restart
     // empty with them, the starting backpack on every back.
     {
@@ -231,7 +232,7 @@ void Containers::on_start(Host& h) {
         // the pool gets its tier from a fair die - no rung rarer
         // than another, the bag's first tier excepted, for every
         // player already wears that one. The armory's own weapons
-        // ride the shelves too, one draw in twelve: their tiers
+        // carry the share the three class guns held: their tiers
         // come from the table, which says the few each draws.
         enum ShelfKind {
             kShelfSpade, kShelfRifle, kShelfSMG, kShelfShotgun,
@@ -239,11 +240,9 @@ void Containers::on_start(Host& h) {
         };
         static constexpr uint8_t kWeaponPool[]{
             kShelfSpade, kShelfSpade, kShelfSpade,
-            kShelfRifle, kShelfRifle,
-            kShelfSMG, kShelfSMG,
-            kShelfShotgun, kShelfShotgun,
-            kShelfBackpack, kShelfBackpack,
-            kShelfArmory};
+            kShelfArmory, kShelfArmory, kShelfArmory,
+            kShelfArmory, kShelfArmory,
+            kShelfBackpack, kShelfBackpack};
         // Stackable goods lie as stacks of their own count: ammo
         // in fixed numbers (light thirty-two, heavy fifteen,
         // shells nine), bandages one by one with a one-in-five

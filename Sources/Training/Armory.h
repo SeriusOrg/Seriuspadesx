@@ -73,6 +73,306 @@ namespace armory {
                 {1.3333F, 10, 50, 2.5F, false, {115, 175, 75, 75}, 1.0F, 90.0F},
             },
         },
+        {   // The Kar98k: bolt-action rifle. The paths
+            // point at the pak's own folder; the tiers start
+            // from the class ladder's loot rungs.
+            "Kar98k",
+            "Bolt-action rifle.",
+            "Armory/SEMI-Kar98k-Nuceto/",
+            "Armory/SEMI-Kar98k-Nuceto/Models/Weapons/Rifle/Weapon.kv6",
+            1,
+            0,
+            5,
+            0.0F,
+            {true, true, true, true, true},
+            {
+                {0.5F, 10, 50, 2.5F, false, {49, 100, 33, 33}, 1.0F, 80.0F},
+                {0.5F, 11, 50, 2.5F, false, {54, 110, 36, 36}, 0.9F, 80.0F},
+                {0.5F, 12, 50, 2.5F, false, {59, 120, 40, 40}, 0.8F, 80.0F},
+                {0.5F, 13, 50, 2.5F, false, {64, 130, 43, 43}, 0.7F, 80.0F},
+                {0.5F, 14, 50, 2.5F, false, {69, 140, 46, 46}, 0.6F, 80.0F},
+            },
+        },
+        {   // The M14: semi-automatic rifle. The paths
+            // point at the pak's own folder; the tiers start
+            // from the class ladder's loot rungs.
+            "M14",
+            "Semi-automatic rifle.",
+            "Armory/SEMI-M14-PTrooter/",
+            "Armory/SEMI-M14-PTrooter/Models/Weapons/Rifle/Weapon.kv6",
+            1,
+            0,
+            5,
+            0.0F,
+            {true, true, true, true, true},
+            {
+                {0.5F, 10, 50, 2.5F, false, {49, 100, 33, 33}, 1.0F, 80.0F},
+                {0.5F, 11, 50, 2.5F, false, {54, 110, 36, 36}, 0.9F, 80.0F},
+                {0.5F, 12, 50, 2.5F, false, {59, 120, 40, 40}, 0.8F, 80.0F},
+                {0.5F, 13, 50, 2.5F, false, {64, 130, 43, 43}, 0.7F, 80.0F},
+                {0.5F, 14, 50, 2.5F, false, {69, 140, 46, 46}, 0.6F, 80.0F},
+            },
+        },
+        {   // The RPG7: rocket launcher. The paths
+            // point at the pak's own folder; the tiers start
+            // from the class ladder's loot rungs.
+            "RPG7",
+            "Rocket launcher.",
+            "Armory/SEMI-RPG7-KYROPEandSeriusSim/",
+            "Armory/SEMI-RPG7-KYROPEandSeriusSim/Models/Weapons/Rifle/Weapon.kv6",
+            1,
+            0,
+            5,
+            0.0F,
+            {true, true, true, true, true},
+            {
+                {0.5F, 10, 50, 2.5F, false, {49, 100, 33, 33}, 1.0F, 80.0F},
+                {0.5F, 11, 50, 2.5F, false, {54, 110, 36, 36}, 0.9F, 80.0F},
+                {0.5F, 12, 50, 2.5F, false, {59, 120, 40, 40}, 0.8F, 80.0F},
+                {0.5F, 13, 50, 2.5F, false, {64, 130, 43, 43}, 0.7F, 80.0F},
+                {0.5F, 14, 50, 2.5F, false, {69, 140, 46, 46}, 0.6F, 80.0F},
+            },
+        },
+        {   // The Riflolver: revolving rifle. The paths
+            // point at the pak's own folder; the tiers start
+            // from the class ladder's loot rungs.
+            "Riflolver",
+            "Revolving rifle.",
+            "Armory/SEMI-Riflolver-Twodayudie/",
+            "Armory/SEMI-Riflolver-Twodayudie/Models/Weapons/Rifle/Weapon.kv6",
+            1,
+            0,
+            5,
+            0.0F,
+            {true, true, true, true, true},
+            {
+                {0.5F, 10, 50, 2.5F, false, {49, 100, 33, 33}, 1.0F, 80.0F},
+                {0.5F, 11, 50, 2.5F, false, {54, 110, 36, 36}, 0.9F, 80.0F},
+                {0.5F, 12, 50, 2.5F, false, {59, 120, 40, 40}, 0.8F, 80.0F},
+                {0.5F, 13, 50, 2.5F, false, {64, 130, 43, 43}, 0.7F, 80.0F},
+                {0.5F, 14, 50, 2.5F, false, {69, 140, 46, 46}, 0.6F, 80.0F},
+            },
+        },
+        {   // The SV99: bolt-action sniper rifle. The paths
+            // point at the pak's own folder; the tiers start
+            // from the class ladder's loot rungs.
+            "SV99",
+            "Bolt-action sniper rifle.",
+            "Armory/SEMI-SV99ForestCamo-SeriusSim/",
+            "Armory/SEMI-SV99ForestCamo-SeriusSim/Models/Weapons/Rifle/Weapon.kv6",
+            1,
+            0,
+            5,
+            0.0F,
+            {true, true, true, true, true},
+            {
+                {0.5F, 10, 50, 2.5F, false, {49, 100, 33, 33}, 1.0F, 80.0F},
+                {0.5F, 11, 50, 2.5F, false, {54, 110, 36, 36}, 0.9F, 80.0F},
+                {0.5F, 12, 50, 2.5F, false, {59, 120, 40, 40}, 0.8F, 80.0F},
+                {0.5F, 13, 50, 2.5F, false, {64, 130, 43, 43}, 0.7F, 80.0F},
+                {0.5F, 14, 50, 2.5F, false, {69, 140, 46, 46}, 0.6F, 80.0F},
+            },
+        },
+        {   // The USPTorque: semi-automatic pistol. The paths
+            // point at the pak's own folder; the tiers start
+            // from the class ladder's loot rungs.
+            "USPTorque",
+            "Semi-automatic pistol.",
+            "Armory/SEMI-USPTorque-Nuceto/",
+            "Armory/SEMI-USPTorque-Nuceto/Models/Weapons/Rifle/Weapon.kv6",
+            1,
+            0,
+            5,
+            0.0F,
+            {true, true, true, true, true},
+            {
+                {0.5F, 10, 50, 2.5F, false, {49, 100, 33, 33}, 1.0F, 80.0F},
+                {0.5F, 11, 50, 2.5F, false, {54, 110, 36, 36}, 0.9F, 80.0F},
+                {0.5F, 12, 50, 2.5F, false, {59, 120, 40, 40}, 0.8F, 80.0F},
+                {0.5F, 13, 50, 2.5F, false, {64, 130, 43, 43}, 0.7F, 80.0F},
+                {0.5F, 14, 50, 2.5F, false, {69, 140, 46, 46}, 0.6F, 80.0F},
+            },
+        },
+        {   // The Remington870: pump-action shotgun. The paths
+            // point at the pak's own folder; the tiers start
+            // from the class ladder's loot rungs.
+            "Remington870",
+            "Pump-action shotgun.",
+            "Armory/SHOTGUN-Remington870MSC-PTrooper/",
+            "Armory/SHOTGUN-Remington870MSC-PTrooper/Models/Weapons/Shotgun/Weapon.kv6",
+            1,
+            2,
+            26,
+            0.0F,
+            {true, true, true, true, true},
+            {
+                {1.0F, 6, 48, 0.5F, true, {27, 37, 16, 16}, 1.0F, 32.0F},
+                {1.0F, 7, 48, 0.5F, true, {30, 41, 18, 18}, 0.9F, 32.0F},
+                {1.0F, 7, 48, 0.5F, true, {32, 44, 19, 19}, 0.8F, 32.0F},
+                {1.0F, 8, 48, 0.5F, true, {35, 48, 21, 21}, 0.7F, 32.0F},
+                {1.0F, 8, 48, 0.5F, true, {38, 52, 22, 22}, 0.6F, 32.0F},
+            },
+        },
+        {   // The SPAS12: combat shotgun. The paths
+            // point at the pak's own folder; the tiers start
+            // from the class ladder's loot rungs.
+            "SPAS12",
+            "Combat shotgun.",
+            "Armory/SHOTGUN-SPAS12-/",
+            "Armory/SHOTGUN-SPAS12-/Models/Weapons/Shotgun/Weapon.kv6",
+            1,
+            2,
+            26,
+            0.0F,
+            {true, true, true, true, true},
+            {
+                {1.0F, 6, 48, 0.5F, true, {27, 37, 16, 16}, 1.0F, 32.0F},
+                {1.0F, 7, 48, 0.5F, true, {30, 41, 18, 18}, 0.9F, 32.0F},
+                {1.0F, 7, 48, 0.5F, true, {32, 44, 19, 19}, 0.8F, 32.0F},
+                {1.0F, 8, 48, 0.5F, true, {35, 48, 21, 21}, 0.7F, 32.0F},
+                {1.0F, 8, 48, 0.5F, true, {38, 52, 22, 22}, 0.6F, 32.0F},
+            },
+        },
+        {   // The AK47: assault rifle. The paths
+            // point at the pak's own folder; the tiers start
+            // from the class ladder's loot rungs.
+            "AK47",
+            "Assault rifle.",
+            "Armory/SMG-AK47-PTrooper/",
+            "Armory/SMG-AK47-PTrooper/Models/Weapons/SMG/Weapon.kv6",
+            1,
+            1,
+            4,
+            0.0F,
+            {true, true, true, true, true},
+            {
+                {0.11F, 30, 120, 2.5F, false, {29, 75, 18, 18}, 1.0F, 36.0F},
+                {0.11F, 33, 120, 2.5F, false, {32, 83, 20, 20}, 0.9F, 36.0F},
+                {0.11F, 36, 120, 2.5F, false, {35, 90, 22, 22}, 0.8F, 36.0F},
+                {0.11F, 39, 120, 2.5F, false, {38, 98, 23, 23}, 0.7F, 36.0F},
+                {0.11F, 42, 120, 2.5F, false, {41, 105, 25, 25}, 0.6F, 36.0F},
+            },
+        },
+        {   // The AUGTorque: bullpup assault rifle. The paths
+            // point at the pak's own folder; the tiers start
+            // from the class ladder's loot rungs.
+            "AUGTorque",
+            "Bullpup assault rifle.",
+            "Armory/SMG-AUGTorque-/",
+            "Armory/SMG-AUGTorque-/Models/Weapons/SMG/Weapon.kv6",
+            1,
+            1,
+            4,
+            0.0F,
+            {true, true, true, true, true},
+            {
+                {0.11F, 30, 120, 2.5F, false, {29, 75, 18, 18}, 1.0F, 36.0F},
+                {0.11F, 33, 120, 2.5F, false, {32, 83, 20, 20}, 0.9F, 36.0F},
+                {0.11F, 36, 120, 2.5F, false, {35, 90, 22, 22}, 0.8F, 36.0F},
+                {0.11F, 39, 120, 2.5F, false, {38, 98, 23, 23}, 0.7F, 36.0F},
+                {0.11F, 42, 120, 2.5F, false, {41, 105, 25, 25}, 0.6F, 36.0F},
+            },
+        },
+        {   // The BrenGun: machine gun. The paths
+            // point at the pak's own folder; the tiers start
+            // from the class ladder's loot rungs.
+            "BrenGun",
+            "Machine gun.",
+            "Armory/SMG-BrenGun-Twodayudie/",
+            "Armory/SMG-BrenGun-Twodayudie/Models/Weapons/SMG/Weapon.kv6",
+            1,
+            1,
+            4,
+            0.0F,
+            {true, true, true, true, true},
+            {
+                {0.11F, 30, 120, 2.5F, false, {29, 75, 18, 18}, 1.0F, 36.0F},
+                {0.11F, 33, 120, 2.5F, false, {32, 83, 20, 20}, 0.9F, 36.0F},
+                {0.11F, 36, 120, 2.5F, false, {35, 90, 22, 22}, 0.8F, 36.0F},
+                {0.11F, 39, 120, 2.5F, false, {38, 98, 23, 23}, 0.7F, 36.0F},
+                {0.11F, 42, 120, 2.5F, false, {41, 105, 25, 25}, 0.6F, 36.0F},
+            },
+        },
+        {   // The KRISSVector: submachine gun. The paths
+            // point at the pak's own folder; the tiers start
+            // from the class ladder's loot rungs.
+            "KRISSVector",
+            "Submachine gun.",
+            "Armory/SMG-KRISSVector-Nuceto/",
+            "Armory/SMG-KRISSVector-Nuceto/Models/Weapons/SMG/Weapon.kv6",
+            1,
+            1,
+            4,
+            0.0F,
+            {true, true, true, true, true},
+            {
+                {0.11F, 30, 120, 2.5F, false, {29, 75, 18, 18}, 1.0F, 36.0F},
+                {0.11F, 33, 120, 2.5F, false, {32, 83, 20, 20}, 0.9F, 36.0F},
+                {0.11F, 36, 120, 2.5F, false, {35, 90, 22, 22}, 0.8F, 36.0F},
+                {0.11F, 39, 120, 2.5F, false, {38, 98, 23, 23}, 0.7F, 36.0F},
+                {0.11F, 42, 120, 2.5F, false, {41, 105, 25, 25}, 0.6F, 36.0F},
+            },
+        },
+        {   // The M134Minigun: rotary minigun. The paths
+            // point at the pak's own folder; the tiers start
+            // from the class ladder's loot rungs.
+            "M134Minigun",
+            "Rotary minigun.",
+            "Armory/SMG-M134Minigun-SeriusSim/",
+            "Armory/SMG-M134Minigun-SeriusSim/Models/Weapons/SMG/Weapon.kv6",
+            1,
+            1,
+            4,
+            0.0F,
+            {true, true, true, true, true},
+            {
+                {0.11F, 30, 120, 2.5F, false, {29, 75, 18, 18}, 1.0F, 36.0F},
+                {0.11F, 33, 120, 2.5F, false, {32, 83, 20, 20}, 0.9F, 36.0F},
+                {0.11F, 36, 120, 2.5F, false, {35, 90, 22, 22}, 0.8F, 36.0F},
+                {0.11F, 39, 120, 2.5F, false, {38, 98, 23, 23}, 0.7F, 36.0F},
+                {0.11F, 42, 120, 2.5F, false, {41, 105, 25, 25}, 0.6F, 36.0F},
+            },
+        },
+        {   // The M4Magpul: carbine. The paths
+            // point at the pak's own folder; the tiers start
+            // from the class ladder's loot rungs.
+            "M4Magpul",
+            "Carbine.",
+            "Armory/SMG-M4Magpul-PTrooper/",
+            "Armory/SMG-M4Magpul-PTrooper/Models/Weapons/SMG/Weapon.kv6",
+            1,
+            1,
+            4,
+            0.0F,
+            {true, true, true, true, true},
+            {
+                {0.11F, 30, 120, 2.5F, false, {29, 75, 18, 18}, 1.0F, 36.0F},
+                {0.11F, 33, 120, 2.5F, false, {32, 83, 20, 20}, 0.9F, 36.0F},
+                {0.11F, 36, 120, 2.5F, false, {35, 90, 22, 22}, 0.8F, 36.0F},
+                {0.11F, 39, 120, 2.5F, false, {38, 98, 23, 23}, 0.7F, 36.0F},
+                {0.11F, 42, 120, 2.5F, false, {41, 105, 25, 25}, 0.6F, 36.0F},
+            },
+        },
+        {   // The MP5K: submachine gun. The paths
+            // point at the pak's own folder; the tiers start
+            // from the class ladder's loot rungs.
+            "MP5K",
+            "Submachine gun.",
+            "Armory/SMG-MP5K-Nuceto/",
+            "Armory/SMG-MP5K-Nuceto/Models/Weapons/SMG/Weapon.kv6",
+            1,
+            1,
+            4,
+            0.0F,
+            {true, true, true, true, true},
+            {
+                {0.11F, 30, 120, 2.5F, false, {29, 75, 18, 18}, 1.0F, 36.0F},
+                {0.11F, 33, 120, 2.5F, false, {32, 83, 20, 20}, 0.9F, 36.0F},
+                {0.11F, 36, 120, 2.5F, false, {35, 90, 22, 22}, 0.8F, 36.0F},
+                {0.11F, 39, 120, 2.5F, false, {38, 98, 23, 23}, 0.7F, 36.0F},
+                {0.11F, 42, 120, 2.5F, false, {41, 105, 25, 25}, 0.6F, 36.0F},
+            },
+        },
     };
 
     constexpr int kWeaponCount =
