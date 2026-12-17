@@ -42,7 +42,7 @@ namespace armory {
         int dress_tier;         // the store dress tier whose view skin it wears
         int kind;   // the stock class it fights as: 0 rifle, 1 SMG, 2 shotgun
         int ammo;   // the ammo item id it feeds on (Protocol.h's ids)
-        float zoom;  // the full aim-down-sight scale, 0 the stock class's own
+        float zoom;  // the aim-down-sight delta, 0 the stock class's own
         bool tier_drawn[5];  // the loot tiers a shelf may draw it at
         tiers::GunSpec tiers[5];  // the tier's stats, index tier-1
     };
@@ -61,7 +61,7 @@ namespace armory {
             2,
             0,
             5,
-            4.0F,
+            3.0F,
             {false, false, false, true, true},
             {
                 // Tier 1-3 are never drawn; the rows keep the

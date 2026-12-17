@@ -62,7 +62,8 @@ equipment = 6
 # own name spelled in any case: the section writes over the table's
 # numbers in Sources/Training/Armory.h when the game starts, and a
 # tier or a field the section never names keeps the table's number.
-# zoom: the full aim-down-sight scale (0: the stock class's own).
+# zoom: the aim-down-sight delta, the scale the full aim adds
+# over the hip's 1.0 (0: the stock class's own).
 # t<tier>.delay: seconds between shots. t<tier>.clip: the magazine.
 # t<tier>.stock: the pouch the ammo item holds. t<tier>.reload:
 # seconds a reload takes. t<tier>.slow: 1 when the gun slows the

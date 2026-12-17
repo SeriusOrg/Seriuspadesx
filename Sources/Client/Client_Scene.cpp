@@ -234,15 +234,16 @@ namespace spades {
 			}
 
 			// An armory gun aims by its own table: the zoom its
-			// entry carries replaces the class's, the full aim's
-			// scale the entry's own number.
+			// entry carries replaces the class's, and the number
+			// stands in as the delta itself: the full aim's scale
+			// works out at 1.0 plus it.
 			const Weapon& w = p.GetWeapon();
 			if (w.GetArmory() >= 0 &&
 			    w.GetArmory() < training::armory::kWeaponCount) {
 				const float zoom =
 				  training::armory::Zoom(w.GetArmory());
 				if (zoom > 0.0F)
-					delta = zoom - 1.0F;
+					delta = zoom;
 			}
 
 			if (cg_classicZoom)
