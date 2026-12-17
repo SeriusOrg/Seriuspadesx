@@ -20,15 +20,25 @@
 
 #pragma once
 
+#include <memory>
+#include <string>
+#include <vector>
+
 #include <Core/Math.h>
 
 #include "GameMap.h"
+#include "IModel.h"
+#include "NetProtocol.h"
+#include "PieMenu.h"
 
 namespace spades {
+	class Grenade;
+
 	namespace client {
 
 		class Client;
 		class Grenade;
+		class Player;
 		class World;
 
 		/**
@@ -38,8 +48,8 @@ namespace spades {
 		 * beeps and seats, the smoke tin's shroud, the trips a blast or a
 		 * shot speaks - lives in this pair of files, so the base sources
 		 * keep only the one-line links that hand the mode its moments
-		 * (Client and Grenade befriend it for the few private words
-		 * those links cannot pass along).
+		 * (Client, Player and Grenade befriend it for the few private
+		 * words those links cannot pass along).
 		 */
 		struct Stalkah {
 			/** A frame of the placed mines' life: seats watched,
@@ -62,6 +72,101 @@ namespace spades {
 			static void ShotVsMines(World&, const Vector3& muzzle,
 				const Vector3& dir,
 				const GameMap::RayCastResult&);
+
+			/** The kinds the loot mode's grenades are born with:
+			 *  no byte the frag, one the tin, two the watcher,
+			 *  three the wick, four the C4 charge. The pages live
+			 *  in this file's own ledger, not on the grenade: the
+			 *  base Grenade stays stock. */
+			static int KindOf(const Grenade&);
+			static bool IsSmoke(const Grenade&);
+			static bool IsMine(const Grenade&);
+			static bool IsWatchMine(const Grenade&);
+			static bool IsWickMine(const Grenade&);
+			static bool IsC4(const Grenade&);
+			/** The remote's press on a charge: the wait ends, the
+			 *  next tick pays the blast. */
+			static void Blast(Grenade&);
+
+			/** The births: a grenade booked with its kind and,
+			 *  when a watcher, the team its owner stood on. */
+			static std::unique_ptr<Grenade> NewGrenade(
+				World&, int ownerId, Vector3 pos, Vector3 vel,
+				float fuse, int kind);
+			static std::unique_ptr<Grenade> NetGrenade(
+				World&, int ownerId, Vector3 pos, Vector3 vel,
+				float fuse, NetPacketReader&);
+			/** The C4-blast word off the wire: every charge the
+			 *  named hand threw goes off together. */
+			static void WireBlastC4(World*, NetPacketReader&);
+			/** The Ztalkah packet's whole reading: the word the
+			 *  base client only hands over. */
+			static void ZtalkahWord(Client*, NetPacketReader&,
+				bool hasExtension);
+
+			/** The mode's own word on this client: the host's, or
+			 *  the wire's for a second client over the LAN. */
+			static bool IsMode(Client&);
+			/** The waves: the loot mode's own minimap cue. */
+			static void Wave(Client&, Vector3 pos, float radius);
+			/** How far the followed player's noises carry, in
+			 *  blocks: the ranges the minimap's waves travel.
+			 *  The zombies' own hearing, when it lands on the
+			 *  server, mirrors these words. Only the plainly
+			 *  audible noises carry a wave; the quiet ones
+			 *  stay off the minimap and out of the aggro. */
+			static constexpr float kWaveRangeFootstep = 8.0F;
+			static constexpr float kWaveRangeSprint = 12.0F;
+			static constexpr float kWaveRangeLand = 12.0F;
+			static constexpr float kWaveRangeSpadeHit = 36.0F;
+			static constexpr float kWaveRangeGrenadeExplode = 24.0F;
+
+			/** The waits the placed mines keep: the wick burns
+			 *  its ten down, the watcher holds until an enemy
+			 *  walks its reach, then pays the same one second
+			 *  the server books for the blast. */
+			static bool HoldsTheWait(const Grenade&);
+			static bool WaitFrame(Grenade&, float dt);
+			static bool EnemyWithinReach(const Grenade&);
+
+			/** The tool's own presses: the mine's plant, the
+			 *  remote's word, the throws and their pockets, the
+			 *  emptied kind's hand-over. */
+			static bool MineToolSelected(const Player&);
+			static void MinePresses(Player&, bool watcher, bool wick);
+			static void RemotePress(Player&, bool pressed);
+			static bool StrayThrowPlants(Player&);
+			static std::unique_ptr<Grenade> ThrownGrenade(
+				Player&, Vector3 muzzle, Vector3 vel, float fuse);
+			static void PayThrown(Player&);
+			static bool HasLiveC4(const Player&);
+			static void PlaceMine(Player&, bool wick);
+			static void HandOverEmptyKind(Player&);
+
+			/** The loot windows' pages, moved off the base
+			 *  client: the pie's own page, the chat's tiles,
+			 *  the dress and the rungs a worn gun stands on. */
+			static void LootPiePage(Client&, std::vector<Pie>&,
+				PieContext);
+			static bool LootChatWord(Client&,
+				const std::string& text);
+			static std::string LootDressFor(const Client&,
+				int gun);
+			static int LootDressTierFor(const Client&, int gun);
+			static void LootRungs(const Client&, bool td, int gun,
+				int& rung, int& armory);
+
+			/** The loot items' flights: the models they fly,
+			 *  the scales they draw at, the words the base
+			 *  scene only hands over. */
+			static void LootFlightSkin(Client&, const Grenade&,
+				Handle<IModel>& model, float& scale,
+				float usualScale, const char*& skinSaid,
+				bool& mineSkin);
+			static void LootFragSkin(Client&, const Grenade&,
+				Handle<IModel>& model, float& scale,
+				float usualScale, const char*& skinSaid,
+				bool spitFlight, int throwerId);
 		};
 
 	} // namespace client

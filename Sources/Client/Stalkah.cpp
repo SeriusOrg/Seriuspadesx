@@ -21,14 +21,25 @@
 #include "Stalkah.h"
 
 #include <unordered_map>
+#include <utility>
 
+#include <Gui/TrainingHost.h>
+#include <Core/Debug.h>
 #include <Core/FileManager.h>
 #include <Core/TMPUtils.h>
+#include <Training/Armory.h>
+#include <Training/WeaponTiers.h>
 
 #include "Client.h"
+#include "ClientUI.h"
+#include "ContainerEntity.h"
+#include "ContainersParser.h"
 #include "Grenade.h"
 #include "IAudioChunk.h"
 #include "IAudioDevice.h"
+#include "IRenderer.h"
+#include "NetClient.h"
+#include "Player.h"
 #include "SmokeSpriteEntity.h"
 #include "World.h"
 
@@ -40,6 +51,24 @@ namespace {
 	// honest when a plate leaves the field.
 	std::unordered_map<const Grenade*, float> gBeepLedger;
 	std::unordered_map<const Grenade*, IntVector3> gSeats;
+	// The births' ledger, the same keying: the kind each
+	// grenade was born with, and the team its watcher
+	// reads its walkers by - booked at the birth, purged
+	// with the rest each frame. A fresh birth overwrites
+	// its own address; a grenade born outside the mode's
+	// own word keeps no page, and reads as the frag's
+	// zero.
+	std::unordered_map<const Grenade*,
+	                  std::pair<int, int>> gBirths;
+
+	int BirthKind(const Grenade& g) {
+		const auto it = gBirths.find(&g);
+		return it == gBirths.end() ? 0 : it->second.first;
+	}
+	int BirthTeam(const Grenade& g) {
+		const auto it = gBirths.find(&g);
+		return it == gBirths.end() ? -1 : it->second.second;
+	}
 }
 
 namespace spades {
@@ -49,7 +78,7 @@ namespace spades {
 			const auto& grenades =
 			  c.world->GetAllGrenades();
 			for (const auto& nade : grenades) {
-				if (!nade->IsMine())
+				if (!IsMine(*nade))
 					continue;
 				// The seat's own word: the block the placing ray
 				// met leaving the map - torn by a blast or dug
@@ -71,7 +100,7 @@ namespace spades {
 				const float fuse = nade->GetFuse();
 				float& prev = gBeepLedger[nade.get()];
 				int beep = 0; // 1 the quick word, 2 the slow
-				if (nade->IsWickMine()) {
+				if (IsWickMine(*nade)) {
 					// the wick burns its ten: a beep a second,
 					// the last two the quick word, a third of a
 					// second apart
@@ -147,6 +176,21 @@ namespace spades {
 				else
 					++it;
 			}
+		// The births keep only the living as well: the
+		// frag's own pages go with the plates'.
+		for (auto it = gBirths.begin(); it != gBirths.end();) {
+			bool found = false;
+			for (const auto& nade : grenades) {
+				if (nade.get() == it->first) {
+					found = true;
+					break;
+				}
+			}
+			if (!found)
+				it = gBirths.erase(it);
+			else
+				++it;
+		}
 		}
 
 		void Stalkah::GrowSmoke(Client& c, const Grenade& g) {
@@ -236,7 +280,7 @@ namespace spades {
 			// blocks answers the next tick, the same the
 			// shot and the dug-away seat speak.
 			for (const auto& nade : w.GetAllGrenades()) {
-				if (!nade->IsMine())
+				if (!IsMine(*nade))
 					continue;
 				if ((nade->GetPosition() - origin)
 					      .GetSquaredLength() < 25.0F)
@@ -261,7 +305,7 @@ namespace spades {
 				  ? (result.hitPos - muzzle).GetLength()
 				  : 256.0F;
 			for (const auto& held : w.GetAllGrenades()) {
-				if (!held->IsMine())
+				if (!IsMine(*held))
 					continue;
 				const Vector3 rel =
 					  held->GetPosition() - muzzle;
@@ -274,6 +318,526 @@ namespace spades {
 					     held->GetPosition())
 					       .GetSquaredLength() < 0.25F)
 					held->fuse = 0.0F;
+			}
+		}
+
+		int Stalkah::KindOf(const Grenade& g) {
+			return BirthKind(g);
+		}
+		bool Stalkah::IsSmoke(const Grenade& g) {
+			return BirthKind(g) == 1;
+		}
+		bool Stalkah::IsMine(const Grenade& g) {
+			const int kind = BirthKind(g);
+			return kind == 2 || kind == 3;
+		}
+		bool Stalkah::IsWatchMine(const Grenade& g) {
+			return BirthKind(g) == 2;
+		}
+		bool Stalkah::IsWickMine(const Grenade& g) {
+			return BirthKind(g) == 3;
+		}
+		bool Stalkah::IsC4(const Grenade& g) {
+			return BirthKind(g) == 4;
+		}
+		void Stalkah::Blast(Grenade& g) {
+			// The remote's press: the wait is over, the next
+			// tick pays the blast.
+			if (BirthKind(g) == 4)
+				g.fuse = 0.0F;
+		}
+
+		std::unique_ptr<Grenade> Stalkah::NewGrenade(
+		  World& w, int ownerId, Vector3 pos, Vector3 vel,
+		  float fuse, int kind) {
+			auto nade = stmp::make_unique<Grenade>(
+			  w, ownerId, pos, vel, fuse);
+			// The mine's watch reads the owner's team once at
+			// the birth: the walkers are told by it.
+			int teamId = -1;
+			if (ownerId >= 0 &&
+			    ownerId <
+			      static_cast<int>(w.GetNumPlayerSlots())) {
+				auto owner = w.GetPlayer(
+				  static_cast<unsigned int>(ownerId));
+				if (owner)
+					teamId = owner->GetTeamId();
+			}
+			// The births' own page: the kind, the team, booked
+			// at the birth and read by the waits and the walks.
+			gBirths[nade.get()] = {kind, teamId};
+			return nade;
+		}
+		std::unique_ptr<Grenade> Stalkah::NetGrenade(
+		  World& w, int ownerId, Vector3 pos, Vector3 vel,
+		  float fuse, NetPacketReader& r) {
+			// The trailing kind byte, when the word carries
+			// one: a smoke tin, or a mine - a watcher, or a
+			// wick.
+			const int kind =
+			  r.GetNumRemainingBytes() >= 1
+				? r.ReadByte() : 0;
+			return NewGrenade(w, ownerId, pos, vel, fuse, kind);
+		}
+
+		bool Stalkah::HoldsTheWait(const Grenade& g) {
+			const int kind = BirthKind(g);
+			return kind == 2 || kind == 3;
+		}
+
+		bool Stalkah::MineToolSelected(const Player& p) {
+			return p.grenadeKind == 2;
+		}
+		void Stalkah::MinePresses(Player& p, bool watcher,
+		                          bool wick) {
+			if (watcher)
+				PlaceMine(p, false);
+			if (wick)
+				PlaceMine(p, true);
+		}
+
+		void Stalkah::ZtalkahWord(Client* c, NetPacketReader& r,
+		                          bool hasExtension) {
+		SPADES_MARK_FUNCTION();
+
+		if (!hasExtension) {
+			SPLog("Ignoring a Ztalkah packet from a server that did not negotiate "
+			      "the extension");
+			return;
+		}
+		if (r.GetNumRemainingBytes() < 1)
+			return;
+		const int sub = r.ReadByte();
+		if (sub == kZtalkahSubContainers) {
+			// The containers' whole word. The packet id and this sub packet
+			// byte have both been eaten already - the dispatcher took the
+			// id, and this switch took the sub - so what is left is the
+			// word's body, and that is what is read (the store's own
+			// lesson, Smoke.cpp).
+			const std::size_t from = r.GetPosition();
+			const std::uint8_t *body =
+			  reinterpret_cast<const std::uint8_t *>(r.GetData().data()) + from;
+			const std::size_t body_len = r.GetNumRemainingBytes();
+			ServerContainerWorld word;
+			if (!ParseContainersBody(body, body_len, word)) {
+				SPLog("Dropped a Containers word the client could not read");
+				return;
+			}
+			c->ApplyContainers(std::move(word));
+		} else if (sub == kZtalkahSubContents) {
+			// What every box holds, said the standing set's way: the same
+			// extraction, for the body is what is left past the two bytes
+			// every word of this packet starts with.
+			const std::size_t from = r.GetPosition();
+			const std::uint8_t *body =
+			  reinterpret_cast<const std::uint8_t *>(r.GetData().data()) + from;
+			const std::size_t body_len = r.GetNumRemainingBytes();
+			std::vector<std::vector<LootStack>> held;
+			if (!ParseContentsBody(body, body_len, held)) {
+				SPLog("Dropped a Contents word the client could not read");
+				return;
+			}
+			c->ApplyLootContents(std::move(held));
+		} else if (sub == kZtalkahSubInventory) {
+			// This player's pockets, said to this player alone.
+			const std::size_t from = r.GetPosition();
+			const std::uint8_t *body =
+			  reinterpret_cast<const std::uint8_t *>(r.GetData().data()) + from;
+			const std::size_t body_len = r.GetNumRemainingBytes();
+			std::vector<LootStack> items;
+			std::uint8_t tier = 1;
+			LootStack helmet, vest;
+			std::uint8_t spade = 0;
+			if (!ParseInventoryBody(body, body_len, items, tier,
+			                        helmet, vest, spade)) {
+				SPLog("Dropped an Inventory word the client could not read");
+				return;
+			}
+			c->ApplyLootInventory(std::move(items), tier, helmet,
+			                           vest, spade);
+		}
+		}
+
+		void Stalkah::WireBlastC4(World* w, NetPacketReader& r) {
+			SPADES_MARK_FUNCTION();
+
+			// The owner's id rides the word: every charge that
+			// hand threw is set off together. Nothing of the
+			// press was predicted - every eye, the pressing
+			// player's own with them, waits on this word.
+			if (!w)
+				return;
+			const int ownerId = r.ReadByte();
+			for (const auto& g : w->GetAllGrenades()) {
+				if (IsC4(*g) && g->GetOwnerId() == ownerId)
+					Blast(*g);
+			}
+		}
+
+		bool Stalkah::IsMode(Client& c) {
+			// The wire says the mode too, for a second client over the
+			// LAN where no training host runs; the host alone says it
+			// before the handshake does.
+			return gui::TrainingHost::Get().IsZtalkah() ||
+			       (c.net && c.net->IsZtalkahServer());
+		}
+
+		void Stalkah::Wave(Client& c, Vector3 pos, float radius) {
+			// The waves are the loot mode's own cue: where a noise ends
+			// is where the zombies' hearing ends, so the other modes
+			// keep their map quiet.
+			if (!IsMode(c))
+				return;
+			c.soundFeedbackIndicators.push_back({2.0F, pos, radius, false});
+		}
+
+		bool Stalkah::WaitFrame(Grenade& g, float dt) {
+			// The loot mode's mine: no flight and no spin - the
+			// face it was placed on holds it. The wick burns its
+			// ten seconds down; the watcher holds until an enemy
+			// walks its reach, then pays the same one second the
+			// server books for the blast. The C4 takes the
+			// grenade's own flight below, its fuse a wait only
+			// the remote's word ends.
+			if (BirthKind(g) == 2 && g.fuse > 1.5F &&
+			    EnemyWithinReach(g))
+				g.fuse = 1.0F;
+			g.fuse -= dt;
+			if (g.fuse < 0.0F) {
+				g.Explode();
+				return true;
+			}
+			return false;
+		}
+
+		bool Stalkah::EnemyWithinReach(const Grenade& g) {
+			SPADES_MARK_FUNCTION();
+
+			const int teamId = BirthTeam(g);
+			if (teamId < 0)
+				return false;
+			const size_t slots = g.world.GetNumPlayerSlots();
+			for (size_t i = 0; i < slots; ++i) {
+				auto pp = g.world.GetPlayer(
+				  static_cast<unsigned int>(i));
+				if (!pp || !pp->IsAlive())
+					continue;
+				if (pp->GetTeamId() == teamId)
+					continue;
+				if ((pp->GetEye() - g.GetPosition()).GetSquaredLength() <
+				    3.0F * 3.0F)
+					return true;
+			}
+			return false;
+		}
+
+		void Stalkah::RemotePress(Player& p, bool pressed) {
+			SPADES_MARK_FUNCTION();
+
+			if (!pressed || p.grenadeKind != 3)
+				return;
+			// The word crosses whether or not a charge waits:
+			// the server knows the hand, and a press with
+			// nothing thrown moves nothing anywhere.
+			if (p.world.GetListener())
+				p.world.GetListener()->PlayerBlastedC4(p);
+		}
+
+		bool Stalkah::StrayThrowPlants(Player& p) {
+			// The mine never rides a cook: a stray throw word
+			// plants it instead, the watcher its own left
+			// press plants.
+			if (p.grenadeKind != 2)
+				return false;
+			p.cookingGrenade = false;
+			PlaceMine(p, false);
+			return true;
+		}
+
+		std::unique_ptr<Grenade> Stalkah::ThrownGrenade(
+		  Player& p, Vector3 muzzle, Vector3 vel, float fuse) {
+			// The kind the tool wears rides the throw: the tin
+			// leaves as a tin, the C4 as a waiting charge, and
+			// the pockets' own count of that kind pays for it.
+			// The C4's fuse is no burn: the remote's word is
+			// the only thing that ever ends its wait.
+			const bool c4 = p.grenadeKind == 3;
+			const int kind = p.grenadeKind == 1 ? 1 : (c4 ? 4 : 0);
+			auto nade = NewGrenade(
+				p.world, p.playerId, muzzle, vel,
+				c4 ? 3600.0F : fuse, kind);
+			return nade;
+		}
+
+		void Stalkah::PayThrown(Player& p) {
+			if (p.grenadeKind == 1) {
+				if (p.smokes > 0)
+					p.smokes--;
+			} else if (p.grenadeKind == 3) {
+				if (p.c4s > 0)
+					p.c4s--;
+			} else if (p.grenades > 0) {
+				p.grenades--;
+			}
+			// The emptied kind's hand-over.
+			HandOverEmptyKind(p);
+		}
+
+		bool Stalkah::HasLiveC4(const Player& p) {
+			SPADES_MARK_FUNCTION_DEBUG();
+			for (const auto& held : p.world.GetAllGrenades())
+				if (IsC4(*held) &&
+				    held->GetOwnerId() == p.playerId)
+					return true;
+			return false;
+		}
+
+		void Stalkah::PlaceMine(Player& p, bool wick) {
+			SPADES_MARK_FUNCTION();
+
+			if (p.mines <= 0)
+				return;
+			if (p.world.GetTime() < p.nextGrenadeTime)
+				return;
+			// The aimed face holds it: a cast the arm's own
+			// reach long, the mine sat on the face it meets.
+			const Handle<GameMap>& map = p.world.GetMap();
+			if (!map)
+				return;
+			const Vector3 muzzle = p.GetToolOrigin();
+			const Vector3 dir = p.GetToolDirection();
+			const GameMap::RayCastResult hit =
+				map->CastRay2(muzzle, dir, 8);
+			if (!hit.hit)
+				return;
+			const Vector3 blockCenter(
+				static_cast<float>(hit.hitBlock.x) + 0.5F,
+				static_cast<float>(hit.hitBlock.y) + 0.5F,
+				static_cast<float>(hit.hitBlock.z) + 0.5F);
+			const Vector3 pos = blockCenter +
+				Vector3(static_cast<float>(hit.normal.x),
+					static_cast<float>(hit.normal.y),
+					static_cast<float>(hit.normal.z)) *
+					0.5F;
+			auto nade = NewGrenade(
+				p.world, p.p.playerId, pos, Vector3(0, 0, 0),
+				wick ? 10.0F : 3600.0F, wick ? 3 : 2);
+				// The mine remembers the block it was sat on:
+				// the seat lives in Stalkah's own ledger.
+				SeatMine(*nade, hit.hitBlock);
+			if (p.world.GetListener())
+				p.world.GetListener()->PlayerThrewGrenade(p, *nade);
+			p.world.AddGrenade(std::move(nade));
+			p.mines--;
+			p.nextGrenadeTime = p.world.GetTime() + 1.0F;
+			// The emptied kind's hand-over.
+			HandOverEmptyKind(p);
+		}
+
+		void Stalkah::HandOverEmptyKind(Player& p) {
+			SPADES_MARK_FUNCTION();
+			if (p.grenadeKind == 3 ||
+			    p.GrenadeKindCount(p.grenadeKind) > 0)
+				return;
+			if (p.CountGrenadeKinds() > 0) {
+				p.SetGrenadeKind(p.NextGrenadeKind());
+				return;
+			}
+			if (p.IsToolSelectable(Player::ToolWeapon))
+				p.SetTool(Player::ToolWeapon);
+			else if (p.IsToolSelectable(Player::ToolSpade))
+				p.SetTool(Player::ToolSpade);
+			else
+				p.SetTool(Player::ToolFists);
+		}
+
+		void Stalkah::LootPiePage(Client& c, std::vector<Pie>& pies,
+		                        PieContext context) {
+			std::vector<Pie> kept;
+			for (Pie& p : pies)
+				if (p.theme == "Social")
+					kept.push_back(std::move(p));
+			pies = std::move(kept);
+			Pie loot;
+			loot.contexts = context;
+			loot.theme = "Loot";
+			// The top tile names the box under the eye, when one is.
+			const int aimed = ContainerEntity::AimedContainer(
+			  c.pieMenuAim.origin, c.pieMenuAim.direction,
+			  ContainerEntity::kLootReach);
+			SPLog("Ztalkah: pie page, aimed=%d", aimed);
+			if (aimed >= 0) {
+				std::string name = ContainerEntity::ContainerName(aimed);
+				if (name.empty())
+					name = "container";
+				loot.slices[0].text = "/loot";
+				loot.slices[0].label = "Loot " + name;
+			}
+			// The bottom tile opens the backpack whatever the eye
+			// is on.
+			loot.slices[3].text = "/backpack";
+			loot.slices[3].label = "Backpack";
+			pies.insert(pies.begin(), std::move(loot));
+		}
+
+		bool Stalkah::LootChatWord(Client& c,
+		                           const std::string& text) {
+			if (text == "/loot") {
+				// The tile never reaches the chat: it opens the loot
+				// window on the box the eye was on when the menu opened.
+				const int aimed = ContainerEntity::AimedContainer(
+				  c.pieMenuAim.origin, c.pieMenuAim.direction,
+				  ContainerEntity::kLootReach);
+				if (aimed >= 0) {
+					c.lootContainerIndex = aimed;
+					c.lootContainerName = ContainerEntity::ContainerName(aimed);
+					if (c.scriptedUI)
+						c.scriptedUI->OpenLootWindow();
+				}
+				return true;
+			}
+			if (text == "/backpack") {
+				// The tile never reaches the chat either: it opens the
+				// loot page on the backpack alone, no box named.
+				c.lootContainerIndex = -1;
+				c.lootContainerName.clear();
+				if (c.scriptedUI)
+					c.scriptedUI->OpenLootWindow();
+				return true;
+			}
+			return false;
+		}
+
+		std::string Stalkah::LootDressFor(const Client& c,
+		                                  int gun) {			// The loot's own dress: an armory gun worn in
+			// the pockets dresses the class it fights as -
+			// the first gun the pockets keep, the worn
+			// one, as everywhere.
+			if (c.lootState.received) {
+				for (const LootStack& held :
+				     c.lootState.pockets) {
+					if (!LootIsArmory(held.item))
+						continue;
+					const auto& w =
+					  training::armory::kWeapons
+					    [LootArmoryIndex(held.item)];
+					if (w.kind == gun)
+						return w.dress;
+				}
+			}
+			return "";
+		}
+
+		int Stalkah::LootDressTierFor(const Client& c,
+		                           int gun) {			// The armory gun's own dress tier: the view skin
+			// its entry wears, the store's carving.
+			if (c.lootState.received) {
+				for (const LootStack& held :
+				     c.lootState.pockets) {
+					if (!LootIsArmory(held.item))
+						continue;
+					const auto& w =
+					  training::armory::kWeapons
+					    [LootArmoryIndex(held.item)];
+					if (w.kind == gun)
+						return w.dress_tier;
+				}
+			}
+			return 0;
+		}
+
+		void Stalkah::LootRungs(const Client& c, bool td, int gun,
+		                        int& rung, int& armory) {
+			// Ztalkah's own rungs: the gun the hands wear - the first
+			// gun the pockets keep - stands on the loot ladder, five
+			// above the store's, at the tier its shelf drew for it.
+			// An armory weapon stands on its own table instead:
+			// its row, its loot tier.
+			if (td || !c.c.lootState.received)
+				return;
+				for (const LootStack& held : c.lootState.pockets) {
+					if (!LootIsGun(held.item))
+						continue;
+					if (LootIsArmory(held.item)) {
+						armory = LootArmoryIndex(held.item);
+						rung = LootItemTier(held.item);
+					} else {
+						rung = training::tiers::loot_rung(LootItemTier(held.item));
+					}
+					break;
+				}
+		}
+
+		void Stalkah::LootFlightSkin(Client& c, const Grenade& g,
+		                        Handle<IModel>& model, float& scale,
+		                        float usualScale, const char*& skinSaid,
+		                        bool& mineSkin) {
+			// The loot mode's smoke tin flies its own skin: the
+			// items' own model, when the pak carries it, the usual
+			// steel when it does not. No set's dress and no spit's
+			// green paints it - the tin is the loot's alone.
+			if (IsSmoke(g)) {
+				static const char *const kSmokeTin =
+					"Models/Items/SmokeGrenade.kv6";
+				if (FileManager::FileExists(kSmokeTin)) {
+					model = c.renderer->RegisterModel(kSmokeTin);
+					// The tin draws at its own factor of the
+					// usual scale, back at the steel's size.
+					scale = usualScale * 0.45F;
+					skinSaid = "the loot mode's smoke tin";
+				}
+			}
+			// The loot mode's mine rides its own skin the same
+			// way: the items' own model when the pak carries
+			// it, the usual steel when it does not.
+			if (IsMine(g)) {
+				static const char *const kMine =
+					"Models/Items/Mine.kv6";
+				if (FileManager::FileExists(kMine)) {
+					model = c.renderer->RegisterModel(kMine);
+					mineSkin = true;
+					skinSaid = "the loot mode's mine";
+				}
+			}
+			// The loot mode's C4 charge rides its own skin the
+			// same way: the items' own model when the pak
+			// carries it, the usual steel when it does not.
+			if (IsC4(g)) {
+				static const char *const kC4 =
+					"Models/Items/C4.kv6";
+				if (FileManager::FileExists(kC4)) {
+					model = c.renderer->RegisterModel(kC4);
+					// The charge draws at its own factor of
+					// the usual scale, back at the steel's size.
+					scale = usualScale * 0.6F;
+					skinSaid = "the loot mode's C4";
+				}
+			}
+		}
+
+		void Stalkah::LootFragSkin(Client& c, const Grenade& g,
+		                       Handle<IModel>& model, float& scale,
+		                       float usualScale, const char*& skinSaid,
+		                       bool spitFlight, int throwerId) {
+			// The loot mode's own frag flies the detailed tin
+			// the items' pak carries, at the tin's own size:
+			// four tenths of a block the tall way, of its
+			// twenty-eight voxels. The usual steel stays for
+			// any install the pak has not reached. A spit in
+			// its own skin, the wire's own two ids and the
+			// other loot items keep their flights.
+			if (!spitFlight && !IsSmoke(g) && !IsMine(g) &&
+			    !IsC4(g) && throwerId != 254 &&
+			    throwerId != 255) {
+				static const char *const kFragTin =
+				  "Models/Items/Grenade.kv6";
+				if (FileManager::FileExists(kFragTin)) {
+					model = c.renderer->RegisterModel(kFragTin);
+					// The tin draws at its own factor of the
+					// usual scale, close to the steel's size.
+					scale = usualScale * 0.2F;
+					skinSaid = "the loot mode's frag tin";
+				}
 			}
 		}
 

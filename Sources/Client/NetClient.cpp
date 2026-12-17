@@ -36,14 +36,13 @@
 #include "GameProperties.h"
 #include "Grenade.h"
 #include "NetClient.h"
+#include "Stalkah.h"
 #include "Player.h"
 #include "TCGameMode.h"
 #include "PieMenu.h"
 #include "Teamplay.h"
 #include "PlayerOutfit.h"
 #include "PieMenuView.h"
-#include "ContainerEntity.h"
-#include "ContainersParser.h"
 #include "SentryEntity.h"
 #include "Weapon.h"
 #include "World.h"
@@ -1111,67 +1110,6 @@ namespace spades {
 			ApplySmokePacket(r, *client);
 		}
 
-		void NetClient::HandleZtalkahPacket(spades::client::NetPacketReader& r) {
-		SPADES_MARK_FUNCTION();
-
-		if (!HasExtension(ExtensionTypeZtalkah)) {
-			SPLog("Ignoring a Ztalkah packet from a server that did not negotiate "
-			      "the extension");
-			return;
-		}
-		if (r.GetNumRemainingBytes() < 1)
-			return;
-		const int sub = r.ReadByte();
-		if (sub == kZtalkahSubContainers) {
-			// The containers' whole word. The packet id and this sub packet
-			// byte have both been eaten already - the dispatcher took the
-			// id, and this switch took the sub - so what is left is the
-			// word's body, and that is what is read (the store's own
-			// lesson, Smoke.cpp).
-			const std::size_t from = r.GetPosition();
-			const std::uint8_t *body =
-			  reinterpret_cast<const std::uint8_t *>(r.GetData().data()) + from;
-			const std::size_t body_len = r.GetNumRemainingBytes();
-			ServerContainerWorld word;
-			if (!ParseContainersBody(body, body_len, word)) {
-				SPLog("Dropped a Containers word the client could not read");
-				return;
-			}
-			client->ApplyContainers(std::move(word));
-		} else if (sub == kZtalkahSubContents) {
-			// What every box holds, said the standing set's way: the same
-			// extraction, for the body is what is left past the two bytes
-			// every word of this packet starts with.
-			const std::size_t from = r.GetPosition();
-			const std::uint8_t *body =
-			  reinterpret_cast<const std::uint8_t *>(r.GetData().data()) + from;
-			const std::size_t body_len = r.GetNumRemainingBytes();
-			std::vector<std::vector<LootStack>> held;
-			if (!ParseContentsBody(body, body_len, held)) {
-				SPLog("Dropped a Contents word the client could not read");
-				return;
-			}
-			client->ApplyLootContents(std::move(held));
-		} else if (sub == kZtalkahSubInventory) {
-			// This player's pockets, said to this player alone.
-			const std::size_t from = r.GetPosition();
-			const std::uint8_t *body =
-			  reinterpret_cast<const std::uint8_t *>(r.GetData().data()) + from;
-			const std::size_t body_len = r.GetNumRemainingBytes();
-			std::vector<LootStack> items;
-			std::uint8_t tier = 1;
-			LootStack helmet, vest;
-			std::uint8_t spade = 0;
-			if (!ParseInventoryBody(body, body_len, items, tier,
-			                        helmet, vest, spade)) {
-				SPLog("Dropped an Inventory word the client could not read");
-				return;
-			}
-			client->ApplyLootInventory(std::move(items), tier, helmet,
-			                           vest, spade);
-		}
-	}
-
 	void NetClient::HandlePlayerOutfitPacket(spades::client::NetPacketReader& r) {
 			SPADES_MARK_FUNCTION();
 
@@ -1260,7 +1198,8 @@ namespace spades {
 				case PacketTypeVRPresence: HandleVRPresencePacket(r); break;
 				case PacketTypeFlashlight: HandleFlashlightPacket(r); break;
 				case PacketTypeSmoke: HandleSmokePacket(r); break;
-				case PacketTypeZtalkah: HandleZtalkahPacket(r); break;
+				case PacketTypeZtalkah:
+					Stalkah::ZtalkahWord(client, r, HasExtension(ExtensionTypeZtalkah)); break;
 				case PacketTypeEditMode: HandleEditModePacket(r); break;
 				case PacketTypePositionData: {
 					Player& p = GetLocalPlayer();
@@ -1406,19 +1345,15 @@ namespace spades {
 							client->SpawnNetRocket(pos, vel.Normalize());
 							break;
 						}
-						// The trailing kind byte, when the word carries
-						// one: a smoke tin, or a mine - a watcher, or
-						// a wick.
-						const int kind =
-							r.GetNumRemainingBytes() >= 1
-								? r.ReadByte() : 0;
-						Grenade* g = new Grenade(
-							*GetWorld(), pId, pos, vel, fuse, kind);
-						GetWorld()->AddGrenade(std::unique_ptr<Grenade>{g});
+						// The trailing kind byte, when the word
+						// carries one, and the grenade it names:
+						// Stalkah's own word.
+							GetWorld()->AddGrenade(Stalkah::NetGrenade(
+							  *GetWorld(), pId, pos, vel, fuse, r));
 					}
 					break;
 				case PacketTypeC4Blast:
-					HandleC4BlastPacket(r);
+					Stalkah::WireBlastC4(GetWorld(), r);
 					break;
 				case PacketTypeCrushKick: {
 					// The TD boss bite's word to the local body: a throw to
@@ -2208,23 +2143,6 @@ namespace spades {
 			enet_peer_send(peer, 0, w.CreatePacket());
 		}
 
-		void NetClient::HandleC4BlastPacket(
-		    spades::client::NetPacketReader& r) {
-			SPADES_MARK_FUNCTION();
-
-			// The owner's id rides the word: every charge that
-			// hand threw is set off together. Nothing of the
-			// press was predicted - every eye, the pressing
-			// player's own with them, waits on this word.
-			if (!GetWorld())
-				return;
-			const int ownerId = r.ReadByte();
-			for (const auto& g : GetWorld()->GetAllGrenades()) {
-				if (g->IsC4() && g->GetOwnerId() == ownerId)
-					g->Blast();
-			}
-		}
-
 		void NetClient::SendGrenade(const Grenade& g) {
 			SPADES_MARK_FUNCTION();
 
@@ -2235,9 +2153,10 @@ namespace spades {
 			w.WriteVector3(g.GetVelocity());
 			// The loot mode's trailing kind byte: no byte the
 			// frag, one the tin, two the watcher, three the
-			// wick, four the C4 charge.
-			if (g.GetKind() != 0)
-				w.WriteByte((uint8_t)g.GetKind());
+			// wick, four the C4 charge - Stalkah's own word.
+			const int kind = Stalkah::KindOf(g);
+			if (kind != 0)
+				w.WriteByte((uint8_t)kind);
 
 			// Record to demo before sending (server doesn't echo this back)
 			if (demoRecorder && demoRecorder->IsRecording()) {

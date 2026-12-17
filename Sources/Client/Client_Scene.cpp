@@ -51,6 +51,7 @@
 
 #include "GameMap.h"
 #include "Grenade.h"
+#include "Stalkah.h"
 #include "Weapon.h"
 #include "VRState.h"
 #include "World.h"
@@ -689,47 +690,11 @@ namespace spades {
 				}
 			}
 
-			// The loot mode's smoke tin flies its own skin: the
-			// items' own model, when the pak carries it, the usual
-			// steel when it does not. No set's dress and no spit's
-			// green paints it - the tin is the loot's alone.
-			if (g.IsSmoke()) {
-				static const char *const kSmokeTin =
-					"Models/Items/SmokeGrenade.kv6";
-				if (FileManager::FileExists(kSmokeTin)) {
-					model = renderer->RegisterModel(kSmokeTin);
-					// The tin draws at its own factor of the
-					// usual scale, back at the steel's size.
-					scale = usualScale * 0.45F;
-					skinSaid = "the loot mode's smoke tin";
-				}
-			}
-			// The loot mode's mine rides its own skin the same
-			// way: the items' own model when the pak carries
-			// it, the usual steel when it does not.
-			if (g.IsMine()) {
-				static const char *const kMine =
-					"Models/Items/Mine.kv6";
-				if (FileManager::FileExists(kMine)) {
-					model = renderer->RegisterModel(kMine);
-					mineSkin = true;
-					skinSaid = "the loot mode's mine";
-				}
-			}
-			// The loot mode's C4 charge rides its own skin the
-			// same way: the items' own model when the pak
-			// carries it, the usual steel when it does not.
-			if (g.IsC4()) {
-				static const char *const kC4 =
-					"Models/Items/C4.kv6";
-				if (FileManager::FileExists(kC4)) {
-					model = renderer->RegisterModel(kC4);
-					// The charge draws at its own factor of
-					// the usual scale, back at the steel's size.
-					scale = usualScale * 0.6F;
-					skinSaid = "the loot mode's C4";
-				}
-			}
+			// The loot mode's items - the tin, the mine, the C4
+			// charge - fly the items' own models: the whole word,
+			// the pak's fallbacks and all, lives in Stalkah.
+				Stalkah::LootFlightSkin(*this, g, model, scale, usualScale,
+			                        skinSaid, mineSkin);
 			// A spit is a flight off the other side as well, not one a pak has
 			// to spell: any throw of the enemy team is drawn as a spit, and
 			// the skin alone keeps the model and the size it draws. A watcher
@@ -739,7 +704,7 @@ namespace spades {
 			// whole session, and a plain multiplayer match never carries it -
 			// there the enemy's grenades fly the way every other grenade
 			// does.
-			if (!spitFlight && !g.IsSmoke() && !g.IsMine() &&
+			if (!spitFlight && Stalkah::IsSmoke(g) && Stalkah::IsMine(g) &&
 			    GetStoreState().received && throwerId >= 0 &&
 			    static_cast<size_t>(throwerId) < world->GetNumPlayerSlots()) {
 				auto th = world->GetPlayer(static_cast<unsigned int>(throwerId));
@@ -750,26 +715,11 @@ namespace spades {
 					spitFlight = th->GetTeamId() != localTeam;
 				}
 			}
-			// The loot mode's own frag flies the detailed tin
-			// the items' pak carries, at the tin's own size:
-			// four tenths of a block the tall way, of its
-			// twenty-eight voxels. The usual steel stays for
-			// any install the pak has not reached. A spit in
-			// its own skin, the wire's own two ids and the
-			// other loot items keep their flights.
-			if (!spitFlight && !g.IsSmoke() && !g.IsMine() &&
-			    !g.IsC4() && throwerId != 254 &&
-			    throwerId != 255) {
-				static const char *const kFragTin =
-				  "Models/Items/Grenade.kv6";
-				if (FileManager::FileExists(kFragTin)) {
-					model = renderer->RegisterModel(kFragTin);
-					// The tin draws at its own factor of the
-					// usual scale, close to the steel's size.
-					scale = usualScale * 0.2F;
-					skinSaid = "the loot mode's frag tin";
-				}
-			}
+			// The loot mode's frag flies the detailed tin the
+			// items' pak carries: Stalkah's word, kept off the
+			// spit's and the wire's own flights.
+			Stalkah::LootFragSkin(*this, g, model, scale, usualScale,
+			                      skinSaid, spitFlight, throwerId);
 
 			// The ball's own acid bolt: the spit's whole look, sent under an id
 			// no slot holds. The bolt owns no thrower, so the skin is not read

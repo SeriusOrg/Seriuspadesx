@@ -22,6 +22,7 @@
 #include "GameConstants.h"
 #include "GameMap.h"
 #include "Grenade.h"
+#include "Stalkah.h"
 #include "Player.h"
 #include "BossEntity.h"
 #include "IWorldListener.h"
@@ -31,24 +32,13 @@
 namespace spades {
 	namespace client {
 		Grenade::Grenade(World& w, int ownerId, Vector3 pos, Vector3 vel,
-		                 float fuse, int kind)
+		                 float fuse)
 			: world{w}, ownerId{ownerId} {
 			SPADES_MARK_FUNCTION();
 
 			position = pos;
 			velocity = vel;
 			this->fuse = fuse;
-			this->kind = kind;
-			// The mine's watch reads the owner's team once at
-			// the birth: the walkers are told by it.
-			teamId = -1;
-			if (ownerId >= 0 && ownerId <
-			    static_cast<int>(world.GetNumPlayerSlots())) {
-				auto owner = world.GetPlayer(
-				  static_cast<unsigned int>(ownerId));
-				if (owner)
-					teamId = owner->GetTeamId();
-			}
 			orientation = Quaternion{0.0F, 0.0F, 0.0F, 1.0F};
 		}
 
@@ -57,24 +47,11 @@ namespace spades {
 		bool Grenade::Update(float dt) {
 			SPADES_MARK_FUNCTION();
 
-			// The loot mode's mine: no flight and no spin - the
-			// face it was placed on holds it. The wick burns its
-			// ten seconds down; the watcher holds until an enemy
-			// walks its reach, then pays the same one second the
-			// server books for the blast. The C4 takes the
-			// grenade's own flight below, its fuse a wait only
-			// the remote's word ends.
-			if (kind == 2 || kind == 3) {
-				if (kind == 2 && fuse > 1.5F &&
-				    EnemyWithinReach())
-					fuse = 1.0F;
-				fuse -= dt;
-				if (fuse < 0.0F) {
-					Explode();
-					return true;
-				}
-				return false;
-			}
+			// The loot mode's own waiters - the mine that sits,
+			// the watcher that holds - keep their wait in
+			// Stalkah: this line is its whole base-side link.
+			if (Stalkah::HoldsTheWait(*this))
+				return Stalkah::WaitFrame(*this, dt);
 
 			fuse -= dt;
 			if (fuse < 0.0F) {
@@ -183,26 +160,6 @@ namespace spades {
 			}
 
 			return ret;
-		}
-
-		bool Grenade::EnemyWithinReach() const {
-			SPADES_MARK_FUNCTION();
-
-			if (teamId < 0)
-				return false;
-			const size_t slots = world.GetNumPlayerSlots();
-			for (size_t i = 0; i < slots; ++i) {
-				auto pp = world.GetPlayer(
-				  static_cast<unsigned int>(i));
-				if (!pp || !pp->IsAlive())
-					continue;
-				if (pp->GetTeamId() == teamId)
-					continue;
-				if ((pp->GetEye() - position).GetSquaredLength() <
-				    3.0F * 3.0F)
-					return true;
-			}
-			return false;
 		}
 
 		int Grenade::GetDamage(const Vector3& playerPosition) const {

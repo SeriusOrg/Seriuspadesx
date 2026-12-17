@@ -48,13 +48,13 @@
 #include "ChatWindow.h"
 #include "ClientPlayer.h"
 #include "ClientUI.h"
-#include "ContainerEntity.h"
 #include "HurtRingView.h"
 #include "LimboView.h"
 #include "MapView.h"
 #include "PaletteView.h"
 #include "PieMenuView.h"
 #include "ScoreboardView.h"
+#include "Stalkah.h"
 #include "TCProgressView.h"
 #include "Teamplay.h"
 
@@ -993,41 +993,12 @@ namespace spades {
 			if (pies.empty())
 				return false;
 
-			// Ztalkah's own pie: the mode's page first, the words' page
-			// second, and no other. The pointing rings and the war's
-			// tactics are a battlefield's, not a loot's; the chat page
-			// alone stays behind the mode's. The wire says the mode too,
-			// for a second client over the LAN where no training host
-			// runs; the host alone says it before the handshake does.
-			const bool ztalkah = gui::TrainingHost::Get().IsZtalkah() ||
-			                      (net && net->IsZtalkahServer());
-			if (ztalkah && lp.IsAlive() && !pieMenuSpectating) {
-				std::vector<Pie> kept;
-				for (Pie& p : pies)
-					if (p.theme == "Social")
-						kept.push_back(std::move(p));
-				pies = std::move(kept);
-				Pie loot;
-				loot.contexts = context;
-				loot.theme = "Loot";
-				// The top tile names the box under the eye, when one is.
-				const int aimed = ContainerEntity::AimedContainer(
-				  pieMenuAim.origin, pieMenuAim.direction,
-				  ContainerEntity::kLootReach);
-				SPLog("Ztalkah: pie page, aimed=%d", aimed);
-				if (aimed >= 0) {
-					std::string name = ContainerEntity::ContainerName(aimed);
-					if (name.empty())
-						name = "container";
-					loot.slices[0].text = "/loot";
-					loot.slices[0].label = "Loot " + name;
-				}
-				// The bottom tile opens the backpack whatever the eye
-				// is on.
-				loot.slices[3].text = "/backpack";
-				loot.slices[3].label = "Backpack";
-				pies.insert(pies.begin(), std::move(loot));
-			}
+			// Ztalkah's own pie: the mode's page first, the
+			// words' page second, and no other. The whole page
+			// - the filter, the tiles, the aimed box - lives in
+			// Stalkah.
+			if (IsZtalkahMode() && lp.IsAlive() && !pieMenuSpectating)
+				Stalkah::LootPiePage(*this, pies, context);
 
 			pieMenuView->Open(std::move(pies), targetId);
 			return true;
@@ -1104,29 +1075,10 @@ namespace spades {
 					scriptedUI->OpenModeIntro();
 				return;
 			}
-			if (text == "/loot") {
-				// The tile never reaches the chat: it opens the loot
-				// window on the box the eye was on when the menu opened.
-				const int aimed = ContainerEntity::AimedContainer(
-				  pieMenuAim.origin, pieMenuAim.direction,
-				  ContainerEntity::kLootReach);
-				if (aimed >= 0) {
-					lootContainerIndex = aimed;
-					lootContainerName = ContainerEntity::ContainerName(aimed);
-					if (scriptedUI)
-						scriptedUI->OpenLootWindow();
-				}
+			// The loot tiles never reach the chat: Stalkah's
+			// own word opens the window they name.
+			if (Stalkah::LootChatWord(*this, text))
 				return;
-			}
-			if (text == "/backpack") {
-				// The tile never reaches the chat either: it opens the
-				// loot page on the backpack alone, no box named.
-				lootContainerIndex = -1;
-				lootContainerName.clear();
-				if (scriptedUI)
-					scriptedUI->OpenLootWindow();
-				return;
-			}
 			net->SendChatUTF8(text, slice.global);
 		}
 
@@ -2080,25 +2032,11 @@ namespace spades {
 			if (gun < 0 || gun > 4)
 				return "";
 			const StoreState& st = GetStoreState();
-			if (!st.received) {
-				// The loot's own dress: an armory gun worn in
-				// the pockets dresses the class it fights as -
-				// the first gun the pockets keep, the worn
-				// one, as everywhere.
-				if (lootState.received) {
-					for (const LootStack& held :
-					     lootState.pockets) {
-						if (!LootIsArmory(held.item))
-							continue;
-						const auto& w =
-						  training::armory::kWeapons
-						    [LootArmoryIndex(held.item)];
-						if (w.kind == gun)
-							return w.dress;
-					}
-				}
-				return "";
-			}
+			if (!st.received)
+				// The loot's own dress: an armory gun worn in the
+				// pockets dresses the class it fights as - Stalkah's
+				// own word.
+				return Stalkah::LootDressFor(*this, gun);
 			int best = 0;
 			const char* dress = nullptr;
 			for (std::size_t i = 0;
@@ -2124,23 +2062,11 @@ namespace spades {
 			if (gun < 0 || gun > 4)
 				return 0;
 			const StoreState& st = GetStoreState();
-			if (!st.received) {
+			if (!st.received)
 				// The armory gun's own dress tier: the view skin
-				// its entry wears, the store's carving.
-				if (lootState.received) {
-					for (const LootStack& held :
-					     lootState.pockets) {
-						if (!LootIsArmory(held.item))
-							continue;
-						const auto& w =
-						  training::armory::kWeapons
-						    [LootArmoryIndex(held.item)];
-						if (w.kind == gun)
-							return w.dress_tier;
-					}
-				}
-				return 0;
-			}
+				// its entry wears, the store's carving - Stalkah's
+				// own word.
+				return Stalkah::LootDressTierFor(*this, gun);
 			int best = 0;
 			for (std::size_t i = 0;
 			     i < training::store::kItemCount; ++i) {
@@ -2189,24 +2115,10 @@ namespace spades {
 			if (gun >= 0 && gun <= 2) {
 				int rung = WeaponGameTierFor(gun);
 				int armory = -1;
-				// Ztalkah's own rungs: the gun the hands wear - the first
-				// gun the pockets keep - stands on the loot ladder, five
-				// above the store's, at the tier its shelf drew for it.
-				// An armory weapon stands on its own table instead:
-				// its row, its loot tier.
-				if (!td && lootState.received) {
-					for (const LootStack& held : lootState.pockets) {
-						if (!LootIsGun(held.item))
-							continue;
-						if (LootIsArmory(held.item)) {
-							armory = LootArmoryIndex(held.item);
-							rung = LootItemTier(held.item);
-						} else {
-							rung = training::tiers::loot_rung(LootItemTier(held.item));
-						}
-						break;
-					}
-				}
+				// Ztalkah's own rungs: the gun the hands wear stands
+				// on the loot ladder, five above the store's - the
+				// whole word lives in Stalkah.
+				Stalkah::LootRungs(*this, td, gun, rung, armory);
 				p->GetWeapon().SetArmory(armory);
 				p->GetWeapon().SetTier(rung);
 				p->GetWeapon().SetUnlimited(td);

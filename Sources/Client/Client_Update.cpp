@@ -841,34 +841,17 @@ namespace spades {
 			AddLocalEntity(std::make_unique<SoundIndicatorEntity>(*this, pos, type));
 		}
 
-		// How far the followed player's noises carry, in blocks: the
-		// ranges the minimap's waves travel. The zombies' own hearing,
-		// when it lands on the server, mirrors these words. Only the
-		// plainly audible noises carry a wave; the quiet ones (jump,
-		// reload, tool switch, restock, grenade pin and throw, missed
-		// spade, crouched landing, crouch/sneak movement) stay off the
-		// minimap and out of the aggro.
-		constexpr float kWaveRangeFootstep = 8.0F;
-		constexpr float kWaveRangeSprint = 12.0F;
-		constexpr float kWaveRangeLand = 12.0F;
-		constexpr float kWaveRangeSpadeHit = 36.0F;
-		constexpr float kWaveRangeGrenadeExplode = 24.0F;
 
 		bool Client::IsZtalkahMode() {
-			// The wire says the mode too, for a second client over the
-			// LAN where no training host runs; the host alone says it
-			// before the handshake does.
-			return gui::TrainingHost::Get().IsZtalkah() ||
-			       (net && net->IsZtalkahServer());
+			// The whole word - the host's and the wire's - lives
+			// in Stalkah: this line is its base-side link.
+			return Stalkah::IsMode(*this);
 		}
 
 		void Client::RegisterMinimapSound(const Vector3& pos, float radius) {
-			// The waves are the loot mode's own cue: where a noise ends
-			// is where the zombies' hearing ends, so the other modes
-			// keep their map quiet.
-			if (!IsZtalkahMode())
-				return;
-			soundFeedbackIndicators.push_back({2.0F, pos, radius, false});
+			// The waves are the loot mode's own cue: the whole
+			// word lives in Stalkah.
+			Stalkah::Wave(*this, pos, radius);
 		}
 
 		void Client::PlayerObjectSet(int id) {
@@ -961,7 +944,7 @@ namespace spades {
 
 				// register minimap sound: a crouched landing stays silent
 				if (IsPlayerBeingFollowed(playerId) && !p.GetInput().crouch)
-					RegisterMinimapSound(origin, kWaveRangeLand);
+					RegisterMinimapSound(origin, Stalkah::kWaveRangeLand);
 			}
 		}
 
@@ -1001,7 +984,7 @@ namespace spades {
 
 				// register minimap sound: crouch and sneak stay silent
 				if (isFollowing && !p.GetInput().crouch && !p.GetInput().sneak)
-					RegisterMinimapSound(origin, kWaveRangeFootstep);
+					RegisterMinimapSound(origin, Stalkah::kWaveRangeFootstep);
 
 				if (sprintState > 0.5F && !p.GetWade()) {
 					AudioParam param;
@@ -1015,7 +998,7 @@ namespace spades {
 
 					// register minimap sound
 					if (isFollowing)
-						RegisterMinimapSound(origin, kWaveRangeSprint);
+						RegisterMinimapSound(origin, Stalkah::kWaveRangeSprint);
 				}
 			}
 		}
@@ -1317,7 +1300,7 @@ namespace spades {
 
 					// register minimap sound
 					if (IsPlayerBeingFollowed(p.GetId()))
-						RegisterMinimapSound(shiftedHitPos, kWaveRangeSpadeHit);
+						RegisterMinimapSound(shiftedHitPos, Stalkah::kWaveRangeSpadeHit);
 				}
 			} else {
 				const auto& blockCenter = MakeVector3(blockPos) + 0.5F;
@@ -1348,7 +1331,7 @@ namespace spades {
 
 					// register minimap sound
 					if (IsPlayerBeingFollowed(p.GetId()))
-						RegisterMinimapSound(shiftedHitPos, kWaveRangeSpadeHit);
+						RegisterMinimapSound(shiftedHitPos, Stalkah::kWaveRangeSpadeHit);
 				}
 			}
 		}
@@ -2171,7 +2154,7 @@ namespace spades {
 			// cloud, not a blast: no blocks torn, no wave
 			// on the map. The whole tin - the shroud, the
 			// hiss and all - lives in Stalkah.
-			if (g.IsSmoke()) {
+			if (Stalkah::IsSmoke(g)) {
 				Stalkah::GrowSmoke(*this, g);
 				return; // a tin, not a bomb
 			}
@@ -2257,7 +2240,7 @@ namespace spades {
 
 			// register minimap sound: the blast is heard where it
 			// lands, not from the thrower's feet
-			RegisterMinimapSound(origin, kWaveRangeGrenadeExplode);
+			RegisterMinimapSound(origin, Stalkah::kWaveRangeGrenadeExplode);
 
 			if (origin.z >= 63.0F) {
 				GrenadeExplosionUnderwater(origin);

@@ -36,13 +36,6 @@ namespace spades {
 			float fuse;
 			Vector3 position;
 			Vector3 velocity;
-			// The loot mode's own word: a smoke tin flies and
-			//	lands as a cloud, not a blast; a mine sits on
-			//	a face, a watcher or a wick.
-			int kind;
-			// The mine owner's team, read once at the birth:
-			// the watcher tells its walkers by it.
-			int teamId;
 
 			// FIXME: this actually shouldn't be here because
 			//		  the orientation is actually not a part of grenade physics...
@@ -50,10 +43,6 @@ namespace spades {
 
 			void Explode();
 
-			// The watcher's own read: an enemy alive inside
-			// the mine's reach, the three blocks the server's
-			// watch reads as well.
-			bool EnemyWithinReach() const;
 
 		public:
 			Grenade(World&, int ownerId, Vector3 pos, Vector3 vel,
@@ -75,27 +64,10 @@ namespace spades {
 			Vector3 GetVelocity() const { return velocity; }
 			Quaternion GetOrientation() const { return orientation; }
 			float GetFuse() const { return fuse; }
-			bool IsSmoke() const { return kind == 1; }
-			/** The loot mode's mine: no flight, a face holds
-			 *  it - a watcher, or a wick. */
-			bool IsMine() const { return kind == 2 || kind == 3; }
-			bool IsWatchMine() const { return kind == 2; }
-			bool IsWickMine() const { return kind == 3; }
-			/** The loot mode's C4: the frag's own flight, then
-			 *  a wait no fuse ever burns down - the remote's
-			 *  word is the only end it has. */
-			bool IsC4() const { return kind == 4; }
-			/** The remote's press: the wait is over, the next
-			 *  tick pays the blast. */
-			void Blast() {
-				if (kind == 4)
-					fuse = 0.0F;
-			}
-			// The loot mode's own ends of the wait - the
-			// trip, the seat - live in Stalkah: this line
-			// is its whole base-side link.
+			// The loot mode's own word - the kinds, the waits,
+			// the waits' own ends - lives in Stalkah: this
+			// line is its whole base-side link.
 			friend struct Stalkah;
-			int GetKind() const { return kind; }
 		};
 	} // namespace client
 } // namespace spades

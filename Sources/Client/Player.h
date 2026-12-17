@@ -191,22 +191,15 @@ namespace spades {
 
 			void CookGrenade();
 			void ThrowGrenade();
-			/** The mine: placed on the aimed face, the watcher
-			 *  for a left press, the wick for a right. */
-			void PlaceMine(bool wick);
-
-			/** The C4's remote: the right press that asks the
-			 *  server to set off every charge this hand threw. */
-			void BlastC4s();
 			/** True when a charge this hand threw still waits
 			 *  in the world: the remote's own claim on the
 			 *  tool, the pockets emptied of spares. */
 			bool HasLiveC4() const;
-			/** The emptied kind's hand-over: the next kind the
-			 *  tool can still wear, else the gun, else the
-			 *  melee the hands keep. The C4 stays - its
-			 *  remote still owes a word. */
-			void HandOverEmptyKind();
+			// The loot mode's own word on this player - the
+			// mine's plant, the throws and their pockets -
+			// lives in Stalkah: this line is its base-side
+			// link.
+			friend struct Stalkah;
 
 		public:
 			Player(World&, int pId, WeaponType wType, int tId);

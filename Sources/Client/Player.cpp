@@ -180,19 +180,18 @@ namespace spades {
 				if (GetNumGrenades() <= 0)
 					newInput.primary = false;
 
-				// The mine is placed, not cooked: the left press
-				// plants the watcher, the right a wick.
-				if (grenadeKind == 2) {
-					if (newInput.primary && !weapInput.primary)
-						PlaceMine(false);
-					if (newInput.secondary && !weapInput.secondary)
-						PlaceMine(true);
+				// The mine is placed, not cooked: both its presses
+				// are Stalkah's own word - the left the watcher,
+				// the right the wick.
+				if (Stalkah::MineToolSelected(*this)) {
+					Stalkah::MinePresses(
+					  *this, newInput.primary && !weapInput.primary,
+					  newInput.secondary && !weapInput.secondary);
 				} else {
 					// The C4's right press is the remote's own
 					// word: every charge this hand threw goes off.
-					if (grenadeKind == 3 && newInput.secondary &&
-					    !weapInput.secondary)
-						BlastC4s();
+					Stalkah::RemotePress(
+					  *this, newInput.secondary && !weapInput.secondary);
 					if (newInput.primary != weapInput.primary) {
 						if (newInput.primary) {
 							CookGrenade();
@@ -1002,13 +1001,9 @@ namespace spades {
 				return;
 
 			// The mine never rides a cook: a stray throw word
-			// plants it instead, the watcher its own left
-			// press plants.
-			if (grenadeKind == 2) {
-				cookingGrenade = false;
-				PlaceMine(false);
+			// plants it instead - Stalkah's own word.
+			if (Stalkah::StrayThrowPlants(*this))
 				return;
-			}
 
 			if (IsLocalPlayer()) {
 				Vector3 const dir = GetToolDirection();
@@ -1019,8 +1014,8 @@ namespace spades {
 				// takes its time to load again.
 				if (rocketLauncher) {
 					Vector3 const muzzle = GetToolOrigin() + (dir * 1.2F);
-					auto rocket = stmp::make_unique<Grenade>(
-						world, playerId, muzzle, dir, -1.0F);
+					auto rocket = Stalkah::NewGrenade(
+						world, playerId, muzzle, dir, -1.0F, 0);
 					if (world.GetListener())
 						world.GetListener()->PlayerThrewGrenade(*this, *rocket);
 					if (grenades > 0)
@@ -1039,30 +1034,16 @@ namespace spades {
 
 				float const fuse = 3.0F - GetGrenadeCookTime();
 
-				// The kind the tool wears rides the throw: the tin
-				// leaves as a tin, the C4 as a waiting charge, and
-				// the pockets' own count of that kind pays for it.
-				// The C4's fuse is no burn: the remote's word is
-				// the only thing that ever ends its wait.
-				const bool c4 = grenadeKind == 3;
-				const int kind = grenadeKind == 1 ? 1 : (c4 ? 4 : 0);
-				auto nade = stmp::make_unique<Grenade>(
-					world, playerId, muzzle, vel,
-					c4 ? 3600.0F : fuse, kind);
+				// The kind the tool wears rides the throw - the tin
+				// leaves as a tin, the C4 as a waiting charge - and
+				// the pockets' own count of that kind pays for it:
+				// Stalkah's own word, the emptied kind's hand-over
+				// with it.
+				auto nade = Stalkah::ThrownGrenade(*this, muzzle, vel, fuse);
 				if (world.GetListener())
 					world.GetListener()->PlayerThrewGrenade(*this, *nade);
 				world.AddGrenade(std::move(nade));
-				if (grenadeKind == 1) {
-					if (smokes > 0)
-						smokes--;
-				} else if (c4) {
-					if (c4s > 0)
-						c4s--;
-				} else if (grenades > 0) {
-					grenades--;
-				}
-				// The emptied kind's hand-over.
-				HandOverEmptyKind();
+				Stalkah::PayThrown(*this);
 			} else {
 				// grenade packet will be sent by server
 				if (world.GetListener())
@@ -1073,82 +1054,9 @@ namespace spades {
 			nextGrenadeTime = world.GetTime() + GetToolPrimaryDelay(tool);
 		}
 
-		void Player::PlaceMine(bool wick) {
-			SPADES_MARK_FUNCTION();
-
-			if (mines <= 0)
-				return;
-			if (world.GetTime() < nextGrenadeTime)
-				return;
-			// The aimed face holds it: a cast the arm's own
-			// reach long, the mine sat on the face it meets.
-			const Handle<GameMap>& map = world.GetMap();
-			if (!map)
-				return;
-			const Vector3 muzzle = GetToolOrigin();
-			const Vector3 dir = GetToolDirection();
-			const GameMap::RayCastResult hit =
-				map->CastRay2(muzzle, dir, 8);
-			if (!hit.hit)
-				return;
-			const Vector3 blockCenter(
-				static_cast<float>(hit.hitBlock.x) + 0.5F,
-				static_cast<float>(hit.hitBlock.y) + 0.5F,
-				static_cast<float>(hit.hitBlock.z) + 0.5F);
-			const Vector3 pos = blockCenter +
-				Vector3(static_cast<float>(hit.normal.x),
-					static_cast<float>(hit.normal.y),
-					static_cast<float>(hit.normal.z)) *
-					0.5F;
-			auto nade = stmp::make_unique<Grenade>(
-				world, playerId, pos, Vector3(0, 0, 0),
-				wick ? 10.0F : 3600.0F, wick ? 3 : 2);
-				// The mine remembers the block it was sat on:
-				// the seat lives in Stalkah's own ledger.
-				Stalkah::SeatMine(*nade, hit.hitBlock);
-			if (world.GetListener())
-				world.GetListener()->PlayerThrewGrenade(*this, *nade);
-			world.AddGrenade(std::move(nade));
-			mines--;
-			nextGrenadeTime = world.GetTime() + 1.0F;
-			// The emptied kind's hand-over.
-			HandOverEmptyKind();
-		}
-
-		void Player::BlastC4s() {
-			SPADES_MARK_FUNCTION();
-
-			// The word crosses whether or not a charge waits:
-			// the server knows the hand, and a press with
-			// nothing thrown moves nothing anywhere.
-			if (world.GetListener())
-				world.GetListener()->PlayerBlastedC4(*this);
-		}
-
 		bool Player::HasLiveC4() const {
 			SPADES_MARK_FUNCTION_DEBUG();
-			for (const auto& held : world.GetAllGrenades())
-				if (held->IsC4() &&
-				    held->GetOwnerId() == playerId)
-					return true;
-			return false;
-		}
-
-		void Player::HandOverEmptyKind() {
-			SPADES_MARK_FUNCTION();
-			if (grenadeKind == 3 ||
-			    GrenadeKindCount(grenadeKind) > 0)
-				return;
-			if (CountGrenadeKinds() > 0) {
-				SetGrenadeKind(NextGrenadeKind());
-				return;
-			}
-			if (IsToolSelectable(ToolWeapon))
-				SetTool(ToolWeapon);
-			else if (IsToolSelectable(ToolSpade))
-				SetTool(ToolSpade);
-			else
-				SetTool(ToolFists);
+			return Stalkah::HasLiveC4(*this);
 		}
 
 		void Player::UseSpade(bool dig) {
