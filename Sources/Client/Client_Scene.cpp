@@ -704,7 +704,7 @@ namespace spades {
 			// whole session, and a plain multiplayer match never carries it -
 			// there the enemy's grenades fly the way every other grenade
 			// does.
-			if (!spitFlight && Stalkah::IsSmoke(g) && Stalkah::IsMine(g) &&
+			if (!spitFlight && !Stalkah::IsSmoke(g) && !Stalkah::IsMine(g) &&
 			    GetStoreState().received && throwerId >= 0 &&
 			    static_cast<size_t>(throwerId) < world->GetNumPlayerSlots()) {
 				auto th = world->GetPlayer(static_cast<unsigned int>(throwerId));

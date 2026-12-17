@@ -46,7 +46,7 @@ namespace spades {
 
 		public:
 			Grenade(World&, int ownerId, Vector3 pos, Vector3 vel,
-			         float fuse, int kind = 0);
+			         float fuse);
 			~Grenade();
 
 			/** @return true when exploded. */

@@ -43,36 +43,37 @@
 #include "SmokeSpriteEntity.h"
 #include "World.h"
 
-namespace {
-	// The mines' two ledgers, keyed by each plate's own
-	// pointer: the fuse each read the frame before, the
-	// block each was sat on. A fresh placement overwrites
-	// its own address; the frame's purge keeps both
-	// honest when a plate leaves the field.
-	std::unordered_map<const Grenade*, float> gBeepLedger;
-	std::unordered_map<const Grenade*, IntVector3> gSeats;
-	// The births' ledger, the same keying: the kind each
-	// grenade was born with, and the team its watcher
-	// reads its walkers by - booked at the birth, purged
-	// with the rest each frame. A fresh birth overwrites
-	// its own address; a grenade born outside the mode's
-	// own word keeps no page, and reads as the frag's
-	// zero.
-	std::unordered_map<const Grenade*,
-	                  std::pair<int, int>> gBirths;
-
-	int BirthKind(const Grenade& g) {
-		const auto it = gBirths.find(&g);
-		return it == gBirths.end() ? 0 : it->second.first;
-	}
-	int BirthTeam(const Grenade& g) {
-		const auto it = gBirths.find(&g);
-		return it == gBirths.end() ? -1 : it->second.second;
-	}
-}
 
 namespace spades {
 	namespace client {
+
+		namespace {
+			// The mines' two ledgers, keyed by each plate's own
+			// pointer: the fuse each read the frame before, the
+			// block each was sat on. A fresh placement overwrites
+			// its own address; the frame's purge keeps both
+			// honest when a plate leaves the field.
+			std::unordered_map<const Grenade*, float> gBeepLedger;
+			std::unordered_map<const Grenade*, IntVector3> gSeats;
+			// The births' ledger, the same keying: the kind each
+			// grenade was born with, and the team its watcher
+			// reads its walkers by - booked at the birth, purged
+			// with the rest each frame. A fresh birth overwrites
+			// its own address; a grenade born outside the mode's
+			// own word keeps no page, and reads as the frag's
+			// zero.
+			std::unordered_map<const Grenade*,
+			                  std::pair<int, int>> gBirths;
+
+			int BirthKind(const Grenade& g) {
+				const auto it = gBirths.find(&g);
+				return it == gBirths.end() ? 0 : it->second.first;
+			}
+			int BirthTeam(const Grenade& g) {
+				const auto it = gBirths.find(&g);
+				return it == gBirths.end() ? -1 : it->second.second;
+			}
+		}
 
 		void Stalkah::MinesFrame(Client& c) {
 			const auto& grenades =
@@ -309,7 +310,7 @@ namespace spades {
 					continue;
 				const Vector3 rel =
 					  held->GetPosition() - muzzle;
-				float along = Dot(rel, dir);
+				float along = Vector3::Dot(rel, dir);
 				if (along < 0.0F)
 					along = 0.0F;
 				if (along > rayLen)
@@ -620,7 +621,7 @@ namespace spades {
 					static_cast<float>(hit.normal.z)) *
 					0.5F;
 			auto nade = NewGrenade(
-				p.world, p.p.playerId, pos, Vector3(0, 0, 0),
+				p.world, p.playerId, pos, Vector3(0, 0, 0),
 				wick ? 10.0F : 3600.0F, wick ? 3 : 2);
 				// The mine remembers the block it was sat on:
 				// the seat lives in Stalkah's own ledger.
@@ -753,7 +754,7 @@ namespace spades {
 			// above the store's, at the tier its shelf drew for it.
 			// An armory weapon stands on its own table instead:
 			// its row, its loot tier.
-			if (td || !c.c.lootState.received)
+			if (td || !c.lootState.received)
 				return;
 				for (const LootStack& held : c.lootState.pockets) {
 					if (!LootIsGun(held.item))

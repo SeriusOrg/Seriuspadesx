@@ -1353,7 +1353,7 @@ namespace spades {
 					}
 					break;
 				case PacketTypeC4Blast:
-					Stalkah::WireBlastC4(GetWorld(), r);
+					Stalkah::WireBlastC4(GetWorld() ? &*GetWorld() : nullptr, r);
 					break;
 				case PacketTypeCrushKick: {
 					// The TD boss bite's word to the local body: a throw to
