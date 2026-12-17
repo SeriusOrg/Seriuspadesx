@@ -48,10 +48,10 @@ namespace spades {
 		ContainerEntity::ContainerEntity(Client &client, Handle<IModel> model,
 		                                  Vector3 position, float scale,
 		                                  int face, int index, int hits,
-		                                  const std::string &name)
+		                                  const std::string &name, bool decoration)
 		    : client(client), model(std::move(model)), position(position),
 		      scale(scale), face(face), index(index), hits(hits),
-		      name(name) {
+		      name(name), decoration(decoration) {
 			// The shot test's box: the drawn box baked into world
 			// space - the same translate, turn and scale Render3D
 			// draws with, and a quarter turn only ever swaps the x
@@ -177,10 +177,12 @@ namespace spades {
 				const Vector3 pos(f.anchor_x, f.anchor_y,
 				                  static_cast<float>(c.z));
 				// A model that never loaded lends no collision cells - an
-				// invisible container is no wall - and map rays never see
-				// these cells, so nothing digs or destroys them: the box
-				// stands exactly as long as the packet names it.
-				if (m && map)
+				// invisible container is no wall - and a decoration
+				// lends none either: the tufts are walked through and
+				// shot over - and map rays never see these cells, so
+				// nothing digs or destroys them: the box stands exactly
+				// as long as the packet names it.
+				if (m && map && word_model.decoration == 0)
 					for (int bx = f.x0; bx <= f.x1; ++bx)
 						for (int by = f.y0; by <= f.y1; ++by)
 							for (int bz = f.z_top; bz < (int)c.z; ++bz)
@@ -191,7 +193,8 @@ namespace spades {
 					cli, std::move(model), pos, word_model.scale,
 					static_cast<int>(c.face), static_cast<int>(i),
 					static_cast<int>(word_model.hits),
-					word_model.name));
+					word_model.name,
+					word_model.decoration != 0));
 			}
 			SPLog("Ztalkah: %d containers standing, %d kinds",
 			      static_cast<int>(word.containers.size()),
@@ -268,7 +271,7 @@ namespace spades {
 			float best_off = 0.0F;
 			float best_along = 0.0F;
 			for (const ContainerEntity *e : Registry()) {
-				if (e->dead)
+				if (e->dead || e->decoration)
 					continue;
 				// The box's centre point, one block above the plane it
 				// rests on.

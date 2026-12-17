@@ -349,6 +349,7 @@ void write_containers(ByteWriter& bw, const ContainerState& state) {
         bw.write_f32(state.models[k].scale);
         bw.write_u8(state.models[k].hitbox);
         bw.write_u8(state.models[k].hits);
+        bw.write_u8(state.models[k].decoration);
     }
     const uint16_t count = static_cast<uint16_t>(
         state.standing.size() > 65535 ? 65535 : state.standing.size());
@@ -371,10 +372,11 @@ bool read_containers_body(ByteReader& br, ContainerState& state) {
         ContainerState::Model m;
         m.name = br.read_cstring();
         m.model = br.read_cstring();
-        if (!br.can_read(6)) return false;  // scale, cell cap and hits
+        if (!br.can_read(7)) return false;  // scale, caps, hits, mark
         m.scale = br.read_f32();
         m.hitbox = br.read_u8();
         m.hits = br.read_u8();
+        m.decoration = br.read_u8();
         // A model with no name and nothing to draw is not a model,
         // and a scale past eight blocks per voxel would be a giant.
         if (m.name.empty() || m.model.empty()) return false;
@@ -382,6 +384,8 @@ bool read_containers_body(ByteReader& br, ContainerState& state) {
         // The cell cap speaks tenths of a block: past eight
         // blocks it is not a cap any reader knows.
         if (m.hitbox > 80) return false;
+        // The decoration mark is a flag: one, or nothing.
+        if (m.decoration > 1) return false;
         made.models.push_back(std::move(m));
     }
     if (!br.can_read(2)) return false;

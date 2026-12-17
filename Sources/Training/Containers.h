@@ -60,6 +60,11 @@ struct ContainerKind {
     // ever fells.
     float hitbox = 0.0F;
     int hits = 0;
+    // A decoration stands only to be seen: it lends the map no
+    // cells and holds no shelves, no shot or blast ever fells
+    // it, no aim ever finds it, and it leaves with the block it
+    // stands on - the tufts the green blocks wear.
+    bool decoration = false;
 };
 
 // One container standing in the world.

@@ -89,7 +89,7 @@ equipment = 4
 
 [container.wooden-table]
 name = Wooden table
-model = Models/MapObjects/Containers/WoodenTable.kv6
+model = Models/MapObjects/WoodenTable.kv6
 category = inside
 placement = crate
 scale = 0.057143
@@ -101,7 +101,7 @@ hits = 2
 
 [container.wooden-chair]
 name = Wooden chair
-model = Models/MapObjects/Containers/WoodenChair.kv6
+model = Models/MapObjects/WoodenChair.kv6
 category = inside
 placement = furniture
 scale = 0.05
@@ -112,7 +112,7 @@ hits = 1
 
 [container.armchair]
 name = Armchair
-model = Models/MapObjects/Containers/PurpleArmchair.kv6
+model = Models/MapObjects/PurpleArmchair.kv6
 category = inside
 placement = furniture
 scale = 0.05
@@ -120,6 +120,17 @@ weight = 1
 weapons = 0
 equipment = 0
 hits = 2
+
+[container.grass]
+name = Grass
+model = Models/MapObjects/Grass.kv6
+category = outside
+placement = crate
+scale = 0.05
+weight = 4
+weapons = 0
+equipment = 0
+decoration = true
 
 # One armory weapon a [armory.<name>] section, <name> the weapon's
 # own name spelled in any case: the section writes over the table's

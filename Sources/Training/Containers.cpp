@@ -119,6 +119,10 @@ void Containers::load_tuning(const Toml& toml) {
                 k.hits = e.second.number > 255
                              ? 255
                              : static_cast<int>(e.second.number);
+            else if (e.first == "decoration")
+                k.decoration = e.second.text == "true" ||
+                               e.second.text == "yes" ||
+                               e.second.number >= 1.0;
         }
         // A kind with nothing to draw is no kind at all; the section
         // name's tail names the ones the file leaves unnamed.
@@ -218,6 +222,9 @@ void Containers::on_start(Host& h) {
     // (ContainerFootprint.h, the one arithmetic both sides share).
     for (const StandingContainer& s : standing) {
         const ContainerKind& k = kinds[s.kind];
+        // A decoration lends the map no cells: nothing stands
+        // on a tuft, nothing ever collides with one.
+        if (k.decoration) continue;
         if (k.vox_x < 1 || k.vox_y < 1 || k.vox_z < 1) continue;
         const training::ContainerFootprint f =
             standing_footprint(k, s.x, s.y, s.z, s.face);
@@ -467,6 +474,15 @@ bool Containers::place_one(size_t kind_index, int ground,
                 }
         }
         if (z < 1) continue;
+        // The decoration's own ground rule: it stands on green -
+        // a block the map itself grew, grass or leaves, any tint
+        // whose green leads both its red and its blue.
+        if (kind.decoration) {
+            const uint32_t tint = w.map.color(x, y, z);
+            const int cr = (tint >> 16) & 0xFF, cg = (tint >> 8) & 0xFF,
+                      cb = tint & 0xFF;
+            if (!(cg > cr && cg > cb)) continue;
+        }
         // The kind's neighbour rule. The body's cells run from the
         // ground plane's own cell (z - 1) up the height the model
         // stands - the same arithmetic the footprint makes, and a
@@ -543,7 +559,9 @@ void Containers::say() {
         if (cap > 255) cap = 255;
         word.models.push_back({k.name, k.model, k.scale,
                                static_cast<uint8_t>(cap),
-                               static_cast<uint8_t>(k.hits)});
+                               static_cast<uint8_t>(k.hits),
+                               static_cast<uint8_t>(k.decoration ? 1
+                                                                 : 0)});
     }
     for (const StandingContainer& s : standing)
         word.standing.push_back({s.kind, s.x, s.y, s.z, s.face});
@@ -1366,11 +1384,37 @@ void Containers::settle() {
     // shaft a box lands in keeps it: a crate can be buried by its own
     // fall, and the digger who wants it back digs it out.
     bool fell = false;
+    // A decoration stands while the block under it stands and
+    // leaves with that block the moment the map gives it up -
+    // dug out or blasted away, the tuft is gone the same tick,
+    // and everything that keeps a box's index follows the
+    // erasure down, the shelves with it.
+    bool gone = false;
+    for (int box = static_cast<int>(standing.size()) - 1;
+         box >= 0; --box) {
+        if (!kinds[standing[box].kind].decoration) continue;
+        if (w.map.solid(standing[box].x, standing[box].y,
+                        standing[box].z))
+            continue;
+        standing.erase(standing.begin() + box);
+        if (box < static_cast<int>(holds.size()))
+            holds.erase(holds.begin() + box);
+        if (box < static_cast<int>(hits_left.size()))
+            hits_left.erase(hits_left.begin() + box);
+        gone = true;
+    }
+    if (gone) {
+        say();
+        say_contents();
+    }
     bool moved_any = true;
     while (moved_any) {
         moved_any = false;
         for (StandingContainer& s : standing) {
             const ContainerKind& k = kinds[s.kind];
+            // A decoration falls nowhere: it rides its block down
+            // to nothing with it.
+            if (k.decoration) continue;
             if (k.vox_x < 1 || k.vox_y < 1 || k.vox_z < 1) continue;
             const int old_z = s.z;
             while (s.z < SolidMap::SIZE_Z - 2) {

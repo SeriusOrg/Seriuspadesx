@@ -60,6 +60,10 @@ namespace spades {
 				// the hits it takes before it falls (0: no shot or
 				// blast ever fells it).
 				std::uint8_t hitbox = 0, hits = 0;
+				// The decoration mark: a kind that stands only to be
+				// seen - no aim finds it, no shot fells it, no blast
+				// topples it, and it leaves with the block it stands on.
+				std::uint8_t decoration = 0;
 			};
 			std::vector<Model> models;
 			std::vector<ServerContainer> containers;
@@ -82,11 +86,12 @@ namespace spades {
 			AABB3 box;             // the drawn box, baked into world space
 			int hits = 0;          // the kind's own hits; 0: unbreakable
 			bool dead = false;
+			bool decoration = false;  // the seen-only kind: walked through, shot over
 
 		public:
 			ContainerEntity(Client &client, Handle<IModel> model, Vector3 position,
 			                 float scale, int face, int index, int hits,
-			                 const std::string &name);
+			                 const std::string &name, bool decoration);
 			~ContainerEntity();
 
 			bool Update(float dt) override;

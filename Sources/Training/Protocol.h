@@ -631,6 +631,10 @@ struct ContainerState {
         // (0: nobody breaks it). Two bytes on the wire, after
         // the scale.
         uint8_t hitbox = 0, hits = 0;
+        // A decoration's own mark, a third byte on the wire: a
+        // kind that stands only to be seen - it lends the map no
+        // cells, holds no shelves and answers no aim - says one.
+        uint8_t decoration = 0;
     };
     struct Standing {
         uint8_t model = 0;  // an index into the packet's model table
