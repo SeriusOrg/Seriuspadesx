@@ -19,7 +19,7 @@
  */
  
  namespace spades {
-	class ThirdPersonShotgunSkin: 
+	class SPAS12ThirdPersonShotgunSkin: 
 	IToolSkin, IThirdPersonToolSkin, IWeaponSkin {
 		private float sprintState;
 		private float raiseState;
@@ -91,18 +91,14 @@
 		private AudioChunk@ reloadSound;
 		private AudioChunk@ cockSound;
 		
-		ThirdPersonShotgunSkin(Renderer@ r, AudioDevice@ dev) {
+		SPAS12ThirdPersonShotgunSkin(Renderer@ r, AudioDevice@ dev) {
 			@renderer = r;
 			@audioDevice = dev;
-			@model = renderer.RegisterModel
-				("Models/Weapons/Shotgun/Weapon.kv6");
+			@model = renderer.RegisterModel(WeaponDressPath(2, "Models/Weapons/Shotgun/Weapon.kv6"));
 				
-			@fireSound = dev.RegisterSound
-				("Sounds/Weapons/Shotgun/Fire.opus");
-			@reloadSound = dev.RegisterSound
-				("Sounds/Weapons/Shotgun/Reload.opus");
-			@cockSound = dev.RegisterSound
-				("Sounds/Weapons/Shotgun/Cock.opus");
+			@fireSound = dev.RegisterSound(WeaponDressPath(2, "Sounds/Weapons/Shotgun/Fire.opus"));
+			@reloadSound = dev.RegisterSound(WeaponDressPath(2, "Sounds/Weapons/Shotgun/Reload.opus"));
+			@cockSound = dev.RegisterSound(WeaponDressPath(2, "Sounds/Weapons/Shotgun/Cock.opus"));
 		}
 		
 		void Update(float dt) {
@@ -146,7 +142,7 @@
 		}
 	}
 	
-	IWeaponSkin@ CreateThirdPersonShotgunSkin(Renderer@ r, AudioDevice@ dev) {
-		return ThirdPersonShotgunSkin(r, dev);
+	IWeaponSkin@ CreateSPAS12ThirdPersonShotgunSkin(Renderer@ r, AudioDevice@ dev) {
+		return SPAS12ThirdPersonShotgunSkin(r, dev);
 	}
 }

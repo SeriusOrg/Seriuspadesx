@@ -26,7 +26,7 @@
 // Pak path: Scripts/Skin/Spade/View.as
 
 namespace spades {
-	class ViewSpadeSkin : IToolSkin, IViewToolSkin, ISpadeSkin {
+	class BastardSwordSpadeSkin : IToolSkin, IViewToolSkin, ISpadeSkin {
 		private float sprintState;
 		private float raiseState;
 		private Vector3 teamColor;
@@ -171,11 +171,11 @@ namespace spades {
 				* CreateRotateMatrix(Vector3(0.0F, 0.0F, 1.0F), r.z);
 		}
 
-		ViewSpadeSkin(Renderer@ r, AudioDevice@ dev) {
+		BastardSwordSpadeSkin(Renderer@ r, AudioDevice@ dev) {
 			@renderer = r;
 			@audioDevice = dev;
-			@spadeModel	= renderer.RegisterModel("Models/Weapons/Spade/Spade.kv6");
-			@pickaxeModel = renderer.RegisterModel("Models/Weapons/Spade/Pickaxe.kv6");
+			@spadeModel	= renderer.RegisterModel(WeaponDressPath(3, "Models/Weapons/Spade/Spade.kv6"));
+			@pickaxeModel = renderer.RegisterModel(WeaponDressPath(3, "Models/Weapons/Spade/Pickaxe.kv6"));
 			// RegisterModel THROWS a fatal exception when the file is missing
 			// (unlike RegisterImage, which silently returns null). Guard and
 			// fall back to the vanilla spade model.
@@ -185,7 +185,7 @@ namespace spades {
 				@swordModel = null;
 			}
 			@model = @spadeModel;
-			@sightImage = renderer.RegisterImage("Gfx/Sight.tga");
+			@sightImage = renderer.RegisterImage(WeaponDressPath(3, "Gfx/Sight.tga"));
 		}
 
 		// ---- Rainbow effect on the custom-colored voxels --------------------
@@ -534,7 +534,7 @@ namespace spades {
 		}
 	}
 
-	ISpadeSkin@ CreateViewSpadeSkin(Renderer@ r, AudioDevice@ dev) {
-		return ViewSpadeSkin(r, dev);
+	ISpadeSkin@ CreateBastardSwordViewSpadeSkin(Renderer@ r, AudioDevice@ dev) {
+		return BastardSwordSpadeSkin(r, dev);
 	}
 }

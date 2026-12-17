@@ -19,7 +19,7 @@
  */
 
 namespace spades {
-	class ViewShotgunSkin : BasicViewWeapon {
+	class Remington870ShotgunSkin : BasicViewWeapon {
 		private AudioDevice@ audioDevice;
 		private Model@ gunModel;
 		private Model@ pumpModel;
@@ -189,27 +189,27 @@ namespace spades {
 			return rightHandOffset;
 		}
 
-		ViewShotgunSkin(Renderer@ r, AudioDevice@ dev) {
+		Remington870ShotgunSkin(Renderer@ r, AudioDevice@ dev) {
 			super(r);
 			@audioDevice = dev;
 
 			// load models
-			@gunModel = renderer.RegisterModel("Models/Weapons/Shotgun/WeaponNoPump.kv6");
-			@pumpModel = renderer.RegisterModel("Models/Weapons/Shotgun/Pump.kv6");
-			@sightModel = renderer.RegisterModel("Models/Weapons/Shotgun/Sight.kv6");
+			@gunModel = renderer.RegisterModel(WeaponDressPath(2, "Models/Weapons/Shotgun/WeaponNoPump.kv6"));
+			@pumpModel = renderer.RegisterModel(WeaponDressPath(2, "Models/Weapons/Shotgun/Pump.kv6"));
+			@sightModel = renderer.RegisterModel(WeaponDressPath(2, "Models/Weapons/Shotgun/Sight.kv6"));
 
 			// load sounds
-			@fireSound = dev.RegisterSound("Sounds/Weapons/Shotgun/FireLocal.opus");
-			@fireFarSound = dev.RegisterSound("Sounds/Weapons/Shotgun/FireFar.opus");
-			@fireStereoSound = dev.RegisterSound("Sounds/Weapons/Shotgun/FireStereo.opus");
-			@reloadSound = dev.RegisterSound("Sounds/Weapons/Shotgun/ReloadLocal.opus");
-			@cockSound = dev.RegisterSound("Sounds/Weapons/Shotgun/CockLocal.opus");
-			@fireSmallReverbSound = dev.RegisterSound("Sounds/Weapons/Shotgun/V2AmbienceSmall.opus");
-			@fireLargeReverbSound = dev.RegisterSound("Sounds/Weapons/Shotgun/V2AmbienceLarge.opus");
+			@fireSound = dev.RegisterSound(WeaponDressPath(2, "Sounds/Weapons/Shotgun/FireLocal.opus"));
+			@fireFarSound = dev.RegisterSound(WeaponDressPath(2, "Sounds/Weapons/Shotgun/FireFar.opus"));
+			@fireStereoSound = dev.RegisterSound(WeaponDressPath(2, "Sounds/Weapons/Shotgun/FireStereo.opus"));
+			@reloadSound = dev.RegisterSound(WeaponDressPath(2, "Sounds/Weapons/Shotgun/ReloadLocal.opus"));
+			@cockSound = dev.RegisterSound(WeaponDressPath(2, "Sounds/Weapons/Shotgun/CockLocal.opus"));
+			@fireSmallReverbSound = dev.RegisterSound(WeaponDressPath(2, "Sounds/Weapons/Shotgun/V2AmbienceSmall.opus"));
+			@fireLargeReverbSound = dev.RegisterSound(WeaponDressPath(2, "Sounds/Weapons/Shotgun/V2AmbienceLarge.opus"));
 
 			// load images
-			@scopeImage = renderer.RegisterImage("Gfx/Shotgun.png");
-			@reflexImage = renderer.RegisterImage("Gfx/ReflexRound.png");
+			@scopeImage = renderer.RegisterImage(WeaponDressPath(2, "Gfx/Shotgun.png"));
+			@reflexImage = renderer.RegisterImage(WeaponDressPath(2, "Gfx/ReflexRound.png"));
 
 			raiseSpring.position = 1;
 			charmRaiseSpring.position = 1;
@@ -470,7 +470,7 @@ namespace spades {
 		}
 	}
 
-	IWeaponSkin@ CreateViewShotgunSkin(Renderer@ r, AudioDevice@ dev) {
-		return ViewShotgunSkin(r, dev);
+	IWeaponSkin@ CreateRemington870ViewShotgunSkin(Renderer@ r, AudioDevice@ dev) {
+		return Remington870ShotgunSkin(r, dev);
 	}
 }

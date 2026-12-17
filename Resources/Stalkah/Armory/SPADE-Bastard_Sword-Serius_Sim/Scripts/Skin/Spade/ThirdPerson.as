@@ -19,7 +19,7 @@
  */
 
  namespace spades {
-	class ThirdPersonSpadeSkin : IToolSkin, IThirdPersonToolSkin, ISpadeSkin {
+	class BastardSwordThirdPersonSpadeSkin : IToolSkin, IThirdPersonToolSkin, ISpadeSkin {
 		private float sprintState;
 		private float raiseState;
 		private Vector3 teamColor;
@@ -41,11 +41,11 @@
 		private Model@ pickaxeModel;
 		private Model@ model;
 
-		ThirdPersonSpadeSkin(Renderer@ r, AudioDevice@ dev) {
+		BastardSwordThirdPersonSpadeSkin(Renderer@ r, AudioDevice@ dev) {
 			@renderer = r;
 			@audioDevice = dev;
-			@spadeModel	= renderer.RegisterModel("Models/Weapons/Spade/Spade.kv6");
-			@pickaxeModel = renderer.RegisterModel("Models/Weapons/Spade/Pickaxe.kv6");
+			@spadeModel	= renderer.RegisterModel(WeaponDressPath(3, "Models/Weapons/Spade/Spade.kv6"));
+			@pickaxeModel = renderer.RegisterModel(WeaponDressPath(3, "Models/Weapons/Spade/Pickaxe.kv6"));
 			@model = @spadeModel;
 		}
 
@@ -71,7 +71,7 @@
 		}
 	}
 
-	ISpadeSkin@ CreateThirdPersonSpadeSkin(Renderer@ r, AudioDevice@ dev) {
-		return ThirdPersonSpadeSkin(r, dev);
+	ISpadeSkin@ CreateBastardSwordThirdPersonSpadeSkin(Renderer@ r, AudioDevice@ dev) {
+		return BastardSwordThirdPersonSpadeSkin(r, dev);
 	}
 }

@@ -19,7 +19,7 @@
  */
  namespace spades 
  {
-	class ViewShotgunSkin: 
+	class SPAS12ShotgunSkin: 
 	IToolSkin, IViewToolSkin, IWeaponSkin,
 	BasicViewWeapon 
 	{
@@ -107,28 +107,21 @@
 			return (per*per*per + 1);
 		}
 		
-		ViewShotgunSkin(Renderer@ r, AudioDevice@ dev)
+		SPAS12ShotgunSkin(Renderer@ r, AudioDevice@ dev)
 		{
 			super(r);
 			@audioDevice = dev;
-			@gunModel = renderer.RegisterModel
-				("Models/Weapons/Shotgun/WeaponNoPump.kv6");
+			@gunModel = renderer.RegisterModel(WeaponDressPath(2, "Models/Weapons/Shotgun/WeaponNoPump.kv6"));
 
-			@pumpModel = renderer.RegisterModel
-				("Models/Weapons/Shotgun/Pump.kv6");
+			@pumpModel = renderer.RegisterModel(WeaponDressPath(2, "Models/Weapons/Shotgun/Pump.kv6"));
 
-			@sightModel2 = renderer.RegisterModel
-				("Models/Weapons/Shotgun/Sight2.kv6");
+			@sightModel2 = renderer.RegisterModel(WeaponDressPath(2, "Models/Weapons/Shotgun/Sight2.kv6"));
 
 				
-			@fireSound = dev.RegisterSound
-				("Sounds/Weapons/Shotgun/Fire.opus");
-			@fireemptySound = dev.RegisterSound
-				("Sounds/Weapons/Shotgun/FireEmpty.opus");
-			@reloadSound = dev.RegisterSound
-				("Sounds/Weapons/Shotgun/Reload.opus");
-			@cockSound = dev.RegisterSound
-				("Sounds/Weapons/Shotgun/Cock.opus");
+			@fireSound = dev.RegisterSound(WeaponDressPath(2, "Sounds/Weapons/Shotgun/Fire.opus"));
+			@fireemptySound = dev.RegisterSound(WeaponDressPath(2, "Sounds/Weapons/Shotgun/FireEmpty.opus"));
+			@reloadSound = dev.RegisterSound(WeaponDressPath(2, "Sounds/Weapons/Shotgun/Reload.opus"));
+			@cockSound = dev.RegisterSound(WeaponDressPath(2, "Sounds/Weapons/Shotgun/Cock.opus"));
 
 			charmRaiseSpring.position = 1;
 		}
@@ -763,8 +756,8 @@
 		}
 	}
 	
-	IWeaponSkin@ CreateViewShotgunSkin(Renderer@ r, AudioDevice@ dev) 
+	IWeaponSkin@ CreateSPAS12ViewShotgunSkin(Renderer@ r, AudioDevice@ dev) 
 	{
-		return ViewShotgunSkin(r, dev);
+		return SPAS12ShotgunSkin(r, dev);
 	}
 }
