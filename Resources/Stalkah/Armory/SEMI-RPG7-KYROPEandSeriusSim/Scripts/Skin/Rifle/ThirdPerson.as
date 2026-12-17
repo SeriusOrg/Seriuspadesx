@@ -19,7 +19,7 @@
  */
 
 namespace spades {
-	class ThirdPersonRPGSkin : IToolSkin, IThirdPersonToolSkin, IWeaponSkin, IWeaponSkin2, IWeaponSkin3 {
+	class RPG7ThirdPersonRPGSkin : IToolSkin, IThirdPersonToolSkin, IWeaponSkin, IWeaponSkin2, IWeaponSkin3 {
 		private float sprintState;
 		private float raiseState;
 		private Vector3 teamColor;
@@ -102,17 +102,17 @@ namespace spades {
 
 		// --------------------------------------------------------------------
 
-		ThirdPersonRPGSkin(Renderer@ r, AudioDevice@ dev) {
+		RPG7ThirdPersonRPGSkin(Renderer@ r, AudioDevice@ dev) {
 			@renderer = r;
 			@audioDevice = dev;
-			@model = renderer.RegisterModel("Models/Weapons/Rifle/WeaponNoMagazine.kv6");
-			@rocketModel = renderer.RegisterModel("Models/Weapons/Rifle/Rocket.kv6");
-			@fireSound = dev.RegisterSound("Sounds/Weapons/Rifle/FireLocal.opus");
-			@fireFarSound = dev.RegisterSound("Sounds/Weapons/Rifle/FireFar.opus");
-			@fireStereoSound = dev.RegisterSound("Sounds/Weapons/Rifle/FireStereo.opus");
-			@fireSmallReverbSound = dev.RegisterSound("Sounds/Weapons/Rifle/V2AmbienceSmall.opus");
-			@fireLargeReverbSound = dev.RegisterSound("Sounds/Weapons/Rifle/V2AmbienceLarge.opus");
-			@reloadSound = dev.RegisterSound("Sounds/Weapons/Rifle/Reload.opus");
+			@model = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/WeaponNoMagazine.kv6"));
+			@rocketModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Rocket.kv6"));
+			@fireSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/FireLocal.opus"));
+			@fireFarSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/FireFar.opus"));
+			@fireStereoSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/FireStereo.opus"));
+			@fireSmallReverbSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/V2AmbienceSmall.opus"));
+			@fireLargeReverbSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/V2AmbienceLarge.opus"));
+			@reloadSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/Reload.opus"));
 		}
 
 		void Update(float dt) {
@@ -206,9 +206,9 @@ namespace spades {
 	}
 
 	// IMPORTANT: the RPG replaces the RIFLE slot. The engine calls the
-	// factory "CreateThirdPersonRifleSkin" (name hardcoded in
+	// factory "CreateRPG7ThirdPersonRifleSkin" (name hardcoded in
 	// ClientPlayer.cpp). Pak file: Scripts/Skin/Rifle/ThirdPerson.as
-	IWeaponSkin@ CreateThirdPersonRifleSkin(Renderer@ r, AudioDevice@ dev) {
-		return ThirdPersonRPGSkin(r, dev);
+	IWeaponSkin@ CreateRPG7ThirdPersonRifleSkin(Renderer@ r, AudioDevice@ dev) {
+		return RPG7ThirdPersonRPGSkin(r, dev);
 	}
 }

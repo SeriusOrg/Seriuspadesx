@@ -19,7 +19,7 @@
  */
 
 namespace spades {
-	class ViewRPGModSkin : BasicViewWeapon {
+	class RPG7RPGModSkin : BasicViewWeapon {
 		private AudioDevice@ audioDevice;
 
 		private Model@ gunModel;
@@ -329,32 +329,32 @@ namespace spades {
 		// script error, the reticle just never draws)
 		private Image@ reticleImage;
 
-		ViewRPGModSkin(Renderer@ r, AudioDevice@ dev) {
+		RPG7RPGModSkin(Renderer@ r, AudioDevice@ dev) {
 			super(r);
 			@audioDevice = dev;
 
 			// load models
-			@gunModel = renderer.RegisterModel("Models/Weapons/Rifle/WeaponNoMagazine.kv6");
-			@rocketModel = renderer.RegisterModel("Models/Weapons/Rifle/Rocket.kv6");
-			@sightFrontModel = renderer.RegisterModel("Models/Weapons/Rifle/SightFront.kv6");
-			@sightRearModel = renderer.RegisterModel("Models/Weapons/Rifle/SightRear.kv6");
+			@gunModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/WeaponNoMagazine.kv6"));
+			@rocketModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Rocket.kv6"));
+			@sightFrontModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/SightFront.kv6"));
+			@sightRearModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/SightRear.kv6"));
 			// charm: Creep.kv6 replaces the stock hanging charm
 			// (drop it in Models/Weapons/Rifle with the other models)
-			@charmModel = renderer.RegisterModel("Models/Weapons/Rifle/Creep.kv6");
+			@charmModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Creep.kv6"));
 
 			// smoke-trail sprite for the skin-side rocket tracer
-			@smokeImage = renderer.RegisterImage(smokeSpritePath);
+			@smokeImage = renderer.RegisterImage(WeaponDressPath(0, smokeSpritePath));
 
 			// ADS reticle sprite (pak Gfx/ folder)
-			@reticleImage = renderer.RegisterImage(reticlePath);
+			@reticleImage = renderer.RegisterImage(WeaponDressPath(0, reticlePath));
 
 			// load sounds (RPG samples to come; rifle assets for now)
-			@fireSound = dev.RegisterSound("Sounds/Weapons/Rifle/FireLocal.opus");
-			@fireFarSound = dev.RegisterSound("Sounds/Weapons/Rifle/FireFar.opus");
-			@fireStereoSound = dev.RegisterSound("Sounds/Weapons/Rifle/FireStereo.opus");
-			@fireSmallReverbSound = dev.RegisterSound("Sounds/Weapons/Rifle/V2AmbienceSmall.opus");
-			@fireLargeReverbSound = dev.RegisterSound("Sounds/Weapons/Rifle/V2AmbienceLarge.opus");
-			@reloadSound = dev.RegisterSound("Sounds/Weapons/Rifle/Reload.opus");
+			@fireSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/FireLocal.opus"));
+			@fireFarSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/FireFar.opus"));
+			@fireStereoSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/FireStereo.opus"));
+			@fireSmallReverbSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/V2AmbienceSmall.opus"));
+			@fireLargeReverbSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/V2AmbienceLarge.opus"));
+			@reloadSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/Reload.opus"));
 
 			// initial raise spring
 			raiseSpring.position = 1;
@@ -1039,9 +1039,9 @@ namespace spades {
 	}
 
 	// The engine hardcodes this factory name for the RIFLE slot.
-	// Keep it, even though the class is ViewRPGModSkin.
+	// Keep it, even though the class is RPG7RPGModSkin.
 	// Pak path: Scripts/Skin/Rifle/View.as
-	IWeaponSkin@ CreateViewRifleSkin(Renderer@ r, AudioDevice@ dev) {
-		return ViewRPGModSkin(r, dev);
+	IWeaponSkin@ CreateRPG7ViewRifleSkin(Renderer@ r, AudioDevice@ dev) {
+		return RPG7RPGModSkin(r, dev);
 	}
 }

@@ -20,7 +20,7 @@
 
  namespace spades {
  
-	class ViewRifleSkin:
+	class RiflolverRifleSkin:
 	IToolSkin, IViewToolSkin, IWeaponSkin,
 	BasicViewWeapon {
 	
@@ -113,64 +113,38 @@
 			return (per*per*per + 1);
 		}
 
-		ViewRifleSkin(Renderer@ r, AudioDevice@ dev){
+		RiflolverRifleSkin(Renderer@ r, AudioDevice@ dev){
 			super(r);
 			@audioDevice = dev;
-			@gunModel = renderer.RegisterModel
-				("Models/Weapons/Rifle/WeaponNoMagazine.kv6");
-			@magazineModel = renderer.RegisterModel
-				("Models/Weapons/Rifle/bulletchamber.kv6");
-			@barrel = renderer.RegisterModel
-				("Models/Weapons/Rifle/barrel.kv6");
-			@barrelhandle = renderer.RegisterModel
-				("Models/Weapons/Rifle/Barrelhandle.kv6");
-			@scope = renderer.RegisterModel
-				("Models/Weapons/Rifle/Scope.kv6");
-			@hammer = renderer.RegisterModel
-				("Models/Weapons/Rifle/hammer.kv6");
-			@dot = renderer.RegisterModel
-				("Models/Weapons/Rifle/scopeDot.kv6");
-			@singleVoxel = renderer.RegisterModel
-				("Models/Weapons/Rifle/SingleVoxel.kv6");
-			@bulletcyl = renderer.RegisterModel
-				("Models/Weapons/Rifle/bulletcyl.kv6");
-			@casing1 = renderer.RegisterModel
-				("Models/Weapons/Rifle/Casing1.kv6");
-			@casing2 = renderer.RegisterModel
-				("Models/Weapons/Rifle/Casing2.kv6");
-			@casing3 = renderer.RegisterModel
-				("Models/Weapons/Rifle/Casing3.kv6");
-			@casing4 = renderer.RegisterModel
-				("Models/Weapons/Rifle/Casing4.kv6");
-			@casing5 = renderer.RegisterModel
-				("Models/Weapons/Rifle/Casing5.kv6");
-			@casing6 = renderer.RegisterModel
-				("Models/Weapons/Rifle/Casing6.kv6");
-			@casing7 = renderer.RegisterModel
-				("Models/Weapons/Rifle/Casing7.kv6");
-			@casing8 = renderer.RegisterModel
-				("Models/Weapons/Rifle/Casing8.kv6");
-			@casing9 = renderer.RegisterModel
-				("Models/Weapons/Rifle/Casing9.kv6");
-			@casing10 = renderer.RegisterModel
-				("Models/Weapons/Rifle/Casing10.kv6");
+			@gunModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/WeaponNoMagazine.kv6"));
+			@magazineModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/bulletchamber.kv6"));
+			@barrel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/barrel.kv6"));
+			@barrelhandle = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Barrelhandle.kv6"));
+			@scope = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Scope.kv6"));
+			@hammer = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/hammer.kv6"));
+			@dot = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/scopeDot.kv6"));
+			@singleVoxel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/SingleVoxel.kv6"));
+			@bulletcyl = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/bulletcyl.kv6"));
+			@casing1 = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Casing1.kv6"));
+			@casing2 = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Casing2.kv6"));
+			@casing3 = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Casing3.kv6"));
+			@casing4 = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Casing4.kv6"));
+			@casing5 = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Casing5.kv6"));
+			@casing6 = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Casing6.kv6"));
+			@casing7 = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Casing7.kv6"));
+			@casing8 = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Casing8.kv6"));
+			@casing9 = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Casing9.kv6"));
+			@casing10 = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Casing10.kv6"));
 				
-			@cross = renderer.RegisterImage
-				("Gfx/scopecross.png"); 
+			@cross = renderer.RegisterImage(WeaponDressPath(0, "Gfx/scopecross.png")); 
 
-			@fireSound = dev.RegisterSound
-				("Sounds/Weapons/Rifle/FireLocal.opus");
-			@fireFarSound = dev.RegisterSound
-				("Sounds/Weapons/Rifle/FireFar.opus");
-			@fireStereoSound = dev.RegisterSound
-				("Sounds/Weapons/Rifle/FireStereo.opus");
-			@reloadSound = dev.RegisterSound
-				("Sounds/Weapons/Rifle/ReloadLocal.opus");
+			@fireSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/FireLocal.opus"));
+			@fireFarSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/FireFar.opus"));
+			@fireStereoSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/FireStereo.opus"));
+			@reloadSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/ReloadLocal.opus"));
 
-			@fireSmallReverbSound = dev.RegisterSound
-				("Sounds/Weapons/Rifle/V2AmbienceSmall.opus");
-			@fireLargeReverbSound = dev.RegisterSound
-				("Sounds/Weapons/Rifle/V2AmbienceLarge.opus");
+			@fireSmallReverbSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/V2AmbienceSmall.opus"));
+			@fireLargeReverbSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/V2AmbienceLarge.opus"));
 
 			charmRaiseSpring.position = 1;
 		}
@@ -388,7 +362,7 @@
 		
 
 		
-	void AddToScene() {
+	void RiflolverAddToScene() {
 		if (cg_pngScope.BoolValue and AimDownSightStateSmooth > 0.99F) {
 			LeftHandPosition = Vector3(0.0F, 0.0F, 0.0F);
 			RightHandPosition = Vector3(0.0F, 0.0F, 0.0F);
@@ -1065,7 +1039,7 @@
 	}
 	}
 
-	IWeaponSkin@ CreateViewRifleSkin(Renderer@ r, AudioDevice@ dev) {
-		return ViewRifleSkin(r, dev);
+	IWeaponSkin@ CreateRiflolverViewRifleSkin(Renderer@ r, AudioDevice@ dev) {
+		return RiflolverRifleSkin(r, dev);
 	}
 }
