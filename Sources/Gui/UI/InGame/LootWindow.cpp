@@ -690,7 +690,7 @@ namespace spades {
 					if (chain.empty())
 						chain.push_back(model_path);
 					for (const std::string& path : chain) {
-						auto stream = FileManager::OpenForReading(path);
+						auto stream = FileManager::OpenForReading(path.c_str());
 						if (!stream)
 							continue;
 						auto model = VoxelModel::LoadKV6(*stream);
