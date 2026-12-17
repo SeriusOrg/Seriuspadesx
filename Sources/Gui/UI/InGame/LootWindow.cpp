@@ -1164,14 +1164,24 @@ namespace spades {
 			Player& p = *holder;
 			const int id = p.GetId();
 			const int team = p.GetTeamId();
+			// The clock, read here so the arms' own idle sway
+			// can breathe on the build's condition itself:
+			// the pose re-poses a step at a time, and the
+			// step is coarse enough to keep the builds rare.
+			const float now = GetManager().time;
+			const float armIdle =
+			  std::sin(now * 0.9F) * 0.05F +
+			  std::sin(now * 0.23F) * 0.03F;
+			const int armStep = int(armIdle * 64.0F);
 			if (bodyPreview == nullptr || id != bodyPlayerId ||
-			    team != bodyTeamId) {
+			    team != bodyTeamId || armStep != bodyArmStep) {
 				// The body's scene, rebuilt when the local player it
 				// stands for changes: the parts of the standing pose,
 				// the same matrices the third-person view lays them
 				// with, the outfit's colour on each.
 				bodyPlayerId = id;
 				bodyTeamId = team;
+				bodyArmStep = armStep;
 				bodyPreview.reset();
 				bodyImage = {};
 				bodyFrame = -1;
@@ -1219,24 +1229,45 @@ namespace spades {
 					  scaler;
 					const Matrix4 torso =
 					  Matrix4::Translate(0.0F, 0.0F, -1.0F) * scaler;
-					// The arms hang clear of the body: the torso
-					// keeps its own width - its pivot sits off its
-					// centre - and a tenth of a block of daylight
-					// opens between each side and its arm, so the
-					// preview reads as a body with limbs, not a
-					// solid doll.
+					// The arms root at the shoulders, flush with the
+					// torso's own sides, and angle out as they
+					// fall: eight degrees from the shoulder,
+					// twelve from the elbow, so the hands ride
+					// clear of the body's lines while the join
+					// stays attached. The idle sway breathes on
+					// both angles at once.
 					const Matrix4 armScale = Matrix4::Scale(0.05F);
+					const float armOut = 0.14F + armIdle;
+					const float armReach = 0.21F + armIdle;
+					const Vector3 shoulderLeft =
+					  Vector3(-0.55F, -0.05F, -0.9F);
+					const Vector3 shoulderRight =
+					  Vector3(0.4F, -0.05F, -0.9F);
+					const Vector3 armForward =
+					  Vector3(0.0F, 1.0F, 0.0F);
+					const Vector3 elbowLeft = Vector3(
+					  shoulderLeft.x - 0.6F * std::sin(armOut),
+					  shoulderLeft.y,
+					  shoulderLeft.z + 0.6F * std::cos(armOut));
+					const Vector3 elbowRight = Vector3(
+					  shoulderRight.x + 0.6F * std::sin(armOut),
+					  shoulderRight.y,
+					  shoulderRight.z + 0.6F * std::cos(armOut));
 					const Matrix4 armUpperLeft =
-					  Matrix4::Translate(-0.75F, -0.05F, -0.9F) *
+					  Matrix4::Translate(shoulderLeft) *
+					  Matrix4::Rotate(armForward, -armOut) *
 					  armScale;
 					const Matrix4 armLowerLeft =
-					  Matrix4::Translate(-0.75F, -0.05F, -0.3F) *
+					  Matrix4::Translate(elbowLeft) *
+					  Matrix4::Rotate(armForward, -armReach) *
 					  armScale;
 					const Matrix4 armUpperRight =
-					  Matrix4::Translate(0.5F, -0.05F, -0.9F) *
+					  Matrix4::Translate(shoulderRight) *
+					  Matrix4::Rotate(armForward, armOut) *
 					  armScale;
 					const Matrix4 armLowerRight =
-					  Matrix4::Translate(0.5F, -0.05F, -0.3F) *
+					  Matrix4::Translate(elbowRight) *
+					  Matrix4::Rotate(armForward, armReach) *
 					  armScale;
 					struct PartSpec {
 						const char* part;
@@ -1298,7 +1329,6 @@ namespace spades {
 			// The yaw the drag leaves, eased back to the resting pose
 			// once the button is up: the body stands at its
 			// three-quarter view again on its own.
-			const float now = GetManager().time;
 			if (!previewTurn) {
 				const float dt = std::max(0.0F, now - previewClock);
 				previewYaw += (kLootPreviewYaw - previewYaw) *

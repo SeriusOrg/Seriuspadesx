@@ -166,6 +166,8 @@ namespace spades {
 			int bodyFrame = -1;
 			int bodyWidth = 0, bodyHeight = 0;
 			int bodyPlayerId = -1, bodyTeamId = -1;
+			// The arm pose's last idle step: -1 none yet.
+			int bodyArmStep = -1;
 
 			// Every item's drawn image, built once and kept.
 			Handle<IImage> itemImage[kLootItemIdMax + 1];
