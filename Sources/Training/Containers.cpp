@@ -274,7 +274,7 @@ void Containers::on_start(Host& h) {
             std::vector<uint8_t> draws;
             for (int w = 0; w < training::armory::kWeaponCount; ++w)
                 for (int t = 1; t <= proto::kLootTierMax; ++t)
-                    if (training::armory::kWeapons[w].tier_drawn[t - 1])
+                    if (training::armory::DrawnAt(w, t))
                         draws.push_back(proto::loot_armory_code(
                           static_cast<uint8_t>(w),
                           static_cast<uint8_t>(t)));

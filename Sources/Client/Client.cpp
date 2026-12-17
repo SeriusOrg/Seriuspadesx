@@ -158,6 +158,25 @@ namespace spades {
 				bool touched[5] = {};
 				float zoom = 0.0F;
 				bool zoomTouched = false;
+				// The tiers the section names, the weapon's own
+				// word on where it belongs: a t<tier> line of a
+				// tier the list leaves out is ignored below,
+				// and the list writes the shelf's draws over
+				// the table's row. A section without the line
+				// keeps the table's own.
+				bool allowed[5] = {};
+				bool tiersTouched = false;
+				for (const host::feature::Toml::Entry& e :
+				     sec.second) {
+					if (e.first != "tiers" ||
+					    e.second.numbers.empty())
+						continue;
+					tiersTouched = true;
+					for (const double n : e.second.numbers)
+						if (n >= 1.0 && n <= 5.0)
+							allowed[static_cast<int>(n) -
+							               1] = true;
+				}
 				for (const host::feature::Toml::Entry& e :
 				     sec.second) {
 					const std::string& key = e.first;
@@ -172,6 +191,8 @@ namespace spades {
 					    key[2] != '.')
 						continue;
 					const int t = key[1] - '1';
+					if (tiersTouched && !allowed[t])
+						continue;
 					const std::string field = key.substr(3);
 					const auto& v = e.second;
 					bool ok = false;
@@ -283,6 +304,32 @@ namespace spades {
 							  training::armory::kWeapons[w]
 							    .zoom);
 					training::armory::SetZoom(w, zoom);
+				}
+				if (tiersTouched) {
+					bool sameDrawn = true;
+					for (int t = 0; t < 5; ++t)
+						sameDrawn =
+						  sameDrawn &&
+						  allowed[t] ==
+						    training::armory::kWeapons[w]
+						      .tier_drawn[t];
+					if (!sameDrawn) {
+						std::string tiers;
+						for (int t = 0; t < 5; ++t)
+							if (allowed[t]) {
+								if (!tiers.empty())
+									tiers += ", ";
+								tiers +=
+								  std::to_string(t + 1);
+								}
+						SPLog(
+							  "stalkah.toml: %s draws "
+							  "at tiers %s",
+							  training::armory::kWeapons[w]
+							    .name,
+							  tiers.c_str());
+					}
+					training::armory::SetDrawn(w, allowed);
 				}
 			}
 		}

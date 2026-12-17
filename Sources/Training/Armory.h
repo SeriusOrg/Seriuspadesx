@@ -389,6 +389,12 @@ namespace armory {
     inline float g_zoom_rows[kWeaponCount] = {};
     inline bool g_zoom_set[kWeaponCount] = {};
 
+    // The live draws: the table's own above are the defaults,
+    // and a section that names the weapon's tiers writes its
+    // whole row over them at start-up.
+    inline bool g_drawn[kWeaponCount][5] = {};
+    inline bool g_drawn_set[kWeaponCount] = {};
+
     // The tier's live row: the file's when a section touched the
     // tier, the table's own otherwise. The tier is the loot tier,
     // 1-5.
@@ -403,6 +409,18 @@ namespace armory {
     inline float Zoom(int weapon) {
         return g_zoom_set[weapon] ? g_zoom_rows[weapon]
                                   : kWeapons[weapon].zoom;
+    }
+
+    // Whether a shelf may draw the weapon at the loot tier:
+    // the file's when a section named its tiers, the table's
+    // own otherwise.
+    inline bool DrawnAt(int weapon, int tier) {
+        if (weapon < 0 || weapon >= kWeaponCount)
+            return false;
+        const int t = tier < 1 ? 1 : (tier > 5 ? 5 : tier);
+        return g_drawn_set[weapon]
+                 ? g_drawn[weapon][t - 1]
+                 : kWeapons[weapon].tier_drawn[t - 1];
     }
 
     // What the file's reader writes once a section's fields are
@@ -421,6 +439,16 @@ namespace armory {
             return;
         g_zoom_rows[weapon] = zoom;
         g_zoom_set[weapon] = true;
+    }
+
+    // The reader's word on where the weapon belongs: the
+    // whole row of tiers a shelf may draw it at.
+    inline void SetDrawn(int weapon, const bool drawn[5]) {
+        if (weapon < 0 || weapon >= kWeaponCount)
+            return;
+        for (int t = 0; t < 5; ++t)
+            g_drawn[weapon][t] = drawn[t];
+        g_drawn_set[weapon] = true;
     }
 
 } // namespace armory

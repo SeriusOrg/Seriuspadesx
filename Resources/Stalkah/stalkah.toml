@@ -58,10 +58,13 @@ equipment = 4
 # seconds a reload takes. t<tier>.slow: 1 when the gun slows the
 # walk. t<tier>.damage: torso, head, arms, legs. t<tier>.recoil:
 # the kick. t<tier>.radius: how far a shot carries at full strength.
-# name: the name the interface shows. tiers: the loot tiers
-# a shelf may draw the weapon at. description: the loot
-# tooltip's one line. All three mirror the table's own word,
+# name: the name the interface shows. description: the loot
+# tooltip's one line. Both mirror the table's own word,
 # written out to read; the game skips them.
+# tiers: the loot tiers the weapon belongs to, the section's
+# own word - a t<tier> line of a tier the list leaves out
+# is ignored, the list writes over the table's row of
+# draws, and a section without the line keeps the table's.
 #
 # The armory's own sixteen, the table's defaults written out:
 # a line deleted keeps the table's number, a line changed
