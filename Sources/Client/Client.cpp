@@ -150,6 +150,11 @@ namespace spades {
 				for (int t = 0; t < 5; ++t)
 					rows[t] =
 					  training::armory::kWeapons[w].tiers[t];
+				// The table's own row kept aside, to tell
+				// what the file moves below.
+				training::tiers::GunSpec tbl[5];
+				for (int t = 0; t < 5; ++t)
+					tbl[t] = rows[t];
 				bool touched[5] = {};
 				float zoom = 0.0F;
 				bool zoomTouched = false;
@@ -215,12 +220,70 @@ namespace spades {
 					if (ok)
 						touched[t] = true;
 				}
+				// What the file moved off the table's own, and
+				// only that, goes into the log: the row as it
+				// stands - the file's word where it spoke,
+				// the table's where it stayed silent - is the
+				// one to freeze into the table when the
+				// tuning settles.
+				auto sameRow = [](
+				  const training::tiers::GunSpec& a,
+				  const training::tiers::GunSpec& b) {
+					return a.delay == b.delay &&
+					       a.clip == b.clip &&
+					       a.stock == b.stock &&
+					       a.reload_time ==
+					         b.reload_time &&
+					       a.slow == b.slow &&
+					       a.damage[0] ==
+					         b.damage[0] &&
+					       a.damage[1] ==
+					         b.damage[1] &&
+					       a.damage[2] ==
+					         b.damage[2] &&
+					       a.damage[3] ==
+					         b.damage[3] &&
+					       a.recoil == b.recoil &&
+					       a.sound_radius ==
+					         b.sound_radius;
+				};
 				for (int t = 0; t < 5; ++t)
-					if (touched[t])
+					if (touched[t]) {
+						if (!sameRow(rows[t], tbl[t]))
+							SPLog(
+							  "stalkah.toml: %s tier %d: "
+							  "delay %g clip %d stock %d "
+							  "reload %g slow %d "
+							  "damage %d, %d, %d, %d "
+							  "recoil %g radius %g",
+							  training::armory::kWeapons[w]
+							    .name,
+							  t + 1, rows[t].delay,
+							  rows[t].clip, rows[t].stock,
+							  rows[t].reload_time,
+							  rows[t].slow ? 1 : 0,
+							  rows[t].damage[0],
+							  rows[t].damage[1],
+							  rows[t].damage[2],
+							  rows[t].damage[3],
+							  rows[t].recoil,
+							  rows[t].sound_radius);
 						training::armory::SetTier(
 						  w, t + 1, rows[t]);
-				if (zoomTouched)
+					}
+				if (zoomTouched) {
+					if (zoom !=
+					    training::armory::kWeapons[w].zoom)
+						SPLog(
+							  "stalkah.toml: %s zoom: %g "
+							  "(table %g)",
+							  training::armory::kWeapons[w]
+							    .name,
+							  zoom,
+							  training::armory::kWeapons[w]
+							    .zoom);
 					training::armory::SetZoom(w, zoom);
+				}
 			}
 		}
 
