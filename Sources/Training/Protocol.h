@@ -645,6 +645,11 @@ struct ContainerState {
         // the wall its face names, so the clients lean its anchor
         // on that wall's face the way the server does.
         uint8_t wall = 0;
+
+        // A fifth byte on the wire: one while the box lends the
+        // map its cells, nothing when it stands to be walked
+        // over and shot through - a decoration says so here too.
+        uint8_t collide = 1;
     };
     struct Standing {
         uint8_t model = 0;  // an index into the packet's model table

@@ -128,6 +128,13 @@ void Containers::load_tuning(const Toml& toml) {
                 k.decoration = e.second.text == "true" ||
                                e.second.text == "yes" ||
                                e.second.number >= 1.0;
+            else if (e.first == "collision")
+                // The fallen bodies' own word: false and the kind
+                // lends the map no cell, walked over and shot
+                // through, its shelves and its name intact.
+                k.collide = !(e.second.text == "false" ||
+                              e.second.text == "no" ||
+                              e.second.number < 1.0);
         }
         // A kind with nothing to draw is no kind at all; the section
         // name's tail names the ones the file leaves unnamed.
@@ -228,8 +235,10 @@ void Containers::on_start(Host& h) {
     for (const StandingContainer& s : standing) {
         const ContainerKind& k = kinds[s.kind];
         // A decoration lends the map no cells: nothing stands
-        // on a tuft, nothing ever collides with one.
-        if (k.decoration) continue;
+        // on a tuft, nothing ever collides with one. Neither
+        // does a collision = false kind: a fallen body lies
+        // where it fell, walked over and shot through.
+        if (k.decoration || !k.collide) continue;
         if (k.vox_x < 1 || k.vox_y < 1 || k.vox_z < 1) continue;
         const training::ContainerFootprint f =
             standing_footprint(k, s.x, s.y, s.z, s.face);
@@ -592,7 +601,9 @@ void Containers::say() {
                                static_cast<uint8_t>(k.decoration ? 1
                                                                  : 0),
                                static_cast<uint8_t>(
-                                 k.place == kPlaceFurniture ? 1 : 0)});
+                                 k.place == kPlaceFurniture ? 1 : 0),
+                               static_cast<uint8_t>(
+                                 !k.decoration && k.collide ? 1 : 0)});
     }
     for (const StandingContainer& s : standing)
         word.standing.push_back({s.kind, s.x, s.y, s.z, s.face});
@@ -1420,10 +1431,14 @@ void Containers::settle() {
     // dug out or blasted away, the tuft is gone the same tick,
     // and everything that keeps a box's index follows the
     // erasure down, the shelves with it.
+    // A kind that lends the map no cell leaves the same
+    // way: nothing but the floor it lies on holds a
+    // fallen body up.
     bool gone = false;
     for (int box = static_cast<int>(standing.size()) - 1;
          box >= 0; --box) {
-        if (!kinds[standing[box].kind].decoration) continue;
+        const ContainerKind& gone_kind = kinds[standing[box].kind];
+        if (!gone_kind.decoration && gone_kind.collide) continue;
         if (w.map.solid(standing[box].x, standing[box].y,
                         standing[box].z))
             continue;
@@ -1444,8 +1459,10 @@ void Containers::settle() {
         for (StandingContainer& s : standing) {
             const ContainerKind& k = kinds[s.kind];
             // A decoration falls nowhere: it rides its block down
-            // to nothing with it.
-            if (k.decoration) continue;
+            // to nothing with it. Neither does a kind that lends
+            // the map no cell: the sweep above took it with its
+            // floor.
+            if (k.decoration || !k.collide) continue;
             if (k.vox_x < 1 || k.vox_y < 1 || k.vox_z < 1) continue;
             const int old_z = s.z;
             while (s.z < SolidMap::SIZE_Z - 2) {

@@ -65,6 +65,12 @@ struct ContainerKind {
     // it, no aim ever finds it, and it leaves with the block it
     // stands on - the tufts the green blocks wear.
     bool decoration = false;
+
+    // A kind that lends the map no cell of its own (collision =
+    // false): no step stands on it and no shot stops at it, but
+    // the aim still finds it and the shelves stay - the fallen
+    // bodies the mode lays on its floors.
+    bool collide = true;
 };
 
 // One container standing in the world.

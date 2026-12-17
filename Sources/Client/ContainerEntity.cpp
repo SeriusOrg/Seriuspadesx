@@ -186,11 +186,13 @@ namespace spades {
 				                  static_cast<float>(c.z));
 				// A model that never loaded lends no collision cells - an
 				// invisible container is no wall - and a decoration
-				// lends none either: the tufts are walked through and
-				// shot over - and map rays never see these cells, so
-				// nothing digs or destroys them: the box stands exactly
-				// as long as the packet names it.
-				if (m && map && word_model.decoration == 0)
+				// lends none either, nor does a kind the packet says
+				// collides with nothing: the tufts and the fallen lie
+				// walked over and shot through - and map rays never see
+				// these cells, so nothing digs or destroys them: the box
+				// stands exactly as long as the packet names it.
+				if (m && map && word_model.decoration == 0 &&
+				    word_model.collide != 0)
 					for (int bx = f.x0; bx <= f.x1; ++bx)
 						for (int by = f.y0; by <= f.y1; ++by)
 							for (int bz = f.z_top; bz < (int)c.z; ++bz)

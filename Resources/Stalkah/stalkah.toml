@@ -22,6 +22,8 @@ count = 400
 # however tall its top is. hits: the shots a breakable prop
 # takes before it falls, 0 or absent: no shot or blast ever
 # fells it.
+# collision: false and the box lends the map no cell at
+# all, walked over and shot through, its shelves intact.
 [container.wooden-crate]
 name = Wooden crate
 model = Models/MapObjects/Containers/WoodenCrate.kv6
@@ -131,6 +133,46 @@ weight = 4
 weapons = 0
 equipment = 0
 decoration = true
+
+# The mode's fallen: the player models' own dead poses,
+# lain on the floors the furniture stands on. A body lends
+# the map no cell (collision = false): every step walks over
+# it and every shot flies through, yet its shelves are real
+# and the aim finds it - two guns and four cases ride every
+# corpse, and it leaves with the floor it lies on.
+
+[container.fallen-rifleman]
+name = Fallen rifleman
+model = Models/Player/Rifle/Dead.kv6
+category = inside
+placement = furniture
+scale = 0.1
+weight = 1
+weapons = 2
+equipment = 4
+collision = false
+
+[container.fallen-smg]
+name = Fallen submachine gunner
+model = Models/Player/SMG/Dead.kv6
+category = inside
+placement = furniture
+scale = 0.1
+weight = 1
+weapons = 2
+equipment = 4
+collision = false
+
+[container.fallen-shotgunner]
+name = Fallen shotgunner
+model = Models/Player/Shotgun/Dead.kv6
+category = inside
+placement = furniture
+scale = 0.1
+weight = 1
+weapons = 2
+equipment = 4
+collision = false
 
 # One armory weapon a [armory.<name>] section, <name> the weapon's
 # own name spelled in any case: the section writes over the table's

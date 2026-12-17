@@ -67,6 +67,10 @@ namespace spades {
 				// The wall-hugging mark: the box stands its back
 				// flush against the wall its face names.
 				std::uint8_t wall = 0;
+
+				// The collision mark: zero and the box lends the map no
+				// cell - walked over and shot through, shelves and all.
+				std::uint8_t collide = 1;
 			};
 			std::vector<Model> models;
 			std::vector<ServerContainer> containers;
