@@ -44,32 +44,20 @@
 		Kar98kRifleSkin(Renderer@ r, AudioDevice@ dev){
 			super(r);
 			@audioDevice = dev;
-			@gunModel = renderer.RegisterModel
-				("Models/Weapons/Rifle/1.kv6");
-			@gunModel2= renderer.RegisterModel
-				("Models/Weapons/Rifle/2.kv6");
-			@magazineModel = renderer.RegisterModel
-				("Models/Weapons/Rifle/Magazine.kv6");
-			@sight= renderer.RegisterModel
-				("Models/Weapons/Rifle/Sight.kv6");
-			@scopemodel= renderer.RegisterModel
-				("Models/Weapons/Rifle/ScopeModel.kv6");
-			@boltmodel= renderer.RegisterModel
-				("Models/Weapons/Rifle/BoltHandle.kv6");
+			@gunModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/1.kv6"));
+			@gunModel2= renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/2.kv6"));
+			@magazineModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Magazine.kv6"));
+			@sight= renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Sight.kv6"));
+			@scopemodel= renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/ScopeModel.kv6"));
+			@boltmodel= renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/BoltHandle.kv6"));
 
-			@fireSound = dev.RegisterSound
-				("Sounds/Weapons/Rifle/FireLocal.opus");
-			@fireFarSound = dev.RegisterSound
-				("Sounds/Weapons/Rifle/FireFar.opus");
-			@fireStereoSound = dev.RegisterSound
-				("Sounds/Weapons/Rifle/FireLocal.opus");
-			@reloadSound = dev.RegisterSound
-				("Sounds/Weapons/Rifle/ReloadLocal.opus");
+			@fireSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/FireLocal.opus"));
+			@fireFarSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/FireFar.opus"));
+			@fireStereoSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/FireLocal.opus"));
+			@reloadSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/ReloadLocal.opus"));
 
-			@fireSmallReverbSound = dev.RegisterSound
-				("Sounds/Weapons/Rifle/V2AmbienceSmall.opus");
-			@fireLargeReverbSound = dev.RegisterSound
-				("Sounds/Weapons/Rifle/V2AmbienceLarge.opus");
+			@fireSmallReverbSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/V2AmbienceSmall.opus"));
+			@fireLargeReverbSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/V2AmbienceLarge.opus"));
 			
 			@scopeImage = renderer.RegisterImage(WeaponDressPath(0, "Gfx/Rifle.png"));
 			

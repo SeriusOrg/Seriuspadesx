@@ -217,28 +217,18 @@
 		M14RifleSkin(Renderer@ r, AudioDevice@ dev){
 			super(r);
 			@audioDevice = dev;
-			@gunModel = renderer.RegisterModel
-				("Models/Weapons/Rifle/WeaponNoMagazine.kv6");
-			@magazineModel = renderer.RegisterModel
-				("Models/Weapons/Rifle/Magazine.kv6");
-			@rearSightModel = renderer.RegisterModel
-				("Models/Weapons/Rifle/RearSight.kv6");
-			@frontSightModel = renderer.RegisterModel
-				("Models/Weapons/Rifle/FrontSight.kv6");
-			@chargingHandleModel = renderer.RegisterModel
-				("Models/Weapons/Rifle/ChargingHandle.kv6");
+			@gunModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/WeaponNoMagazine.kv6"));
+			@magazineModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Magazine.kv6"));
+			@rearSightModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/RearSight.kv6"));
+			@frontSightModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/FrontSight.kv6"));
+			@chargingHandleModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/ChargingHandle.kv6"));
 
-			@fireFarSound = dev.RegisterSound
-				("Sounds/Weapons/Rifle/FireFar.opus");
-			@fireStereoSound = dev.RegisterSound
-				("Sounds/Weapons/Rifle/FireStereo.opus");
-			@reloadSound = dev.RegisterSound
-				("Sounds/Weapons/Rifle/ReloadLocal.opus");
+			@fireFarSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/FireFar.opus"));
+			@fireStereoSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/FireStereo.opus"));
+			@reloadSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/ReloadLocal.opus"));
 
-			@fireSmallReverbSound = dev.RegisterSound
-				("Sounds/Weapons/Rifle/V2AmbienceSmall.opus");
-			@fireLargeReverbSound = dev.RegisterSound
-				("Sounds/Weapons/Rifle/V2AmbienceLarge.opus");
+			@fireSmallReverbSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/V2AmbienceSmall.opus"));
+			@fireLargeReverbSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/V2AmbienceLarge.opus"));
 
 			@scopeImage = renderer.RegisterImage(WeaponDressPath(0, "Gfx/Rifle.png"));
 

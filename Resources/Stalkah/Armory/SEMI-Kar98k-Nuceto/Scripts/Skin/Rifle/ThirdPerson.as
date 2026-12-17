@@ -106,28 +106,18 @@
 		Kar98kThirdPersonRifleSkin(Renderer@ r, AudioDevice@ dev) {
 			@renderer = r;
 			@audioDevice = dev;
-			@model = renderer.RegisterModel
-				("Models/Weapons/Rifle/1.kv6");
-			@model2 = renderer.RegisterModel
-				("Models/Weapons/Rifle/2.kv6");
+			@model = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/1.kv6"));
+			@model2 = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/2.kv6"));
 
-			@fireSounds[0] = dev.RegisterSound
-				("Sounds/Weapons/Rifle/Fire3rd.opus");
-			@fireSounds[1] = dev.RegisterSound
-				("Sounds/Weapons/Rifle/Fire3rd.opus");
-			@fireSounds[2] = dev.RegisterSound
-				("Sounds/Weapons/Rifle/Fire3rd.opus");
-			@fireFarSound = dev.RegisterSound
-				("Sounds/Weapons/Rifle/FireFar.opus");
-			@fireStereoSound = dev.RegisterSound
-				("Sounds/Weapons/Rifle/Fire3rd.opus");
-			@reloadSound = dev.RegisterSound
-				("Sounds/Weapons/Rifle/ReloadLocal.opus");
+			@fireSounds[0] = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/Fire3rd.opus"));
+			@fireSounds[1] = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/Fire3rd.opus"));
+			@fireSounds[2] = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/Fire3rd.opus"));
+			@fireFarSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/FireFar.opus"));
+			@fireStereoSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/Fire3rd.opus"));
+			@reloadSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/ReloadLocal.opus"));
 
-			@fireSmallReverbSound = dev.RegisterSound
-				("Sounds/Weapons/Rifle/V2AmbienceSmall.opus");
-			@fireLargeReverbSound = dev.RegisterSound
-				("Sounds/Weapons/Rifle/V2AmbienceLarge.opus");
+			@fireSmallReverbSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/V2AmbienceSmall.opus"));
+			@fireLargeReverbSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/V2AmbienceLarge.opus"));
 		}
 
 		void Update(float dt) {
