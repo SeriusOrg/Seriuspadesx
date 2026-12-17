@@ -53,18 +53,31 @@ namespace spades {
 			LootStack stack;
 		};
 
-		// The body preview's resting pose: the body seen from its
-		// front left, a three-quarter view, the face turned toward
-		// the panel's left edge.
+		// The raster preview's resting pose: the body seen from
+		// its front left, a three-quarter view, the face turned
+		// toward the panel's left edge.
 		constexpr float kLootPreviewYaw = 0.8F;
+
+		// The live scene's resting pose: the body met near head
+		// on, a touch off the full front so the depth reads - the
+		// scene's camera reads the yaw half a turn away from the
+		// raster's own.
+		constexpr float kLootSceneYaw = 3.14159265F - 0.35F;
+
+		// The live scene's orbit while the window is open: radians
+		// a second, a full turn in about twenty-five seconds.
+		constexpr float kLootSceneSpin = 0.25F;
 
 		/**
 		 * The Ztalkah loot window: the pie menu's top tile opens it on
 		 * the container the eye was on. The left panel shows what that
 		 * box holds, the middle one what this player's pockets hold,
 		 * and the right one the loadout: the armor the body wears on
-		 * two slots, the body itself under them, turned by a drag and
-		 * standing back at its resting pose when the button comes up.
+		 * two slots, the body itself under them. The live scene's
+		 * camera opens on the body near head on and circles it
+		 * slowly while it shows; a drag takes the turn, and the
+		 * release leaves the circle running from where it set it
+		 * down.
 		 * A picked item and Take ask the server with /loot, and so
 		 * does a tile grabbed with the left button and carried to
 		 * the other panel; the packets that come back (the mode's
@@ -149,12 +162,19 @@ namespace spades {
 			AABB2 previewRect = AABB2(0.0F, 0.0F, 0.0F, 0.0F);
 
 			// The preview's turn: the yaw the drag leaves it at,
-			// the press it follows and where it began. The yaw
-			// eases back to the resting pose on release.
-			float previewYaw = kLootPreviewYaw;
+			// the press it follows and where it began. The live
+			// scene opens at its own resting pose and orbits while
+			// the button is up, a release leaving the orbit running
+			// from where the drag set it down; the raster eases
+			// back to its resting pose on release.
+			float previewYaw = kLootSceneYaw;
 			bool previewTurn = false;
 			Vector2 previewOrigin = MakeVector2(0.0F, 0.0F);
 			float previewClock = 0.0F;
+			// The yaw the press found, the turn's own floor: the
+			// drag rides on it, so the orbit's place is not lost
+			// to the press.
+			float previewYawAt = kLootSceneYaw;
 
 			// The body's assembled scene and its drawn image, kept
 			// while the same local player stands for them; the

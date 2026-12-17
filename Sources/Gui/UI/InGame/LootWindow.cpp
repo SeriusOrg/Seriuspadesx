@@ -489,11 +489,13 @@ namespace spades {
 						return;
 					}
 					// The preview's own press: the drag turns the
-					// body, and it stands back at its resting pose
-					// when the button comes back up.
+					// body from wherever the orbit or the pose
+					// left it, and the release leaves the turn
+					// where it stands.
 					if (previewRect.Contains(clientPosition)) {
 						previewTurn = true;
 						previewOrigin = clientPosition;
+						previewYawAt = previewYaw;
 						return;
 					}
 				}
@@ -508,7 +510,7 @@ namespace spades {
 			// The preview's drag turns the body with the cursor, one
 			// turn of the yaw for every fifty pixels travelled.
 			if (previewTurn) {
-				previewYaw = kLootPreviewYaw +
+				previewYaw = previewYawAt +
 				             (clientPosition.x - previewOrigin.x) *
 				               0.02F;
 			}
@@ -532,8 +534,10 @@ namespace spades {
 		                         Vector2 clientPosition) {
 			if (button == gui::ui::MouseButton::Left && previewTurn) {
 				// The turn ends where the button comes up: the
-				// body eases back to its resting pose on its
-				// own, and the press stands for no click.
+				// raster eases back to its resting pose on its own,
+				// the live scene's orbit takes the body up from
+				// where it stands, and the press stands for no
+				// click.
 				previewTurn = false;
 				return;
 			}
@@ -604,7 +608,7 @@ namespace spades {
 		void LootWindow::MouseCaptureLost() {
 			// The window lost the mouse with a button still down: the
 			// drag ends where it stands, nothing dropped, and the
-			// preview stands back at its resting pose.
+			// preview's own turn comes back where it stands.
 			previewTurn = false;
 			dragArmed = false;
 			dragActive = false;
@@ -1270,15 +1274,15 @@ bool LootWindow::SceneBodyPreview() {
 			  std::sin(now * 0.23F) * 0.03F;
 			const int armStep = int(armIdle * 64.0F);
 			// The live scene stands in for the raster: the
-			// camera frames the body behind the panel, and the
-			// drag's own turn below rides it, so only the write
-			// happens here and the build sleeps.
+			// camera frames the body behind the panel, opening
+			// near head on and circling it slowly while no drag
+			// holds the turn, so only the write happens here
+			// and the build sleeps.
 			if (SceneBodyPreview()) {
 				if (!previewTurn) {
 					const float dt =
 					  std::max(0.0F, now - previewClock);
-					previewYaw += (kLootPreviewYaw - previewYaw) *
-					                std::min(1.0F, dt * 10.0F);
+					previewYaw += kLootSceneSpin * dt;
 				}
 				previewClock = now;
 				ui->RefreshLootBodyScene(previewRect, previewYaw);
