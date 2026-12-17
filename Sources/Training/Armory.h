@@ -19,10 +19,10 @@
 // the files rest in Resources/Stalkah/Armory/<name>, the paks
 // mount them as Armory/<name>/, and the dress scripts fall back
 // on the stock files for every piece the pak does not ship. The
-// view skin is the store dress tier's own (the Ballista wears
-// the store's Ballista skin), so a weapon reuses the carved view
-// model of its dress tier; the third-person model stays the
-// stock class's, as with the store's dresses.
+// view and third-person skins are the pak's own scripts, picked
+// by the tier a worn gun hands out - ten plus its row here -
+// while a teammate's gun, dressed in nothing, keeps the stock
+// class's.
 
 #include "WeaponTiers.h"
 
@@ -39,7 +39,7 @@ namespace armory {
         const char* desc;       // the loot tooltip's one line
         const char* dress;      // the pak prefix the skins load through
         const char* preview;  // the tile's own model, a path the paks carry
-        int dress_tier;         // the store dress tier whose view skin it wears
+        int dress_tier;         // spare: unused now, kept for a future shelf
         int kind;   // the stock class it fights as: 0 rifle, 1 SMG, 2 shotgun
         int ammo;   // the ammo item id it feeds on (Protocol.h's ids)
         float zoom;  // the aim-down-sight delta, 0 the stock class's own
@@ -56,8 +56,8 @@ namespace armory {
             // two top tiers only.
             "Ballista",
             "Lever-action sniper rifle.",
-            "Armory/Ballista/",
-            "Armory/Ballista/Models/Weapons/Rifle/WeaponNoMagazine.kv6",
+            "Armory/SEMI-Ballista-Twodayudie/",
+            "Armory/SEMI-Ballista-Twodayudie/Models/Weapons/Rifle/WeaponNoMagazine.kv6",
             2,
             0,
             5,
@@ -79,7 +79,7 @@ namespace armory {
             "Kar98k",
             "Bolt-action rifle.",
             "Armory/SEMI-Kar98k-Nuceto/",
-            "Armory/SEMI-Kar98k-Nuceto/Models/Weapons/Rifle/Weapon.kv6",
+            "Armory/SEMI-Kar98k-Nuceto/Models/Weapons/Rifle/1.kv6",
             1,
             0,
             5,
@@ -98,8 +98,8 @@ namespace armory {
             // from the class ladder's loot rungs.
             "M14",
             "Semi-automatic rifle.",
-            "Armory/SEMI-M14-PTrooter/",
-            "Armory/SEMI-M14-PTrooter/Models/Weapons/Rifle/Weapon.kv6",
+            "Armory/SEMI-M14-PTrooper/",
+            "Armory/SEMI-M14-PTrooper/Models/Weapons/Rifle/Weapon.kv6",
             1,
             0,
             5,
@@ -178,8 +178,8 @@ namespace armory {
             // tiers start from the class ladder's loot rungs.
             "USPTorque",
             "Semi-automatic pistol.",
-            "Armory/SMG-USPTorque-Nuceto/",
-            "Armory/SMG-USPTorque-Nuceto/Models/Weapons/SMG/Weapon.kv6",
+            "Armory/SEMI-USPTorque-Nuceto/",
+            "Armory/SEMI-USPTorque-Nuceto/Models/Weapons/Rifle/Bottom.kv6",
             1,
             1,
             4,
@@ -199,7 +199,7 @@ namespace armory {
             "Remington870",
             "Pump-action shotgun.",
             "Armory/SHOTGUN-Remington870MSC-PTrooper/",
-            "Armory/SHOTGUN-Remington870MSC-PTrooper/Models/Weapons/Shotgun/Weapon.kv6",
+            "Armory/SHOTGUN-Remington870MSC-PTrooper/Models/Weapons/Shotgun/WeaponNoPump.kv6",
             1,
             2,
             26,
@@ -359,7 +359,7 @@ namespace armory {
             "MP5K",
             "Submachine gun.",
             "Armory/SMG-MP5K-Nuceto/",
-            "Armory/SMG-MP5K-Nuceto/Models/Weapons/SMG/Weapon.kv6",
+            "Armory/SMG-MP5K-Nuceto/Models/Weapons/SMG/WeaponFP.kv6",
             1,
             1,
             4,

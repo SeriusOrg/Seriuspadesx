@@ -27,6 +27,7 @@
 #include <Core/Debug.h>
 #include <Core/FileManager.h>
 #include <Core/TMPUtils.h>
+#include <ScriptBindings/ScriptManager.h>
 #include <Training/Armory.h>
 #include <Training/WeaponTiers.h>
 
@@ -713,42 +714,64 @@ namespace spades {
 			return false;
 		}
 
-		std::string Stalkah::LootDressFor(const Client& c,
-		                                  int gun) {			// The loot's own dress: an armory gun worn in
-			// the pockets dresses the class it fights as -
-			// the first gun the pockets keep, the worn
-			// one, as everywhere.
+std::string Stalkah::LootDressFor(const Client& c,
+		                                  int gun) {			// The loot's own dress: the gun the hands
+			// wear - the first gun the pockets keep -
+			// dresses the class it fights as, and only
+			// the class: a gun held out of hand, and a
+			// stock gun worn, dress nothing.
 			if (c.lootState.received) {
 				for (const LootStack& held :
 				     c.lootState.pockets) {
-					if (!LootIsArmory(held.item))
+					if (!LootIsGun(held.item))
 						continue;
-					const auto& w =
-					  training::armory::kWeapons
-					    [LootArmoryIndex(held.item)];
-					if (w.kind == gun)
-						return w.dress;
-				}
+					if (LootIsArmory(held.item)) {
+							const auto& w =
+								  training::armory::kWeapons
+								    [LootArmoryIndex(held.item)];
+							return w.kind == gun ? w.dress : "";
+						}
+						return "";
+					}
 			}
 			return "";
 		}
 
-		int Stalkah::LootDressTierFor(const Client& c,
-		                           int gun) {			// The armory gun's own dress tier: the view skin
-			// its entry wears, the store's carving.
+int Stalkah::LootDressTierFor(const Client& c,
+		                           int gun) {			// The armory gun's own dress tier: ten plus
+			// its row in the table, a run the store's
+			// carvings never reach, so the skin pickers
+			// tell the armory's own paks from the
+			// store's own.
 			if (c.lootState.received) {
 				for (const LootStack& held :
 				     c.lootState.pockets) {
-					if (!LootIsArmory(held.item))
+					if (!LootIsGun(held.item))
 						continue;
-					const auto& w =
-					  training::armory::kWeapons
-					    [LootArmoryIndex(held.item)];
-					if (w.kind == gun)
-						return w.dress_tier;
-				}
+					if (LootIsArmory(held.item)) {
+							const auto& w =
+								  training::armory::kWeapons
+								    [LootArmoryIndex(held.item)];
+							return w.kind == gun
+							         ? 10 + LootArmoryIndex(held.item)
+							         : 0;
+						}
+						return 0;
+					}
 			}
 			return 0;
+		}
+
+		void Stalkah::LootArmoryScripts() {
+			// The armory's paks, named to the script manager before
+			// the dress scripts load: the build joins their own skin
+			// sections, and the pickers the mode ships tell them
+			// apart by the tier a worn gun's entry hands out.
+			std::vector<std::string> paks;
+			for (const auto& w : training::armory::kWeapons)
+				paks.push_back(w.dress);
+			ScriptManager::GetInstance()->SetDressPaks(paks,
+			                                           "Armory/Skins.as");
 		}
 
 		void Stalkah::LootRungs(const Client& c, bool td, int gun,

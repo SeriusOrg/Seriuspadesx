@@ -38,6 +38,8 @@
 #include <cstdint>
 #include <list>
 #include <mutex>
+#include <string>
+#include <vector>
 
 namespace spades {
 
@@ -58,6 +60,10 @@ namespace spades {
 		 * (the word DRESSES), which only a Tower Defense game needs. */
 		bool dresses = false;
 		bool dressesFailed = false;
+		/** The dress paks the mode named, and the one script that
+		 * picks between their skins (empty: the mode named none). */
+		std::vector<std::string> dressPaks;
+		std::string dressPickers;
 
 		ScriptManager();
 		~ScriptManager();
@@ -92,6 +98,15 @@ namespace spades {
 		 * leaves them out. A failed build leaves the stock skins alone.
 		 */
 		void EnableDresses();
+
+		/**
+		 * Names the paks a mode's dresses ride in and the one script
+		 * that picks between their skins: the dresses build adds each
+		 * pak's own skin sections and the word ARMORY for the pickers
+		 * when both are mounted. Set before the dresses load.
+		 */
+		void SetDressPaks(const std::vector<std::string>& paks,
+		                   const std::string& pickers);
 
 		/** Changes each time `ReloadScripts` replaces the module. */
 		std::uint64_t GetGeneration() const { return generation; }

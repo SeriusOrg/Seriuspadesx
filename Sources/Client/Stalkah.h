@@ -156,6 +156,11 @@ namespace spades {
 			static void LootRungs(const Client&, bool td, int gun,
 				int& rung, int& armory);
 
+			/** Names the armory's paks to the script manager,
+			 * before the dress scripts load, so their own
+			 * skins join the build. */
+			static void LootArmoryScripts();
+
 			/** The loot items' flights: the models they fly,
 			 *  the scales they draw at, the words the base
 			 *  scene only hands over. */

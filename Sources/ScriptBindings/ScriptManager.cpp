@@ -27,6 +27,7 @@
 #include <Core/Strings.h>
 #include <chrono>
 #include <sstream>
+#include <utility>
 #include <vector>
 
 namespace spades {
@@ -204,6 +205,54 @@ namespace spades {
 		if (dresses)
 			builder.DefineWord("DRESSES");
 
+		// The paks a mode's dresses ride in carry skin scripts no
+		// include reaches (they sit outside Scripts), so the sections
+		// come in by hand: one a pak, the whole skin a dress names,
+		// plus the mode's own pickers, and the word the stock
+		// factories' hooks read comes with them - only when both are
+		// mounted, so a build that finds neither keeps its shape.
+		if (dresses && !dressPickers.empty()) {
+			std::vector<std::pair<std::string, std::string>> sections;
+			std::string pickers;
+			bool havePickers = true;
+			try {
+				pickers = FileManager::ReadAllBytes(dressPickers.c_str());
+			} catch (const std::exception&) {
+				// the mode shipped no pickers: nothing to wire
+				havePickers = false;
+			}
+			static const char* const kClasses[] =
+			  {"Rifle", "SMG", "Shotgun", "Spade"};
+			static const char* const kFiles[] = {"View", "ThirdPerson"};
+			for (const std::string& pak : dressPaks) {
+				for (const char* klass : kClasses) {
+					for (const char* file : kFiles) {
+						const std::string path = pak + "Scripts/Skin/"
+						  + klass + "/" + file + ".as";
+						try {
+							sections.push_back(
+							  {path, FileManager::ReadAllBytes(path.c_str())});
+						} catch (const std::exception&) {
+							// the pak ships no such script
+						}
+					}
+				}
+			}
+			if (havePickers && !sections.empty()) {
+				sections.push_back({dressPickers, pickers});
+				builder.DefineWord("ARMORY");
+				for (const auto& section : sections) {
+					SPLog("Loading script '%s'", section.first.c_str());
+					if (builder.AddSectionFromMemory(section.first.c_str(),
+					                                 section.second.c_str(),
+					                                 (unsigned int)(section.second.length()),
+					                                 0) < 0)
+						SPRaise("Failed to load '%s'.",
+						        section.first.c_str());
+				}
+			}
+		}
+
 		std::string mainScript = FileManager::ReadAllBytes("Scripts/Main.as");
 		if (builder.AddSectionFromMemory("/Main.as", mainScript.c_str(), (unsigned int)(mainScript.length()), 0) < 0)
 			SPRaise("Failed to load '/Main.as'.");
@@ -258,6 +307,13 @@ namespace spades {
 		generation++;
 		SPLog("Scripts reloaded");
 		return error;
+	}
+
+	void ScriptManager::SetDressPaks(const std::vector<std::string>& paks,
+	                               const std::string& pickers) {
+		SPADES_MARK_FUNCTION();
+		dressPaks = paks;
+		dressPickers = pickers;
 	}
 
 	void ScriptManager::EnableDresses() {

@@ -31,6 +31,7 @@
 #include "IModel.h"
 #include "World.h"
 #include "IRenderer.h"
+#include "Stalkah.h"
 #include <Core/Debug.h>
 #include <Core/TMPUtils.h>
 #include <ScriptBindings/WeaponDress.h>
@@ -344,7 +345,10 @@ namespace spades {
 			}
 			// An armory gun wears its own dress, whose scripts the
 			// start-up build leaves out: they load before the skins
-			// are read, as the store's word does for its own.
+			// are read, as the store's word does for its own. The
+			// armory's paks are named first, so the same build joins
+			// their own skin scripts.
+			Stalkah::LootArmoryScripts();
 			for (const LootStack& held : lootState.pockets)
 				if (LootIsArmory(held.item)) {
 					LoadWeaponDressScripts();
