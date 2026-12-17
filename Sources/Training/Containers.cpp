@@ -54,9 +54,14 @@ training::ContainerFootprint standing_footprint(const ContainerKind& k,
                                                 int x, int y, int z,
                                                 uint8_t face) {
     const bool turned = (face & 1) != 0;
+    // A furniture kind's back stands flush against the wall its
+    // face names, so its footprint leans on that wall's own
+    // face; every other kind keeps the box centred on its cell.
+    const int back =
+      k.place == kPlaceFurniture ? (face + 1) % 4 : -1;
     return training::container_footprint(
         turned ? k.vox_y : k.vox_x, turned ? k.vox_x : k.vox_y,
-        k.vox_z, k.scale, x, y, z, k.hitbox);
+        k.vox_z, k.scale, x, y, z, k.hitbox, back);
 }
 
 }  // namespace
@@ -527,6 +532,26 @@ bool Containers::place_one(size_t kind_index, int ground,
                      0, wall_count - 1)(w.rng)] +
                  3) %
                 4);
+            // The flush box reaches from the wall's face into the
+            // room as far as its depth: every cell its footprint
+            // owns must carry air the body's own height, or the
+            // model stands its front or its side into another
+            // wall.
+            const training::ContainerFootprint reach =
+              standing_footprint(kind, x, y, z, face);
+            bool wedged = false;
+            for (int bx = reach.x0; bx <= reach.x1 && !wedged; ++bx)
+                for (int by = reach.y0; by <= reach.y1; ++by) {
+                    const uint64_t reach_col =
+                      w.phys_map.column(bx, by);
+                    for (int b = z - 1; b >= body_top; --b)
+                        if (fills_cell(reach_col, b)) {
+                            wedged = true;
+                            break;
+                        }
+                    if (wedged) break;
+                }
+            if (wedged) continue;
         } else if (kind.place == kPlaceCrate) {
             bool walled = false;
             for (int dx = -2; dx <= 2 && !walled; ++dx)
@@ -565,7 +590,9 @@ void Containers::say() {
                                static_cast<uint8_t>(cap),
                                static_cast<uint8_t>(k.hits),
                                static_cast<uint8_t>(k.decoration ? 1
-                                                                 : 0)});
+                                                                 : 0),
+                               static_cast<uint8_t>(
+                                 k.place == kPlaceFurniture ? 1 : 0)});
     }
     for (const StandingContainer& s : standing)
         word.standing.push_back({s.kind, s.x, s.y, s.z, s.face});

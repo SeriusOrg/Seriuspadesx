@@ -170,11 +170,18 @@ namespace spades {
 				// the server does, so both sides derive the same cells
 				// from the same data.
 				const bool turned = (c.face & 1) != 0;
+				// A wall-hugging model leans its anchor on the wall's
+				// own face - the same flush the server's footprint
+				// makes, so both sides lend the map the same cells.
+				const int back =
+				  word_model.wall != 0
+				    ? (static_cast<int>(c.face) + 1) % 4
+				    : -1;
 				const training::ContainerFootprint f =
 				  training::container_footprint(
 				    turned ? dims.y : dims.x, turned ? dims.x : dims.y,
 				    dims.z, word_model.scale, c.x, c.y, c.z,
-				    static_cast<float>(word_model.hitbox) * 0.1F);
+				    static_cast<float>(word_model.hitbox) * 0.1F, back);
 				const Vector3 pos(f.anchor_x, f.anchor_y,
 				                  static_cast<float>(c.z));
 				// A model that never loaded lends no collision cells - an

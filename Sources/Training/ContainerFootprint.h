@@ -29,10 +29,14 @@ struct ContainerFootprint {
 // A positive `hitbox` caps the cells at that many blocks of
 // height below the plane, however tall the model is: a table
 // lends the map one block however high its top stands.
+// `back` names the wall direction the box's back stands flush
+// against (0: +x, 1: +y, 2: -x, 3: -y); -1, the default, keeps
+// the box centred on its cell the way a crate stands.
 inline ContainerFootprint container_footprint(int vox_x, int vox_y,
                                               int vox_z, float scale,
                                               int x, int y, int z,
-                                              float hitbox = 0.0F) {
+                                              float hitbox = 0.0F,
+                                              int back = -1) {
     ContainerFootprint out;
     if (vox_x < 1 || vox_y < 1 || vox_z < 1 || !(scale > 0.0F))
         return out;  // invalid box: no anchor, no cells
@@ -43,13 +47,36 @@ inline ContainerFootprint container_footprint(int vox_x, int vox_y,
     // number of cells, and on the seam between two cells when even, so
     // the box's edges line up with cell seams where possible: a crate
     // two blocks wide occupies two whole cells instead of spilling
-    // into a third.
+    // into a third. A box with its back to a wall instead spans that
+    // axis from the wall's own face into the room: the back edge sits
+    // on the face, never inside the wall, however deep the model is.
     int nx = static_cast<int>(std::lround(w));
     if (nx < 1) nx = 1;
     int ny = static_cast<int>(std::lround(d));
     if (ny < 1) ny = 1;
-    out.anchor_x = static_cast<float>(x) + ((nx & 1) ? 0.5F : 0.0F);
-    out.anchor_y = static_cast<float>(y) + ((ny & 1) ? 0.5F : 0.0F);
+    float lo_x, hi_x, lo_y, hi_y;
+    if (back == 0 || back == 2) {
+        lo_x = back == 0 ? static_cast<float>(x) + 1.0F - w
+                         : static_cast<float>(x);
+        hi_x = back == 0 ? static_cast<float>(x) + 1.0F
+                         : static_cast<float>(x) + w;
+    } else {
+        out.anchor_x = static_cast<float>(x) + ((nx & 1) ? 0.5F : 0.0F);
+        lo_x = out.anchor_x - w * 0.5F;
+        hi_x = out.anchor_x + w * 0.5F;
+    }
+    if (back == 1 || back == 3) {
+        lo_y = back == 1 ? static_cast<float>(y) + 1.0F - d
+                         : static_cast<float>(y);
+        hi_y = back == 1 ? static_cast<float>(y) + 1.0F
+                         : static_cast<float>(y) + d;
+    } else {
+        out.anchor_y = static_cast<float>(y) + ((ny & 1) ? 0.5F : 0.0F);
+        lo_y = out.anchor_y - d * 0.5F;
+        hi_y = out.anchor_y + d * 0.5F;
+    }
+    if (back == 0 || back == 2) out.anchor_x = (lo_x + hi_x) * 0.5F;
+    if (back == 1 || back == 3) out.anchor_y = (lo_y + hi_y) * 0.5F;
     // A cell belongs to the box only when the box covers more than
     // half of it; cells covered up to half belong to neither side.
     // This is what keeps a cabinet one cell wide wherever its anchor
@@ -64,8 +91,8 @@ inline ContainerFootprint container_footprint(int vox_x, int vox_y,
         while (c0 <= c1 && cover(c0) <= 0.5F) ++c0;
         while (c1 >= c0 && cover(c1) <= 0.5F) --c1;
     };
-    span(out.anchor_x - w * 0.5F, out.anchor_x + w * 0.5F, out.x0, out.x1);
-    span(out.anchor_y - d * 0.5F, out.anchor_y + d * 0.5F, out.y0, out.y1);
+    span(lo_x, hi_x, out.x0, out.x1);
+    span(lo_y, hi_y, out.y0, out.y1);
     // The height rounds up: the topmost cell counts as occupied even
     // when only a small part of it is filled.
     out.z_top =

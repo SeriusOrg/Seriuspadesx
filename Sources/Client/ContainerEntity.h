@@ -64,6 +64,9 @@ namespace spades {
 				// seen - no aim finds it, no shot fells it, no blast
 				// topples it, and it leaves with the block it stands on.
 				std::uint8_t decoration = 0;
+				// The wall-hugging mark: the box stands its back
+				// flush against the wall its face names.
+				std::uint8_t wall = 0;
 			};
 			std::vector<Model> models;
 			std::vector<ServerContainer> containers;

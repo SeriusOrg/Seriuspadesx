@@ -635,6 +635,11 @@ struct ContainerState {
         // kind that stands only to be seen - it lends the map no
         // cells, holds no shelves and answers no aim - says one.
         uint8_t decoration = 0;
+        // A wall-hugging kind's own mark, a fourth byte on the
+        // wire: one when the box stands its back flush against
+        // the wall its face names, so the clients lean its anchor
+        // on that wall's face the way the server does.
+        uint8_t wall = 0;
     };
     struct Standing {
         uint8_t model = 0;  // an index into the packet's model table
