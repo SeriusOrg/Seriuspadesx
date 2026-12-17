@@ -836,7 +836,7 @@ namespace spades {
 					model = c.renderer->RegisterModel(kFragTin);
 					// The tin draws at its own factor of the
 					// usual scale, close to the steel's size.
-					scale = usualScale * 0.2F;
+					scale = usualScale * 0.26F;
 					skinSaid = "the loot mode's frag tin";
 				}
 			}

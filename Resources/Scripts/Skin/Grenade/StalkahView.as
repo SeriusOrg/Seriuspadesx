@@ -89,15 +89,16 @@ namespace spades {
 				holdCenter = Vector3(0.0F, 0.0F, -16.5F);
 			} else if (kind == 0 && GrenadeItemModel() != 0) {
 				// The loot's own detailed tin, where the items'
-				// pak carries it: its own body, its width right
-				// of the palm, at its own size.
+				// pak carries it: its own body, a size a third
+				// bigger, walked three quarters of its width left
+				// of its old right-of-the-palm place.
 				if (fragModel is null) {
 					@fragModel = renderer.RegisterModel(
 					  "Models/Items/Grenade.kv6");
 				}
 				@heldModel = fragModel;
-				holdCenter = Vector3(-22.0F, 12.0F, 1.0F);
-				heldScale = 0.2F;
+				holdCenter = Vector3(-5.5F, 12.0F, 1.0F);
+				heldScale = 0.26F;
 			}
 
 			Matrix4 mat = CreateScaleMatrix(0.033F);
