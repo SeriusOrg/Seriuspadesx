@@ -306,6 +306,28 @@ namespace spades {
 			window->Run();
 		}
 
+		void ClientUI::RefreshLootBodyScene(const AABB2& rect,
+		                                  float yaw) {
+			lootBodyRect = rect;
+			lootBodyYaw = yaw;
+			lootBodyAt = time;
+		}
+
+		bool ClientUI::GetLootBodyScene(AABB2& outRect,
+		                                float& outYaw) const {
+			// The page writes this every frame it draws its body
+			// panel; a clock that has moved on without a write
+			// says the page is gone, and the body's scene with
+			// it.
+			if (time - lootBodyAt > 0.2F)
+				return false;
+			outRect = lootBodyRect;
+			outYaw = lootBodyYaw;
+			return true;
+		}
+
+		void ClientUI::ClearLootBodyScene() { lootBodyAt = -1.0e9F; }
+
 		void ClientUI::OpenModeIntro() {
 			// The mode presentation: raised once a match by the team
 			// selection screen once the store is heard, and by the

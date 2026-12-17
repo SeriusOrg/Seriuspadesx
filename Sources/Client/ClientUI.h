@@ -95,6 +95,17 @@ namespace spades {
 			// composer that asked has closed first.
 			bool modeIntroWanted = false;
 
+			// The loot page's body scene: the panel the page cuts
+			// its body preview out of, and the turn its drag leaves
+			// the body at, written by the page every frame it draws
+			// the panel, read by the client when it stands the
+			// camera in the cut-out. The clock the last write
+			// carried says the page is closed the moment the
+			// writes stop.
+			AABB2 lootBodyRect;
+			float lootBodyYaw = 0.0F;
+			float lootBodyAt = -1.0e9F;
+
 			// weak reference
 			Client* client;
 			std::string ignoreInput;
@@ -147,6 +158,15 @@ namespace spades {
 			/** Shows the read-only chat history without taking the input from the game. */
 			void EnterChatPeek();
 			void ExitChatPeek();
+
+			/** The loot page's body scene: written by the page
+			 *  every frame it draws its body panel, read by the
+			 *  client to stand the third-person camera in it. */
+			void RefreshLootBodyScene(const AABB2& rect, float yaw);
+			bool GetLootBodyScene(AABB2& outRect, float& outYaw) const;
+			/** The page closed: the camera returns to the player
+			 *  at once. */
+			void ClearLootBodyScene();
 
 			void RecordChatLog(const std::string&, Vector4 col = {1, 1, 1, 0.8F});
 

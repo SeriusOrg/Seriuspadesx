@@ -146,7 +146,7 @@ namespace spades {
 			// mouse reads what the last frame drew.
 			AABB2 armorPanel;
 			AABB2 helmetSlot, vestSlot;
-			AABB2 previewRect;
+			AABB2 previewRect = AABB2(0.0F, 0.0F, 0.0F, 0.0F);
 
 			// The preview's turn: the yaw the drag leaves it at,
 			// the press it follows and where it began. The yaw
@@ -206,6 +206,12 @@ namespace spades {
 			// local player it stands for changes, the raster only
 			// when the turn or the size moves.
 			void DrawBodyPreview(IRenderer& r);
+
+			// True when the live scene stands in for the raster
+			// picture: a living local player and no headset. The
+			// panel is then a cut-out, and the camera fills it
+			// with the body itself.
+			bool SceneBodyPreview();
 			// The click a press that never travelled stands for:
 			// a pick, and the second on the same row soon after is
 			// the double click, meaning take, put back, use or

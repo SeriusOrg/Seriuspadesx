@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "Client.h"
+#include "ClientUI.h"
 
 #include <Core/ConcurrentDispatch.h>
 #include <Core/Debug.h>
@@ -127,6 +128,13 @@ namespace spades {
 				// There exists an alive (non-spectator) local player
 				if (cg_thirdperson && (isStaff || world->GetNumPlayers() <= 1))
 					return ClientCameraMode::ThirdPersonLocal;
+				// The loot page cuts its body panel out of itself:
+				// the camera stands the player in it while the
+				// page is open.
+				AABB2 lootRect;
+				float lootYaw;
+				if (GetLootBodyScene(lootRect, lootYaw))
+					return ClientCameraMode::ThirdPersonLocal;
 				return ClientCameraMode::FirstPersonLocal;
 			} else {
 				// The local player is dead or a spectator
@@ -181,6 +189,23 @@ namespace spades {
 		}
 		bool Client::IsPlayerBeingFollowed(int playerId) {
 			return HasTargetPlayer(GetCameraMode()) && GetCameraTargetPlayerId() == playerId;
+		}
+
+		bool Client::GetLootBodyScene(AABB2& rect, float& yaw) {
+			// The page writes its panel and its turn every
+			// frame it draws them; a living local player and
+			// no headset are the frame the scene's own camera
+			// stands in.
+			if (!scriptedUI || IsVRFrameActive())
+				return false;
+			if (!world)
+				return false;
+			auto holder = world->GetLocalPlayer();
+			if (!holder)
+				return false;
+			if (!(*holder).IsAlive())
+				return false;
+			return scriptedUI->GetLootBodyScene(rect, yaw);
 		}
 
 		float Client::GetLocalFireVibration() {
@@ -413,6 +438,88 @@ namespace spades {
 					case ClientCameraMode::ThirdPersonLocal:
 					case ClientCameraMode::ThirdPersonFollow: {
 						Player& player = GetCameraTargetPlayer();
+
+						// The loot page's body scene: the page cuts its
+						// body panel out of itself and the live scene
+						// shows through, the camera stood so the body
+						// fills the panel's height, turning with the
+						// drag the page's own preview answers to.
+						AABB2 lootRect;
+						float lootYaw;
+						if (player.IsLocalPlayer() && player.IsAlive() &&
+						    GetLootBodyScene(lootRect, lootYaw)) {
+							// The body's own middle, a little above the
+							// eye (z runs down): halfway between
+								// the feet and the top of the head.
+							Vector3 center = player.GetEye();
+							center.z += 0.3F;
+							// The turn rides the player's own facing,
+							// so the panel shows whoever stands there
+							// however they face; the drag swings the
+							// camera around them.
+							const Vector3 facing = player.GetFront2D();
+							const float yaw =
+							  atan2f(facing.y, facing.x) - lootYaw;
+							const Vector3 front =
+							  MakeVector3(cosf(yaw), sinf(yaw), 0.0F);
+							Vector3 up = {0, 0, -1};
+							// The axes the deathcam itself lays its
+							// view with.
+							const Vector3 right =
+							  -Vector3::Cross(up, front).Normalize();
+							const Vector3 upAxis =
+							  -Vector3::Cross(front, right);
+							// The distance that fills the panel's
+							// height with the body: the panel's share
+							// of the screen against the view's own
+							// angle, a standing body's height
+							// against that share. A standing body is
+							// about 1.8 blocks; the frame takes a
+							// little more, so the body almost fills
+							// the panel without touching its edges.
+							const float halfTanY = tanf(def.fovY * 0.5F);
+							const float halfTanX = tanf(def.fovX * 0.5F);
+							const float panelTan =
+							  std::max(0.02F, lootRect.GetHeight() / sh) *
+							  halfTanY;
+							float distance = (2.1F * 0.5F) / panelTan;
+							distance = Clamp(distance, 1.0F, 6.0F);
+							// The panel's centre is not the screen's
+							// own: the camera keeps its aim and moves
+							// sideways and up, putting the body
+							// wherever the page laid its panel out.
+							const float panelX =
+							  (lootRect.min.x + lootRect.max.x) * 0.5F;
+							const float panelY =
+							  (lootRect.min.y + lootRect.max.y) * 0.5F;
+							const float ndcX = 2.0F * panelX / sw - 1.0F;
+							const float ndcY = 1.0F - 2.0F * panelY / sh;
+							Vector3 eye = center - front * distance -
+							                 right * (distance * ndcX * halfTanX) -
+							                 upAxis * (distance * ndcY * halfTanY);
+							// Pull the camera before any wall the room
+							// shares with the shelves, the deathcam's
+							// own way.
+							const Vector3 dir = eye - center;
+							const Vector3 normDir = dir.Normalize();
+							GameMap::RayCastResult res =
+							  map->CastRay2(center, normDir, 16);
+							if (res.hit && !res.startSolid) {
+								float dist =
+								  (res.hitPos - center).GetLength();
+								float curDist = dir.GetLength();
+								dist -= 0.3F; // near clip plane
+								if (curDist > dist) {
+									float diff = curDist - dist;
+									eye += -normDir * diff;
+								}
+							}
+							def.viewOrigin = eye;
+							def.viewAxis[0] = right;
+							def.viewAxis[1] = upAxis;
+							def.viewAxis[2] = front;
+							break;
+						}
 
 						Vector3 center = player.GetEye();
 						if (!player.IsAlive()) {

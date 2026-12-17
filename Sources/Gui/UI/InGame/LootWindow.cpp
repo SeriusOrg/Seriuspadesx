@@ -334,6 +334,9 @@ namespace spades {
 
 		void LootWindow::Close() {
 			Handle<LootWindow> keepAlive(this);
+			// The body's scene goes with the page: the camera
+			// returns to the player's own eye at once.
+			ui->ClearLootBodyScene();
 			ui->SetActiveUI(owner);
 		}
 
@@ -1083,15 +1086,10 @@ namespace spades {
 
 		void LootWindow::DrawArmorPanel(IRenderer& r,
 		                                const LootState& loot) {
-			// The panel's slate, as with the shelves.
-			SetColorNP(r, MakeVector4(0.13F, 0.13F, 0.13F, 0.9F));
-			r.DrawImage(nullptr, armorPanel);
-			SetColorNP(r, MakeVector4(0.6F, 0.6F, 0.6F, 0.4F));
-			r.DrawOutlinedRect(armorPanel.min.x, armorPanel.min.y,
-			                   armorPanel.max.x, armorPanel.max.y);
-
-			// The two armor slots, a weapon slot's own size: the
-			// helmet above, the vest under it, six pixels apart.
+			// The panel's layout: the two armor slots, a weapon
+			// slot's own size, the helmet above the vest six
+			// pixels apart, and the body itself standing under
+			// the armor it wears.
 			auto* font = GetFont();
 			const float innerX = armorPanel.min.x + 10.0F;
 			const float innerW = armorPanel.GetWidth() - 20.0F;
@@ -1099,17 +1097,62 @@ namespace spades {
 			                   innerW, 42.0F);
 			vestSlot = AABB2(innerX, helmetSlot.max.y + 6.0F,
 			                 innerW, 42.0F);
+			const float top = vestSlot.max.y + 12.0F;
+			previewRect = AABB2(innerX, top, innerW,
+			                     armorPanel.max.y - 8.0F - top);
+			// The panel's slate, as with the shelves: the body's
+			// cut-out is left out of it when the live scene stands
+			// behind the page, so the body shows through it.
+			const bool sceneBody = SceneBodyPreview();
+			SetColorNP(r, MakeVector4(0.13F, 0.13F, 0.13F, 0.9F));
+			AABB2 hole = previewRect;
+			if (sceneBody) {
+				hole.min.x = std::max(hole.min.x, armorPanel.min.x);
+				hole.min.y = std::max(hole.min.y, armorPanel.min.y);
+				hole.max.x = std::min(hole.max.x, armorPanel.max.x);
+				hole.max.y = std::min(hole.max.y, armorPanel.max.y);
+			}
+			if (!sceneBody || hole.max.x <= hole.min.x ||
+			    hole.max.y <= hole.min.y) {
+				r.DrawImage(nullptr, armorPanel);
+			} else {
+				if (hole.min.x > armorPanel.min.x)
+					r.DrawImage(nullptr, AABB2(
+					MakeVector2(armorPanel.min.x,
+					           armorPanel.min.y),
+					MakeVector2(hole.min.x,
+					           armorPanel.max.y)));
+				if (hole.max.x < armorPanel.max.x)
+					r.DrawImage(nullptr, AABB2(
+					MakeVector2(hole.max.x,
+					           armorPanel.min.y),
+					MakeVector2(armorPanel.max.x,
+					           armorPanel.max.y)));
+				if (hole.min.y > armorPanel.min.y)
+					r.DrawImage(nullptr, AABB2(
+					MakeVector2(hole.min.x,
+					           armorPanel.min.y),
+					MakeVector2(hole.max.x, hole.min.y)));
+				if (hole.max.y < armorPanel.max.y)
+					r.DrawImage(nullptr, AABB2(
+					MakeVector2(hole.min.x, hole.max.y),
+					MakeVector2(hole.max.x,
+					           armorPanel.max.y)));
+			}
+			SetColorNP(r, MakeVector4(0.6F, 0.6F, 0.6F, 0.4F));
+			r.DrawOutlinedRect(armorPanel.min.x, armorPanel.min.y,
+			                   armorPanel.max.x, armorPanel.max.y);
 			DrawArmorSlot(r, font, helmetSlot, loot.helmet,
 			              "No helmet");
 			DrawArmorSlot(r, font, vestSlot, loot.vest,
 			              "No combat vest");
-
-			// The body itself, standing under the armor it wears.
-			const float top = vestSlot.max.y + 12.0F;
-			previewRect = AABB2(innerX, top, innerW,
-			                     armorPanel.max.y - 8.0F - top);
-			SetColorNP(r, MakeVector4(0.08F, 0.08F, 0.08F, 0.9F));
-			r.DrawImage(nullptr, previewRect);
+			// The body's preview: dark behind it only when the
+			// raster draws it; the live scene shows through the
+			// cut-out as it stands.
+			if (!sceneBody) {
+				SetColorNP(r, MakeVector4(0.08F, 0.08F, 0.08F, 0.9F));
+				r.DrawImage(nullptr, previewRect);
+			}
 			SetColorNP(r, MakeVector4(0.6F, 0.6F, 0.6F, 0.4F));
 			r.DrawOutlinedRect(previewRect.min.x, previewRect.min.y,
 			                   previewRect.max.x,
@@ -1117,41 +1160,19 @@ namespace spades {
 			DrawBodyPreview(r);
 		}
 
-		void LootWindow::DrawArmorSlot(IRenderer& r,
-		                               client::IFont* font,
-		                               const AABB2& rect,
-		                               const LootStack& armor,
-		                               const char* bare) {
-			if (armor.item == 0) {
-				// A bare slot, drawn and dim like the empty weapon
-				// slots, labelled with what the body goes without.
-				SetColorNP(r,
-				           MakeVector4(0.18F, 0.18F, 0.18F, 0.5F));
-				FillRounded(r, rect, kTileRadius);
-				SetColorNP(r,
-				           MakeVector4(0.45F, 0.45F, 0.45F, 0.35F));
-				for (const AABB2& part :
-				     FrameStrips(rect, kTileRadius, kTileBorder))
-					r.DrawImage(nullptr, part);
-				if (font != nullptr) {
-					const Vector2 size =
-					  font->Measure(bare) * 0.8F;
-					font->DrawShadow(
-					  bare,
-					  MakeVector2(
-					    rect.min.x +
-					      (rect.GetWidth() - size.x) * 0.5F,
-					    rect.min.y + (42.0F - size.y) * 0.5F),
-					  0.8F,
-					  MakeVector4(0.55F, 0.55F, 0.55F, 0.8F),
-					  MakeVector4(0, 0, 0, 0.4F));
-				}
-				return;
-			}
-			// A worn copy draws as any row does, its durability for
-			// the count: the tile says what it is and what it still
-			// stands.
-			DrawRow(font, r, rect, armor.item, armor.count, false);
+		bool LootWindow::SceneBodyPreview() {
+			// The live scene stands in for the raster picture
+			// when the player it would stand for is alive at
+			// the camera and no headset claims the view.
+			Client* c = ui->client;
+			if (c == nullptr || c->GetWorld() == nullptr)
+				return false;
+			if (IsVRFrameActive())
+				return false;
+			auto holder = c->GetWorld()->GetLocalPlayer();
+			if (!holder)
+				return false;
+			return (*holder).IsAlive();
 		}
 
 		void LootWindow::DrawBodyPreview(IRenderer& r) {
@@ -1173,6 +1194,21 @@ namespace spades {
 			  std::sin(now * 0.9F) * 0.05F +
 			  std::sin(now * 0.23F) * 0.03F;
 			const int armStep = int(armIdle * 64.0F);
+			// The live scene stands in for the raster: the
+			// camera frames the body behind the panel, and the
+			// drag's own turn below rides it, so only the write
+			// happens here and the build sleeps.
+			if (SceneBodyPreview()) {
+				if (!previewTurn) {
+					const float dt =
+					  std::max(0.0F, now - previewClock);
+					previewYaw += (kLootPreviewYaw - previewYaw) *
+					                std::min(1.0F, dt * 10.0F);
+				}
+				previewClock = now;
+				ui->RefreshLootBodyScene(previewRect, previewYaw);
+				return;
+			}
 			if (bodyPreview == nullptr || id != bodyPlayerId ||
 			    team != bodyTeamId || armStep != bodyArmStep) {
 				// The body's scene, rebuilt when the local player it
@@ -1499,17 +1535,59 @@ namespace spades {
 
 		void LootWindow::Render() {
 			auto& r = GetManager().GetRenderer();
+			// The live scene stands behind the page when it can:
+			// the backdrop stays lighter for it, and the body's
+			// cut-out shows the scene through.
+			const bool sceneBody = SceneBodyPreview();
 			const float sw = GetManager().screenWidth,
 			          sh = GetManager().screenHeight;
-			SetColorNP(r, MakeVector4(0, 0, 0, 0.55F));
+			SetColorNP(r, MakeVector4(0, 0, 0,
+			                           sceneBody ? 0.3F : 0.55F));
 			r.DrawImage(nullptr, AABB2(0, 0, sw, sh));
 			const float w = std::min(sw - 32.0F, 1340.0F);
 			const float h = std::min(sh - 48.0F, 610.0F);
 			const AABB2 contents((sw - w) * 0.5F, (sh - h) * 0.5F, w, h);
 			// Dark grey, not black: the page stands out over the
 			// backdrop, and the panels a shade under it.
+			// The page's own ground, dark grey so the panels stand
+			// out on it: the body's cut-out is left out of it when
+			// the live scene stands behind the page, so the body
+			// shows through where the page laid its panel out
+			// last. The first frame lays the panel out below,
+			// so it fills whole that once.
 			SetColorNP(r, MakeVector4(0.22F, 0.22F, 0.22F, 0.92F));
-			r.DrawImage(nullptr, contents);
+			AABB2 bodyHole = previewRect;
+			if (sceneBody) {
+				bodyHole.min.x =
+				  std::max(bodyHole.min.x, contents.min.x);
+				bodyHole.min.y =
+				  std::max(bodyHole.min.y, contents.min.y);
+				bodyHole.max.x =
+				  std::min(bodyHole.max.x, contents.max.x);
+				bodyHole.max.y =
+				  std::min(bodyHole.max.y, contents.max.y);
+			}
+			if (!sceneBody || bodyHole.max.x <= bodyHole.min.x ||
+			    bodyHole.max.y <= bodyHole.min.y) {
+				r.DrawImage(nullptr, contents);
+			} else {
+				if (bodyHole.min.x > contents.min.x)
+					r.DrawImage(nullptr, AABB2(
+					MakeVector2(contents.min.x, contents.min.y),
+					MakeVector2(bodyHole.min.x, contents.max.y)));
+				if (bodyHole.max.x < contents.max.x)
+					r.DrawImage(nullptr, AABB2(
+					MakeVector2(bodyHole.max.x, contents.min.y),
+					MakeVector2(contents.max.x, contents.max.y)));
+				if (bodyHole.min.y > contents.min.y)
+					r.DrawImage(nullptr, AABB2(
+					MakeVector2(bodyHole.min.x, contents.min.y),
+					MakeVector2(bodyHole.max.x, bodyHole.min.y)));
+				if (bodyHole.max.y < contents.max.y)
+					r.DrawImage(nullptr, AABB2(
+					MakeVector2(bodyHole.min.x, bodyHole.max.y),
+					MakeVector2(bodyHole.max.x, contents.max.y)));
+			}
 			SetColorNP(r, MakeVector4(0.85F, 0.85F, 0.85F, 0.5F));
 			r.DrawOutlinedRect(contents.min.x, contents.min.y,
 			                   contents.max.x, contents.max.y);

@@ -1494,6 +1494,14 @@ namespace spades {
 			const std::string& GetLootContainerName() const {
 				return lootContainerName;
 			}
+
+			/** The loot page's body scene: the panel the page
+			 *  cuts its body preview out of, and the turn its
+			 *  drag leaves the body at. True while the page
+			 *  shows the live scene behind the cut-out (a
+			 *  living local player and no headset); the values
+			 *  are given back only then. */
+			bool GetLootBodyScene(AABB2& rect, float& yaw);
 			/** Puts a tool in the local player's hands, the keys' own way: the
 			 * loot page's double wears the gun the pockets keep. */
 			void SetSelectedTool(Player::ToolType, bool quiet = false);
