@@ -19,7 +19,7 @@
  */
 
  namespace spades {
-	class ViewSMGSkin : BasicViewWeapon {
+	class KRISSVectorSMGSkin : BasicViewWeapon {
 		private AudioDevice@ audioDevice;
 		private Model@ gunModel1;
 		private Model@ gunModel2;
@@ -34,32 +34,22 @@
 		private double lastSprintState = 0;
 		private double lastRaiseState = 0;
 
-		ViewSMGSkin(Renderer@ r, AudioDevice@ dev){
+		KRISSVectorSMGSkin(Renderer@ r, AudioDevice@ dev){
 			super(r);
 			@audioDevice = dev;
-			@gunModel1 = renderer.RegisterModel
-				("Models/Weapons/SMG/1.kv6");
-			@gunModel2 = renderer.RegisterModel
-				("Models/Weapons/SMG/2.kv6");
-			@magazineModel = renderer.RegisterModel
-				("Models/Weapons/SMG/Magazine.kv6");
+			@gunModel1 = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/1.kv6"));
+			@gunModel2 = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/2.kv6"));
+			@magazineModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Magazine.kv6"));
 
-			@fireSounds[0] = dev.RegisterSound
-				("Sounds/Weapons/SMG/V2Local1.opus");
-			@fireSounds[1] = dev.RegisterSound
-				("Sounds/Weapons/SMG/V2Local2.opus");
-			@fireSounds[2] = dev.RegisterSound
-				("Sounds/Weapons/SMG/V2Local3.opus");
-			@fireSounds[3] = dev.RegisterSound
-				("Sounds/Weapons/SMG/V2Local4.opus");
-			@fireFarSound = dev.RegisterSound
-				("Sounds/Weapons/SMG/FireFar.opus");
-			@fireStereoSound = dev.RegisterSound
-				("Sounds/Weapons/SMG/FireStereo.opus");
-			@reloadSound = dev.RegisterSound
-				("Sounds/Weapons/SMG/ReloadLocal.opus");
+			@fireSounds[0] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Local1.opus"));
+			@fireSounds[1] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Local2.opus"));
+			@fireSounds[2] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Local3.opus"));
+			@fireSounds[3] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Local4.opus"));
+			@fireFarSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireFar.opus"));
+			@fireStereoSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireStereo.opus"));
+			@reloadSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/ReloadLocal.opus"));
 				
-			@scopeImage = renderer.RegisterImage("Gfx/SMG.png");
+			@scopeImage = renderer.RegisterImage(WeaponDressPath(1, "Gfx/SMG.png"));
 
 			// initial raise spring
 			charmRaiseSpring.position = 1;
@@ -247,7 +237,7 @@
 
 	}
 
-	IWeaponSkin@ CreateViewSMGSkin(Renderer@ r, AudioDevice@ dev) {
-		return ViewSMGSkin(r, dev);
+	IWeaponSkin@ CreateKRISSVectorViewSMGSkin(Renderer@ r, AudioDevice@ dev) {
+		return KRISSVectorSMGSkin(r, dev);
 	}
 }

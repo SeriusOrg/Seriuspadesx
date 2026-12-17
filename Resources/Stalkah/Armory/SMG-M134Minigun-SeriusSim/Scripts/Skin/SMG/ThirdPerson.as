@@ -19,7 +19,7 @@
  */
 
 namespace spades {
-	class ThirdPersonMinigunSkin : IToolSkin, IThirdPersonToolSkin, IWeaponSkin, IWeaponSkin2, IWeaponSkin3 {
+	class M134MinigunThirdPersonMinigunSkin : IToolSkin, IThirdPersonToolSkin, IWeaponSkin, IWeaponSkin2, IWeaponSkin3 {
 		private float sprintState;
 		private float raiseState;
 		private Vector3 teamColor;
@@ -118,26 +118,26 @@ namespace spades {
 
 		// --------------------------------------------------------------------
 
-		ThirdPersonMinigunSkin(Renderer@ r, AudioDevice@ dev) {
+		M134MinigunThirdPersonMinigunSkin(Renderer@ r, AudioDevice@ dev) {
 			@renderer = r;
 			@audioDevice = dev;
-			@modelNoMagazine = renderer.RegisterModel("Models/Weapons/SMG/WeaponNoMagazine.kv6");
-			@barrelModel = renderer.RegisterModel("Models/Weapons/SMG/3rdPBarrels.kv6");
+			@modelNoMagazine = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/WeaponNoMagazine.kv6"));
+			@barrelModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/3rdPBarrels.kv6"));
 			// defensive fallback: if 3rdPBarrels.kv6 is missing or
 			// fails to load, use the stock Barrels.kv6 instead of
 			// crashing the renderer on a null model handle.
 			if (barrelModel is null) {
-				@barrelModel = renderer.RegisterModel("Models/Weapons/SMG/Barrels.kv6");
+				@barrelModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Barrels.kv6"));
 			}
-			@fireSounds[0] = dev.RegisterSound("Sounds/Weapons/SMG/V2Local1.opus");
-			@fireSounds[1] = dev.RegisterSound("Sounds/Weapons/SMG/V2Local2.opus");
-			@fireSounds[2] = dev.RegisterSound("Sounds/Weapons/SMG/V2Local3.opus");
-			@fireFarSound = dev.RegisterSound("Sounds/Weapons/SMG/FireFar.opus");
-			@fireStereoSound = dev.RegisterSound("Sounds/Weapons/SMG/FireStereo.opus");
-			@fireSmallReverbSound = dev.RegisterSound("Sounds/Weapons/SMG/V2AmbienceSmall1.opus");
-			@fireLargeReverbSound = dev.RegisterSound("Sounds/Weapons/SMG/V2AmbienceLarge1.opus");
-			@reloadSound = dev.RegisterSound("Sounds/Weapons/SMG/Reload.opus");
-			@spinTickSound = dev.RegisterSound("Sounds/Weapons/SMG/SpinTick.opus");
+			@fireSounds[0] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Local1.opus"));
+			@fireSounds[1] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Local2.opus"));
+			@fireSounds[2] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Local3.opus"));
+			@fireFarSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireFar.opus"));
+			@fireStereoSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireStereo.opus"));
+			@fireSmallReverbSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2AmbienceSmall1.opus"));
+			@fireLargeReverbSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2AmbienceLarge1.opus"));
+			@reloadSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/Reload.opus"));
+			@spinTickSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/SpinTick.opus"));
 		}
 
 		void Update(float dt) {
@@ -242,9 +242,9 @@ namespace spades {
 	}
 
 	// IMPORTANT : le minigun remplace le slot SMG. Le moteur appelle
-	// la fabrique "CreateThirdPersonSMGSkin" (nom codé en dur dans
+	// la fabrique "CreateM134MinigunThirdPersonSMGSkin" (nom codé en dur dans
 	// ClientPlayer.cpp). Fichier pak : Scripts/Skin/SMG/ThirdPerson.as
-	IWeaponSkin@ CreateThirdPersonSMGSkin(Renderer@ r, AudioDevice@ dev) {
-		return ThirdPersonMinigunSkin(r, dev);
+	IWeaponSkin@ CreateM134MinigunThirdPersonSMGSkin(Renderer@ r, AudioDevice@ dev) {
+		return M134MinigunThirdPersonMinigunSkin(r, dev);
 	}
 }

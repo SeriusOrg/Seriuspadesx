@@ -20,7 +20,7 @@
  */
 
 namespace spades {
-	class ViewSMGSkin : BasicViewWeapon {
+	class M4MagpulSMGSkin : BasicViewWeapon {
 		private AudioDevice@ audioDevice;
 		private Model@ gunModel;
 		private Model@ chargingHandleModel;
@@ -46,43 +46,28 @@ namespace spades {
 		private double lastSprintState = 0;
 		private double lastRaiseState = 0;
 
-		ViewSMGSkin( Renderer@ r, AudioDevice@ dev ) {
+		M4MagpulSMGSkin( Renderer@ r, AudioDevice@ dev ) {
 			super( r );
 			@audioDevice = dev;
-			@gunModel = renderer.RegisterModel
-				( "Models/Weapons/SMG/WeaponNoMagazine.kv6" );
-			@chargingHandleModel = renderer.RegisterModel
-				( "Models/Weapons/SMG/ChargingHandle.kv6" );
-			@magazineEmptyModel = renderer.RegisterModel
-				( "Models/Weapons/SMG/MagazineEmpty.kv6" );
-			@magazineLoadedModel = renderer.RegisterModel
-				( "Models/Weapons/SMG/MagazineLoaded.kv6" );
-			@sightsFrontModel = renderer.RegisterModel
-				( "Models/Weapons/SMG/SightsFront.kv6" );
-			@sightsPinModel = renderer.RegisterModel
-				( "Models/Weapons/SMG/SightsPin.kv6" );
-			@sightsReflexModel = renderer.RegisterModel
-				( "Models/Weapons/SMG/SightsReflex.kv6" );
+			@gunModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/WeaponNoMagazine.kv6"));
+			@chargingHandleModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/ChargingHandle.kv6"));
+			@magazineEmptyModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/MagazineEmpty.kv6"));
+			@magazineLoadedModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/MagazineLoaded.kv6"));
+			@sightsFrontModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/SightsFront.kv6"));
+			@sightsPinModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/SightsPin.kv6"));
+			@sightsReflexModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/SightsReflex.kv6"));
 
-			@fireSounds[0] = dev.RegisterSound
-				( "Sounds/Weapons/SMG/FireLocal1.opus" );
-			@fireSounds[1] = dev.RegisterSound
-				( "Sounds/Weapons/SMG/FireLocal2.opus" );
-			@fireSounds[2] = dev.RegisterSound
-				( "Sounds/Weapons/SMG/FireLocal3.opus" );
-			@fireSounds[3] = dev.RegisterSound
-				( "Sounds/Weapons/SMG/FireLocal4.opus" );
-			@fireFarSound = dev.RegisterSound
-				( "Sounds/Weapons/SMG/FireFar.opus" );
-			@fireStereoSound = dev.RegisterSound
-				( "Sounds/Weapons/SMG/FireStereo.opus" );
-			@reloadSound = dev.RegisterSound
-				( "Sounds/Weapons/SMG/ReloadLocal.opus" );
+			@fireSounds[0] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireLocal1.opus"));
+			@fireSounds[1] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireLocal2.opus"));
+			@fireSounds[2] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireLocal3.opus"));
+			@fireSounds[3] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireLocal4.opus"));
+			@fireFarSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireFar.opus"));
+			@fireStereoSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireStereo.opus"));
+			@reloadSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/ReloadLocal.opus"));
 
-			@reflexImage = renderer.RegisterImage
-				( "Gfx/ReflexRound.png" );
+			@reflexImage = renderer.RegisterImage(WeaponDressPath(1, "Gfx/ReflexRound.png"));
 
-			@scopeImage = renderer.RegisterImage("Gfx/SMG.png");
+			@scopeImage = renderer.RegisterImage(WeaponDressPath(1, "Gfx/SMG.png"));
 
 			charmRaiseSpring.position = 1;
 		}
@@ -526,8 +511,8 @@ namespace spades {
 		}
 	}
 
-	IWeaponSkin@ CreateViewSMGSkin( Renderer@ r, AudioDevice@ dev ) {
-		return ViewSMGSkin( r, dev );
+	IWeaponSkin@ CreateM4MagpulViewSMGSkin( Renderer@ r, AudioDevice@ dev ) {
+		return M4MagpulSMGSkin( r, dev );
 	}
 }
 /*

@@ -19,7 +19,7 @@
  */
 
  namespace spades {
-	class ThirdPersonSMGSkin:
+	class KRISSVectorThirdPersonSMGSkin:
 	IToolSkin, IThirdPersonToolSkin, IWeaponSkin, IWeaponSkin2 {
 		private float sprintState;
 		private float raiseState;
@@ -103,28 +103,20 @@
 		private AudioChunk@[] fireLargeReverbSounds(4);
 		private AudioChunk@ reloadSound;
 
-		ThirdPersonSMGSkin(Renderer@ r, AudioDevice@ dev) {
+		KRISSVectorThirdPersonSMGSkin(Renderer@ r, AudioDevice@ dev) {
 			@renderer = r;
 			@audioDevice = dev;
-			@model = renderer.RegisterModel
-				("Models/Weapons/SMG/Weapon.kv6");
+			@model = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Weapon.kv6"));
 
 
-			@fireMediumSounds[0] = dev.RegisterSound
-				("Sounds/Weapons/SMG/V2Third1.opus");
-			@fireMediumSounds[1] = dev.RegisterSound
-				("Sounds/Weapons/SMG/V2Third2.opus");
-			@fireMediumSounds[2] = dev.RegisterSound
-				("Sounds/Weapons/SMG/V2Third3.opus");
-			@fireMediumSounds[3] = dev.RegisterSound
-				("Sounds/Weapons/SMG/V2Third4.opus");
+			@fireMediumSounds[0] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Third1.opus"));
+			@fireMediumSounds[1] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Third2.opus"));
+			@fireMediumSounds[2] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Third3.opus"));
+			@fireMediumSounds[3] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Third4.opus"));
 
-			@fireFarSound = dev.RegisterSound
-				("Sounds/Weapons/SMG/FireFar.opus");
-			@fireStereoSound = dev.RegisterSound
-				("Sounds/Weapons/SMG/FireStereo.opus");
-			@reloadSound = dev.RegisterSound
-				("Sounds/Weapons/SMG/Reload.opus");
+			@fireFarSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireFar.opus"));
+			@fireStereoSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireStereo.opus"));
+			@reloadSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/Reload.opus"));
 
 		}
 
@@ -169,7 +161,7 @@
 		}
 	}
 
-	IWeaponSkin@ CreateThirdPersonSMGSkin(Renderer@ r, AudioDevice@ dev) {
-		return ThirdPersonSMGSkin(r, dev);
+	IWeaponSkin@ CreateKRISSVectorThirdPersonSMGSkin(Renderer@ r, AudioDevice@ dev) {
+		return KRISSVectorThirdPersonSMGSkin(r, dev);
 	}
 }

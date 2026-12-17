@@ -24,7 +24,7 @@ This script was created using Mistral AI's Vibe (fast/low energy setting)
 // array<float>, array<Matrix4>): one index = one live trail.
 
 namespace spades {
-	class ViewMinigunModSkin : BasicViewWeapon {
+	class M134MinigunMinigunModSkin : BasicViewWeapon {
 		private AudioDevice@ audioDevice;
 
 		private Model@ gunModel;
@@ -407,36 +407,36 @@ namespace spades {
 			return rightHandOffset;
 		}
 
-		ViewMinigunModSkin(Renderer@ r, AudioDevice@ dev) {
+		M134MinigunMinigunModSkin(Renderer@ r, AudioDevice@ dev) {
 			super(r);
 			@audioDevice = dev;
 
 			// load models
-			@gunModel = renderer.RegisterModel("Models/Weapons/SMG/WeaponNoMagazine.kv6");
-			@barrelModel = renderer.RegisterModel("Models/Weapons/SMG/Barrels.kv6");
-			@magazineModel = renderer.RegisterModel("Models/Weapons/SMG/Magazine.kv6");
-			@rearSightModel = renderer.RegisterModel("Models/Weapons/SMG/SightRear.kv6");
+			@gunModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/WeaponNoMagazine.kv6"));
+			@barrelModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Barrels.kv6"));
+			@magazineModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Magazine.kv6"));
+			@rearSightModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/SightRear.kv6"));
 
 			// load sounds
-			@fireSounds[0] = dev.RegisterSound("Sounds/Weapons/SMG/V2Local1.opus");
-			@fireSounds[1] = dev.RegisterSound("Sounds/Weapons/SMG/V2Local2.opus");
-			@fireSounds[2] = dev.RegisterSound("Sounds/Weapons/SMG/V2Local3.opus");
-			@fireSounds[3] = dev.RegisterSound("Sounds/Weapons/SMG/V2Local4.opus");
-			@fireFarSound = dev.RegisterSound("Sounds/Weapons/SMG/FireFar.opus");
-			@fireStereoSound = dev.RegisterSound("Sounds/Weapons/SMG/FireStereo.opus");
-			@fireSmallReverbSounds[0] = dev.RegisterSound("Sounds/Weapons/SMG/V2AmbienceSmall1.opus");
-			@fireSmallReverbSounds[1] = dev.RegisterSound("Sounds/Weapons/SMG/V2AmbienceSmall2.opus");
-			@fireSmallReverbSounds[2] = dev.RegisterSound("Sounds/Weapons/SMG/V2AmbienceSmall3.opus");
-			@fireSmallReverbSounds[3] = dev.RegisterSound("Sounds/Weapons/SMG/V2AmbienceSmall4.opus");
-			@fireLargeReverbSounds[0] = dev.RegisterSound("Sounds/Weapons/SMG/V2AmbienceLarge1.opus");
-			@fireLargeReverbSounds[1] = dev.RegisterSound("Sounds/Weapons/SMG/V2AmbienceLarge2.opus");
-			@fireLargeReverbSounds[2] = dev.RegisterSound("Sounds/Weapons/SMG/V2AmbienceLarge3.opus");
-			@fireLargeReverbSounds[3] = dev.RegisterSound("Sounds/Weapons/SMG/V2AmbienceLarge4.opus");
-			@reloadSound = dev.RegisterSound("Sounds/Weapons/SMG/ReloadLocal.opus");
-			@spinLoopSound = dev.RegisterSound("Sounds/Weapons/SMG/SpinLoop.opus");
-			@spinDownSound = dev.RegisterSound("Sounds/Weapons/SMG/SpinDown.opus");
-			@spinTickSound = dev.RegisterSound("Sounds/Weapons/SMG/SpinTick.opus");
-			@sightClickSound = dev.RegisterSound("Sounds/Weapons/SMG/SightClic.opus");
+			@fireSounds[0] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Local1.opus"));
+			@fireSounds[1] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Local2.opus"));
+			@fireSounds[2] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Local3.opus"));
+			@fireSounds[3] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Local4.opus"));
+			@fireFarSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireFar.opus"));
+			@fireStereoSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireStereo.opus"));
+			@fireSmallReverbSounds[0] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2AmbienceSmall1.opus"));
+			@fireSmallReverbSounds[1] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2AmbienceSmall2.opus"));
+			@fireSmallReverbSounds[2] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2AmbienceSmall3.opus"));
+			@fireSmallReverbSounds[3] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2AmbienceSmall4.opus"));
+			@fireLargeReverbSounds[0] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2AmbienceLarge1.opus"));
+			@fireLargeReverbSounds[1] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2AmbienceLarge2.opus"));
+			@fireLargeReverbSounds[2] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2AmbienceLarge3.opus"));
+			@fireLargeReverbSounds[3] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2AmbienceLarge4.opus"));
+			@reloadSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/ReloadLocal.opus"));
+			@spinLoopSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/SpinLoop.opus"));
+			@spinDownSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/SpinDown.opus"));
+			@spinTickSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/SpinTick.opus"));
+			@sightClickSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/SightClic.opus"));
 
 			// smoke trail sprite. NOTE: RegisterImage returns null
 			// SILENTLY when a path does not resolve (no log line,
@@ -1028,9 +1028,9 @@ namespace spades {
 	}
 
 	// The engine hardcodes this factory name for the SMG slot.
-	// Keep it, even though the class is ViewMinigunModSkin.
+	// Keep it, even though the class is M134MinigunMinigunModSkin.
 	// Pak path: Scripts/Skin/SMG/View.as
-	IWeaponSkin@ CreateViewSMGSkin(Renderer@ r, AudioDevice@ dev) {
-		return ViewMinigunModSkin(r, dev);
+	IWeaponSkin@ CreateM134MinigunViewSMGSkin(Renderer@ r, AudioDevice@ dev) {
+		return M134MinigunMinigunModSkin(r, dev);
 	}
 }
