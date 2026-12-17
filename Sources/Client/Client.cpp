@@ -110,6 +110,15 @@ namespace spades {
 				SPLog("cannot read stalkah.toml: %s", ex.what());
 				return;
 			}
+			// A file the manager cannot find leaves the table's
+			// own numbers in place - silent until this line, so a
+			// stale pak or an empty copy now says so in the log.
+			if (text.empty()) {
+				SPLog(
+					"stalkah.toml not found: the armory keeps "
+					"the table's own numbers");
+				return;
+			}
 			const host::feature::Toml toml =
 			  host::feature::Toml::parse(text);
 			// The table's names folded, as the reader folds the
