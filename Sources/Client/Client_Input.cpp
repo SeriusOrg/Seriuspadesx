@@ -38,6 +38,7 @@
 #include "MapView.h"
 #include "PaletteView.h"
 #include "PieMenuView.h"
+#include "Stalkah.h"
 #include "Teamplay.h"
 
 #include "GameMap.h"
@@ -1032,7 +1033,7 @@ namespace spades {
 						if (p.IsToolGrenade() &&
 							p.CountGrenadeKinds() > 1) {
 							p.SetGrenadeKind(p.NextGrenadeKind());
-						} else if (p.IsToolGrenade() && !p.HasLiveC4()) {
+						} else if (p.IsToolGrenade() && !Stalkah::HasLiveC4(p)) {
 							// Ztalkah: the grenade word on a lone kind hands
 							// the post back - the bare hands take it, the
 							// pocket keeps its stack.
