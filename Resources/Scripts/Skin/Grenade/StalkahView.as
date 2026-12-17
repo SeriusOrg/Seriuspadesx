@@ -41,7 +41,7 @@ namespace spades {
 		// settled on a ready pose, -1 while it plays.
 		private float mineReadyAt;
 
-		ViewGrenadeSkin(Renderer@ r, AudioDevice@ dev) {
+		StalkahViewGrenadeSkin(Renderer@ r, AudioDevice@ dev) {
 			super(r, dev);
 
 			// The clock starts unready.
