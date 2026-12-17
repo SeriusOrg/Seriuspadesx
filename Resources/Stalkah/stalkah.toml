@@ -58,15 +58,17 @@ equipment = 4
 # seconds a reload takes. t<tier>.slow: 1 when the gun slows the
 # walk. t<tier>.damage: torso, head, arms, legs. t<tier>.recoil:
 # the kick. t<tier>.radius: how far a shot carries at full strength.
-# tiers: the loot tiers a shelf may draw the weapon at.
-# description: the loot tooltip's one line. Both mirror the
-# table's own word, written out to read; the game skips them.
+# name: the name the interface shows. tiers: the loot tiers
+# a shelf may draw the weapon at. description: the loot
+# tooltip's one line. All three mirror the table's own word,
+# written out to read; the game skips them.
 #
 # The armory's own sixteen, the table's defaults written out:
 # a line deleted keeps the table's number, a line changed
 # writes over it.
 
 [armory.ballista]
+name = Ballista
 tiers = 4, 5
 description = Lever-action sniper rifle.
 zoom = 4.0
@@ -112,6 +114,7 @@ t5.recoil = 1.0
 t5.radius = 90
 
 [armory.kar98k]
+name = Kar98k
 tiers = 1, 2, 3, 4, 5
 description = Bolt-action rifle.
 zoom = 0
@@ -157,6 +160,7 @@ t5.recoil = 0.6
 t5.radius = 80
 
 [armory.m14]
+name = M14
 tiers = 1, 2, 3, 4, 5
 description = Semi-automatic rifle.
 zoom = 0
@@ -202,6 +206,7 @@ t5.recoil = 0.6
 t5.radius = 80
 
 [armory.rpg7]
+name = RPG7
 tiers = 1, 2, 3, 4, 5
 description = Rocket launcher.
 zoom = 0
@@ -247,6 +252,7 @@ t5.recoil = 0.6
 t5.radius = 80
 
 [armory.riflolver]
+name = Riflolver
 tiers = 1, 2, 3, 4, 5
 description = Revolving rifle.
 zoom = 0
@@ -292,6 +298,7 @@ t5.recoil = 0.6
 t5.radius = 80
 
 [armory.sv99]
+name = SV99
 tiers = 1, 2, 3, 4, 5
 description = Bolt-action sniper rifle.
 zoom = 0
@@ -337,6 +344,7 @@ t5.recoil = 0.6
 t5.radius = 80
 
 [armory.usptorque]
+name = USPTorque
 tiers = 1, 2, 3, 4, 5
 description = Semi-automatic pistol.
 zoom = 0
@@ -382,6 +390,7 @@ t5.recoil = 0.6
 t5.radius = 36
 
 [armory.remington870]
+name = Remington870
 tiers = 1, 2, 3, 4, 5
 description = Pump-action shotgun.
 zoom = 0
@@ -427,6 +436,7 @@ t5.recoil = 0.6
 t5.radius = 32
 
 [armory.spas12]
+name = SPAS12
 tiers = 1, 2, 3, 4, 5
 description = Combat shotgun.
 zoom = 0
@@ -472,6 +482,7 @@ t5.recoil = 0.6
 t5.radius = 32
 
 [armory.ak47]
+name = AK47
 tiers = 1, 2, 3, 4, 5
 description = Assault rifle.
 zoom = 0
@@ -517,6 +528,7 @@ t5.recoil = 0.6
 t5.radius = 36
 
 [armory.augtorque]
+name = AUGTorque
 tiers = 1, 2, 3, 4, 5
 description = Bullpup assault rifle.
 zoom = 0
@@ -562,6 +574,7 @@ t5.recoil = 0.6
 t5.radius = 36
 
 [armory.brengun]
+name = BrenGun
 tiers = 1, 2, 3, 4, 5
 description = Machine gun.
 zoom = 0
@@ -607,6 +620,7 @@ t5.recoil = 0.6
 t5.radius = 36
 
 [armory.krissvector]
+name = KRISSVector
 tiers = 1, 2, 3, 4, 5
 description = Submachine gun.
 zoom = 0
@@ -652,6 +666,7 @@ t5.recoil = 0.6
 t5.radius = 36
 
 [armory.m134minigun]
+name = M134Minigun
 tiers = 1, 2, 3, 4, 5
 description = Rotary minigun.
 zoom = 0
@@ -697,6 +712,7 @@ t5.recoil = 0.6
 t5.radius = 36
 
 [armory.m4magpul]
+name = M4Magpul
 tiers = 1, 2, 3, 4, 5
 description = Carbine.
 zoom = 0
@@ -742,6 +758,7 @@ t5.recoil = 0.6
 t5.radius = 36
 
 [armory.mp5k]
+name = MP5K
 tiers = 1, 2, 3, 4, 5
 description = Submachine gun.
 zoom = 0
