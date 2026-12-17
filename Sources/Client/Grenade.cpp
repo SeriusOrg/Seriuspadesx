@@ -65,15 +65,6 @@ namespace spades {
 			// grenade's own flight below, its fuse a wait only
 			// the remote's word ends.
 			if (kind == 2 || kind == 3) {
-				// The seat's own word: the block the placing ray
-				// met leaving the map - torn by a blast or dug
-				// away - ends the wait the next tick.
-				if (supportSet) {
-					const Handle<GameMap> m = world.GetMap();
-					if (m && !m->IsSolid(support.x, support.y,
-						support.z))
-						fuse = 0.0F;
-				}
 				if (kind == 2 && fuse > 1.5F &&
 				    EnemyWithinReach())
 					fuse = 1.0F;

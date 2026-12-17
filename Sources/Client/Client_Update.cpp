@@ -53,6 +53,7 @@
 
 #include "GameMap.h"
 #include "Grenade.h"
+#include "Stalkah.h"
 #include "Weapon.h"
 #include "World.h"
 
@@ -459,76 +460,10 @@ namespace spades {
 					trace.positions.push_back(nade->GetPosition());
 				}
 
-				// The placed mines speak their tell: a beep a
-				// second while they sit, the watcher's last
-				// second and the wick's last two turning to
-				// the quick word - the ear reads at the plate
-				// itself what the red blink once said.
-				for (const auto& nade : grenades) {
-					if (!nade->IsMine())
-						continue;
-					const float fuse = nade->GetFuse();
-					float& prev = mineBeeps[nade.get()];
-					int beep = 0; // 1 the quick word, 2 the slow
-					if (nade->IsWickMine()) {
-						// the wick burns its ten: a beep a second,
-						// the last two the quick word, a third of a
-						// second apart
-						if (fuse > 2.0F) {
-							if (static_cast<int>(fuse) <
-								static_cast<int>(prev))
-								beep = 2;
-						} else {
-							static const float kLast[6] = {
-								2.0F, 1.67F, 1.34F, 1.01F, 0.68F, 0.35F};
-							for (float mark : kLast)
-								if (prev > mark && fuse <= mark) {
-									beep = 1;
-									break;
-								}
-						}
-					} else {
-						// the watcher holds on its long fuse: a beep
-						// a second it holds, the enemy's step snaps
-						// it to a one-second triple
-						if (fuse > 1.5F) {
-							if (static_cast<int>(fuse) <
-								static_cast<int>(prev))
-								beep = 2;
-						} else {
-							static const float kTrip[3] = {
-								0.99F, 0.7F, 0.4F};
-							for (float mark : kTrip)
-								if (prev > mark && fuse <= mark) {
-									beep = 1;
-									break;
-								}
-						}
-					}
-					prev = fuse;
-					if (beep != 0 && !IsMuted()) {
-						Handle<IAudioChunk> c =
-							audioDevice->RegisterSound(
-								beep == 1 ? "Sounds/Feedback/Beep1.opus"
-									: "Sounds/Feedback/Beep2.opus");
-						audioDevice->Play(c.GetPointerOrNull(),
-							nade->GetPosition(), AudioParam());
-					}
-				}
-				for (auto it = mineBeeps.begin();
-					     it != mineBeeps.end();) {
-					bool found = false;
-					for (const auto& nade : grenades) {
-						if (nade.get() == it->first) {
-							found = true;
-							break;
-						}
-					}
-					if (!found)
-						it = mineBeeps.erase(it);
-					else
-						++it;
-				}
+				// The placed mines speak their tell and watch
+				// their seats: the beeps, the ledgers, the
+				// seat tests - all of it lives in Stalkah.
+				Stalkah::MinesFrame(*this);
 
 				// spawn snow particles when christmas season is active
 				if (isChristmasOn)
@@ -2185,18 +2120,6 @@ namespace spades {
 			SPADES_MARK_FUNCTION();
 
 			const auto& origin = g.GetPosition();
-			// A blast near a sitting mine trips it as well:
-			// the shock is a word the plate answers the
-			// next tick, the same the shot and the dug-
-			// away seat speak.
-			for (const auto& nade : world->GetAllGrenades()) {
-				if (!nade->IsMine())
-					continue;
-				if ((nade->GetPosition() - origin)
-					.GetSquaredLength() < 25.0F)
-					nade->Trip();
-			}
-
 			if (!IsMuted() && origin.z < 63.0F) {
 				Handle<IAudioChunk> c =
 				  audioDevice->RegisterSound("Sounds/Weapons/Grenade/Bounce.opus");
@@ -2246,94 +2169,18 @@ namespace spades {
 
 			// The loot mode's smoke tin ends in a standing
 			// cloud, not a blast: no blocks torn, no wave
-			// on the map. The shroud grows its own way:
-			// the spread first, a wide ring of low sprites
-			// swelling fast to its ten-block reach, then
-			// the climb, the higher sprites waking later
-			// so the column reads as rising slow to its
-			// fifteen. From ten seconds it thins away
-			// from the ground up, the low sprites fading
-			// first, the crown hanging on a few seconds
-			// more. The hiss, when the set carries one,
-			// is the whole sound of it.
+			// on the map. The whole tin - the shroud, the
+			// hiss and all - lives in Stalkah.
 			if (g.IsSmoke()) {
-				const Vector4 gray =
-				  MakeVector4(0.78F, 0.78F, 0.78F, 0.85F);
-				// The spread: a wide ring of low sprites,
-				// swelling fast at first, damped to rest at
-				// the reach - the low ones living just past
-				// ten seconds, thinning away first from the
-				// ground.
-				for (int i = 0; i < 24; ++i) {
-					auto ent = stmp::make_unique<SmokeSpriteEntity>(
-						*this, gray, 12.0F,
-						SmokeSpriteEntity::Type::Steady);
-					const Vector3 jitter =
-						MakeVector3(
-							(SampleRandomFloat() - 0.5F) * 9.0F,
-							(SampleRandomFloat() - 0.5F) * 9.0F,
-							-SampleRandomFloat() * 2.5F);
-					ent->SetTrajectory(
-						g.GetPosition() + jitter,
-						MakeVector3(
-							(SampleRandomFloat() - 0.5F) * 0.1F,
-							(SampleRandomFloat() - 0.5F) * 0.1F,
-							-(0.03F + SampleRandomFloat() * 0.04F)),
-							0.4F, 0.0F);
-					ent->SetRotation(SampleRandomFloat() * kTwoPi);
-					ent->SetRadius(
-						2.6F + SampleRandomFloat() * 0.6F,
-						1.2F, 0.5F);
-					ent->SetLifeTime(
-						13.0F + SampleRandomFloat() * 0.5F,
-						0.4F, 3.0F);
-					ent->SetBlockHitAction(BlockHitAction::Ignore);
-					AddLocalEntity(std::move(ent));
-				}
-				// The climb: the sprites stand the column, each
-				// higher one waking later than the one below,
-				// so the shroud reads as rising slow - and the
-				// crown outlives the ground, the fade working
-				// its way up.
-				for (int i = 0; i < 14; ++i) {
-					const float h = i / 13.0F; // ground to crown
-					auto ent = stmp::make_unique<SmokeSpriteEntity>(
-						*this, gray, 12.0F,
-						SmokeSpriteEntity::Type::Steady);
-					ent->SetTrajectory(
-						g.GetPosition() +
-							MakeVector3(
-								(SampleRandomFloat() - 0.5F) * 2.5F,
-								(SampleRandomFloat() - 0.5F) * 2.5F,
-								-1.5F - h * 13.0F),
-							MakeVector3(
-								(SampleRandomFloat() - 0.5F) * 0.05F,
-								(SampleRandomFloat() - 0.5F) * 0.05F,
-								-(0.06F + SampleRandomFloat() * 0.05F)),
-								0.3F, 0.0F);
-					ent->SetRotation(SampleRandomFloat() * kTwoPi);
-					ent->SetRadius(
-						2.2F + SampleRandomFloat() * 0.6F,
-						0.25F, 0.9F);
-					ent->SetLifeTime(
-						13.0F + h * 3.0F,
-						0.4F + h * 7.0F, 3.0F);
-					ent->SetBlockHitAction(BlockHitAction::Ignore);
-					AddLocalEntity(std::move(ent));
-				}
-				if (!IsMuted() && FileManager::FileExists(
-					      "Sounds/Weapons/Grenade/Smoke.opus")) {
-					Handle<IAudioChunk> c = audioDevice->RegisterSound(
-						  "Sounds/Weapons/Grenade/Smoke.opus");
-					const float blocks =
-					  (lastSceneDef.viewOrigin - g.GetPosition())
-						    .GetLength();
-					AudioParam param;
-					param.volume = 6.0F / (1.0F + blocks / 10.0F);
-					audioDevice->PlayLocal(c.GetPointerOrNull(), param);
-				}
+				Stalkah::GrowSmoke(*this, g);
 				return; // a tin, not a bomb
 			}
+
+			// A blast near a sitting mine trips it as
+			// well: the shock is a word the plate answers
+			// the next tick, the same the shot and the
+			// dug-away seat speak.
+			Stalkah::BlastTripsMines(*world, g.GetPosition());
 
 			// The fury's own head ends in the grenade's whole show, plus a
 			// small plume of black smoke over it - dark and brief, emitted
