@@ -173,13 +173,13 @@ namespace armory {
                 {0.5F, 14, 50, 2.5F, false, {69, 140, 46, 46}, 0.6F, 80.0F},
             },
         },
-        {   // The USPTorque: semi-automatic pistol. The paths
-            // point at the pak's own folder; the tiers start
-            // from the class ladder's loot rungs.
+        {   // The USPTorque: a pistol that fights among the SMGs -
+            // light rounds, the SMG's own folder and tree. The
+            // tiers start from the class ladder's loot rungs.
             "USPTorque",
             "Semi-automatic pistol.",
-            "Armory/SEMI-USPTorque-Nuceto/",
-            "Armory/SEMI-USPTorque-Nuceto/Models/Weapons/Rifle/Weapon.kv6",
+            "Armory/SMG-USPTorque-Nuceto/",
+            "Armory/SMG-USPTorque-Nuceto/Models/Weapons/SMG/Weapon.kv6",
             1,
             0,
             5,
