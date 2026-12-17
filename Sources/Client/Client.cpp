@@ -2042,8 +2042,8 @@ void LoadTuning() {
 	std::call_once(once, [] {
 		std::string text;
 		try {
-			if (FileManager::FileExists("stalkah.toml"))
-				text = FileManager::ReadAllBytes("stalkah.toml");
+			if (spades::FileManager::FileExists("stalkah.toml"))
+				text = spades::FileManager::ReadAllBytes("stalkah.toml");
 		} catch (const std::exception& ex) {
 			SPLog("cannot read stalkah.toml: %s", ex.what());
 			return;
