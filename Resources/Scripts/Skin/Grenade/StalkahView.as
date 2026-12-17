@@ -260,10 +260,14 @@ namespace spades {
 			// The remote's own place in that hand: half its
 			// height above the fist, its own centre back over
 			// the fist's centre - the fist grips the middle
-			// of the case, not its end - model units at the
-			// tool's own 0.033 scale.
+			// of the case, not its end - and the forearm kept
+			// clear of the case: off to the right by half the
+			// width it shows, back by the depth it shows, the
+			// yaw's own projection of its 4x8 case in model
+			// units at the tool's own 0.033 scale.
 			Vector3 remote = left + Vector3(
-			  -1.0F * 0.033F, 0.0F, -8.0F * 0.033F);
+			  -1.0F * 0.033F - 4.1F * 0.033F,
+			  -8.7F * 0.033F, -8.0F * 0.033F);
 			Matrix4 remoteYaw = CreateRotateMatrix(
 			  Vector3(0.0F, 0.0F, 1.0F), rad(220.0F));
 

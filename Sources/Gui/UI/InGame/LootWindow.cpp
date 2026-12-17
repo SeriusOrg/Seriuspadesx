@@ -662,25 +662,63 @@ namespace spades {
 			try {
 				std::unique_ptr<gui::ui::VoxelModelPreview> preview;
 				const char* model_path = LootItemModel(item);
-				if (model_path != nullptr) {
-											// A gun uses its own skin, the store page's way.
-					auto stream = FileManager::OpenForReading(model_path);
-					if (stream) {
+				// The armory gun's own picture tries its pak's
+				// Weapon first, then the same carve without its
+				// magazine, then the stock shape of the class it
+				// fights as - a gun uses its own skin, the store
+				// page's way - and every fall is logged once, so
+				// the carves it fell short of can be made later.
+				std::vector<std::string> own;
+				if (LootIsArmory(item)) {
+					const auto& w =
+					  training::armory::kWeapons[LootArmoryIndex(item)];
+					static const char* const kClassDirs[3] = {
+					  "Rifle", "SMG", "Shotgun"};
+					const char* dir =
+					  w.kind >= 0 && w.kind < 3
+					    ? kClassDirs[w.kind] : "Rifle";
+					const std::string pak(w.dress != nullptr ? w.dress : "");
+					own.push_back(pak + "Models/Weapons/" + dir +
+					                "/Weapon.kv6");
+					own.push_back(pak + "Models/Weapons/" + dir +
+					                "/WeaponNoMagazine.kv6");
+					own.push_back(std::string("Models/Weapons/") + dir +
+					                "/Weapon.kv6");
+				}
+				if (model_path != nullptr || !own.empty()) {
+					std::vector<std::string> chain = std::move(own);
+					if (chain.empty())
+						chain.push_back(model_path);
+					for (const std::string& path : chain) {
+						auto stream = FileManager::OpenForReading(path);
+						if (!stream)
+							continue;
 						auto model = VoxelModel::LoadKV6(*stream);
 						stream.reset();
-						if (model) {
-													// The model's pose: the ammo turns its nose to the
-													// tile's upper-right corner, the rest stand as
-													// drawn.
-							gui::SkinPreviewScene scene;
-							gui::SkinPreviewPart part;
-							part.model = model;
-							part.matrix = LootItemModelPose(item);
-							scene.parts.push_back(part);
-							preview = std::make_unique<
+						if (!model)
+							continue;
+						if (chain.size() > 1 && path != chain.front())
+							SPLog("Ztalkah: %s's loot picture falls "
+							       "back to %s",
+							       training::armory::kWeapons
+							         [LootArmoryIndex(item)].name,
+							       path.c_str());
+						// The model's pose: the ammo turns its nose to
+						// the tile's upper-right corner, the rest stand
+						// as drawn.
+						gui::SkinPreviewScene scene;
+						gui::SkinPreviewPart part;
+						part.model = model;
+						part.matrix = LootItemModelPose(item);
+						scene.parts.push_back(part);
+						preview = std::make_unique<
 							  gui::ui::VoxelModelPreview>(scene);
-						}
+						break;
 					}
+					if (chain.size() > 1 && !preview)
+						SPLog("Ztalkah: %s has no loot picture at all",
+						       training::armory::kWeapons
+						         [LootArmoryIndex(item)].name);
 				} else {
 					// Everything else uses the dev block: a cube lit by
 					// the tint, white for bandages, green for the medkit,

@@ -181,6 +181,14 @@ namespace spades {
 				if (GetNumGrenades() <= 0)
 					newInput.primary = false;
 
+				// The remote keeps its post while a charge waits
+				// in the field or a spare rides the pockets: both
+				// gone, the hand goes over like any emptied
+				// kind's.
+				if (grenadeKind == 3 && GetNumGrenades() <= 0 &&
+				    !Stalkah::HasLiveC4(*this))
+					Stalkah::HandOverEmptyKind(*this);
+
 				// The mine is placed, not cooked: both its presses
 				// are Stalkah's own word - the left the watcher,
 				// the right the wick.

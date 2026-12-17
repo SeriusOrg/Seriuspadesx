@@ -637,8 +637,12 @@ namespace spades {
 
 		void Stalkah::HandOverEmptyKind(Player& p) {
 			SPADES_MARK_FUNCTION();
-			if (p.grenadeKind == 3 ||
-			    p.GrenadeKindCount(p.grenadeKind) > 0)
+			// The remote holds its post while one of its own
+			// waits in the field or a spare rides the pockets;
+			// both gone, its hand goes over like any other
+			// emptied kind's.
+			if (p.GrenadeKindCount(p.grenadeKind) > 0 ||
+			    (p.grenadeKind == 3 && HasLiveC4(p)))
 				return;
 			if (p.CountGrenadeKinds() > 0) {
 				p.SetGrenadeKind(p.NextGrenadeKind());
