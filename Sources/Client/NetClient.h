@@ -292,7 +292,7 @@ namespace spades {
 			void SendHit(int targetPlayerId, HitType type) override;
 			void SendGrenade(const Grenade&) override;
 			void SendC4Blast() override;
-		void SendMineShot(Vector3) override;
+			void SendMineShot(Vector3) override;
 			void SendTool() override;
 			void SendHeldBlockColor() override;
 			void SendBlockAction(IntVector3, BlockActionType) override;

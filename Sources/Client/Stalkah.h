@@ -69,12 +69,12 @@ namespace spades {
 
 			/** A pellet's own test: any mine the shot passes
 			 *  within half a block of answers the next tick. The
-		 *  places it trips come back out: the shot's own
-		 *  word to the server. */
+			 *  places it trips come back out: the shot's own
+			 *  word to the server. */
 			static void ShotVsMines(World&, const Vector3& muzzle,
 				const Vector3& dir,
 				const GameMap::RayCastResult&,
-			std::vector<Vector3>* tripped = nullptr);
+				std::vector<Vector3>* tripped = nullptr);
 
 			/** The kinds the loot mode's grenades are born with:
 			 *  no byte the frag, one the tin, two the watcher,

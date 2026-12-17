@@ -481,8 +481,6 @@ namespace spades {
 			}
 		}
 
-		
-
 		void Stalkah::WireShotMine(World* w, NetPacketReader& r) {
 			SPADES_MARK_FUNCTION();
 
@@ -500,9 +498,9 @@ namespace spades {
 				if ((g->GetPosition() - pos).GetSquaredLength() < 1.0F)
 					g->fuse = 0.0F;
 			}
-	}
+		}
 
-bool Stalkah::IsMode(Client& c) {
+		bool Stalkah::IsMode(Client& c) {
 			// The wire says the mode too, for a second client over the
 			// LAN where no training host runs; the host alone says it
 			// before the handshake does.

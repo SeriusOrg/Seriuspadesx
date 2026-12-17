@@ -101,8 +101,8 @@ namespace spades {
 			 * server is told about. */
 			virtual void LocalPlayerHitProp(int /*containerIndex*/) {}
 			/** Called when the local player's shot trips a placed
-			 *  mine: the position names the plate the server is
-			 *  told about. */
+			*  mine: the position names the plate the server is
+			*  told about. */
 			virtual void LocalPlayerShotMine(Vector3 /*pos*/) {}
 			virtual void AddBulletTracer(Player& player, Vector3 muzzlePos, Vector3 hitPos) = 0;
 
