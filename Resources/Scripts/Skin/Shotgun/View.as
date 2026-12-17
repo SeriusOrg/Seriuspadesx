@@ -458,6 +458,12 @@ namespace spades {
 	// skin when one is worn (the mod's whole View skin, its models
 	// and their transforms together), the stock gun's otherwise.
 	IWeaponSkin@ CreateViewShotgunSkin(Renderer@ r, AudioDevice@ dev) {
+#if ARMORY
+		// The loot's armory run, ten and up: the pickers the
+		// mode ships hand the worn gun's pak its own skin.
+		if (WeaponDressTier(2) >= 10)
+			return ArmoryShotgunSkin(WeaponDressTier(2), r, dev);
+#endif
 #if DRESSES
 		switch(WeaponDressTier(2)) {
 		case 2: return ViewShotgunSPASSkin(r, dev);

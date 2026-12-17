@@ -224,6 +224,12 @@ namespace spades {
 	}
 
 	IWeaponSkin@ CreateThirdPersonRifleSkin(Renderer@ r, AudioDevice@ dev) {
+#if ARMORY
+		// The loot's armory run, ten and up: the pickers the
+		// mode ships hand the worn gun's pak its own skin.
+		if (WeaponDressTier(0) >= 10)
+			return ArmoryThirdRifleSkin(WeaponDressTier(0), r, dev);
+#endif
 		return ThirdPersonRifleSkin(r, dev);
 	}
 }
