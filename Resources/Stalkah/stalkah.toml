@@ -69,7 +69,7 @@ equipment = 6
 # then.
 [container.wooden-commode]
 name = Wooden commode
-model = Models/MapObjects/Containers/WoodenCommode.kv6
+model = Models/MapObjects/WoodenCommode.kv6
 category = inside
 placement = furniture
 scale = 0.058824
@@ -79,7 +79,7 @@ equipment = 2
 
 [container.wooden-wardrobe]
 name = Wooden wardrobe
-model = Models/MapObjects/Containers/WoodenWardrobe.kv6
+model = Models/MapObjects/WoodenWardrobe.kv6
 category = inside
 placement = furniture
 scale = 0.078125
