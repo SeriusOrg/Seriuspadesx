@@ -367,7 +367,7 @@ t3.reload = 2
 t3.slow = 0
 t3.damage = 24, 61, 14, 14
 t3.recoil = 0.7
-t3.radius = 36
+t3.radius = 56
 
 [armory.usptorque]
 name = USPTorque
