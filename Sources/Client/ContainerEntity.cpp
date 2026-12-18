@@ -336,12 +336,11 @@ namespace spades {
 				if (p) {
 					p.value().SetSpadeHeld(lootState.spadeWorn);
 					p.value().SetWeaponHeld(lootState.hasWeapon());
-				// Spawn puts fifty bricks in a pouch the loot mode never
-				// granted; the packet empties them so no phantom brick
-				// shows on the hotbar. The grenades are the pockets'
-				// stacks, the tin's count with the frag's, so the tool
-				// throws what the loot gave.
-					p.value().SetNumBlocks(0);
+					// The bricks ride their own word now, said at every rise,
+					// dig and brick: the fifty a fresh body is born with
+					// never stands on the hotbar. The grenades are the
+					// pockets' stacks, the tin's count with the frag's, so
+					// the tool throws what the loot gave.
 					p.value().SetNumGrenades(
 						lootState.stackCount(kLootItemGrenade));
 					p.value().SetNumSmokes(
@@ -367,6 +366,17 @@ namespace spades {
 			// gun kept is set on the loot ladder, at the tier its shelf
 			// drew for it, and an armory gun on its own table.
 			ApplyWeaponTiers();
+		}
+
+		void Client::ApplyLootBlocks(std::uint8_t blocks) {
+			// The bricks the pouch carries, the server's own count:
+			// it stands over the hand's own measure at every rise,
+			// dig and brick, that the two never drift apart.
+			if (world) {
+				auto p = world->GetLocalPlayer();
+				if (p)
+					p.value().SetNumBlocks(blocks);
+			}
 		}
 
 	} // namespace client

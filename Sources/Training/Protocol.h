@@ -627,6 +627,7 @@ enum class ZtalkahSub : uint8_t {
     Containers = 0,  // the whole standing set
     Contents = 1,    // what every box holds, box by box
     Inventory = 2,   // one player's pockets, to that player alone
+    Blocks = 3,      // the pouch's bricks, to that player alone
 };
 
 struct ContainerState {

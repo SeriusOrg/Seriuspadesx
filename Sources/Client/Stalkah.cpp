@@ -480,6 +480,13 @@ namespace spades {
 			}
 			c->ApplyLootInventory(std::move(items), tier, helmet,
 			                           vest, spade);
+		} else if (sub == kZtalkahSubBlocks) {
+			// The bricks the pouch carries, said to this player
+			// alone at every rise, dig and brick: the server's own
+			// count stands over the hand's measure.
+			if (r.GetNumRemainingBytes() < 1)
+				return;
+			c->ApplyLootBlocks(r.ReadByte());
 		}
 		}
 

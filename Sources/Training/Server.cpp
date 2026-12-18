@@ -714,11 +714,12 @@ struct Server::Impl final : public World {
 
     void refill(Player& p) {
         p.hp = 100;
-        // Ztalkah: a player spawns empty-handed. The gun, its rounds,
-        // the grenades and the bricks are all loot's to give.
+        // Ztalkah: a player spawns empty-handed. The gun, its
+        // rounds and the grenades are all loot's to give; the
+        // ground itself stands the builder thirty bricks.
         if (ztalkah_mode()) {
             p.grenades = 0;
-            p.blocks = 0;
+            p.blocks = 30;
             p.gun.ammo = 0;
             p.gun.stock = 0;
             return;
@@ -741,6 +742,20 @@ struct Server::Impl final : public World {
         const int reserve = std::min(255, std::max(0, p.gun.stock));
         bw.write_u8(static_cast<uint8_t>(reserve));
         send(p, bw);
+    }
+
+    // The pouch's bricks, told to the owner alone: the risen body
+    // carries the thirty the ground grants it, and every dig and
+    // brick after says its own count, that the hand's measure
+    // never drifts from the server's.
+    void say_blocks(Player& p) {
+        ByteWriter bw;
+        bw.write_u8(static_cast<uint8_t>(PacketId::Ztalkah));
+        bw.write_u8(static_cast<uint8_t>(proto::ZtalkahSub::Blocks));
+        const int count = std::max(0, std::min(255, p.blocks));
+        bw.write_u8(static_cast<uint8_t>(count));
+        if (p.loading) p.saved.push_back(bw.data);
+        else send(p, bw);
     }
 
     // Training never runs out: a person nearly out of reserve ammo, grenades or
@@ -920,6 +935,10 @@ struct Server::Impl final : public World {
         // the inventory word that follows the CreatePlayer one
         // tells the client so.
         if (ztalkah_mode() && containers) containers->reset_player(p.id);
+        // The bricks say their own word behind the CreatePlayer one,
+        // that the body the client builds afresh never stands on
+        // the fifty its own birth gives it.
+        if (ztalkah_mode()) say_blocks(p);
         // The slot remembers a face: whoever is no walker stands
         // where one may have stood, and a client that was told a
         // face for the slot still draws it. So the team word is
@@ -1343,6 +1362,9 @@ struct Server::Impl final : public World {
         bw.write_i32(y);
         bw.write_i32(z);
         broadcast(bw, true);
+        // The dig or the brick says the bricks' word behind it,
+        // the server's own count over the hand's.
+        if (ztalkah_mode() && p.blocks != blocks0) say_blocks(p);
     }
 
     // /va: the map after this one, of those the game files carry. A world
@@ -2529,6 +2551,9 @@ struct Server::Impl final : public World {
         auto within = [&](float d) {
             return std::fabs(pos.x - x) < d && std::fabs(pos.y - y) < d && std::fabs(pos.z - z) < d;
         };
+        // The count the word opened with: only a change says the
+        // bricks' word back.
+        const int blocks0 = p.blocks;
         if (value == kBuildBlock) {
             // The marker's ground is off the builders: the refusal
             // spends no block, the same word the seal veto speaks.
@@ -2627,6 +2652,9 @@ struct Server::Impl final : public World {
         touched(built, true);
         // A line of blocks spends none on the Tower Defense range either.
         p.blocks -= stock_is_endless() ? 0 : static_cast<int>(pts.size());
+        // The line's spend says the bricks' word back, the same
+        // word a single brick speaks.
+        if (ztalkah_mode()) say_blocks(p);
         ByteWriter bw;
         bw.write_u8(static_cast<uint8_t>(PacketId::BlockLine));
         bw.write_u8(static_cast<uint8_t>(p.id));

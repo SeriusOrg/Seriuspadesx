@@ -42,11 +42,13 @@ namespace spades {
 	namespace client {
 
 		/** The Ztalkah packet's sub ids, as the client reads them: the
-		 *  whole standing set of containers, what every box holds, and
-		 *  what this player's pockets hold. */
+		 *  whole standing set of containers, what every box holds,
+		 *  what this player's pockets hold, and the bricks its pouch
+		 *  carries. */
 		constexpr std::uint8_t kZtalkahSubContainers = 0;
 		constexpr std::uint8_t kZtalkahSubContents = 1;
 		constexpr std::uint8_t kZtalkahSubInventory = 2;
+		constexpr std::uint8_t kZtalkahSubBlocks = 3;
 
 		/** Reads the body of a Containers sub packet - the bytes after
 		 *  the packet id and the sub packet byte - into `world`, and
