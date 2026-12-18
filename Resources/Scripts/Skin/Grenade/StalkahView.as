@@ -72,6 +72,10 @@ namespace spades {
 			// Each loot body sits at its own size: a share of
 			// the tool's own 0.033 scale a voxel reads.
 			float heldScale = 1.0F;
+		// The body's own tip: level for the bodies that sit
+		// flat, the mine's own pitch for its far edge.
+		Matrix4 heldTilt = CreateRotateMatrix(
+		  Vector3(1.0F, 0.0F, 0.0F), 0.0F);
 			if (kind == 1) {
 				if (smokeModel is null) {
 					@smokeModel = renderer.RegisterModel(
@@ -86,7 +90,14 @@ namespace spades {
 					  "Models/Items/Mine.kv6");
 				}
 				@heldModel = mineModel;
-				holdCenter = Vector3(0.0F, 0.0F, -16.5F);
+			// The plate rides a quarter smaller in the palm,
+			// its centre kept where it sat, and tips its far
+			// edge up a touch - the plate reads as carried,
+			// not as laid on the air.
+			holdCenter = Vector3(0.0F, 0.0F, -22.0F);
+			heldScale = 0.75F;
+			heldTilt = CreateRotateMatrix(
+			  Vector3(1.0F, 0.0F, 0.0F), 0.15F);
 			} else if (kind == 0 && GrenadeItemModel() != 0) {
 				// The loot's own detailed tin, where the items'
 				// pak carries it: its own body, a size a third
@@ -188,7 +199,7 @@ namespace spades {
 					param.depthHack = true;
 					param.matrix = eyeMatrix * grenadeMat *
 					  CreateScaleMatrix(heldScale) *
-					  CreateTranslateMatrix(holdCenter);
+					  CreateTranslateMatrix(holdCenter) * heldTilt;
 					renderer.AddModel(heldModel, param);
 				}
 			} else { // throwing
@@ -257,17 +268,17 @@ namespace spades {
 			  armVec.x * sin(armSwing) + armVec.y * cos(armSwing),
 			  armVec.z);
 
-			// The remote's own place in that hand: half its
-			// height above the fist, its own centre back over
-			// the fist's centre - the fist grips the middle
-			// of the case, not its end - and the forearm kept
-			// clear of the case: off to the right by half the
-			// width it shows, out from the screen by the depth it shows, the
-			// yaw's own projection of its 4x8 case in model
-			// units at the tool's own 0.033 scale.
+		// The remote's own place in that hand: its centre
+		// in the fist's own grip, not riding the air above
+		// it - the fist grips the middle of the case, not
+		// its end - and the forearm kept clear of the
+		// case: off to the right by half the width it
+		// shows, out from the screen by the depth it
+		// shows, the yaw's own projection of its 4x8 case
+		// in model units at the tool's own 0.033 scale.
 			Vector3 remote = left + Vector3(
 			  -1.0F * 0.033F - 4.1F * 0.033F,
-			  8.7F * 0.033F, -8.0F * 0.033F);
+			  0.5F * 0.033F, -8.0F * 0.033F);
 			Matrix4 remoteYaw = CreateRotateMatrix(
 			  Vector3(0.0F, 0.0F, 1.0F), rad(220.0F));
 
