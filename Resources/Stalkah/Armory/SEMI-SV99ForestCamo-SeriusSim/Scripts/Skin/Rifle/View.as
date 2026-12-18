@@ -46,6 +46,14 @@ namespace spades {
 		// into the code later
 		private ConfigItem cg_sv99TrailSpacing("cg_sv99TrailSpacing", "0.5");
 
+		// The sniper's own word: the tube's picture stands over
+		// the screen at full aim, the iron sight left out of it.
+		// A player asking for the reflex sight keeps it - the
+		// tube gives way to the dot the way it always did.
+		private bool Scoped() {
+			return cg_reflexScope.IntValue == 0;
+		}
+
 		// Attachment Points
 		private Vector3 magazineAttachment = Vector3(0.0F, 0.0F, 0.0F);
 		private Vector3 rearSightAttachment = Vector3(0.0125F, -8.0F, -4.5F);
@@ -301,7 +309,7 @@ namespace spades {
 			@reloadSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/ReloadLocal.opus"));
 
 			// load images
-			@scopeImage = renderer.RegisterImage(WeaponDressPath(0, "Gfx/noscope.png"));
+			@scopeImage = renderer.RegisterImage(WeaponDressPath(0, "Gfx/scope.png"));
 			@smokeImage = renderer.RegisterImage(WeaponDressPath(0, "Textures/WaterExpl.png"));
 
 			// initial raise spring
@@ -513,7 +521,7 @@ namespace spades {
 			Vector3 sightPos = (sightAttachment - offset) * globalScale;
 			float sightZ = reflexScope ? (sightPos.z + 0.0125F) : sightPos.z;
 
-			if (cg_trueAimDownSight.BoolValue and cg_pngScope.BoolValue)
+			if (cg_trueAimDownSight.BoolValue and Scoped())
 				trans += Vector3(Mix(-0.26F, -0.13F, sp), 0.5F * sp, Mix(0.3F, 0.2F, sp));
 			else
 				trans += Vector3(-0.13F * sp, 0.5F, GetZPos(-sightZ));
@@ -542,7 +550,7 @@ namespace spades {
 			swingRot.x -= 2.0F * verticalSwingSpring.position;
 			mat = mat * CreateEulerAnglesMatrix(swingRot * sp);
 
-			if ((cg_trueAimDownSight.BoolValue and not cg_pngScope.BoolValue) and AimDownSightStateSmooth > 0.0F)
+			if ((cg_trueAimDownSight.BoolValue and not Scoped()) and AimDownSightStateSmooth > 0.0F)
 				mat = AdjustToAlignSight(mat, sightPos, AimDownSightStateSmooth);
 
 			// reload animation
@@ -562,7 +570,7 @@ namespace spades {
 		void Draw2D() {
 			// draw reflex sight (2D image)
 			if (cg_reflexScope.IntValue >= 3
-				and not cg_pngScope.BoolValue
+				and not Scoped()
 				and AimDownSightStateSmooth > 0.8F) {
 				DrawReflexSight2D(GetViewWeaponMatrix());
 				return;
@@ -571,12 +579,14 @@ namespace spades {
 			float sw = renderer.ScreenWidth;
 			float sh = renderer.ScreenHeight;
 
-			// custom draw of the classic png scope: auto-fit the
-			// source image to the screen (the stock draw scales
-			// any source image by screen width / 800, which
-			// overflows the screen with a large source image)
+			// custom draw of the sniper's own scope: the mask
+			// covers the screen whole, the wide source bleeding
+			// past its sides, that the glass stands the screen's
+			// full height (the stock draw scales any source image
+			// by screen width / 800, which overflows the screen
+			// with a large source image)
 			if (AimDownSightStateSmooth > 0.99F
-				and Clamp(cg_pngScope.IntValue, 0, 3) == 1) {
+				and Scoped()) {
 				IntVector3 col;
 				col.x = cg_scopeColorR.IntValue;
 				col.y = cg_scopeColorG.IntValue;
@@ -587,7 +597,7 @@ namespace spades {
 
 				Vector2 imgSize = Vector2(scopeImage.Width,
 					scopeImage.Height);
-				imgSize *= Min(sw / imgSize.x, sh / imgSize.y);
+				imgSize *= Max(sw / imgSize.x, sh / imgSize.y);
 
 				if (cg_scopeDynamic.BoolValue)
 					imgSize *= Max(Mix(1.25F, 1.0F, readyState), 1.0F);
@@ -604,7 +614,7 @@ namespace spades {
 		}
 
 		void AddToScene() {
-			if (cg_pngScope.BoolValue and AimDownSightStateSmooth > 0.99F) {
+			if (Scoped() and AimDownSightStateSmooth > 0.99F) {
 				LeftHandPosition = Vector3(0.0F, 0.0F, 0.0F);
 				RightHandPosition = Vector3(0.0F, 0.0F, 0.0F);
 				return;
@@ -767,7 +777,7 @@ namespace spades {
 
 			// draw reflex sight (3D sprite)
 			int reflexMode = cg_reflexScope.IntValue;
-			if ((reflexMode >= 1 and reflexMode < 3) and not cg_pngScope.BoolValue and AimDownSightStateSmooth > 0.8F) {
+			if ((reflexMode >= 1 and reflexMode < 3) and not Scoped() and AimDownSightStateSmooth > 0.8F) {
 				bool dotReflex = reflexMode == 1;
 				float reflexSize = dotReflex ? 0.02F : 0.125F;
 				Vector3 sightPos = reflexSightAttachment - Vector3(reflexSightAttachment.x, 0.0F, -0.05F);
