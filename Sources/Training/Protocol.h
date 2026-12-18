@@ -655,6 +655,13 @@ struct ContainerState {
         // map its cells, nothing when it stands to be walked
         // over and shot through - a decoration says so here too.
         uint8_t collide = 1;
+
+        // The sink, a sixth byte on the wire: how deep the
+        // kind sits in its own anchor, in tenths of a model
+        // voxel - the drawn grid's own feet are not always
+        // the mesh's, and the body drops the share this
+        // names. Zero keeps the anchor's edge.
+        uint8_t sink = 0;
     };
     struct Standing {
         uint8_t model = 0;  // an index into the packet's model table

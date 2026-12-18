@@ -71,6 +71,11 @@ namespace spades {
 				// The collision mark: zero and the box lends the map no
 				// cell - walked over and shot through, shelves and all.
 				std::uint8_t collide = 1;
+
+				// The sink: how deep the kind sits in its own anchor,
+				// in tenths of a model voxel - the drawn grid's feet
+				// are not always the mesh's own.
+				std::uint8_t sink = 0;
 			};
 			std::vector<Model> models;
 			std::vector<ServerContainer> containers;
@@ -94,11 +99,13 @@ namespace spades {
 			int hits = 0;          // the kind's own hits; 0: unbreakable
 			bool dead = false;
 			bool decoration = false;  // the seen-only kind: walked through, shot over
+			float sink = 0.0F;  // the draw's drop of the mesh, in voxels
 
 		public:
 			ContainerEntity(Client &client, Handle<IModel> model, Vector3 position,
 			                 float scale, int face, int index, int hits,
-			                 const std::string &name, bool decoration);
+			                 const std::string &name, bool decoration,
+			                 float sink);
 			~ContainerEntity();
 
 			bool Update(float dt) override;

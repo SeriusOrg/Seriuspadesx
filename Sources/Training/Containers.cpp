@@ -135,6 +135,14 @@ void Containers::load_tuning(const Toml& toml) {
                 k.collide = !(e.second.text == "false" ||
                               e.second.text == "no" ||
                               e.second.number < 1.0);
+                else if (e.first == "sink" && e.second.number > 0)
+                	// The sink: how deep the body sits in its own
+                	// anchor, in model voxels - the drawn grid's feet
+                	// are not always the mesh's own, and the draw
+                	// drops the body the share this names.
+                	k.sink = e.second.number > 25.5
+                	               ? 25.5F
+                	               : static_cast<float>(e.second.number);
         }
         // A kind with nothing to draw is no kind at all; the section
         // name's tail names the ones the file leaves unnamed.
@@ -595,6 +603,12 @@ void Containers::say() {
         // half blocks - taller than any map's furniture stands.
         int cap = static_cast<int>(k.hitbox * 10.0F + 0.5F);
         if (cap > 255) cap = 255;
+        // The wire speaks tenths of a model voxel for the
+        // sink, and the byte's own world ends at
+        // twenty-five and a half voxels - deeper than any
+        // body hangs above its grid's feet.
+        int drop = static_cast<int>(k.sink * 10.0F + 0.5F);
+        if (drop > 255) drop = 255;
         word.models.push_back({k.name, k.model, k.scale,
                                static_cast<uint8_t>(cap),
                                static_cast<uint8_t>(k.hits),
@@ -603,7 +617,8 @@ void Containers::say() {
                                static_cast<uint8_t>(
                                  k.place == kPlaceFurniture ? 1 : 0),
                                static_cast<uint8_t>(
-                                 !k.decoration && k.collide ? 1 : 0)});
+                                 !k.decoration && k.collide ? 1 : 0),
+                                 static_cast<uint8_t>(drop)});
     }
     for (const StandingContainer& s : standing)
         word.standing.push_back({s.kind, s.x, s.y, s.z, s.face});

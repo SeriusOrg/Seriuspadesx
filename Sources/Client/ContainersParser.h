@@ -77,6 +77,7 @@ namespace spades {
 				out.decoration = m.decoration;
 				out.wall = m.wall;
 				out.collide = m.collide;
+				out.sink = m.sink;
 				made.models.push_back(std::move(out));
 			}
 			for (const auto &c : s.standing) {

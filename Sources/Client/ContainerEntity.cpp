@@ -49,10 +49,11 @@ namespace spades {
 		ContainerEntity::ContainerEntity(Client &client, Handle<IModel> model,
 		                                  Vector3 position, float scale,
 		                                  int face, int index, int hits,
-		                                  const std::string &name, bool decoration)
+		                                  const std::string &name,
+		                                  bool decoration, float sink)
 		    : client(client), model(std::move(model)), position(position),
 		      scale(scale), face(face), index(index), hits(hits),
-		      name(name), decoration(decoration) {
+		      name(name), decoration(decoration), sink(sink) {
 			// The shot test's box: the drawn box baked into world
 			// space - the same translate, turn and scale Render3D
 			// draws with, and a quarter turn only ever swaps the x
@@ -78,10 +79,11 @@ namespace spades {
 					std::swap(ex, ey);
 				box.min = MakeVector3(position.x + ox - ex,
 				                      position.y + oy - ey,
-				                      position.z -
+				                      position.z - sink * scale -
 				                        (bb.max.z - bb.min.z) * scale);
 				box.max = MakeVector3(position.x + ox + ex,
-				                      position.y + oy + ey, position.z);
+				                      position.y + oy + ey,
+				                      position.z - sink * scale);
 			}
 			Registry().push_back(this);
 		}
@@ -111,8 +113,10 @@ namespace spades {
 			// against the wall the server placed, and the box's cells
 			// swap with it - the same footprint swap the server makes.
 			AABB3 bb = model->GetBoundingBox();
-			Matrix4 matrix =
-			  Matrix4::Translate(position - MakeVector3(0.f, 0.f, bb.max.z) * scale);
+			// The kind's own sink drops it under the ground plane
+			// still, the share the tuning names.
+			Matrix4 matrix = Matrix4::Translate(
+			  position - MakeVector3(0.f, 0.f, bb.max.z + sink) * scale);
 			if (face != 0) {
 				static constexpr float kQuarterTurn = 1.5707963F;
 				matrix = matrix *
@@ -204,7 +208,8 @@ namespace spades {
 					static_cast<int>(c.face), static_cast<int>(i),
 					static_cast<int>(word_model.hits),
 					word_model.name,
-					word_model.decoration != 0));
+					word_model.decoration != 0,
+					static_cast<float>(word_model.sink) * 0.1F));
 			}
 			SPLog("Ztalkah: %d containers standing, %d kinds",
 			      static_cast<int>(word.containers.size()),

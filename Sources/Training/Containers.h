@@ -71,6 +71,13 @@ struct ContainerKind {
     // the aim still finds it and the shelves stay - the fallen
     // bodies the mode lays on its floors.
     bool collide = true;
+
+    // The sink: how deep the kind sits in its own anchor,
+    // in model voxels - the drawn grid's feet are not
+    // always the mesh's own, the fallen lie a few voxels
+    // above their grid's - and the draw drops the body
+    // the share this names. Zero keeps the anchor's edge.
+    float sink = 0.0F;
 };
 
 // One container standing in the world.
