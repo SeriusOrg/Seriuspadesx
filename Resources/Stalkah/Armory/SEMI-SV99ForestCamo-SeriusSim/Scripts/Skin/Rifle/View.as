@@ -309,7 +309,7 @@ namespace spades {
 			@reloadSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/ReloadLocal.opus"));
 
 			// load images
-			@scopeImage = renderer.RegisterImage(WeaponDressPath(0, "Gfx/scope.png"));
+			@scopeImage = renderer.RegisterImage(WeaponDressPath(0, "Gfx/noscope.png"));
 			@smokeImage = renderer.RegisterImage(WeaponDressPath(0, "Textures/WaterExpl.png"));
 
 			// initial raise spring
@@ -579,10 +579,8 @@ namespace spades {
 			float sw = renderer.ScreenWidth;
 			float sh = renderer.ScreenHeight;
 
-			// custom draw of the sniper's own scope: the mask
-			// covers the screen whole, the wide source bleeding
-			// past its sides, that the glass stands the screen's
-			// full height (the stock draw scales any source image
+			// custom draw of the green reticle: auto-fit the
+			// screen (the stock draw scales any source image
 			// by screen width / 800, which overflows the screen
 			// with a large source image)
 			if (AimDownSightStateSmooth > 0.99F
@@ -597,7 +595,7 @@ namespace spades {
 
 				Vector2 imgSize = Vector2(scopeImage.Width,
 					scopeImage.Height);
-				imgSize *= Max(sw / imgSize.x, sh / imgSize.y);
+				imgSize *= Min(sw / imgSize.x, sh / imgSize.y);
 
 				if (cg_scopeDynamic.BoolValue)
 					imgSize *= Max(Mix(1.25F, 1.0F, readyState), 1.0F);
