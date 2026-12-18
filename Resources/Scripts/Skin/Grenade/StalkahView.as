@@ -97,7 +97,7 @@ namespace spades {
 			holdCenter = Vector3(0.0F, 0.0F, -22.0F);
 			heldScale = 0.75F;
 			heldTilt = CreateRotateMatrix(
-			  Vector3(1.0F, 0.0F, 0.0F), 0.15F);
+			  Vector3(1.0F, 0.0F, 0.0F), -0.15F);
 			} else if (kind == 0 && GrenadeItemModel() != 0) {
 				// The loot's own detailed tin, where the items'
 				// pak carries it: its own body, a size a third
