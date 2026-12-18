@@ -1037,6 +1037,10 @@
 			RightHandPosition = rightHand;
 		}
 	}
+
+		void AddToScene() {
+			RiflolverAddToScene();
+		}
 	}
 
 	IWeaponSkin@ CreateRiflolverViewRifleSkin(Renderer@ r, AudioDevice@ dev) {
