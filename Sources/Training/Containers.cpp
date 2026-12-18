@@ -1422,7 +1422,7 @@ bool Containers::use(int player, int index) {
     // stays.
     const uint8_t held = pockets[player][index].id;
     if (held == proto::kLootBandage || held == proto::kLootMedkit) {
-        Player* body = w.players[player];
+        auto* body = w.players[player].get();
         if (body && body->alive && body->hp >= 100) {
             w.system_chat("HP already full.", body->id);
             return false;
