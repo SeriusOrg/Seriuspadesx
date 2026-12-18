@@ -1431,14 +1431,10 @@ void Containers::settle() {
     // dug out or blasted away, the tuft is gone the same tick,
     // and everything that keeps a box's index follows the
     // erasure down, the shelves with it.
-    // A kind that lends the map no cell leaves the same
-    // way: nothing but the floor it lies on holds a
-    // fallen body up.
     bool gone = false;
     for (int box = static_cast<int>(standing.size()) - 1;
          box >= 0; --box) {
-        const ContainerKind& gone_kind = kinds[standing[box].kind];
-        if (!gone_kind.decoration && gone_kind.collide) continue;
+        if (!kinds[standing[box].kind].decoration) continue;
         if (w.map.solid(standing[box].x, standing[box].y,
                         standing[box].z))
             continue;
@@ -1459,10 +1455,10 @@ void Containers::settle() {
         for (StandingContainer& s : standing) {
             const ContainerKind& k = kinds[s.kind];
             // A decoration falls nowhere: it rides its block down
-            // to nothing with it. Neither does a kind that lends
-            // the map no cell: the sweep above took it with its
-            // floor.
-            if (k.decoration || !k.collide) continue;
+            // to nothing with it. A kind that lends the map no
+            // cell falls all the same: it only has no cells to
+            // give the map where it lands.
+            if (k.decoration) continue;
             if (k.vox_x < 1 || k.vox_y < 1 || k.vox_z < 1) continue;
             const int old_z = s.z;
             while (s.z < SolidMap::SIZE_Z - 2) {
@@ -1476,6 +1472,14 @@ void Containers::settle() {
                 ++s.z;
             }
             if (s.z == old_z) continue;
+            // A kind that owns no cell gives the map none back
+            // and takes none where it lands: it fell the way a
+            // body does, and the map's cells stay as they were.
+            if (!k.collide) {
+                moved_any = true;
+                fell = true;
+                continue;
+            }
             // The cells the box owned at its old position go back
             // to the map, and the ones it owns at its new position
             // are taken - a cell the map itself keeps solid stays

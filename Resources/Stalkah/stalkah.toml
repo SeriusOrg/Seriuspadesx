@@ -134,18 +134,19 @@ weapons = 0
 equipment = 0
 decoration = true
 
-# The mode's fallen: the player models' own dead poses,
-# lain on the floors the furniture stands on. A body lends
-# the map no cell (collision = false): every step walks over
-# it and every shot flies through, yet its shelves are real
-# and the aim finds it - two guns and four cases ride every
-# corpse, and it leaves with the floor it lies on.
+# The mode's fallen: the player models' own dead poses, lain
+# where the crates lie, under the open sky as under a cover.
+# A body lends the map no cell (collision = false): every
+# step walks over it and every shot flies through, yet its
+# shelves are real and the aim finds it - two guns and four
+# cases ride every corpse, and dug from under it falls like
+# any box.
 
 [container.fallen-rifleman]
 name = Fallen rifleman
 model = Models/Player/Rifle/Dead.kv6
-category = inside
-placement = furniture
+category = both
+placement = crate
 scale = 0.1
 weight = 1
 weapons = 2
@@ -155,8 +156,8 @@ collision = false
 [container.fallen-smg]
 name = Fallen submachine gunner
 model = Models/Player/SMG/Dead.kv6
-category = inside
-placement = furniture
+category = both
+placement = crate
 scale = 0.1
 weight = 1
 weapons = 2
@@ -166,8 +167,8 @@ collision = false
 [container.fallen-shotgunner]
 name = Fallen shotgunner
 model = Models/Player/Shotgun/Dead.kv6
-category = inside
-placement = furniture
+category = both
+placement = crate
 scale = 0.1
 weight = 1
 weapons = 2
