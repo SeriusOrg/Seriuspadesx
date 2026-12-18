@@ -1362,9 +1362,6 @@ struct Server::Impl final : public World {
         bw.write_i32(y);
         bw.write_i32(z);
         broadcast(bw, true);
-        // The dig or the brick says the bricks' word behind it,
-        // the server's own count over the hand's.
-        if (ztalkah_mode() && p.blocks != blocks0) say_blocks(p);
     }
 
     // /va: the map after this one, of those the game files carry. A world
@@ -2606,6 +2603,9 @@ struct Server::Impl final : public World {
         bw.write_i32(y);
         bw.write_i32(z);
         broadcast(bw, true);
+        // The dig or the brick says the bricks' word behind it,
+        // the server's own count over the hand's.
+        if (ztalkah_mode() && p.blocks != blocks0) say_blocks(p);
     }
 
     void on_block_line(Player& p, ByteReader& br) {
