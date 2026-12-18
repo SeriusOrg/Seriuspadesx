@@ -272,6 +272,20 @@ t3.damage = 54, 110, 36, 36
 t3.recoil = 1.8
 t3.radius = 90
 
+[armory.rpg7]
+name = RPG7
+tiers = 5
+description = Rocket launcher.
+zoom = 0
+t5.delay = 1.0
+t5.clip = 1
+t5.stock = 3
+t5.reload = 3
+t5.slow = 1
+t5.damage = 100, 100, 100, 100
+t5.recoil = 4
+t5.radius = 90
+
 [armory.riflolver]
 name = Riflolver
 tiers = 3, 4

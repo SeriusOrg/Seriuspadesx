@@ -493,6 +493,9 @@ constexpr uint8_t kLootMine = kLootSmokeGrenade + 1;
 // waits where it lands, the remote's press the whole fuse it
 // ever has.
 constexpr uint8_t kLootC4 = kLootMine + 1;
+// The RPG's rockets, the launcher's own rounds: the clip
+// loads one a shot from the stacks, the pocket's case three.
+constexpr uint8_t kLootRocketAmmo = kLootC4 + 1;
 
 // One item on a shelf or in a pocket, and the stack it sits in: hand
 // items count one, stackable goods count their own number. The
@@ -512,6 +515,7 @@ constexpr uint8_t loot_stack_max(uint8_t item) {
     if (item == kLootHeavyAmmo) return 60;
     if (item == kLootShotgunAmmo) return 36;
     if (item == kLootBandage) return 4;
+    if (item == kLootRocketAmmo) return 3;
     if (item == kLootGrenade || item == kLootSmokeGrenade ||
         item == kLootMine || item == kLootC4)
         return 3;
@@ -615,7 +619,7 @@ constexpr bool loot_is_equipment(uint8_t item) {
            item == kLootLightAmmo || item == kLootHeavyAmmo ||
            item == kLootShotgunAmmo || item == kLootGrenade ||
            item == kLootSmokeGrenade || item == kLootMine ||
-           item == kLootC4 ||
+           item == kLootC4 || item == kLootRocketAmmo ||
            loot_is_armor(item);
 }
 

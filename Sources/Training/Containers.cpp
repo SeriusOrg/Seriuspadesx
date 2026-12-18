@@ -274,7 +274,7 @@ void Containers::on_start(Host& h) {
             kShelfBackpack, kShelfBackpack};
         // Stackable goods lie as stacks of their own count: ammo
         // in fixed numbers (light thirty-two, heavy fifteen,
-        // shells nine), bandages one by one with a one-in-five
+        // shells nine, the rockets one), bandages one by one with a one-in-five
         // chance each for the next, four the stack cap; the
         // bombs one, one more a fifth of the time - two a
         // stack on the shelves, three the pocket's own cap.
@@ -283,7 +283,7 @@ void Containers::on_start(Host& h) {
             proto::kLootLightAmmo, proto::kLootHeavyAmmo,
             proto::kLootShotgunAmmo, proto::kLootGrenade,
             proto::kLootSmokeGrenade, proto::kLootMine,
-            proto::kLootC4};
+            proto::kLootC4, proto::kLootRocketAmmo};
         std::uniform_int_distribution<size_t> weapon_pick(
             0, sizeof kWeaponPool / sizeof kWeaponPool[0] - 1);
         std::uniform_int_distribution<int> gun_tier(

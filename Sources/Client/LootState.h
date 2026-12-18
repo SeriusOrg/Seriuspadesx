@@ -63,9 +63,13 @@ constexpr std::uint8_t kLootItemMine =
 // remote's press the whole fuse it ever has.
 constexpr std::uint8_t kLootItemC4 =
   kLootItemMine + 1;
-// The last id the table knows - the C4 ends it: every
+// The RPG's rockets, the armory launcher's own rounds: the
+// clip loads one a shot from the stacks.
+constexpr std::uint8_t kLootItemRocketAmmo =
+  kLootItemC4 + 1;
+// The last id the table knows - the rockets end it: every
 // client array indexed by id is sized past it.
-constexpr std::uint8_t kLootItemIdMax = kLootItemC4;
+constexpr std::uint8_t kLootItemIdMax = kLootItemRocketAmmo;
 
 /** One item lying in a box or a pocket, and the stack it sits in:
  * hand items count one, stackable goods count their own number.
@@ -146,7 +150,7 @@ inline bool LootIsEquipment(std::uint8_t item) {
 	       item == kLootItemLightAmmo || item == kLootItemHeavyAmmo ||
 	       item == kLootItemShotgunAmmo || item == kLootItemGrenade ||
 	       item == kLootItemSmokeGrenade || item == kLootItemMine ||
-	       item == kLootItemC4 ||
+	       item == kLootItemC4 || item == kLootItemRocketAmmo ||
 	       LootIsArmor(item);
 }
 /** The ammo item a gun feeds on: light ammo the SMG, shells the
@@ -186,6 +190,7 @@ inline std::string LootItemDescribe(std::uint8_t item) {
 		return "Placed: a watcher, or a 10s wick.";
 	case kLootItemC4:
 		return "Thrown to wait; the remote's press.";
+	case kLootItemRocketAmmo: return "Feeds the RPG7.";
 	default: break;
 	}
 	if (LootIsBackpack(item))
@@ -213,6 +218,7 @@ inline std::string LootItemName(std::uint8_t item) {
 	case kLootItemSmokeGrenade: return "Smoke grenades";
 	case kLootItemMine: return "Mines";
 	case kLootItemC4: return "C4";
+	case kLootItemRocketAmmo: return "RPG rockets";
 	default: break;
 	}
 	if (LootIsArmory(item)) {
@@ -262,6 +268,8 @@ inline const char* LootItemModel(std::uint8_t item) {
 		return "Models/Items/Mine.kv6";
 	case kLootItemC4:
 		return "Models/Items/C4.kv6";
+	case kLootItemRocketAmmo:
+		return "Models/Items/Rocket.kv6";
 	default: break;
 	}
 	if (LootIsArmory(item))
@@ -340,6 +348,9 @@ inline bool LootItemTint(std::uint8_t item, Vector3& tint) {
 		return true;
 	case kLootItemC4:
 		tint = MakeVector3(0.35F, 0.32F, 0.2F);
+		return true;
+	case kLootItemRocketAmmo:
+		tint = MakeVector3(0.42F, 0.45F, 0.32F);
 		return true;
 	default:
 		if (LootIsBackpack(item)) {

@@ -45,6 +45,11 @@ namespace armory {
         float zoom;  // the aim-down-sight delta, 0 the stock class's own
         bool tier_drawn[5];  // the loot tiers a shelf may draw it at
         tiers::GunSpec tiers[5];  // the tier's stats, index tier-1
+        // A rocket launcher's own mark: the shot flies as the
+        // tower defense's rocket does - the grenade tool's own
+        // word below zero on the wire - and no bullet of its
+        // own ever lands.
+        bool rocket = false;
     };
 
     // How many weapons the table carries: the id run in
@@ -113,25 +118,30 @@ namespace armory {
                 {0.5F, 14, 50, 2.5F, false, {69, 140, 46, 46}, 0.6F, 80.0F},
             },
         },
-        {   // The RPG7: rocket launcher. The paths
+        {   // The RPG7: the rocket launcher. The paths
             // point at the pak's own folder; the shelf draws it
-            // nowhere - the true rocket's own blast comes later.
+            // at the top tier only - a rocket a shot, its burst
+            // the tower defense's own.
             "RPG7",
             "Rocket launcher.",
             "Armory/SEMI-RPG7-KYROPEandSeriusSim/",
             "Armory/SEMI-RPG7-KYROPEandSeriusSim/Models/Weapons/Rifle/Weapon.kv6",
             1,
             0,
-            5,
+            121,  // the rockets: kLootRocketAmmo, the ids' own tail
             0.0F,
-            {false, false, false, false, false},
+            {false, false, false, false, true},
             {
-                {0.5F, 10, 50, 2.5F, false, {49, 100, 33, 33}, 1.0F, 80.0F},
-                {0.5F, 11, 50, 2.5F, false, {54, 110, 36, 36}, 0.9F, 80.0F},
-                {0.5F, 12, 50, 2.5F, false, {59, 120, 40, 40}, 0.8F, 80.0F},
-                {0.5F, 13, 50, 2.5F, false, {64, 130, 43, 43}, 0.7F, 80.0F},
-                {0.5F, 14, 50, 2.5F, false, {69, 140, 46, 46}, 0.6F, 80.0F},
+                // One rocket a clip, the pouch its stacks of
+                // rockets; the rows below the top keep the table
+                // square, only the fifth ever drawn.
+                {1.0F, 1, 3, 3.0F, false, {100, 100, 100, 100}, 4.0F, 90.0F},
+                {1.0F, 1, 3, 3.0F, false, {100, 100, 100, 100}, 4.0F, 90.0F},
+                {1.0F, 1, 3, 3.0F, false, {100, 100, 100, 100}, 4.0F, 90.0F},
+                {1.0F, 1, 3, 3.0F, false, {100, 100, 100, 100}, 4.0F, 90.0F},
+                {1.0F, 1, 3, 3.0F, false, {100, 100, 100, 100}, 4.0F, 90.0F},
             },
+            true,
         },
         {   // The Riflolver: revolving rifle. The paths
             // point at the pak's own folder; the tiers start

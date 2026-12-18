@@ -1,6 +1,7 @@
 #include "Server.h"
 #include "ServerWorld.h"
 
+#include "Armory.h"
 #include "Bosses.h"
 #include "Economy.h"
 #include "Grenade.h"
@@ -2222,6 +2223,11 @@ struct Server::Impl final : public World {
             }
         } else {
             if (p.tool != kToolWeapon || p.gun.is_empty(world_time)) return;
+            // The RPG's shot is a rocket: the burst alone answers,
+            // and no hit packet of a bullet ever lands for it.
+            if (p.gun.armory >= 0 &&
+                training::armory::kWeapons[p.gun.armory].rocket)
+                return;
             // The damage bands the store sold, paid one shot at a time.
             amount =
                 p.gun.spec().damage[value] + gun_damage_bonus(p, p.gun.type);
@@ -2283,11 +2289,22 @@ struct Server::Impl final : public World {
         // room sees the same rocket fly to it.
         if (fuse < 0.0f) {
             if (kind != 0) return;   // the rocket flies as a frag alone
-            const int rpg = store::find_item("rpg");
-            if (rpg < 0 || store_level(p, rpg) < 1)
-                return;   // the dress was never bought: no rocket, no spend
-            if (p.grenades <= 0) return;
-            p.grenades -= 1;
+            // Tower Defense spends the dress the store sold and
+            // a grenade of its own pouch; the loot mode's RPG is a
+            // gun the armory's shelves handed out, its shot the
+            // gun's own sim already spent - the word only says
+            // where the tube pointed.
+            if (ztalkah_mode()) {
+                if (p.tool != kToolWeapon || p.gun.armory < 0 ||
+                    !training::armory::kWeapons[p.gun.armory].rocket)
+                    return;
+            } else {
+                const int rpg = store::find_item("rpg");
+                if (rpg < 0 || store_level(p, rpg) < 1)
+                    return;   // the dress was never bought: no rocket
+                if (p.grenades <= 0) return;
+                p.grenades -= 1;
+            }
             if (!near3(pos, p.body.pos, 10.0f)) pos = p.body.pos;
             const float len = std::sqrt(vel.x * vel.x + vel.y * vel.y
                                        + vel.z * vel.z);

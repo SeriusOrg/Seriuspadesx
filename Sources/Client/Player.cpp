@@ -32,6 +32,7 @@
 #include "Stalkah.h"
 #include "Weapon.h"
 #include "World.h"
+#include <Training/Armory.h>
 #include <Core/Debug.h>
 #include <Core/Exception.h>
 #include <Core/Settings.h>
@@ -672,6 +673,26 @@ namespace spades {
 
 			Vector3 dir = GetToolDirection();
 			Vector3 muzzle = GetToolOrigin() + (dir * 0.01F);
+
+			// The loot mode's RPG fires a rocket, not a bullet:
+			// the word crosses the wire the tower defense's dress
+			// does (a fuse below zero), the flight drawn here for
+			// the local eye and by the server's broadcast for
+			// every other. No pellet flies and no hit lands -
+			// the burst alone answers.
+			if (weapon->GetArmory() >= 0 &&
+			    training::armory::kWeapons[weapon->GetArmory()]
+			      .rocket) {
+				if (isLocal) {
+					auto rocket = Stalkah::NewGrenade(
+					  world, playerId,
+					  muzzle + (dir * 1.2F), dir, -1.0F, 0);
+					if (listener)
+						listener->PlayerThrewGrenade(
+						  *this, *rocket);
+				}
+				return;
+			}
 
 			// for hit-test debugging
 			std::unordered_map<int, HitTestDebugger::PlayerHit> playerHits;
