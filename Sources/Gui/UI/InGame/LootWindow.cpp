@@ -278,7 +278,7 @@ namespace spades {
 				button->SetBounds(AABB2(contents.min.x + 20.0F,
 				                        contents.max.y - 44.0F, 110.0F, 30.0F));
 				button->activated = [this](UIElement&) {
-					if (pendingBoxIndex < 0)
+					if (healPhase != 0 || pendingBoxIndex < 0)
 						return;
 					const int index = pendingBoxIndex;
 					pendingBoxIndex = -1;
@@ -298,7 +298,7 @@ namespace spades {
 				// constructor's ui, not the member, which is only
 				// assigned later.
 				button->activated = [this, ui](UIElement&) {
-					if (pendingPackIndex < 0)
+					if (healPhase != 0 || pendingPackIndex < 0)
 						return;
 					Client* c = ui->client;
 					if (c == nullptr)
@@ -315,12 +315,49 @@ namespace spades {
 				AddChild(send_button.GetPointerOrNull());
 			}
 			{
+						auto button = Handle<Button>::New(manager);
+						button->caption = "Use";
+						// The centre's own button: it speaks the double
+						// click's word on the picked pocket row - a gun or a
+						// bomb is worn or armed, a mend asks, anything else
+						// is spent. Grey while no row is picked; the caption
+						// names what the picked row stands for.
+						button->SetBounds(AABB2(
+						  (manager->screenWidth - 150.0F) * 0.5F,
+						  contents.max.y - 44.0F, 150.0F, 30.0F));
+						button->activated = [this, ui](UIElement&) {
+							if (healPhase != 0 || pendingPackIndex < 0)
+								return;
+							Client* c = ui->client;
+							if (c == nullptr)
+								return;
+							std::uint8_t item = 0;
+							for (const Row& row : packRows)
+								if (row.index == pendingPackIndex)
+									item = row.item;
+							const int index = pendingPackIndex;
+							pendingPackIndex = -1;
+							pendingBoxIndex = -1;
+							const int box = c->GetLootContainerIndex();
+							if (box >= 0)
+								SayPut(box, index);
+							else
+								ActOnPackRow(index, item);
+						};
+						use_button = button.GetPointerOrNull();
+						AddChild(use_button.GetPointerOrNull());
+			}
+			{
 				auto button = Handle<Button>::New(manager);
 				button->caption = "Back";
 				button->hotKeyText = "[Esc]";
 				button->SetBounds(AABB2(contents.max.x - 150,
 				                        contents.max.y - 44, 130, 30));
-				button->activated = [this](UIElement&) { Close(); };
+				button->activated = [this](UIElement&) {
+					if (healPhase != 0)
+						return;
+					Close();
+				};
 				back_button = button.GetPointerOrNull();
 				AddChild(back_button.GetPointerOrNull());
 			}
@@ -341,6 +378,10 @@ namespace spades {
 		}
 
 		void LootWindow::HotKey(const std::string& key) {
+			// The mend's popup holds the page: no key leaves it,
+			// only the Cancel button closes the ask.
+			if (healPhase != 0)
+				return;
 			if (IsEnabled() && key == "Escape") {
 				// The picked rows are cleared first; only a bare Escape
 				// closes the window.
@@ -356,6 +397,9 @@ namespace spades {
 		}
 
 		void LootWindow::MouseWheel(float delta) {
+			// The mend's popup swallows the wheel with the page.
+			if (healPhase != 0)
+				return;
 			// The wheel scrolls the panel the cursor is over; the two
 			// shelves scroll independently, and the loadout panel
 			// stands still, for it has nothing to scroll.
@@ -421,6 +465,22 @@ namespace spades {
 
 		void LootWindow::MouseDown(gui::ui::MouseButton button,
 		                           Vector2 clientPosition) {
+			// The mend's popup owns the page while it stands: the
+			// page under it is grey and answers nothing, and only
+			// the popup's own two buttons speak.
+			if (healPhase != 0) {
+				if (healPhase == 1 &&
+				    button == gui::ui::MouseButton::Left) {
+					if (healUseRect.Contains(clientPosition)) {
+						healPhase = 2;
+						healSince = GetManager().time;
+					} else if (healCancelRect.Contains(
+					             clientPosition)) {
+						healPhase = 0;
+					}
+				}
+				return;
+			}
 			if (button == gui::ui::MouseButton::Right) {
 				// Right click leaves the loot window the same way the
 				// Back button does.
@@ -507,6 +567,10 @@ namespace spades {
 		}
 
 		void LootWindow::MouseMove(Vector2 clientPosition) {
+			// The mend's popup holds the cursor's page: no hover
+			// moves under the ask.
+			if (healPhase != 0)
+				return;
 			// The preview's drag turns the body with the cursor, one
 			// turn of the yaw for every fifty pixels travelled.
 			if (previewTurn) {
@@ -532,6 +596,9 @@ namespace spades {
 
 		void LootWindow::MouseUp(gui::ui::MouseButton button,
 		                         Vector2 clientPosition) {
+			// The mend's popup swallows the release with the page.
+			if (healPhase != 0)
+				return;
 			if (button == gui::ui::MouseButton::Left && previewTurn) {
 				// The turn ends where the button comes up: the
 				// raster eases back to its resting pose on its own,
@@ -639,7 +706,7 @@ namespace spades {
 						else if (LootIsGun(item))
 							SayWear(index);
 						else
-							SayUse(index);
+							ActOnPackRow(index, item);
 					}
 				}
 				pendingBoxIndex = -1;
@@ -654,6 +721,165 @@ namespace spades {
 			lastClickIndex = index;
 			lastClickPanel = panel;
 			lastClickTime = now;
+		}
+
+		void LootWindow::ActOnPackRow(int index,
+		                              std::uint8_t item) {
+			Client* c = ui->client;
+			if (c == nullptr)
+				return;
+			// A gun is worn, the word the double click always
+			// sent.
+			if (LootIsGun(item)) {
+				SayWear(index);
+				return;
+			}
+			// A bomb's own word is the tool's turn: the grenade
+			// tool takes the kind the case carries, and no round
+			// trip asks the server anything.
+			if (item == kLootItemGrenade ||
+			    item == kLootItemSmokeGrenade ||
+			    item == kLootItemMine || item == kLootItemC4) {
+				if (c->GetWorld() != nullptr) {
+					auto p = c->GetWorld()->GetLocalPlayer();
+					if (p) {
+						if (item == kLootItemSmokeGrenade)
+							p->SetGrenadeKind(1);
+						else if (item == kLootItemMine)
+							p->SetGrenadeKind(2);
+						else if (item == kLootItemC4)
+							p->SetGrenadeKind(3);
+						else
+							p->SetGrenadeKind(0);
+						pendingBoxIndex = -1;
+						pendingPackIndex = -1;
+					}
+				}
+				return;
+			}
+			// The mends ask before they spend: a whole body hears
+			// the word and keeps the case, a hurt one the popup.
+			if (item == kLootItemBandage ||
+			    item == kLootItemMedkit) {
+				if (c->GetWorld() != nullptr) {
+					auto p = c->GetWorld()->GetLocalPlayer();
+					if (p && p->GetHealth() >= 100) {
+						c->ServerSentMessage(true, "HP already full");
+						return;
+					}
+				}
+				healPhase = 1;
+				healIndex = index;
+				healItem = item;
+				pendingBoxIndex = -1;
+				pendingPackIndex = -1;
+				return;
+			}
+			SayUse(index);
+		}
+
+		void LootWindow::DrawHealPopup(IRenderer& r,
+		                               client::IFont* font) {
+			const float sw = GetManager().screenWidth,
+			          sh = GetManager().screenHeight;
+			// The page under the ask stands grey and idle: the dim
+			// covers it whole, and nothing under it answers.
+			SetColorNP(r, MakeVector4(0, 0, 0, 0.6F));
+			r.DrawImage(nullptr, AABB2(0, 0, sw, sh));
+			// The ask's own panel, set in the screen's middle.
+			healRect = AABB2((sw - 360.0F) * 0.5F,
+			                 (sh - 170.0F) * 0.5F, 360.0F, 170.0F);
+			SetColorNP(r, MakeVector4(0.13F, 0.13F, 0.13F, 0.95F));
+			FillRounded(r, healRect, kTileRadius);
+			SetColorNP(r, MakeVector4(0.7F, 0.7F, 0.7F, 0.55F));
+			for (const AABB2& part :
+			     FrameStrips(healRect, kTileRadius, kTileBorder))
+				r.DrawImage(nullptr, part);
+			if (font != nullptr) {
+				// The case's own name asks the question.
+				const std::string name = LootItemName(healItem);
+				const float scale = 0.9F;
+				const Vector2 size = font->Measure(name) * scale;
+				font->DrawShadow(
+				  name,
+				  MakeVector2(
+				    (healRect.min.x + healRect.max.x - size.x) * 0.5F,
+				    healRect.min.y + 34.0F),
+				  scale, MakeVector4(1, 1, 1, 1),
+				  MakeVector4(0, 0, 0, 0.4F));
+			}
+			if (healPhase == 1) {
+				// The two buttons: Use takes the ask to its bar,
+				// Cancel drops it where it stands.
+				healUseRect = AABB2(healRect.min.x + 30.0F,
+				                    healRect.max.y - 66.0F,
+				                    140.0F, 36.0F);
+				healCancelRect = AABB2(healRect.max.x - 170.0F,
+				                      healRect.max.y - 66.0F,
+				                      140.0F, 36.0F);
+				auto drawAsk = [&](const AABB2& rect,
+				                   const std::string& text) {
+					SetColorNP(
+					  r, MakeVector4(0.32F, 0.32F, 0.32F, 0.95F));
+					FillRounded(r, rect, kTileRadius);
+					SetColorNP(r,
+					             MakeVector4(0.7F, 0.7F, 0.7F, 0.55F));
+					for (const AABB2& part :
+					     FrameStrips(rect, kTileRadius, kTileBorder))
+						r.DrawImage(nullptr, part);
+					if (font != nullptr) {
+						const float scale = 0.9F;
+						const Vector2 size =
+						  font->Measure(text) * scale;
+						font->DrawShadow(
+						  text,
+							MakeVector2(
+							  (rect.min.x + rect.max.x - size.x) * 0.5F,
+							  (rect.min.y + rect.max.y - size.y) * 0.5F),
+							scale, MakeVector4(1, 1, 1, 1),
+							MakeVector4(0, 0, 0, 0.4F));
+					}
+				};
+				drawAsk(healUseRect, "Use");
+				drawAsk(healCancelRect, "Cancel");
+				return;
+			}
+			// The bar: the fill lights its cells one at a time, the
+			// way the pixel age drew it. The mend's own case says
+			// how long the fill takes.
+			const float duration =
+			  healItem == kLootItemMedkit ? 10.0F : 3.0F;
+			const float frac =
+			  (GetManager().time - healSince) / duration;
+			const AABB2 track(healRect.min.x + 30.0F,
+			                  healRect.max.y - 66.0F,
+			                  healRect.GetWidth() - 60.0F, 36.0F);
+			SetColorNP(r, MakeVector4(0.25F, 0.25F, 0.25F, 0.9F));
+			FillRounded(r, track, kTileRadius);
+			const int cells = 24;
+			const float gap = 2.0F;
+			const float cellW =
+			  (track.GetWidth() - gap * (cells + 1)) / cells;
+			const int lit =
+			  std::min(cells,
+			           std::max(0, static_cast<int>(frac * cells)));
+			for (int i = 0; i < cells; ++i) {
+				const AABB2 cell(track.min.x + gap + i * (cellW + gap),
+				                 track.min.y + 4.0F, cellW,
+				                 track.GetHeight() - 8.0F);
+				SetColorNP(
+				  r, i < lit
+				       ? MakeVector4(0.4F, 0.85F, 0.45F, 0.95F)
+				       : MakeVector4(0.4F, 0.4F, 0.4F, 0.5F));
+				r.DrawImage(nullptr, cell);
+			}
+			// The full bar spends the case and gives the page back.
+			if (frac >= 1.0F) {
+				const int spent = healIndex;
+				healPhase = 0;
+				healIndex = -1;
+				SayUse(spent);
+			}
 		}
 
 		Handle<IImage> LootWindow::ItemImage(IRenderer& r,
@@ -1751,7 +1977,22 @@ bool LootWindow::SceneBodyPreview() {
 			         ? "Send to container"
 			         : "Remove permanently")
 			    : "-";
+			std::uint8_t useItem = 0;
+			for (const Row& row : packRows)
+				if (row.index == pendingPackIndex)
+					useItem = row.item;
+			use_button->enable = pendingPackIndex >= 0;
+			use_button->caption =
+			  LootIsGun(useItem) || useItem == kLootItemGrenade ||
+			  useItem == kLootItemSmokeGrenade ||
+			  useItem == kLootItemMine || useItem == kLootItemC4
+			    ? "Equip"
+			    : "Use";
 			UIElement::Render();
+			// The mend's ask stands over the whole page, grey
+			// and idle under it.
+			if (healPhase != 0)
+				DrawHealPopup(r, GetFont());
 			if (dragActive && dragItem != 0) {
 				// The thing in the hand rides the cursor above
 				// everything, and the panel it would land in is lit.
@@ -1808,7 +2049,7 @@ bool LootWindow::SceneBodyPreview() {
 			// worn gun - the first gun in the pockets - is the
 			// weapon object's own word; every other tile speaks by
 			// its copy.
-			if (!dragActive && hoverPanel >= 0 &&
+			if (healPhase == 0 && !dragActive && hoverPanel >= 0 &&
 			    GetManager().time - hoverSince >= 0.6F &&
 			    c != nullptr) {
 				const std::vector<Row>& rows =

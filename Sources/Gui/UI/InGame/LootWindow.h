@@ -99,6 +99,7 @@ namespace spades {
 			Handle<gui::ui::Button> take_button;
 			Handle<gui::ui::Button> send_button;
 			Handle<gui::ui::Button> back_button;
+			Handle<gui::ui::Button> use_button;
 
 			// The items the mouse picked: the box's by its shelf
 			// slot, the pockets' by their pocket slot - two of a
@@ -113,6 +114,19 @@ namespace spades {
 			int lastClickIndex = -1;
 			int lastClickPanel = -1;
 			float lastClickTime = -10.0F;
+
+			// The mend's own ask: the heal a double click on a
+			// bandage or a medkit opens. Phase one stands the two
+			// buttons over a greyed page, phase two fills the bar,
+			// and when it has filled the case is spent with the
+			// use word. Phase zero: none. The clock remembers when
+			// the bar began, and the rects are relaid every frame,
+			// so the mouse reads what the last frame drew.
+			int healPhase = 0;
+			int healIndex = -1;
+			std::uint8_t healItem = 0;
+			float healSince = 0.0F;
+			AABB2 healRect, healUseRect, healCancelRect;
 
 			// The drag: a tile grabbed with the left button. The armed
 			// fields remember the tile the button went down on; the
@@ -250,6 +264,15 @@ namespace spades {
 			// The command a drag from an armor slot sends: the worn
 			// copy lands on the box's shelves.
 			void SayUnwear(int box, bool helmet);
+			// The act a double click and the Use button both stand
+			// for, on a pocket row: a gun is worn, a bomb turns the
+			// tool to its kind, a mend opens its ask and anything
+			// else is spent with the use word.
+			void ActOnPackRow(int index, std::uint8_t item);
+			// The mend's popup over the greyed page: the two
+			// buttons of phase one, the filling bar of phase two,
+			// drawn over everything else the window drew.
+			void DrawHealPopup(IRenderer&, client::IFont*);
 			// The tooltip's own bookkeeping: which row the cursor
 			// stands on and how long it has stood still on it.
 			void UpdateHover(Vector2 clientPosition);

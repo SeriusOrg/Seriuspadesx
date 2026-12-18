@@ -1416,6 +1416,28 @@ bool Containers::use(int player, int index) {
               w.players[player]->id);
         return false;
     }
+    // The mends heal the body: the bandage gives a third
+    // of it back, the kit the whole of it. A body already
+    // whole spends nothing - the word says so, the case
+    // stays.
+    const uint8_t held = pockets[player][index].id;
+    if (held == proto::kLootBandage || held == proto::kLootMedkit) {
+        Player* body = w.players[player];
+        if (body && body->alive && body->hp >= 100) {
+            w.system_chat("HP already full.", body->id);
+            return false;
+        }
+        if (!take_off(player, index)) return false;
+        if (body && body->alive)
+            w.set_hp(*body,
+                     held == proto::kLootMedkit
+                       ? 100
+                       : (body->hp + 30 > 100 ? 100
+                                             : body->hp + 30),
+                     nullptr, kFallKill, nullptr);
+        say_inventory(player);
+        return true;
+    }
     if (!take_off(player, index)) return false;
     say_inventory(player);
     return true;
