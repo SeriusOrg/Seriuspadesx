@@ -98,7 +98,7 @@ namespace spades {
 				// while it sits, the watcher's last second and
 				// the wick's last two turning to the quick
 				// word - the ear reads at the plate itself what
-				// the red blink once said.
+				// the red flare says again.
 				const float fuse = nade->GetFuse();
 				float& prev = gBeepLedger[nade.get()];
 				int beep = 0; // 1 the quick word, 2 the slow
@@ -138,14 +138,32 @@ namespace spades {
 					}
 				}
 				prev = fuse;
-				if (beep != 0 && !c.IsMuted()) {
+				// The eye's own tell as well: the red flare lights
+				// at the plate on every word it speaks, as far
+				// as the distance fog stands.
+				const Vector3 at = nade->GetPosition();
+				const float tellDistSqr =
+					  (at - c.lastSceneDef.viewOrigin)
+					    .GetSquaredLength2D();
+				if (beep != 0 && tellDistSqr < FOG_DISTANCE_SQ) {
+					DynamicLightParam l;
+					l.type = DynamicLightTypePoint;
+					l.origin = at - MakeVector3(0, 0, 0.1F);
+					l.radius = 3.0F;
+					l.color = MakeVector3(2.2F, 0.2F, 0.1F);
+					c.flashDlights.push_back(l);
+				}
+				// The ear's word never carries past ten blocks:
+				// the beep keeps to the plate's own grounds.
+				if (beep != 0 && !c.IsMuted() &&
+					    tellDistSqr < 10.0F * 10.0F) {
 					Handle<IAudioChunk> ch =
 						  c.audioDevice->RegisterSound(
 							    beep == 1
 								      ? "Sounds/Feedback/Beep1.opus"
 								      : "Sounds/Feedback/Beep2.opus");
 					c.audioDevice->Play(ch.GetPointerOrNull(),
-						                    nade->GetPosition(),
+						                    at,
 						                    AudioParam());
 				}
 			}
