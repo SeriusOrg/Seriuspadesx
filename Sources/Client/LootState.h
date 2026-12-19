@@ -396,6 +396,15 @@ struct LootState {
 	 * A box the packet does not name holds nothing. */
 	std::vector<std::vector<LootStack>> held;
 	bool contentsReceived = false;
+	/** The mark of the standing set's own word, sub 0: the
+	 * whole set comes again every five seconds, and a word
+	 * that comes again the same keeps its boxes standing -
+	 * none is rebuilt that never moved. A word the world
+	 * could not take yet is a word missed: the next one
+	 * stands in for it, so only a taken word leaves its
+	 * mark. */
+	std::uint64_t containers_word = 0;
+	bool containers_stood = false;
 
 	/** This player's pockets, as the server last sent them. */
 	std::vector<LootStack> pockets;

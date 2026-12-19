@@ -498,12 +498,31 @@ namespace spades {
 			const std::uint8_t *body =
 			  reinterpret_cast<const std::uint8_t *>(r.GetData().data()) + from;
 			const std::size_t body_len = r.GetNumRemainingBytes();
+				// The word's own mark: the whole standing set comes
+				// again every five seconds, and a word that comes
+				// again the same is the same word - the boxes it
+				// names stand as they stood, none rebuilt.
+				std::uint64_t mark = 1469598103934665603ull;
+				for (std::size_t i = 0; i < body_len; ++i) {
+					mark ^= body[i];
+					mark *= 1099511628211ull;
+				}
+				if (c->lootState.containers_stood &&
+				    mark == c->lootState.containers_word)
+					return;
 			ServerContainerWorld word;
 			if (!ParseContainersBody(body, body_len, word)) {
 				SPLog("Dropped a Containers word the client could not read");
 				return;
 			}
 			c->ApplyContainers(std::move(word));
+				// A word the world could not take yet is a word
+				// missed - the next one stands in for it - so
+				// only a word the world took leaves its mark.
+				if (c->GetWorld()) {
+					c->lootState.containers_word = mark;
+					c->lootState.containers_stood = true;
+				}
 		} else if (sub == kZtalkahSubContents) {
 			// What every box holds, said the standing set's way: the same
 			// extraction, for the body is what is left past the two bytes
