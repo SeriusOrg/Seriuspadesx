@@ -892,6 +892,10 @@ struct Grenade {
     bool mine = false;   // the loot's mine: a watcher or a wick, no flight
     bool wick = false;   // the mine's own wick: ten seconds, not a watch
     bool c4 = false;     // the loot's C4: thrown to wait, the remote frees it
+    // The mine's own seat: the block the placing ray met. Its
+    // going - dug or burst away - trips the plate the same
+    // tick. Negative: no seat the map vouches for.
+    int seat_x = -1, seat_y = -1, seat_z = -1;
 };
 
 // One price the store's host changed from the default, by the item's

@@ -915,13 +915,17 @@ namespace spades {
 
 			// Move the grenade slightly so that it doesn't look like sinking in the ground.
 			// It lies on its side when resting, so lift it by the radius of the model.
-			// A mine in its own skin lies flat: the plate's own
-			// depth below its pivot is the lift, so it rests
-			// flush on the surface the placing ray met.
 			const AABB3 box = model->GetBoundingBox();
 			const float radius = std::max(box.max.x, -box.min.x) * scale;
 			Vector3 position = g.GetPosition();
-			position.z -= mineSkin ? box.max.z * scale : radius;
+			// A mine in its own skin lies on the face it was
+			// placed on: the plate's own depth below its pivot
+			// rides along the face's normal, so the wall and
+			// the ceiling hold it as flush as the ground.
+			if (mineSkin)
+				position += Stalkah::MineRest(g) * (box.max.z * scale);
+			else
+				position.z -= radius;
 
 			ModelRenderParam param;
 			param.matrix = Matrix4::Translate(position);

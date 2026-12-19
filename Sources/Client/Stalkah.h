@@ -67,6 +67,10 @@ namespace spades {
 			/** The mine's seat, the block its placing ray met. */
 			static void SeatMine(Grenade&, IntVector3 seat);
 
+			/** The face a placed mine rests on: the seat's
+			 *  own word, the ground's when none is held. */
+			static Vector3 MineRest(const Grenade&);
+
 			/** A pellet's own test: any mine the shot passes
 			 *  within half a block of answers the next tick. The
 			 *  places it trips come back out: the shot's own

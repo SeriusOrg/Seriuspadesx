@@ -1664,6 +1664,15 @@ struct Server::Impl final : public World {
                 grenades[i].explode_at > world_time + 2.0 &&
                 mine_tripped(grenades[i]))
                 grenades[i].explode_at = world_time + 1.0;
+            // The seat's own word: the block the placing ray
+            // met, dug or burst away, trips the plate the same
+            // tick - the ground a plate sat on is the plate's
+            // own life.
+            if (grenades[i].mine && grenades[i].seat_x >= 0 &&
+                grenades[i].explode_at > world_time &&
+                !map.solid(grenades[i].seat_x, grenades[i].seat_y,
+                           grenades[i].seat_z))
+                grenades[i].explode_at = world_time;
             if (world_time >= grenades[i].explode_at) {
                 const Grenade g = grenades[i];
                 grenades.erase(grenades.begin() + static_cast<long>(i));
@@ -1696,6 +1705,18 @@ struct Server::Impl final : public World {
         // The loot's smoke tin: the landing is the cloud the
         // clients draw - no hurt here, no bite in the blocks.
         if (g.smoke) return;
+        // The shock speaks to the plates nearby: any mine
+        // sitting within five blocks answers the next tick,
+        // the same reach the clients' own watches read.
+        for (Grenade& plate : grenades) {
+            if (!plate.mine || plate.explode_at <= world_time)
+                continue;
+            const float bx = plate.pos.x - g.pos.x;
+            const float by = plate.pos.y - g.pos.y;
+            const float bz = plate.pos.z - g.pos.z;
+            if (bx * bx + by * by + bz * bz >= 25.0f) continue;
+            plate.explode_at = world_time;
+        }
         // The fury's thrown head: a quarter of a grenade's burst on the
         // people, not a block bitten, and no hand owns it.
         if (g.head) {
@@ -2426,7 +2447,7 @@ struct Server::Impl final : public World {
         }
         // The mines: placed on a face, not thrown.
         if (kind >= 2) {
-            on_mine(p, pos, kind == 3);
+            on_mine(p, pos, vel, kind == 3);
             return;
         }
         // The frag's own pouch: the loot's stacks pay in ztalkah,
@@ -2464,8 +2485,20 @@ struct Server::Impl final : public World {
     // The mine: placed on a face, not thrown. The loot's stack
     // pays, the blast is the grenade's own. The watcher holds
     // for a walker; the wick burns ten seconds down.
-    void on_mine(Player& p, const Vec3& pos, bool wick) {
+    void on_mine(Player& p, const Vec3& pos, const Vec3& vel, bool wick) {
         if (!ztalkah_mode() || !containers) return;
+        // The face the plate was sat on rides the throw's own
+        // velocity - a plate never flies - and the seat, the
+        // block the placing ray met, reads off it.
+        Vec3 normal = vel;
+        const float nlen = std::sqrt(normal.x * normal.x +
+                                     normal.y * normal.y +
+                                     normal.z * normal.z);
+        if (nlen < 0.01f)
+            normal = Vec3{0.0f, 0.0f, -1.0f};   // the ground's own word
+        else
+            normal = Vec3{normal.x / nlen, normal.y / nlen,
+                          normal.z / nlen};
         if (!containers->spend_grenade(p.id, proto::kLootMine)) return;
         if (pos.x < 0 || pos.x > 512 || pos.y < 0 || pos.y > 512 ||
             pos.z < 0 || pos.z > 63)
@@ -2475,12 +2508,27 @@ struct Server::Impl final : public World {
         grenades.push_back(Grenade{p.id, p.team, pos, at,
                                    false, false, false, false,
                                    false, true, wick});
+        // The seat the map itself vouches for: the plate trips
+        // the same tick the block under it goes, dug or burst
+        // away.
+        const int sx = static_cast<int>(std::floor(
+            pos.x - normal.x * 0.5f));
+        const int sy = static_cast<int>(std::floor(
+            pos.y - normal.y * 0.5f));
+        const int sz = static_cast<int>(std::floor(
+            pos.z - normal.z * 0.5f));
+        if (VoxelMap::valid(sx, sy, sz) && map.solid(sx, sy, sz)) {
+            Grenade& g = grenades.back();
+            g.seat_x = sx;
+            g.seat_y = sy;
+            g.seat_z = sz;
+        }
         ByteWriter bw;
         bw.write_u8(static_cast<uint8_t>(PacketId::GrenadePacket));
         bw.write_u8(static_cast<uint8_t>(p.id));
         bw.write_f32(wick ? 10.0f : 3600.0f);
         bw.write_vec(pos);
-        bw.write_vec(Vec3{0.0f, 0.0f, 0.0f});
+        bw.write_vec(normal);
         bw.write_u8(static_cast<uint8_t>(wick ? 3 : 2));
         broadcast(bw, false, p.id);
     }
@@ -2523,8 +2571,7 @@ struct Server::Impl final : public World {
     // it, and the broadcast trips the same plate on every eye.
     void on_mine_shot(Player& p, ByteReader& br) {
         if (!ztalkah_mode()) return;
-        if (!br.can_read(13)) return;
-        br.read_u8();
+        if (!br.can_read(12)) return;
         const Vec3 pos = br.read_vec();
         bool tripped = false;
         for (Grenade& g : grenades) {

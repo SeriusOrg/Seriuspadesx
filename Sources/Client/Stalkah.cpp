@@ -74,6 +74,24 @@ namespace spades {
 				const auto it = gBirths.find(&g);
 				return it == gBirths.end() ? -1 : it->second.second;
 			}
+
+			// The plate's own rest: the turn that stands the
+			// model's lying face - the base a plate draws flat
+			// on the ground - against the wall or the ceiling
+			// it was placed on. The face's own normal names it.
+			Quaternion FaceTurn(const Vector3& normal) {
+				if (normal.x > 0.5F)
+					return Quaternion{0.0F, -0.707106781F, 0.0F, 0.707106781F};
+				if (normal.x < -0.5F)
+					return Quaternion{0.0F, 0.707106781F, 0.0F, 0.707106781F};
+				if (normal.y > 0.5F)
+					return Quaternion{0.707106781F, 0.0F, 0.0F, 0.707106781F};
+				if (normal.y < -0.5F)
+					return Quaternion{-0.707106781F, 0.0F, 0.0F, 0.707106781F};
+				if (normal.z > 0.5F)
+					return Quaternion{1.0F, 0.0F, 0.0F, 0.0F};
+				return Quaternion{0.0F, 0.0F, 0.0F, 1.0F};
+			}
 		}
 
 		void Stalkah::MinesFrame(Client& c) {
@@ -314,6 +332,23 @@ namespace spades {
 			gSeats[&nade] = seat;
 		}
 
+		Vector3 Stalkah::MineRest(const Grenade& g) {
+			// The face the plate was sat on: the seat's own
+			// word, read off the block's centre. A plate no
+			// seat holds rests the way the ground holds it.
+			const auto seat = gSeats.find(&g);
+			if (seat == gSeats.end())
+				return Vector3(0.0F, 0.0F, -1.0F);
+			const Vector3 centre(
+				static_cast<float>(seat->second.x) + 0.5F,
+				static_cast<float>(seat->second.y) + 0.5F,
+				static_cast<float>(seat->second.z) + 0.5F);
+			const Vector3 rel = g.GetPosition() - centre;
+			if (rel.GetSquaredLength() < 0.01F)
+				return Vector3(0.0F, 0.0F, -1.0F);
+			return rel.Normalize();
+		}
+
 		void Stalkah::ShotVsMines(World& w, const Vector3& muzzle,
 			const Vector3& dir,
 			const GameMap::RayCastResult& result,
@@ -402,7 +437,27 @@ namespace spades {
 			const int kind =
 			  r.GetNumRemainingBytes() >= 1
 				? r.ReadByte() : 0;
-			return NewGrenade(w, ownerId, pos, vel, fuse, kind);
+			auto nade = NewGrenade(w, ownerId, pos, vel, fuse, kind);
+			// The mine rides the face the word itself names:
+			// the velocity a plate never flies on is the
+			// face's own normal, and the plate takes both
+			// its stand and its seat from it.
+			if (kind == 2 || kind == 3) {
+				const float len = vel.GetLength();
+				if (len > 0.5F) {
+					const Vector3 normal(
+						vel.x / len, vel.y / len, vel.z / len);
+					nade->orientation = FaceTurn(normal);
+					const IntVector3 seat(
+						static_cast<int>(pos.x - normal.x * 0.5F),
+						static_cast<int>(pos.y - normal.y * 0.5F),
+						static_cast<int>(pos.z - normal.z * 0.5F));
+					const Handle<GameMap>& map = w.GetMap();
+					if (map && map->IsSolid(seat.x, seat.y, seat.z))
+						SeatMine(*nade, seat);
+				}
+			}
+			return nade;
 		}
 
 		bool Stalkah::HoldsTheWait(const Grenade& g) {
@@ -515,7 +570,6 @@ namespace spades {
 			// eye the same.
 			if (!w)
 				return;
-			r.ReadByte();
 			const Vector3 pos = r.ReadVector3();
 			for (const auto& g : w->GetAllGrenades()) {
 				if (!IsMine(*g))
@@ -665,14 +719,20 @@ namespace spades {
 				static_cast<float>(hit.hitBlock.x) + 0.5F,
 				static_cast<float>(hit.hitBlock.y) + 0.5F,
 				static_cast<float>(hit.hitBlock.z) + 0.5F);
-			const Vector3 pos = blockCenter +
-				Vector3(static_cast<float>(hit.normal.x),
-					static_cast<float>(hit.normal.y),
-					static_cast<float>(hit.normal.z)) *
-					0.5F;
+			const Vector3 normal(
+				static_cast<float>(hit.normal.x),
+				static_cast<float>(hit.normal.y),
+				static_cast<float>(hit.normal.z));
+			const Vector3 pos = blockCenter + normal * 0.5F;
+			// The face's own word rides the throw's velocity -
+			// a plate never flies - so the server and every
+			// other eye read the rest off it, and the model
+			// takes its stand against the wall or the ceiling
+			// the same as the ground.
 			auto nade = NewGrenade(
-				p.world, p.playerId, pos, Vector3(0, 0, 0),
+				p.world, p.playerId, pos, normal,
 				wick ? 10.0F : 3600.0F, wick ? 3 : 2);
+			nade->orientation = FaceTurn(normal);
 				// The mine remembers the block it was sat on:
 				// the seat lives in Stalkah's own ledger.
 				SeatMine(*nade, hit.hitBlock);
