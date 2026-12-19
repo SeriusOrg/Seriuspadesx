@@ -630,6 +630,10 @@ void Containers::on_start(Host& h) {
            std::to_string(standing.size() - loot_stood) +
            " scenery, " + std::to_string(breakable) +
            " breakable standing");
+    // The same book said aloud, for the eye that tests the
+    // props without the log's own page.
+    h.say("stalkah: " + std::to_string(breakable) +
+          " breakable standing");
     resend_next = 0.0;
 }
 
@@ -1831,6 +1835,9 @@ void Containers::break_in_blast(float x, float y, float z,
     // - back to front, so the fallen never shift under the
     // loop.
     if (reach <= 0.0F) return;
+    // The book this blast writes: the boxes its circle found,
+    // the hits they took, the falls it brought.
+    int found = 0, taken = 0, fell = 0;
     for (int box = static_cast<int>(standing.size()) - 1;
          box >= 0; --box) {
         if (box >= static_cast<int>(hits_left.size()) ||
@@ -1852,8 +1859,28 @@ void Containers::break_in_blast(float x, float y, float z,
                 if (dx * dx + dy * dy + dz * dz <= reach * reach)
                     touched = true;
             }
-        if (touched) hit_box(box);
+        if (!touched) continue;
+        ++found;
+        // The hit's own book, read off the list the fall itself
+        // compacts: the hit the box took, the fall it brought.
+        const size_t before = standing.size();
+        if (hit_box(box)) {
+            ++taken;
+            if (standing.size() < before) ++fell;
+        }
     }
+    // The blast's own book, said aloud for the eye that tests
+    // the props: the boxes the circle found, the hits they
+    // took, the falls it brought, and the count the world
+    // still stands breakable - a burst the props never answer
+    // leaves its own silence to read too.
+    int breakable = 0;
+    for (int left : hits_left)
+        if (left > 0) ++breakable;
+    w.say("stalkah: blast found " + std::to_string(found) +
+          ", took " + std::to_string(taken) + ", felled " +
+          std::to_string(fell) + ", " +
+          std::to_string(breakable) + " breakable standing");
 }
 
 }  // namespace feature
