@@ -91,13 +91,14 @@ namespace spades {
 				}
 				@heldModel = mineModel;
 			// The plate rides a quarter smaller in the palm,
-			// its centre kept where it sat, and tips its far
-			// edge up a touch - the plate reads as carried,
-			// not as laid on the air.
-			holdCenter = Vector3(0.0F, 0.0F, -22.0F);
+			// a quarter of its own width left of the centre
+			// it kept, its own thickness lower in the hand,
+			// and tips its far edge twice as far up - the
+			// plate reads as carried, not as laid on the air.
+			holdCenter = Vector3(5.5F, 0.0F, -17.0F);
 			heldScale = 0.75F;
 			heldTilt = CreateRotateMatrix(
-			  Vector3(1.0F, 0.0F, 0.0F), -0.15F);
+			  Vector3(1.0F, 0.0F, 0.0F), -0.30F);
 			} else if (kind == 0 && GrenadeItemModel() != 0) {
 				// The loot's own detailed tin, where the items'
 				// pak carries it: its own body, a size a third
