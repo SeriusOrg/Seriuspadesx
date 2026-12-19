@@ -641,6 +641,18 @@ void Containers::on_start(Host& h) {
     h.say("stalkah: " + std::to_string(breakable) +
           " breakable standing, " +
           std::to_string(unsized) + " unsized");
+    // Each breakable kind's own numbers, said aloud one line
+    // apiece: the hits and the shot cut it was given, and the
+    // voxels its own model reported - what the server stands
+    // is said where the eye that tests it reads.
+    for (const ContainerKind& k : kinds)
+        if (k.hits > 0)
+            h.say("stalkah: " + k.name + " " +
+                  std::to_string(k.hits) + " hits, shot " +
+                  std::to_string(static_cast<int>(k.shot + 0.5F)) +
+                  ", vox " + std::to_string(k.vox_x) + "x" +
+                  std::to_string(k.vox_y) + "x" +
+                  std::to_string(k.vox_z));
     resend_next = 0.0;
 }
 
@@ -1079,6 +1091,28 @@ bool Containers::on_chat(Host& h, int player, const std::string& text) {
             } else {
                 h.say("The " + name + " takes no shot.", player);
             }
+        }
+        return true;
+    }
+    if (text.rfind("/shot", 0) == 0) {
+        // The shooter's ray in plain words: the muzzle at a
+        // hundredth of a block, the barrel in thousandths. The
+        // server tests its own boxes against the shot, its own
+        // count of the hits decides the fall.
+        float v[6];
+        int at = 0;
+        const char* walk = text.c_str() + 5;
+        while (at < 6) {
+            char* end = nullptr;
+            const long n = std::strtol(walk, &end, 10);
+            if (end == walk) break;
+            v[at++] = static_cast<float>(n);
+            walk = end;
+        }
+        if (at == 6) {
+            shot_ray(h, player, v[0] * 0.01F, v[1] * 0.01F,
+                     v[2] * 0.01F, v[3] * 0.001F, v[4] * 0.001F,
+                     v[5] * 0.001F);
         }
         return true;
     }
@@ -1912,6 +1946,89 @@ void Containers::break_in_blast(float x, float y, float z,
           std::to_string(off_hits) + ", unsized near " +
           std::to_string(off_size) + ", " +
           std::to_string(breakable) + " breakable standing");
+}
+void Containers::shot_ray(Host& h, int player, float ox, float oy,
+                          float oz, float dx, float dy, float dz) {
+    // The server's own test of the shot: every breakable box
+    // the standing set carries is baked the way its clients
+    // bake it - the same anchor, the same extents, the same
+    // cut of the top the kind's own shot word names - and the
+    // one the ray enters first takes the hit. The ray comes
+    // off the wire near unit length, so the reach it carries
+    // says so.
+    const float o[3] = {ox, oy, oz};
+    const float d[3] = {dx, dy, dz};
+    int best = -1;
+    float best_t = 128.0F;
+    for (size_t box = 0; box < standing.size(); ++box) {
+        const StandingContainer& s = standing[box];
+        const ContainerKind& k = kinds[s.kind];
+        if (box >= hits_left.size() || hits_left[box] == 0)
+            continue;
+        if (k.vox_x < 1 || k.vox_y < 1 || k.vox_z < 1) continue;
+        if (!(k.scale > 0.0F)) continue;
+        float ex = k.vox_x * 0.5F * k.scale;
+        float ey = k.vox_y * 0.5F * k.scale;
+        if ((s.face & 1) != 0) {
+            const float turn = ex;
+            ex = ey;
+            ey = turn;
+        }
+        const training::ContainerFootprint f =
+          standing_footprint(k, s.x, s.y, s.z, s.face);
+        const float top = static_cast<float>(s.z) +
+                          k.sink * k.scale - k.vox_z * k.scale;
+        float lo[3] = {f.anchor_x - ex, f.anchor_y - ey, top};
+        float hi[3] = {f.anchor_x + ex, f.anchor_y + ey,
+                       static_cast<float>(s.z) + k.sink * k.scale};
+        // The shot's own cut: the kind's own depth kept down
+        // from the mesh's top - the air under a plate swallows
+        // nothing.
+        if (k.shot > 0.0F && hi[2] > lo[2] + k.shot * k.scale)
+            hi[2] = lo[2] + k.shot * k.scale;
+        // The slab test: in on the nearest face, out on the far
+        // one - an empty span is a miss.
+        float tmin = 0.0F, tmax = best_t;
+        bool miss = false;
+        for (int i = 0; i < 3; ++i) {
+            if (d[i] > -1.0E-8F && d[i] < 1.0E-8F) {
+                if (o[i] < lo[i] || o[i] > hi[i]) {
+                    miss = true;
+                    break;
+                }
+                continue;
+            }
+            float t1 = (lo[i] - o[i]) / d[i];
+            float t2 = (hi[i] - o[i]) / d[i];
+            if (t1 > t2) {
+                const float turn = t1;
+                t1 = t2;
+                t2 = turn;
+            }
+            if (t1 > tmin) tmin = t1;
+            if (t2 < tmax) tmax = t2;
+            if (tmin > tmax) {
+                miss = true;
+                break;
+            }
+        }
+        if (miss || tmin < 0.1F || tmin >= best_t) continue;
+        best = static_cast<int>(box);
+        best_t = tmin;
+    }
+    if (best < 0) return;
+    // The shooter's own ears hear the box answer: the count it
+    // still stands, or the fall itself.
+    const std::string name = kinds[standing[best].kind].name;
+    const size_t before = standing.size();
+    if (hit_box(best)) {
+        if (standing.size() < before)
+            h.say("The " + name + " falls.");
+        else
+            h.say("The " + name + " takes the shot, " +
+                  std::to_string(hits_left[best]) +
+                  " more to go.", player);
+    }
 }
 
 }  // namespace feature

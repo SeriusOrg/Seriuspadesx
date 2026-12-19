@@ -144,6 +144,13 @@ public:
     // on the spot.
     void break_in_blast(float x, float y, float z, float reach);
 
+    // A shooter's ray, as their own word said it: the boxes are
+    // baked here the way their clients bake them, and the one
+    // the ray enters first takes the hit - the server's own
+    // count alone decides the fall.
+    void shot_ray(Host& h, int player, float ox, float oy, float oz,
+                  float dx, float dy, float dz);
+
     // The kinds the file named (or the defaults), the containers
     // standing on the map, and how many the mode scatters.
     std::vector<ContainerKind> kinds;

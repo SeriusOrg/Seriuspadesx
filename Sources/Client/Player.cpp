@@ -678,6 +678,9 @@ namespace spades {
 
 			Vector3 dir = GetToolDirection();
 			Vector3 muzzle = GetToolOrigin() + (dir * 0.01F);
+			// The shot the server hears: the barrel's own ray,
+			// kept before the spread walks the pellets away.
+			const Vector3 aimDir = dir;
 
 			// The loot mode's RPG fires a rocket, not a bullet:
 			// the word crosses the wire the tower defense's dress
@@ -969,6 +972,12 @@ namespace spades {
 			// box, its own count of the hits decides the fall.
 			if (listener && isLocal && propBreak >= 0)
 				listener->LocalPlayerHitProp(propBreak);
+
+			// The server hears the shot itself, wherever it went:
+			// its own boxes answer the ray, and its own count of
+			// the hits decides the fall.
+			if (listener && isLocal)
+				listener->LocalPlayerShotRay(muzzle, aimDir);
 
 				// The shot tripped a placed mine: the server books the
 				// burst, the plate's place its own word.

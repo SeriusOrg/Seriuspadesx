@@ -108,6 +108,11 @@ namespace spades {
 			*  mine: the position names the plate the server is
 			*  told about. */
 			virtual void LocalPlayerShotMine(Vector3 /*pos*/) {}
+			/** Every shot the local player fires: the ray names the
+			 *  muzzle and the barrel - the server's own boxes
+			 *  answer it. */
+			virtual void LocalPlayerShotRay(Vector3 /*muzzle*/,
+			                                Vector3 /*dir*/) {}
 			virtual void AddBulletTracer(Player& player, Vector3 muzzlePos, Vector3 hitPos) = 0;
 
 			virtual void GrenadeExploded(const Grenade&) = 0;
