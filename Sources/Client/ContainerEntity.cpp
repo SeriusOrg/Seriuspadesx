@@ -55,35 +55,31 @@ namespace spades {
 		    : client(client), model(std::move(model)), position(position),
 		      scale(scale), face(face), index(index), hits(hits),
 		      name(name), decoration(decoration), sink(sink) {
-			// The drawn box, baked into world
-			// space - the same translate, turn and scale Render3D
-			// draws with, and a quarter turn only ever swaps the x
-			// and y extents, so the bake is exact.
+			// The drawn box, baked into world space: the
+			// same turn and scale Render3D draws with, and a
+			// quarter turn only ever swaps the x and y extents.
+			// The box stands on the anchor's own centre, as the
+			// Render3D draw does: a pivot the mesh's own file
+			// sets at a corner would lean box, draw, aim and
+			// every shot a block off the cells the map lent.
 			if (model) {
 				const AABB3 bb = model->GetBoundingBox();
-				const float cx = (bb.max.x + bb.min.x) * 0.5F * scale;
-				const float cy = (bb.max.y + bb.min.y) * 0.5F * scale;
-				float ox = cx, oy = cy;
-				if ((face & 3) == 1) {
-					ox = -cy;
-					oy = cx;
-				} else if ((face & 3) == 2) {
-					ox = -cx;
-					oy = -cy;
-				} else if ((face & 3) == 3) {
-					ox = cy;
-					oy = -cx;
-				}
 				float ex = (bb.max.x - bb.min.x) * 0.5F * scale;
 				float ey = (bb.max.y - bb.min.y) * 0.5F * scale;
 				if (face & 1)
 					std::swap(ex, ey);
-				box.min = MakeVector3(position.x + ox - ex,
-				                      position.y + oy - ey,
+				// The anchor is where the server's own cells stand:
+				// the box keeps to it, whatever the mesh's own
+				// pivot says - a corner pivot would lean box,
+				// draw, aim and every shot off the cells the
+				// map lent the kind. Render3D moves the draw
+				// the same way, so the two still match.
+				box.min = MakeVector3(position.x - ex,
+				                      position.y - ey,
 				                      position.z + sink * scale -
 				                        (bb.max.z - bb.min.z) * scale);
-				box.max = MakeVector3(position.x + ox + ex,
-				                      position.y + oy + ey,
+				box.max = MakeVector3(position.x + ex,
+				                      position.y + ey,
 				                      position.z + sink * scale);
 
 				// The shot's own box: the drawn box cut to the
@@ -134,9 +130,26 @@ void ContainerEntity::Flinch(int index) {
 			// swap with it - the same footprint swap the server makes.
 			AABB3 bb = model->GetBoundingBox();
 			// The kind's own sink drops it under the ground plane
-			// still, the share the tuning names.
+			// still, the share the tuning names. The mesh's own
+			// centre rides the turn the same way the box's extents
+			// do, so a pivot the mesh's file sets at a corner
+			// cannot lean the draw off the box: both stand on
+			// the anchor.
+			const float cx = (bb.max.x + bb.min.x) * 0.5F * scale;
+			const float cy = (bb.max.y + bb.min.y) * 0.5F * scale;
+			float ox = cx, oy = cy;
+			if ((face & 3) == 1) {
+				ox = -cy;
+				oy = cx;
+			} else if ((face & 3) == 2) {
+				ox = -cx;
+				oy = -cy;
+			} else if ((face & 3) == 3) {
+				ox = cy;
+				oy = -cx;
+			}
 			Matrix4 matrix = Matrix4::Translate(
-			  position - MakeVector3(0.f, 0.f, bb.max.z - sink) * scale);
+			  position - MakeVector3(ox, oy, (bb.max.z - sink) * scale));
 			if (face != 0) {
 				static constexpr float kQuarterTurn = 1.5707963F;
 				matrix = matrix *
