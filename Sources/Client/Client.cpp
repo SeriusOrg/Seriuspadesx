@@ -2150,8 +2150,14 @@ void LoadTuning() {
 					ok = true;
 				} else if (field == "clip" &&
 				           v.numbers.size() == 1) {
+					// The magazine rides the wire as a single
+					// byte - the gun state's own counts, the
+					// pouch item's - so a clip past the byte's
+					// reach is said as 255, an empty one holds
+					// a single round.
+					const int mag = static_cast<int>(v.number);
 					rows[t].clip =
-					  static_cast<int>(v.number);
+					  mag > 255 ? 255 : (mag < 1 ? 1 : mag);
 					ok = true;
 				} else if (field == "stock" &&
 				           v.numbers.size() == 1) {

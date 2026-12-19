@@ -732,13 +732,14 @@ struct Server::Impl final : public World {
     // The gun's own two counts, told to its owner alone: the clip it
     // holds and the reserve behind it, the same word a finished reload
     // speaks, which the owner reads as a plain resync when no reload of
-    // theirs is playing. Each count is a byte on the wire, so a reserve
+    // theirs is playing. Each count is a byte on the wire, so a count
     // past 255 is said as 255.
     void send_gun_state(Player& p) override {
         ByteWriter bw;
         bw.write_u8(static_cast<uint8_t>(PacketId::WeaponReload));
         bw.write_u8(static_cast<uint8_t>(p.id));
-        bw.write_u8(static_cast<uint8_t>(std::max(0, p.gun.ammo)));
+        const int clip = std::min(255, std::max(0, p.gun.ammo));
+        bw.write_u8(static_cast<uint8_t>(clip));
         const int reserve = std::min(255, std::max(0, p.gun.stock));
         bw.write_u8(static_cast<uint8_t>(reserve));
         send(p, bw);
