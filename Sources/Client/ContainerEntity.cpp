@@ -50,11 +50,12 @@ namespace spades {
 		                                  Vector3 position, float scale,
 		                                  int face, int index, int hits,
 		                                  const std::string &name,
-		                                  bool decoration, float sink)
+		                                  bool decoration,
+		                                  float sink, float shot)
 		    : client(client), model(std::move(model)), position(position),
 		      scale(scale), face(face), index(index), hits(hits),
 		      name(name), decoration(decoration), sink(sink) {
-			// The shot test's box: the drawn box baked into world
+			// The drawn box, baked into world
 			// space - the same translate, turn and scale Render3D
 			// draws with, and a quarter turn only ever swaps the x
 			// and y extents, so the bake is exact.
@@ -84,6 +85,15 @@ namespace spades {
 				box.max = MakeVector3(position.x + ox + ex,
 				                      position.y + oy + ey,
 				                      position.z + sink * scale);
+
+				// The shot's own box: the drawn box cut to the
+				// kind's named depth - the air under a table's
+				// plate swallows no bullet, and the aim keeps
+				// the drawn box whole.
+				shot_box = box;
+				if (shot > 0.0F)
+					shot_box.max.z =
+					  std::min(box.max.z, box.min.z + shot * scale);
 			}
 			Registry().push_back(this);
 		}
@@ -230,7 +240,8 @@ void ContainerEntity::Flinch(int index) {
 					static_cast<int>(word_model.hits),
 					word_model.name,
 					word_model.decoration != 0,
-					static_cast<float>(word_model.sink) * 0.1F));
+					static_cast<float>(word_model.sink) * 0.1F,
+					static_cast<float>(word_model.shot)));
 			}
 			// The breakable count names the boxes the shot test
 			// answers: zero standing means every pellet flies through
@@ -252,7 +263,7 @@ void ContainerEntity::Flinch(int index) {
 		                           const Vector3 &dir, float maxDist,
 		                           Vector3 *hitPos) {
 			// The aim's own lesson: rays never see a container's
-			// cells, so the baked boxes answer - and only the
+			// cells, so the shot's own boxes answer - and only
 			// breakable ones, for a crate's cells are the map's
 			// business, not a shot's.
 			int best = -1;
@@ -267,10 +278,12 @@ void ContainerEntity::Flinch(int index) {
 				float tmin = 0.0F, tmax = maxDist;
 				const float o[3] = {start.x, start.y, start.z};
 				const float d[3] = {dir.x, dir.y, dir.z};
-				const float lo[3] = {e->box.min.x, e->box.min.y,
-				                     e->box.min.z};
-				const float hi[3] = {e->box.max.x, e->box.max.y,
-				                     e->box.max.z};
+				const float lo[3] = {e->shot_box.min.x,
+				                     e->shot_box.min.y,
+				                     e->shot_box.min.z};
+				const float hi[3] = {e->shot_box.max.x,
+				                     e->shot_box.max.y,
+				                     e->shot_box.max.z};
 				bool miss = false;
 				for (int i = 0; i < 3; ++i) {
 					if (std::abs(d[i]) < 1.0E-8F) {

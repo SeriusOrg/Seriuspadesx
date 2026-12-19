@@ -662,6 +662,13 @@ struct ContainerState {
         // the mesh's, and the body drops the share this
         // names. Zero keeps the anchor's edge.
         uint8_t sink = 0;
+
+        // The shot box, a seventh byte on the wire: the depth
+        // of the box a shot is tested against, kept down from
+        // the mesh's own top, in whole model voxels - a table's
+        // air under its plate is not the table, and a bullet
+        // through it flies on. Zero keeps the box whole.
+        uint8_t shot = 0;
     };
     struct Standing {
         uint8_t model = 0;  // an index into the packet's model table

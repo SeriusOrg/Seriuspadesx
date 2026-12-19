@@ -22,6 +22,10 @@ count = 400
 # however tall its top is. hits: the shots a breakable prop
 # takes before it falls, 0 or absent: no shot or blast ever
 # fells it.
+# shot: the depth of the box a shot is tested against, kept
+# down from the mesh's own top, in model voxels - the air
+# under a plate or between legs swallows no bullet. Absent:
+# the drawn box whole.
 # collision: false and the box lends the map no cell at
 # all, walked over and shot through, its shelves intact.
 [container.wooden-crate]
@@ -100,6 +104,10 @@ weapons = 0
 equipment = 0
 hitbox = 1
 hits = 2
+# The shot's own box keeps the plate's own depth, four
+# model voxels down from the top - the air under the plate
+# is not the table, and a bullet through it flies on.
+shot = 4
 
 # The chairs ride the tables: one or two come with every table
 # that lands, on its own floor and turned to face it - no wall of
@@ -113,6 +121,10 @@ weight = 2
 weapons = 0
 equipment = 0
 hits = 1
+# The shot's own box keeps backrest and seat, eighteen
+# model voxels down from the top - the legs carry the
+# chair, and a bullet through their air flies on.
+shot = 18
 
 [container.armchair]
 name = Armchair

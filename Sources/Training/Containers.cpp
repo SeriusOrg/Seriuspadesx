@@ -143,6 +143,15 @@ void Containers::load_tuning(const Toml& toml) {
                 	k.sink = e.second.number > 25.5
                 	               ? 25.5F
                 	               : static_cast<float>(e.second.number);
+            else if (e.first == "shot" && e.second.number >= 0)
+                // The shot box: the depth of the box a shot is
+                // tested against, kept down from the mesh's own
+                // top, in model voxels - the air under a table's
+                // plate is not the table, and a bullet through
+                // it flies on. Zero keeps the drawn box whole.
+                k.shot = e.second.number > 255
+                             ? 255.0F
+                             : static_cast<float>(e.second.number);
         }
         // A kind with nothing to draw is no kind at all; the section
         // name's tail names the ones the file leaves unnamed.
@@ -172,8 +181,10 @@ void Containers::load_tuning(const Toml& toml) {
         else if (k.name == "Wooden table") {
             if (k.hitbox <= 0.0F) k.hitbox = 1.0F;
             if (k.hits <= 0) k.hits = 2;
+            if (k.shot <= 0.0F) k.shot = 4.0F;
         } else if (k.name == "Wooden chair") {
             if (k.hits <= 0) k.hits = 1;
+            if (k.shot <= 0.0F) k.shot = 18.0F;
         } else if (k.name == "Armchair") {
             if (k.hits <= 0) k.hits = 2;
         }
@@ -185,9 +196,11 @@ void Containers::load_tuning(const Toml& toml) {
                 std::string::npos) {
                 if (k.hitbox <= 0.0F) k.hitbox = 1.0F;
                 k.hits = 2;
+                if (k.shot <= 0.0F) k.shot = 4.0F;
             } else if (k.model.find("WoodenChair.kv6") !=
                        std::string::npos) {
                 k.hits = 1;
+                if (k.shot <= 0.0F) k.shot = 18.0F;
             } else if (k.model.find("PurpleArmchair.kv6") !=
                        std::string::npos) {
                 k.hits = 2;
@@ -806,6 +819,11 @@ void Containers::say() {
         // body hangs above its grid's feet.
         int drop = static_cast<int>(k.sink * 10.0F + 0.5F);
         if (drop > 255) drop = 255;
+        // The wire speaks whole model voxels for the shot
+        // box, and the byte's own world ends at two hundred
+        // and fifty-five - deeper than any furniture stands.
+        int depth = static_cast<int>(k.shot + 0.5F);
+        if (depth > 255) depth = 255;
         word.models.push_back({k.name, k.model, k.scale,
                                static_cast<uint8_t>(cap),
                                static_cast<uint8_t>(k.hits),
@@ -815,7 +833,8 @@ void Containers::say() {
                                  k.place == kPlaceFurniture ? 1 : 0),
                                static_cast<uint8_t>(
                                  !k.decoration && k.collide ? 1 : 0),
-                                 static_cast<uint8_t>(drop)});
+                                 static_cast<uint8_t>(drop),
+                                 static_cast<uint8_t>(depth)});
     }
     for (const StandingContainer& s : standing)
         word.standing.push_back({s.kind, s.x, s.y, s.z, s.face});

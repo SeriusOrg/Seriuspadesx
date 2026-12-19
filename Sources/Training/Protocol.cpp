@@ -353,7 +353,8 @@ void write_containers(ByteWriter& bw, const ContainerState& state) {
         bw.write_u8(state.models[k].wall);
         bw.write_u8(state.models[k].collide);
         bw.write_u8(state.models[k].sink);
-    }
+    }        bw.write_u8(state.models[k].shot);
+
     const uint16_t count = static_cast<uint16_t>(
         state.standing.size() > 65535 ? 65535 : state.standing.size());
     bw.write_u16(count);
@@ -375,14 +376,14 @@ bool read_containers_body(ByteReader& br, ContainerState& state) {
         ContainerState::Model m;
         m.name = br.read_cstring();
         m.model = br.read_cstring();
-        if (!br.can_read(10)) return false;  // scale, caps, hits, marks, sink
+        if (!br.can_read(11)) return false;  // scale, caps, hits, marks, boxes
         m.scale = br.read_f32();
         m.hitbox = br.read_u8();
         m.hits = br.read_u8();
         m.decoration = br.read_u8();
         m.wall = br.read_u8();
         m.collide = br.read_u8();
-        m.sink = br.read_u8();
+        m.sink = br.read_u8();        m.shot = br.read_u8();
         // A model with no name and nothing to draw is not a model,
         // and a scale past eight blocks per voxel would be a giant.
         if (m.name.empty() || m.model.empty()) return false;

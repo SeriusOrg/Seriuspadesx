@@ -78,6 +78,13 @@ struct ContainerKind {
     // above their grid's - and the draw drops the body
     // the share this names. Zero keeps the anchor's edge.
     float sink = 0.0F;
+
+    // The shot box: the depth of the box a shot is tested
+    // against, kept down from the mesh's own top, in model
+    // voxels - the air under a table's plate is not the
+    // table, and a bullet through it flies on to whatever
+    // stands behind. Zero keeps the drawn box whole.
+    float shot = 0.0F;
 };
 
 // One container standing in the world.

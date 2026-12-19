@@ -76,6 +76,13 @@ namespace spades {
 				// in tenths of a model voxel - the drawn grid's feet
 				// are not always the mesh's own.
 				std::uint8_t sink = 0;
+
+				// The shot box: the depth of the box a shot is
+				// tested against, kept down from the mesh's own
+				// top, in whole model voxels - the air under a
+				// table's plate is not the table, and a bullet
+				// through it flies on. Zero keeps the box whole.
+				std::uint8_t shot = 0;
 			};
 			std::vector<Model> models;
 			std::vector<ServerContainer> containers;
@@ -96,6 +103,7 @@ namespace spades {
 			int index = -1;        // the container's index in the standing set
 			std::string name;      // the name the interface shows
 			AABB3 box;             // the drawn box, baked into world space
+			AABB3 shot_box;        // the shot's own cut of the drawn box
 			int hits = 0;          // the kind's own hits; 0: unbreakable
 			bool dead = false;
 			bool decoration = false;  // the seen-only kind: walked through, shot over
@@ -107,7 +115,7 @@ namespace spades {
 			ContainerEntity(Client &client, Handle<IModel> model, Vector3 position,
 			                 float scale, int face, int index, int hits,
 			                 const std::string &name, bool decoration,
-			                 float sink);
+			                 float sink, float shot);
 			~ContainerEntity();
 
 			bool Update(float dt) override;
@@ -128,7 +136,7 @@ namespace spades {
 			                          float reach);
 			/** The first breakable prop a ray meets within
 			 *  `maxDist` blocks, against the standing registry's
-			 *  baked boxes alone - only the breakable ones answer,
+			 *  shot boxes alone - only the breakable ones answer,
 			 *  for a crate's cells are the map's own business. -1
 			 *  and an untouched `hitPos` when no prop is met. */
 			static int ShotHit(const Vector3 &start, const Vector3 &dir,
