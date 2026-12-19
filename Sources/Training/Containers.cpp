@@ -165,6 +165,18 @@ void Containers::load_tuning(const Toml& toml) {
             k.equipment_slots = 6;
             k.place = kPlaceCrate;
         }
+        // The props the interface knows by name answer the shot and
+        // the burst the same way: a section that names no hits for
+        // one keeps the prop's own count, so the tables and the
+        // chairs never stand unbreakable by mistake.
+        else if (k.name == "Wooden table") {
+            if (k.hitbox <= 0.0F) k.hitbox = 1.0F;
+            if (k.hits <= 0) k.hits = 2;
+        } else if (k.name == "Wooden chair") {
+            if (k.hits <= 0) k.hits = 1;
+        } else if (k.name == "Armchair") {
+            if (k.hits <= 0) k.hits = 2;
+        }
         kinds.push_back(std::move(k));
     }
 }
@@ -202,35 +214,196 @@ void Containers::on_start(Host& h) {
                 break;
             }
     standing.clear();
-    int total = 0;
-    for (const ContainerKind& k : kinds) total += k.weight;
-    std::uniform_int_distribution<int> pick(0, total - 1);
-    int rounds = count * 8;
-    while (standing.size() < static_cast<size_t>(count) && rounds-- > 0) {
-        // The kind the dice named; the map may still give it no
-        // ground, then any other kind's ground rules are tried.
-        int roll = pick(w.rng);
-        size_t chosen = kinds.size() - 1;
-        for (size_t i = 0; i < kinds.size(); ++i) {
-            roll -= kinds[i].weight;
-            if (roll < 0) {
-                chosen = i;
+    // The count the tuning names is the loot's own: only the kinds
+    // with shelves spend it, and the seen-only props - the tables,
+    // the armchairs, the tufts - stand on top of it, the share
+    // their own weights name. The chairs never draw on their own:
+    // every table that lands brings one or two along.
+    std::vector<char> loot_kind(kinds.size(), 0);
+    std::vector<char> scene_kind(kinds.size(), 0);
+    int scene_total = 0, all_total = 0;
+    int chair_kind = -1, table_kind = -1;
+    for (size_t i = 0; i < kinds.size(); ++i) {
+        const ContainerKind& k = kinds[i];
+        all_total += k.weight;
+        if (k.weapon_slots + k.equipment_slots > 0) {
+            loot_kind[i] = 1;
+        } else if (k.name != "Wooden chair") {
+            scene_kind[i] = 1;
+            scene_total += k.weight;
+        }
+        if (k.name == "Wooden chair")
+            chair_kind = static_cast<int>(i);
+        if (k.name == "Wooden table")
+            table_kind = static_cast<int>(i);
+    }
+    // One kind of the mask, drawn by weight among those of it that
+    // ask for the ground; -1 when none of them asks for it.
+    const auto draw_kind = [&](const std::vector<char>& mask,
+                               int ground) {
+        int total = 0;
+        for (size_t i = 0; i < kinds.size(); ++i)
+            if (mask[i] != 0 && (kinds[i].stand & ground) != 0)
+                total += kinds[i].weight;
+        if (total <= 0) return -1;
+        int roll =
+          std::uniform_int_distribution<int>(0, total - 1)(w.rng);
+        for (size_t i = 0; i < kinds.size(); ++i)
+            if (mask[i] != 0 && (kinds[i].stand & ground) != 0) {
+                roll -= kinds[i].weight;
+                if (roll < 0) return static_cast<int>(i);
+            }
+        return -1;
+    };
+    // A table lands and its chairs come with it: one or two seats
+    // on the table's own floor, each clear of the table's own
+    // cells and of every box but the set it serves, the back of
+    // each turned away from the table it serves.
+    const auto bring_chairs = [&](const StandingContainer& table) {
+        if (chair_kind < 0 || table.z < 3) return;
+        const ContainerKind& tk = kinds[table.kind];
+        if (tk.vox_x < 1 || tk.vox_y < 1) return;
+        const training::ContainerFootprint own = standing_footprint(
+          tk, table.x, table.y, table.z, table.face);
+        std::vector<int> kin;
+        kin.push_back(static_cast<int>(standing.size()) - 1);
+        std::uniform_int_distribution<int> step(-2, 2);
+        const int seats =
+          std::uniform_int_distribution<int>(1, 2)(w.rng);
+        for (int seat = 0; seat < seats; ++seat)
+            for (int attempt = 0; attempt < 8; ++attempt) {
+                const int dx = step(w.rng);
+                const int dy = step(w.rng);
+                if (dx == 0 && dy == 0) continue;
+                const int x = static_cast<int>(table.x) + dx;
+                const int y = static_cast<int>(table.y) + dy;
+                if (x < 2 || x > 509 || y < 2 || y > 509) continue;
+                if (std::abs(x - training::kZtalkahSpawnX) <=
+                        kSpawnClear &&
+                    std::abs(y - training::kZtalkahSpawnY) <=
+                        kSpawnClear)
+                    continue;
+                // the table's own cells stay the table's
+                if (x >= own.x0 && x <= own.x1 && y >= own.y0 &&
+                    y <= own.y1)
+                    continue;
+                bool close = false;
+                for (size_t si = 0; si < standing.size() && !close;
+                     ++si)
+                    if (std::find(kin.begin(), kin.end(),
+                                  static_cast<int>(si)) ==
+                          kin.end() &&
+                        std::abs(static_cast<int>(standing[si].x) -
+                                 x) <= 2 &&
+                        std::abs(static_cast<int>(standing[si].y) -
+                                 y) <= 2)
+                        close = true;
+                if (close) continue;
+                // the seat stands on the table's own floor: the
+                // ground solid there, the air its body asks above
+                const uint64_t col = w.phys_map.column(x, y);
+                if (((col >> table.z) & 1ull) == 0ull) continue;
+                if (((col >> (table.z - 2)) & 3ull) != 0ull)
+                    continue;
+                // the seat looks at its table: the back points
+                // away from it, the wall rule's own turn
+                const int dir = std::abs(dx) >= std::abs(dy)
+                                  ? (dx > 0 ? 0 : 2)
+                                  : (dy > 0 ? 1 : 3);
+                StandingContainer s;
+                s.kind = static_cast<uint8_t>(chair_kind);
+                s.x = static_cast<uint16_t>(x);
+                s.y = static_cast<uint16_t>(y);
+                s.z = table.z;
+                s.face = static_cast<uint8_t>((dir + 3) % 4);
+                standing.push_back(s);
+                kin.push_back(static_cast<int>(standing.size()) -
+                              1);
                 break;
             }
-        }
-        StandingContainer s;
-        if (place_kind(chosen, s)) {
-            standing.push_back(s);
-            continue;
-        }
-        // The map may give the chosen kind no cell, then the other
-        // kinds are tried in its place, each under its own rules:
-        // a cabinet is never found under the open sky.
+    };
+    // One loot box: the grounds split one to four, four of five
+    // boxes under a cover and the fifth under the open sky, the
+    // kind drawn among the lootable kinds that ask for the ground
+    // the dice named - and the map's own word final.
+    const auto place_loot = [&](StandingContainer& s) {
+        const int ground =
+          std::uniform_int_distribution<int>(0, 4)(w.rng) == 0
+            ? kStandOutside
+            : kStandInside;
+        int chosen = draw_kind(loot_kind, ground);
+        if (chosen >= 0 &&
+            place_one(static_cast<size_t>(chosen), ground, s))
+            return true;
         for (size_t i = 0; i < kinds.size(); ++i) {
-            if (i == chosen) continue;
-            if (place_kind(i, s)) {
+            if (loot_kind[i] == 0 || (kinds[i].stand & ground) == 0)
+                continue;
+            if (place_one(i, ground, s)) return true;
+        }
+        // the ground the dice named gave the loot no cell: the
+        // other ground answers the share it keeps
+        const int other = ground == kStandInside ? kStandOutside
+                                                 : kStandInside;
+        chosen = draw_kind(loot_kind, other);
+        if (chosen >= 0 &&
+            place_one(static_cast<size_t>(chosen), other, s))
+            return true;
+        for (size_t i = 0; i < kinds.size(); ++i) {
+            if (loot_kind[i] == 0 || (kinds[i].stand & other) == 0)
+                continue;
+            if (place_one(i, other, s)) return true;
+        }
+        return false;
+    };
+    int rounds = count * 8;
+    while (standing.size() < static_cast<size_t>(count) &&
+           rounds-- > 0) {
+        StandingContainer s;
+        if (place_loot(s)) standing.push_back(s);
+    }
+    const size_t loot_stood = standing.size();
+    // The scenery stands on top of the loot's count, the share its
+    // weights name of it - the same tufts and tables the one-count
+    // draw once stood - each on the grounds its own kind asks for.
+    if (scene_total > 0 && all_total > 0) {
+        const int scene_count = static_cast<int>(
+          static_cast<size_t>(count) *
+          static_cast<size_t>(scene_total) /
+          static_cast<size_t>(all_total));
+        int placed_scene = 0;
+        int scene_rounds = scene_count * 8 + 64;
+        std::uniform_int_distribution<int> scene_pick(
+          0, scene_total - 1);
+        while (placed_scene < scene_count && scene_rounds-- > 0) {
+            int roll = scene_pick(w.rng);
+            size_t chosen = kinds.size();
+            for (size_t i = 0; i < kinds.size(); ++i)
+                if (scene_kind[i] != 0) {
+                    roll -= kinds[i].weight;
+                    if (roll < 0) {
+                        chosen = i;
+                        break;
+                    }
+                }
+            StandingContainer s;
+            if (chosen < kinds.size() && place_kind(chosen, s)) {
                 standing.push_back(s);
-                break;
+                ++placed_scene;
+                if (static_cast<int>(chosen) == table_kind)
+                    bring_chairs(standing.back());
+                continue;
+            }
+            // the drawn kind may find no cell of its own: the
+            // other scenery takes the turn
+            for (size_t i = 0; i < kinds.size(); ++i) {
+                if (scene_kind[i] == 0 || i == chosen) continue;
+                if (place_kind(i, s)) {
+                    standing.push_back(s);
+                    ++placed_scene;
+                    if (static_cast<int>(i) == table_kind)
+                        bring_chairs(standing.back());
+                    break;
+                }
             }
         }
     }
@@ -418,8 +591,10 @@ void Containers::on_start(Host& h) {
     worn_spade.assign(kSlots, 0);
     worn_helmet.assign(kSlots, {});
     worn_vest.assign(kSlots, {});
-    h.note("stalkah: " + std::to_string(standing.size()) + " of " +
-           std::to_string(count) + " containers standing");
+    h.note("stalkah: " + std::to_string(loot_stood) + " of " +
+           std::to_string(count) + " loot and " +
+           std::to_string(standing.size() - loot_stood) +
+           " scenery standing");
     resend_next = 0.0;
 }
 

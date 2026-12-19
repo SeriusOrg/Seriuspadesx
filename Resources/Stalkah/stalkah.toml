@@ -101,11 +101,13 @@ equipment = 0
 hitbox = 1
 hits = 2
 
+# The chairs ride the tables: one or two come with every table
+# that lands, on its own floor and turned to face it - no wall of
+# their own, no draw of their own.
 [container.wooden-chair]
 name = Wooden chair
 model = Models/MapObjects/WoodenChair.kv6
 category = inside
-placement = furniture
 scale = 0.05
 weight = 2
 weapons = 0
@@ -152,10 +154,10 @@ weight = 1
 weapons = 2
 equipment = 4
 collision = false
-# The drawn grid's feet are the mesh's own here: the
-# body lies flush on the ground it rests on, and the
-# tuning names no drop for it.
-sink = 0.0
+# The pack the body lies on holds it off the ground:
+# the tuning drops it three model voxels, and the
+# corpse rests flat where it fell.
+sink = 3.0
 
 [container.fallen-smg]
 name = Fallen submachine gunner
@@ -167,10 +169,10 @@ weight = 1
 weapons = 2
 equipment = 4
 collision = false
-# The drawn grid's feet are the mesh's own here: the
-# body lies flush on the ground it rests on, and the
-# tuning names no drop for it.
-sink = 0.0
+# The pack the body lies on holds it off the ground:
+# the tuning drops it three model voxels, and the
+# corpse rests flat where it fell.
+sink = 3.0
 
 [container.fallen-shotgunner]
 name = Fallen shotgunner
@@ -182,10 +184,10 @@ weight = 1
 weapons = 2
 equipment = 4
 collision = false
-# The drawn grid's feet are the mesh's own here: the
-# body lies flush on the ground it rests on, and the
-# tuning names no drop for it.
-sink = 0.0
+# The pack the body lies on holds it off the ground:
+# the tuning drops it three model voxels, and the
+# corpse rests flat where it fell.
+sink = 3.0
 
 # One armory weapon a [armory.<name>] section, <name> the weapon's
 # own name spelled in any case: the section writes over the table's
