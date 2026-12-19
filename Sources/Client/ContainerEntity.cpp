@@ -211,9 +211,16 @@ namespace spades {
 					word_model.decoration != 0,
 					static_cast<float>(word_model.sink) * 0.1F));
 			}
-			SPLog("Ztalkah: %d containers standing, %d kinds",
+			// The breakable count names the boxes the shot test
+			// answers: zero standing means every pellet flies through
+			// the props it meets.
+			int breakable = 0;
+			for (const ContainerEntity *e : Registry())
+				if (!e->dead && e->hits > 0) ++breakable;
+			SPLog("Ztalkah: %d containers standing, %d kinds, "
+			      "%d breakable",
 			      static_cast<int>(word.containers.size()),
-			      static_cast<int>(word.models.size()));
+			      static_cast<int>(word.models.size()), breakable);
 		}
 
 		void Client::ApplyContainers(ServerContainerWorld word) {

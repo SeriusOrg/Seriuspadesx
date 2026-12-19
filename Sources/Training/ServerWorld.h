@@ -408,6 +408,9 @@ inline bool near3(const Vec3& a, const Vec3& b, float d) {
 // classic table - so the client that aims and reloads by the same table can
 // never disagree with the server that pays the damage out of it.
 constexpr int kClipTolerance = 10;
+// The beat a shooter's own reload animation may end ahead of the
+// word's own clock for it: the travel of the packet that asked.
+constexpr double kReloadFrontGrace = 0.1;
 
 struct Gun {
     int type = 0;
@@ -450,8 +453,25 @@ struct Gun {
     void set_shoot(bool v, double now) {
         if (v == shoot) return;
         if (v) {
-            if (ammo <= 0) return;
-            if (reloading && !spec().slow) return;
+            // The release banks the drain rounded up, so a raw zero
+            // is a live magazine's last rounds as often as an empty
+            // one's word: the front is refused only past the
+            // overshoot the destroy gate already forgives.
+            if (ammo + kClipTolerance <= 0) return;
+            if (reloading && !spec().slow) {
+                // The shooter's animation ends a beat before this
+                // word's own reload does - the packet's travel - and
+                // the front pressed at that end comes once:
+                // refused, every round after it lands nowhere until
+                // the trigger speaks a new edge. A reload the beat
+                // has all but finished keeps its own completion -
+                // its rounds, its answer - and arms the fire
+                // anyway.
+                if (now + kReloadFrontGrace < reload_at) return;
+                shoot_time = std::max(now, next_shot);
+                shoot = true;
+                return;
+            }
             shoot_time = std::max(now, next_shot);
             reloading = false;
         } else {

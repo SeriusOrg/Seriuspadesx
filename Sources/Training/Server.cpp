@@ -2638,7 +2638,19 @@ struct Server::Impl final : public World {
             if (!map.build_point(x, y, z, p.color | 0x7F000000u)) return;
             touched({Cell{x, y, z}}, true);
         } else {
-            if (p.tool == kToolWeapon && p.gun.is_empty(world_time)) return;
+            if (p.tool == kToolWeapon && p.gun.is_empty(world_time)) {
+                // A refused destroy is a shot that landed nowhere on
+                // the shooter's own screen, and the causes this gate
+                // still catches are worth their own word: the gun's
+                // whole state is said here, that the log reads which
+                // count turned the shot away.
+                log("a destroy was refused: shoot %d primary %d "
+                    "reloading %d ammo %d drained %d",
+                    p.gun.shoot ? 1 : 0, p.primary ? 1 : 0,
+                    p.gun.reloading ? 1 : 0, p.gun.ammo,
+                    p.gun.get_ammo(world_time, true));
+                return;
+            }
             if (!map.solid(x, y, z)) return;
             if (core_column_cell(x, y, z)) {
                 system_chat("The core cannot be torn down.", p.id);
