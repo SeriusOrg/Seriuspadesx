@@ -40,6 +40,11 @@
 DEFINE_SPADES_SETTING(cg_orientationSmoothing, "1");
 DEFINE_SPADES_SETTING(cg_classicWeaponRecoil, "1");
 
+// Every pellet of the local gun in the log - where it went down,
+// block, prop, body or thin air - that a shot nobody finds never
+// stays a mystery twice.
+DEFINE_SPADES_SETTING(cg_shotLog, "0");
+
 // Edit Mode: how far out a block built in the air goes (blocks), and how fast
 // a held button repeats a build or a spade hit (seconds).
 static constexpr float kEditAirReach = 4.0F;
@@ -849,12 +854,16 @@ namespace spades {
 				}
 
 				Vector3 finalHitPos = muzzle + dir * 128.0F;
+				const char* shotEnd = "miss";
+				int shotBox = -1;
 				float hitBlockDist2D = (mapResult.hitPos - muzzle).GetLength2D();
 
 				if (propIndex >= 0 &&
 				    (!mapResult.hit || propDist < hitBlockDist2D) &&
 				    (!hitPlayer || propDist < hitPlayerDist2D)) {
 					finalHitPos = propPos;
+					shotEnd = "prop";
+					shotBox = propIndex;
 					// The box swallows the shot whole: the furniture
 					// answers with its own dust, that the pellet never
 					// looks like a bullet that vanished.
@@ -868,6 +877,7 @@ namespace spades {
 				} else if (mapResult.hit && hitBlockDist2D <= FOG_DISTANCE &&
 					(!hitPlayer || hitBlockDist2D < hitPlayerDist2D)) {
 					finalHitPos = mapResult.hitPos;
+					shotEnd = "block";
 
 					IntVector3 outBlockPos = mapResult.hitBlock;
 					if (map->IsValidMapCoord(outBlockPos.x, outBlockPos.y, outBlockPos.z)) {
@@ -896,6 +906,7 @@ namespace spades {
 					}
 				} else if (hitPlayer) {
 					finalHitPos = muzzle + dir * hitPlayerDist3D;
+					shotEnd = "player";
 
 					HitType hitType;
 					if (hitFlag & hit_Head || hitFlag & hit_Torso) {
@@ -938,6 +949,14 @@ namespace spades {
 							hitType, finalHitPos, *this, stateCell);
 				}
 
+				// The local gun's own tally, for the eye that asks the
+				// console for it: every pellet, and where it went down.
+				if (isLocal && cg_shotLog)
+					SPLog("pellet %s %d eye(%.2f %.2f %.2f) "
+					       "hit(%.2f %.2f %.2f)",
+					       shotEnd, shotBox, muzzle.x, muzzle.y,
+					       muzzle.z, finalHitPos.x, finalHitPos.y,
+					       finalHitPos.z);
 				// register near shots
 				if (listener && nearPlayer && isLocal)
 					listener->BulletNearPlayer(*this);

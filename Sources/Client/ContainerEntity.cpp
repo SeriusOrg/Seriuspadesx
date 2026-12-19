@@ -304,6 +304,11 @@ void ContainerEntity::Flinch(int index) {
 					}
 				}
 				if (miss) continue;
+				// A box the eye stands inside, or one whose near wall
+				// starts within a breath of it, eats no shot: the
+				// pellet starts in the box's own air and flies on to
+				// whatever stands beyond the box.
+				if (tmin < 0.1F) continue;
 				const Vector3 p = start + dir * tmin;
 				const float dist = (p - start).GetLength();
 				if (dist <= bestDist) {
