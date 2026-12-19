@@ -1054,6 +1054,10 @@ bool Containers::take(int player, int box, int index) {
             tool.write_u8(static_cast<uint8_t>(kToolWeapon));
             w.broadcast(tool, true);
         }
+        // The hand that held its trigger through the loot keeps
+        // its word: the gun the box gave answers the held fire.
+        if (p.tool == kToolWeapon)
+            p.gun.set_shoot(p.primary, w.world_time);
     } else if (proto::loot_is_backpack(item)) {
         // A backpack is worn the moment it is looted, and the item
         // is the tier it carries: the pockets widen, and nothing
@@ -1233,6 +1237,10 @@ bool Containers::take_off(int player, int index) {
         word.write_u8(static_cast<uint8_t>(tool));
         w.broadcast(word, true);
     }
+    // A next gun keeps the hands' own word: the trigger a hand
+    // held through the exchange stays the new gun's own.
+    if (p.tool == kToolWeapon)
+        p.gun.set_shoot(p.primary, w.world_time);
     return true;
 }
 
@@ -1307,6 +1315,10 @@ bool Containers::wear(int player, int index) {
         tool.write_u8(static_cast<uint8_t>(kToolWeapon));
         w.broadcast(tool, true);
     }
+    // The hand that held its trigger through the exchange
+    // keeps its word: the gun now worn answers the held fire.
+    if (p.tool == kToolWeapon)
+        p.gun.set_shoot(p.primary, w.world_time);
     say_inventory(player);
     return true;
 }
