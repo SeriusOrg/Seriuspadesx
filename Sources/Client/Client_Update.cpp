@@ -783,8 +783,11 @@ namespace spades {
 				Player::ToolType t = player.GetTool();
 				do {
 					switch (t) {
+						// the bare hands close the cycle: a lone
+						// kit never turns the tool search endless
 						case Player::ToolSpade: t = Player::ToolGrenade; break;
-						case Player::ToolBlock: t = Player::ToolSpade; break;
+						case Player::ToolBlock: t = Player::ToolFists; break;
+						case Player::ToolFists: t = Player::ToolSpade; break;
 						case Player::ToolWeapon: t = Player::ToolBlock; break;
 						case Player::ToolGrenade: t = Player::ToolWeapon; break;
 					}

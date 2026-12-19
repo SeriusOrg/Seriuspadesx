@@ -994,9 +994,16 @@ namespace spades {
 					}
 				} else if (CheckKey(cg_keyReloadWeapon, name)) {
 					reloadKeyPressed = down;
-				} else if (CheckKey(cg_keyToolSpade, name) && down) {
-					if (!localPlayerIsSpectator && localPlayerIsAlive)
+			} else if (CheckKey(cg_keyToolSpade, name) && down) {
+				// Ztalkah: the melee key with no spade in the
+				// pocket hands the bare fists - the loot keeps
+				// its own word.
+				if (!localPlayerIsSpectator && localPlayerIsAlive) {
+					if (p.IsToolSelectable(Player::ToolSpade))
 						SetSelectedTool(Player::ToolSpade);
+					else
+						SetSelectedTool(Player::ToolFists);
+				}
 				} else if (CheckKey(cg_keyToolBlock, name) && down) {
 					if (!localPlayerIsSpectator && localPlayerIsAlive) {
 						if (p.IsToolSelectable(Player::ToolBlock))

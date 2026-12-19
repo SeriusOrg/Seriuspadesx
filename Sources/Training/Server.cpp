@@ -2130,20 +2130,30 @@ struct Server::Impl final : public World {
             case PacketId::SetTool: {
                 if (!br.can_read(2) || !p.named) break;
                 br.read_u8();
-                const int tool = br.read_u8();
+                int tool = br.read_u8();
                 // Ztalkah's hands stay bare until a box fills them: the
                 // fists are everyone's own spawn, the spade is loot's
-                // to give. Anything else is dropped without a reply -
-                // the hands were told at the spawn already.
+                // to give - and a melee key with no spade to give answers
+                // with the bare hands. The kit's own bricks ride the
+                // block tool from the spawn itself. Anything else is
+                // dropped without a reply - the hands were told at the
+                // spawn already.
                 if (ztalkah_mode()) {
                     if (tool == kToolFists) {
                         // the bare hands are everyone's own
                     } else if (tool == kToolSpade && containers &&
                                containers->holds_spade(p.id)) {
                         // a looted spade is carried
+                    } else if (tool == kToolSpade) {
+                        // no spade was looted: the bare hands answer
+                        // the melee key's own word
+                        tool = kToolFists;
                     } else if (tool == kToolWeapon && containers &&
                                containers->holds_gun(p.id)) {
                         // a looted gun is worn
+                    } else if (tool == kToolBlock && p.blocks > 0) {
+                        // the kit's own bricks are the spawn's - the
+                        // hand that holds them places them
                     } else if (tool == kToolGrenade && containers &&
                                (containers->holds_bombs(p.id) ||
                                 live_c4(p.id))) {
