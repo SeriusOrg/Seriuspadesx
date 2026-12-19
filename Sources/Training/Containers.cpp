@@ -632,8 +632,15 @@ void Containers::on_start(Host& h) {
            " breakable standing");
     // The same book said aloud, for the eye that tests the
     // props without the log's own page.
+    int unsized = 0;
+    for (const StandingContainer& st : standing)
+        if (kinds[st.kind].vox_x < 1 ||
+            kinds[st.kind].vox_y < 1 ||
+            kinds[st.kind].vox_z < 1)
+            ++unsized;
     h.say("stalkah: " + std::to_string(breakable) +
-          " breakable standing");
+          " breakable standing, " +
+          std::to_string(unsized) + " unsized");
     resend_next = 0.0;
 }
 
@@ -1838,14 +1845,36 @@ void Containers::break_in_blast(float x, float y, float z,
     // The book this blast writes: the boxes its circle found,
     // the hits they took, the falls it brought.
     int found = 0, taken = 0, fell = 0;
+    // The circle's own reaches the gates turned away: a box
+    // nobody breaks (hits), a box the server never sized
+    // (vox) - said aloud so the eye that tests the props
+    // reads why a burst went unheard.
+    int off_hits = 0, off_size = 0;
     for (int box = static_cast<int>(standing.size()) - 1;
          box >= 0; --box) {
-        if (box >= static_cast<int>(hits_left.size()) ||
-            hits_left[box] == 0)
-            continue;
         const StandingContainer& s = standing[box];
         const ContainerKind& k = kinds[s.kind];
-        if (k.vox_x < 1 || k.vox_y < 1 || k.vox_z < 1) continue;
+        const bool breakable =
+          box < static_cast<int>(hits_left.size()) &&
+          hits_left[box] > 0;
+        const bool sized = k.vox_x >= 1 && k.vox_y >= 1 &&
+                           k.vox_z >= 1;
+        if (!breakable || !sized) {
+            // The unsized lend no cell to test: their
+            // anchor's own place answers, one block the
+            // wider.
+            const float dx =
+              static_cast<float>(s.x) + 0.5F - x;
+            const float dy =
+              static_cast<float>(s.y) + 0.5F - y;
+            const float dz = static_cast<float>(s.z) - z;
+            if (dx * dx + dy * dy + dz * dz <=
+                (reach + 1.0F) * (reach + 1.0F)) {
+                if (breakable) ++off_size;
+                else ++off_hits;
+            }
+            continue;
+        }
         const training::ContainerFootprint f =
             standing_footprint(k, s.x, s.y, s.z, s.face);
         bool touched = false;
@@ -1879,7 +1908,9 @@ void Containers::break_in_blast(float x, float y, float z,
         if (left > 0) ++breakable;
     w.say("stalkah: blast found " + std::to_string(found) +
           ", took " + std::to_string(taken) + ", felled " +
-          std::to_string(fell) + ", " +
+          std::to_string(fell) + ", no-hits near " +
+          std::to_string(off_hits) + ", unsized near " +
+          std::to_string(off_size) + ", " +
           std::to_string(breakable) + " breakable standing");
 }
 
