@@ -922,6 +922,11 @@ struct Server::Impl final : public World {
             p.gun.armory = -1;
             p.gun.reset();
             refill(p);
+            // The trigger's word outlives the rise: no new edge
+            // follows the respawn, so the gun is told the held state
+            // again, the same word the tool switch speaks.
+            if (p.tool == kToolWeapon)
+                p.gun.set_shoot(p.primary, world_time);
             bw.write_vec(at);
         } else {
             p.alive = false;
@@ -1602,6 +1607,11 @@ struct Server::Impl final : public World {
                          p.gun.last_loaded > 0)
                     containers->spend_ammo(p.id, p.gun.last_loaded);
                 send_gun_state(p);
+                // The reload's end owes the trigger its word too: one
+                // held across it speaks without a new edge, so the
+                // gun is told the held state again as well.
+                if (p.tool == kToolWeapon)
+                    p.gun.set_shoot(p.primary, world_time);
             }
             if (!p.alive) {
                 if (p.respawn_at >= 0 && world_time >= p.respawn_at) spawn(p);
