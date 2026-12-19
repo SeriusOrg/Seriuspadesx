@@ -38,6 +38,7 @@
 #include "ChatWindow.h"
 #include "ClientPlayer.h"
 #include "ClientUI.h"
+#include "ContainerEntity.h"
 #include "Corpse.h"
 #include "FallingBlock.h"
 #include "BodyBurstEntity.h"
@@ -2043,11 +2044,40 @@ namespace spades {
 			}
 		}
 
+		void Client::BulletHitProp(Vector3 hitPos) {
+		SPADES_MARK_FUNCTION();
+
+		// The furniture's own answer to the shot it swallows:
+		// the same word a block speaks, dust and all, that a
+		// bullet a table eats never looks like one that vanished.
+		static constexpr std::array<const char *, 4> snds = {
+		  "Sounds/Weapons/Impacts/Ricochet1.opus",
+		  "Sounds/Weapons/Impacts/Ricochet2.opus",
+		  "Sounds/Weapons/Impacts/Ricochet3.opus",
+		  "Sounds/Weapons/Impacts/Ricochet4.opus"};
+		if (!IsMuted()) {
+			Handle<IAudioChunk> c =
+			  audioDevice->RegisterSound("Sounds/Weapons/Impacts/Block.opus");
+			AudioParam param;
+			param.volume = 2.0F;
+			audioDevice->Play(c.GetPointerOrNull(), hitPos, param);
+
+			param.pitch = 0.9F + SampleRandomFloat() * 0.2F;
+			c = audioDevice->RegisterSound(SampleRandomElement(snds));
+			audioDevice->Play(c.GetPointerOrNull(), hitPos, param);
+		}
+		// A puff of the wood the box is made of, that the eye
+		// follows where the shot went down.
+		EmitBlockFragments(hitPos, IntVectorFromColor(0x87694Bu));
+		}
+
 		void Client::LocalPlayerHitProp(int containerIndex) {
 		SPADES_MARK_FUNCTION();
 
 		// The shot names the box; the server counts the hits and
-		// says when the thing falls.
+		// says when the thing falls. The box is told too: a hit it
+		// survives still shows its shudder to the shooter.
+		ContainerEntity::Flinch(containerIndex);
 		activeNet->SendChat("/break " + std::to_string(containerIndex), true);
 	}
 

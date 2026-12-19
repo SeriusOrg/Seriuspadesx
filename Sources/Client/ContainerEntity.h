@@ -100,6 +100,8 @@ namespace spades {
 			bool dead = false;
 			bool decoration = false;  // the seen-only kind: walked through, shot over
 			float sink = 0.0F;  // the draw's drop of the mesh, in voxels
+			float clock = 0.0F;      // the entity's own seconds
+			float flinch_at = -10.0F; // when a shot was last felt
 
 		public:
 			ContainerEntity(Client &client, Handle<IModel> model, Vector3 position,
@@ -131,6 +133,9 @@ namespace spades {
 			 *  and an untouched `hitPos` when no prop is met. */
 			static int ShotHit(const Vector3 &start, const Vector3 &dir,
 			                   float maxDist, Vector3 *hitPos);
+			/** The named container shudders: a hit it survives
+			 *  still shows where the bullet went. */
+			static void Flinch(int index);
 			/** The container's name, or the empty string when no
 			 *  container of that index is standing. */
 			static std::string ContainerName(int index);

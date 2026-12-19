@@ -96,6 +96,10 @@ namespace spades {
 			                             std::unique_ptr<IBulletHitScanState>& stateCell) = 0;
 			virtual void BulletNearPlayer(Player& by) = 0;
 			virtual void BulletHitBlock(Vector3 hitPos, IntVector3 blockPos, IntVector3 normal) = 0;
+			/** Called when any shot lands on a breakable prop's
+			 *  box: the furniture answers with its own dust, that
+			 *  no bullet vanishes unseen. */
+			virtual void BulletHitProp(Vector3 /*hitPos*/) {}
 			/** Called when the local player's shot lands on a
 			 * breakable prop: the index names the container the
 			 * server is told about. */

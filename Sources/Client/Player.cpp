@@ -855,6 +855,11 @@ namespace spades {
 				    (!mapResult.hit || propDist < hitBlockDist2D) &&
 				    (!hitPlayer || propDist < hitPlayerDist2D)) {
 					finalHitPos = propPos;
+					// The box swallows the shot whole: the furniture
+					// answers with its own dust, that the pellet never
+					// looks like a bullet that vanished.
+					if (listener)
+						listener->BulletHitProp(finalHitPos);
 					if (isLocal &&
 					    (propBreak < 0 || propDist < propBreakDist)) {
 						propBreak = propIndex;

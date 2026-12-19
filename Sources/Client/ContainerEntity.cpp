@@ -95,7 +95,17 @@ namespace spades {
 				live.erase(it);
 		}
 
-		bool ContainerEntity::Update(float) { return !dead; }
+		bool ContainerEntity::Update(float dt) { clock += dt; return !dead; }
+
+// The shudder of a hit the box survives: the shot names
+// the index, the flinch is felt where the box stands.
+void ContainerEntity::Flinch(int index) {
+	for (ContainerEntity *e : Registry())
+		if (e->index == index) {
+			e->flinch_at = e->clock;
+			return;
+		}
+}
 
 		void ContainerEntity::Render3D() {
 			SPADES_MARK_FUNCTION();
@@ -122,6 +132,17 @@ namespace spades {
 				matrix = matrix *
 				         Matrix4::Rotate(MakeVector3(0.f, 0.f, 1.f),
 				                         face * kQuarterTurn);
+			}
+			// The furniture answers a hit it survives with a
+			// shudder, a small nod about its anchor, that the
+			// shooter sees where the swallowed shot went down.
+			static constexpr float kFlinchTime = 0.25F;
+			const float since = clock - flinch_at;
+			if (since < kFlinchTime) {
+				const float t = since / kFlinchTime;
+				matrix = matrix * Matrix4::Rotate(
+				  MakeVector3(1.f, 0.f, 0.f),
+				  0.06F * (1.0F - t) * std::cos(t * 9.0F));
 			}
 			param.matrix = matrix * Matrix4::Scale(scale);
 			client.GetRenderer().RenderModel(*model, param);
