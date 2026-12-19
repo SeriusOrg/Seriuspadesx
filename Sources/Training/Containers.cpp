@@ -177,6 +177,22 @@ void Containers::load_tuning(const Toml& toml) {
         } else if (k.name == "Armchair") {
             if (k.hits <= 0) k.hits = 2;
         }
+        // A file that renames its props keeps their counts anyway:
+        // the models themselves name the breakable ones, whatever
+        // the interface shows, whatever the section says.
+        if (k.hits <= 0) {
+            if (k.model.find("WoodenTable.kv6") !=
+                std::string::npos) {
+                if (k.hitbox <= 0.0F) k.hitbox = 1.0F;
+                k.hits = 2;
+            } else if (k.model.find("WoodenChair.kv6") !=
+                       std::string::npos) {
+                k.hits = 1;
+            } else if (k.model.find("PurpleArmchair.kv6") !=
+                       std::string::npos) {
+                k.hits = 2;
+            }
+        }
         kinds.push_back(std::move(k));
     }
 }
@@ -591,10 +607,16 @@ void Containers::on_start(Host& h) {
     worn_spade.assign(kSlots, 0);
     worn_helmet.assign(kSlots, {});
     worn_vest.assign(kSlots, {});
+    // The note names the breakable too: a file that leaves
+    // the props no hits at all says so here, loud and plain.
+    int breakable = 0;
+    for (int left : hits_left)
+        if (left > 0) ++breakable;
     h.note("stalkah: " + std::to_string(loot_stood) + " of " +
-           std::to_string(count) + " loot and " +
+           std::to_string(count) + " loot, " +
            std::to_string(standing.size() - loot_stood) +
-           " scenery standing");
+           " scenery, " + std::to_string(breakable) +
+           " breakable standing");
     resend_next = 0.0;
 }
 
