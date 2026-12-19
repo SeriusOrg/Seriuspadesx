@@ -3,9 +3,13 @@
 # wins over it, as with any file the game reads. A new run reads the
 # new values in. Comments run from # or ; to the end of the line.
 
-# How many containers the mode scatters over the map.
+# How many loot boxes the mode scatters over the map: the
+# count under the covers first, then the count under the
+# open sky. A file that names neither keeps the old count,
+# four of five of its boxes inside.
 [containers]
-count = 400
+inside = 400
+outside = 50
 
 # One kind of container a section. name: what the interface shows.
 # model: the kv6 the clients draw, a path as the paks carry it.
@@ -15,7 +19,14 @@ count = 400
 # model's +y side faces it), crate keeps every wall two blocks
 # away; a kind that sets neither stands wherever the grounds alone
 # allow.
-# weight: the share of the count.
+# weight: the share of the loot's count a kind that loots
+# draws, or of the scenery the seen-only kinds share.
+# count: the exact number of its boxes a seen-only kind
+# stands, its weight no longer drawn - the kinds that loot
+# draw by weight alone, the [containers] counts their share.
+# above: the plane the kind's floor stands above, in the
+# engine's own z - the sky is 0 and the rock 63, so a floor
+# above 40 sits at a z under 40. Absent: any floor.
 # scale: how big the clients draw the model, blocks per model voxel.
 # hitbox: the height the box's cells lend the map, in blocks,
 # the model's own when left out - a table can lend one block
@@ -100,6 +111,8 @@ category = inside
 placement = crate
 scale = 0.057143
 weight = 2
+count = 350
+above = 40
 weapons = 0
 equipment = 0
 hitbox = 1
@@ -110,14 +123,17 @@ hits = 2
 shot = 4
 
 # The chairs ride the tables: one or two come with every table
-# that lands, on its own floor and turned to face it - no wall of
-# their own, no draw of their own.
+# that lands, on its own floor and turned to face it - no wall
+# of their own. The count the section names stands seats of
+# their own besides, chairs with no table to serve.
 [container.wooden-chair]
 name = Wooden chair
 model = Models/MapObjects/WoodenChair.kv6
 category = inside
 scale = 0.05
 weight = 2
+count = 50
+above = 40
 weapons = 0
 equipment = 0
 hits = 1
@@ -133,6 +149,8 @@ category = inside
 placement = furniture
 scale = 0.05
 weight = 1
+count = 50
+above = 40
 weapons = 0
 equipment = 0
 hits = 2

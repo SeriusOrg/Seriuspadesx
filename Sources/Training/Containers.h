@@ -44,6 +44,15 @@ struct ContainerKind {
     std::string model;    // the kv6 the clients draw
     int stand = kStandOutside;  // the ground(s) the kind asks of the map
     int weight = 1;       // the share of the count this kind fills
+    // The kind's own count, when the file names one: the exact
+    // number of its boxes the mode stands, its weight no
+    // longer drawn. -1 keeps the weight draw. Only a seen-only
+    // kind counts - the looting kinds draw by weight alone.
+    int count = -1;
+    // The plane the kind's floor stands above, in the engine's
+    // own z - the sky is 0 and the rock 63, so a floor above
+    // 40 sits at a z under 40. Zero: no plane asked.
+    int above = 0;
     float scale = 0.25F;  // the draw scale, blocks per model voxel
     int vox_x = 0, vox_y = 0, vox_z = 0;  // the model's own voxels
     // The kind's shelf counts: how many weapon and equipment slots
@@ -156,6 +165,12 @@ public:
     std::vector<ContainerKind> kinds;
     std::vector<StandingContainer> standing;
     int count = 400;
+    // The grounds' own counts: how many loot boxes stand
+    // inside under the covers and outside under the open
+    // sky. -1 keeps the old split of `count`, four of five
+    // inside.
+    int inside = -1;
+    int outside = -1;
 
     // What each box holds, in the order it was put in, aligned with
     // `standing` by index. Shelves fill from the loot pools when

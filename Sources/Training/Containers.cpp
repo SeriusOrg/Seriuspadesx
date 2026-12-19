@@ -70,6 +70,16 @@ void Containers::load_tuning(const Toml& toml) {
     if (const Toml::Value* v = toml.find("containers", "count"))
         if (v->number >= 1 && v->number <= 1000)
             count = static_cast<int>(v->number);
+    // The grounds' own counts: boxes under the covers and
+    // boxes under the open sky, named each by its own line.
+    // Neither named: the old split of the count, four of
+    // five inside.
+    if (const Toml::Value* v = toml.find("containers", "inside"))
+        if (v->number >= 0 && v->number <= 1000)
+            inside = static_cast<int>(v->number);
+    if (const Toml::Value* v = toml.find("containers", "outside"))
+        if (v->number >= 0 && v->number <= 1000)
+            outside = static_cast<int>(v->number);
     kinds.clear();
     for (const auto& sec : toml.sections()) {
         if (sec.first.rfind("container.", 0) != 0) continue;
@@ -97,6 +107,20 @@ void Containers::load_tuning(const Toml& toml) {
                 k.weight = e.second.number > 100
                                ? 100
                                : static_cast<int>(e.second.number);
+            else if (e.first == "count" && e.second.number >= 0)
+                // The kind's own count: the exact number it
+                // stands, its weight no longer drawn.
+                k.count = e.second.number > 1000
+                              ? 1000
+                              : static_cast<int>(e.second.number);
+            else if (e.first == "above" && e.second.number >= 0)
+                // The plane the kind's floor stands above, in
+                // the engine's own z: the sky is 0 and the
+                // rock 63, so a floor above 40 sits at a z
+                // under 40.
+                k.above = e.second.number > 63
+                              ? 63
+                              : static_cast<int>(e.second.number);
             else if (e.first == "weapons" && e.second.number >= 0)
                 k.weapon_slots = e.second.number > 10
                                      ? 10
@@ -250,13 +274,18 @@ void Containers::on_start(Host& h) {
     // every table that lands brings one or two along.
     std::vector<char> loot_kind(kinds.size(), 0);
     std::vector<char> scene_kind(kinds.size(), 0);
+    std::vector<char> exact_kind(kinds.size(), 0);
     int scene_total = 0, all_total = 0;
     int chair_kind = -1, table_kind = -1;
     for (size_t i = 0; i < kinds.size(); ++i) {
         const ContainerKind& k = kinds[i];
-        all_total += k.weight;
         if (k.weapon_slots + k.equipment_slots > 0) {
             loot_kind[i] = 1;
+            all_total += k.weight;
+        } else if (k.count >= 0) {
+            // The kind the file counts out stands its own
+            // count, its weight no longer drawn.
+            exact_kind[i] = 1;
         } else if (k.name != "Wooden chair") {
             scene_kind[i] = 1;
             scene_total += k.weight;
@@ -351,15 +380,11 @@ void Containers::on_start(Host& h) {
                 break;
             }
     };
-    // One loot box: the grounds split one to four, four of five
-    // boxes under a cover and the fifth under the open sky, the
-    // kind drawn among the lootable kinds that ask for the ground
-    // the dice named - and the map's own word final.
-    const auto place_loot = [&](StandingContainer& s) {
-        const int ground =
-          std::uniform_int_distribution<int>(0, 4)(w.rng) == 0
-            ? kStandOutside
-            : kStandInside;
+    // One loot box on the ground it was named for: the kind
+    // drawn among the lootable kinds that ask for the ground,
+    // the map's own word final - and the other ground answers
+    // the share it keeps when the asked one gave no cell.
+    const auto place_loot = [&](int ground, StandingContainer& s) {
         int chosen = draw_kind(loot_kind, ground);
         if (chosen >= 0 &&
             place_one(static_cast<size_t>(chosen), ground, s))
@@ -369,8 +394,8 @@ void Containers::on_start(Host& h) {
                 continue;
             if (place_one(i, ground, s)) return true;
         }
-        // the ground the dice named gave the loot no cell: the
-        // other ground answers the share it keeps
+        // the ground the count named gave the loot no cell:
+        // the other ground answers the share it keeps
         const int other = ground == kStandInside ? kStandOutside
                                                  : kStandInside;
         chosen = draw_kind(loot_kind, other);
@@ -384,19 +409,61 @@ void Containers::on_start(Host& h) {
         }
         return false;
     };
-    int rounds = count * 8;
-    while (standing.size() < static_cast<size_t>(count) &&
-           rounds-- > 0) {
-        StandingContainer s;
-        if (place_loot(s)) standing.push_back(s);
+    // The loot's own counts, the file's grounds each its own:
+    // the covers' boxes first, the open sky's after. A file
+    // that names neither ground keeps the old split of the
+    // count, four of five inside.
+    int want_inside = inside, want_outside = outside;
+    if (want_inside < 0 && want_outside < 0) {
+        want_inside = count * 4 / 5;
+        want_outside = count - want_inside;
+    } else if (want_inside < 0) {
+        want_inside = std::max(0, count - want_outside);
+    } else if (want_outside < 0) {
+        want_outside = std::max(0, count - want_inside);
+    }
+    int loot_in = 0, loot_out = 0;
+    for (int pass = 0; pass < 2; ++pass) {
+        const int ground = pass == 0 ? kStandInside
+                                     : kStandOutside;
+        int& stood = pass == 0 ? loot_in : loot_out;
+        const int want = pass == 0 ? want_inside
+                                   : want_outside;
+        int rounds = want * 8 + 64;
+        while (stood < want && rounds-- > 0) {
+            StandingContainer s;
+            if (place_loot(ground, s)) {
+                standing.push_back(s);
+                ++stood;
+            }
+        }
     }
     const size_t loot_stood = standing.size();
-    // The scenery stands on top of the loot's count, the share its
-    // weights name of it - the same tufts and tables the one-count
-    // draw once stood - each on the grounds its own kind asks for.
+    // The kinds the file counts out stand their own counts,
+    // on the grounds their kinds ask for - the tables and
+    // their kin - the map's own word final, a table that
+    // lands bringing its chairs along.
+    std::vector<int> exact_stood(kinds.size(), 0);
+    for (size_t i = 0; i < kinds.size(); ++i) {
+        if (exact_kind[i] == 0) continue;
+        int rounds = kinds[i].count * 8 + 64;
+        while (exact_stood[i] < kinds[i].count &&
+               rounds-- > 0) {
+            StandingContainer s;
+            if (place_kind(i, s)) {
+                standing.push_back(s);
+                ++exact_stood[i];
+                if (static_cast<int>(i) == table_kind)
+                    bring_chairs(standing.back());
+            }
+        }
+    }
+    // The scenery the file leaves uncounted stands on top of
+    // the loot, the share its weights name of it - the tufts -
+    // each on the grounds its own kind asks for.
     if (scene_total > 0 && all_total > 0) {
         const int scene_count = static_cast<int>(
-          static_cast<size_t>(count) *
+          static_cast<size_t>(loot_stood) *
           static_cast<size_t>(scene_total) /
           static_cast<size_t>(all_total));
         int placed_scene = 0;
@@ -482,18 +549,21 @@ void Containers::on_start(Host& h) {
             kShelfArmory, kShelfArmory, kShelfArmory,
             kShelfArmory, kShelfArmory,
             kShelfBackpack, kShelfBackpack};
-        // Stackable goods lie as stacks of their own count: ammo
-        // in fixed numbers (light thirty-two, heavy fifteen,
-        // shells nine, the rockets one), bandages one by one with a one-in-five
-        // chance each for the next, four the stack cap; the
-        // bombs one, one more a fifth of the time - two a
-        // stack on the shelves, three the pocket's own cap.
+        // Stackable goods lie as stacks of their own count:
+        // ammo in fixed numbers (light thirty-two, heavy
+        // fifteen, shells nine), bandages one by one with a
+        // one-in-five chance each for the next, four the
+        // stack cap; the bombs one, one more a fifth of the
+        // time - two a stack on the shelves, three the
+        // pocket's own cap.
+        // The rockets draw never: the launcher's own box
+        // carries them, five slots of a rocket apiece.
         static constexpr uint8_t kEquipmentPool[]{
             proto::kLootBandage, proto::kLootMedkit,
             proto::kLootLightAmmo, proto::kLootHeavyAmmo,
             proto::kLootShotgunAmmo, proto::kLootGrenade,
             proto::kLootSmokeGrenade, proto::kLootMine,
-            proto::kLootC4, proto::kLootRocketAmmo};
+            proto::kLootC4};
         std::uniform_int_distribution<size_t> weapon_pick(
             0, sizeof kWeaponPool / sizeof kWeaponPool[0] - 1);
         std::uniform_int_distribution<int> gun_tier(
@@ -612,6 +682,22 @@ void Containers::on_start(Host& h) {
                 }
                 holds[i].push_back({drawn, count});
             }
+            // The launcher's own rounds: a box that holds
+            // the RPG carries its rockets, five slots of
+            // one apiece - the pool draws no rocket of
+            // its own.
+            bool launcher = false;
+            for (const proto::LootItem& held : holds[i])
+                if (proto::loot_is_armory(held.id) &&
+                    training::armory::kWeapons[
+                      proto::loot_armory_index(held.id)].rocket) {
+                    launcher = true;
+                    break;
+                }
+            if (launcher)
+                for (int s = 0; s < 5; ++s)
+                    holds[i].push_back({proto::kLootRocketAmmo,
+                                        1});
         }
     }
     pockets.assign(kSlots, {});
@@ -625,8 +711,10 @@ void Containers::on_start(Host& h) {
     int breakable = 0;
     for (int left : hits_left)
         if (left > 0) ++breakable;
-    h.note("stalkah: " + std::to_string(loot_stood) + " of " +
-           std::to_string(count) + " loot, " +
+    h.note("stalkah: " + std::to_string(loot_in) + " of " +
+           std::to_string(want_inside) + " inside, " +
+           std::to_string(loot_out) + " of " +
+           std::to_string(want_outside) + " outside, " +
            std::to_string(standing.size() - loot_stood) +
            " scenery, " + std::to_string(breakable) +
            " breakable standing");
@@ -653,6 +741,14 @@ void Containers::on_start(Host& h) {
                   ", vox " + std::to_string(k.vox_x) + "x" +
                   std::to_string(k.vox_y) + "x" +
                   std::to_string(k.vox_z));
+    // The counted kinds say their own counts aloud, what
+    // stood of what the file asked - the eye that walks
+    // the floors reads them where the props stand.
+    for (size_t i = 0; i < kinds.size(); ++i)
+        if (exact_kind[i] != 0)
+            h.say("stalkah: " + kinds[i].name + " " +
+                  std::to_string(exact_stood[i]) + " of " +
+                  std::to_string(kinds[i].count) + " standing");
     resend_next = 0.0;
 }
 
@@ -717,10 +813,15 @@ bool Containers::place_one(size_t kind_index, int ground,
             // top one alone.
             int floors[64];
             int room_count = 0;
+            // A kind that names a plane keeps to the floors
+            // above it: the engine counts z downward, the
+            // sky 0, so a floor above 40 sits at a z under
+            // 40.
             for (int f = 6; f <= 61; ++f)
                 if (((col >> f) & 1ull) != 0ull &&
                     ((col >> (f - 4)) & 0xFull) == 0ull &&
-                    (col & ((1ull << (f - 5)) - 1ull)) != 0ull)
+                    (col & ((1ull << (f - 5)) - 1ull)) != 0ull &&
+                    (kind.above <= 0 || f < kind.above))
                     floors[room_count++] = f;
             if (room_count > 0)
                 z = floors[std::uniform_int_distribution<int>(
@@ -733,6 +834,10 @@ bool Containers::place_one(size_t kind_index, int ground,
                 }
         }
         if (z < 1) continue;
+        // The open sky's own floor may break the plane the
+        // kind named: the outside stands on the surface
+        // alone.
+        if (kind.above > 0 && z >= kind.above) continue;
         // The decoration's own ground rule: it stands on green -
         // a block the map itself grew, grass or leaves, any tint
         // whose green leads both its red and its blue.
