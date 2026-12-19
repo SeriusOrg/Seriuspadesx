@@ -1037,7 +1037,7 @@ bool Containers::holds_bombs(int player) const {
     return false;
 }
 
-bool Containers::on_chat(Host&, int player, const std::string& text) {
+bool Containers::on_chat(Host& h, int player, const std::string& text) {
     // /loot <box> <item>: sent by both the pie menu tile and the loot
     // window, and a hand that types it works the same. The window's
     // buttons add their verbs on top: " put" hands a thing to a box,
@@ -1051,8 +1051,24 @@ bool Containers::on_chat(Host&, int player, const std::string& text) {
         char* end = nullptr;
         const long box = std::strtol(text.c_str() + 6, &end, 10);
         if (end != text.c_str() + 6 &&
-            box >= 0 && box < static_cast<long>(standing.size()))
-            hit_box(static_cast<int>(box));
+            box >= 0 && box < static_cast<long>(standing.size())) {
+            // The shooter's own ears hear the box answer: the
+            // count it still stands, or the fall itself. A hit
+            // that nothing answers reads as a shot the wind
+            // took, and a box no shot can fell says so too.
+            const std::string name = kinds[standing[box].kind].name;
+            const size_t before = standing.size();
+            if (hit_box(static_cast<int>(box))) {
+                if (standing.size() < before)
+                    h.say("The " + name + " falls.");
+                else
+                    h.say("The " + name + " takes the shot, " +
+                          std::to_string(hits_left[box]) +
+                          " more to go.", player);
+            } else {
+                h.say("The " + name + " takes no shot.", player);
+            }
+        }
         return true;
     }
     if (text.rfind("/loot", 0) != 0) return false;
