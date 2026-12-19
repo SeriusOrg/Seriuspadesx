@@ -920,7 +920,18 @@ namespace spades {
 					if (chain.empty())
 						chain.push_back(model_path);
 					for (const std::string& path : chain) {
-						auto stream = FileManager::OpenForReading(path.c_str());
+						// The chain's own ladder: a rung the files do not
+						// carry is stepped over, not the whole climb given
+						// up - the manager's word for a missing file is a
+						// throw, and the throw once unbuilt the picture at
+						// the first miss.
+						std::unique_ptr<IStream> stream;
+						try {
+							stream =
+							  FileManager::OpenForReading(path.c_str());
+						} catch (const std::exception&) {
+							continue;
+						}
 						if (!stream)
 							continue;
 						auto model = VoxelModel::LoadKV6(*stream);
