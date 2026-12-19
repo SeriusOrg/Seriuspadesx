@@ -79,11 +79,11 @@ namespace spades {
 					std::swap(ex, ey);
 				box.min = MakeVector3(position.x + ox - ex,
 				                      position.y + oy - ey,
-				                      position.z - sink * scale -
+				                      position.z + sink * scale -
 				                        (bb.max.z - bb.min.z) * scale);
 				box.max = MakeVector3(position.x + ox + ex,
 				                      position.y + oy + ey,
-				                      position.z - sink * scale);
+				                      position.z + sink * scale);
 			}
 			Registry().push_back(this);
 		}
@@ -116,7 +116,7 @@ namespace spades {
 			// The kind's own sink drops it under the ground plane
 			// still, the share the tuning names.
 			Matrix4 matrix = Matrix4::Translate(
-			  position - MakeVector3(0.f, 0.f, bb.max.z + sink) * scale);
+			  position - MakeVector3(0.f, 0.f, bb.max.z - sink) * scale);
 			if (face != 0) {
 				static constexpr float kQuarterTurn = 1.5707963F;
 				matrix = matrix *

@@ -152,10 +152,10 @@ weight = 1
 weapons = 2
 equipment = 4
 collision = false
-# The drawn grid's feet are not the mesh's own: the
-# body sits three model voxels lower than its anchor's
-# edge, held by the ground it lies on.
-sink = 3.0
+# The drawn grid's feet are the mesh's own here: the
+# body lies flush on the ground it rests on, and the
+# tuning names no drop for it.
+sink = 0.0
 
 [container.fallen-smg]
 name = Fallen submachine gunner
@@ -167,10 +167,10 @@ weight = 1
 weapons = 2
 equipment = 4
 collision = false
-# The drawn grid's feet are not the mesh's own: the
-# body sits three model voxels lower than its anchor's
-# edge, held by the ground it lies on.
-sink = 3.0
+# The drawn grid's feet are the mesh's own here: the
+# body lies flush on the ground it rests on, and the
+# tuning names no drop for it.
+sink = 0.0
 
 [container.fallen-shotgunner]
 name = Fallen shotgunner
@@ -182,10 +182,10 @@ weight = 1
 weapons = 2
 equipment = 4
 collision = false
-# The drawn grid's feet are not the mesh's own: the
-# body sits three model voxels lower than its anchor's
-# edge, held by the ground it lies on.
-sink = 3.0
+# The drawn grid's feet are the mesh's own here: the
+# body lies flush on the ground it rests on, and the
+# tuning names no drop for it.
+sink = 0.0
 
 # One armory weapon a [armory.<name>] section, <name> the weapon's
 # own name spelled in any case: the section writes over the table's
