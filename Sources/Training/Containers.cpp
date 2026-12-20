@@ -21,6 +21,10 @@ constexpr int kPlaceAttempts = 600;
 // Seconds between full standing-set resends, the same pace as the
 // sentries' state.
 constexpr double kResend = 5.0;
+// The plane the ground's own surface sits at, the engine's
+// own z - the sky 0, the rock 63: the buildings stand
+// above it, the metro and the sewers under.
+constexpr int kGroundPlane = 40;
 // The rooms' own rules, read off the map's ceilings: a
 // ceiling cell is a solid block with air right under it, a
 // room a ceiling patch of one piece - walls reach the roof,
@@ -212,16 +216,16 @@ void Containers::load_tuning(const Toml& toml) {
     if (const Toml::Value* v = toml.find("containers", "count"))
         if (v->number >= 1 && v->number <= 1000)
             count = static_cast<int>(v->number);
-    // The grounds' own counts: boxes under the covers and
-    // boxes under the open sky, named each by its own line.
-    // Neither named: the old split of the count, four of
-    // five inside.
-    if (const Toml::Value* v = toml.find("containers", "inside"))
-        if (v->number >= 0 && v->number <= 1000)
-            inside = static_cast<int>(v->number);
+    // The grounds' own counts: boxes under the open sky and
+    // boxes under the ground plane, named each by its own
+    // line. Neither named: a fifth of the count outside,
+    // fifty under the ground.
     if (const Toml::Value* v = toml.find("containers", "outside"))
         if (v->number >= 0 && v->number <= 1000)
             outside = static_cast<int>(v->number);
+    if (const Toml::Value* v = toml.find("containers", "underground"))
+        if (v->number >= 0 && v->number <= 1000)
+            underground = static_cast<int>(v->number);
     kinds.clear();
     for (const auto& sec : toml.sections()) {
         if (sec.first.rfind("container.", 0) != 0) continue;
@@ -582,6 +586,41 @@ void Containers::on_start(Host& h) {
             if (place_loot(kStandOutside, s)) {
                 standing.push_back(s);
                 ++loot_out;
+            }
+        }
+    }
+    // The ground's own underside keeps the old simple word:
+    // no room asked of the metro's corridors - a cover with
+    // four blocks of air beneath it, and the floor under
+    // the ground plane - the loot drawn by weight among the
+    // kinds that stand inside, the cabinet and the crates.
+    int loot_under = 0;
+    {
+        int rounds = underground * 8 + 64;
+        while (loot_under < underground && rounds-- > 0) {
+            StandingContainer s;
+            int chosen = draw_kind(loot_kind, kStandInside);
+            bool stood = false;
+            if (chosen >= 0)
+                stood = place_one(
+                  static_cast<size_t>(chosen), kStandInside, s,
+                  kGroundPlane);
+            if (!stood)
+                for (size_t i = 0; i < kinds.size(); ++i) {
+                    if (loot_kind[i] == 0 ||
+                        (kinds[i].stand & kStandInside) == 0 ||
+                        (kinds[i].above > 0 &&
+                         kinds[i].above <= kGroundPlane))
+                        continue;
+                    if (place_one(i, kStandInside, s,
+                                  kGroundPlane)) {
+                        stood = true;
+                        break;
+                    }
+                }
+            if (stood) {
+                standing.push_back(s);
+                ++loot_under;
             }
         }
     }
@@ -997,7 +1036,9 @@ void Containers::on_start(Host& h) {
            " wall pieces, " + std::to_string(slots_stood) +
            " room slots, " + std::to_string(loot_out) +
            " of " + std::to_string(want_outside) +
-           " outside, " + std::to_string(breakable) +
+           " outside, " + std::to_string(loot_under) +
+           " of " + std::to_string(underground) +
+           " under ground, " + std::to_string(breakable) +
            " breakable standing");
     // The same book said aloud, for the eye that tests the
     // props without the log's own page.
@@ -1015,7 +1056,8 @@ void Containers::on_start(Host& h) {
     h.say("stalkah: " + std::to_string(rooms_floored) +
           " rooms, " + std::to_string(pieces_stood) +
           " wall pieces, " + std::to_string(slots_stood) +
-          " crate slots");
+          " crate slots, " + std::to_string(loot_under) +
+          " under ground");
     // Each breakable kind's own numbers, said aloud one line
     // apiece: the hits and the shot cut it was given, and the
     // voxels its own model reported - what the server stands
@@ -1061,7 +1103,7 @@ bool Containers::place_kind(size_t kind_index, StandingContainer& out) {
 }
 
 bool Containers::place_one(size_t kind_index, int ground,
-                           StandingContainer& out) {
+                           StandingContainer& out, int deep) {
     const ContainerKind& kind = kinds[kind_index];
     std::uniform_int_distribution<int> anywhere(2, 509);
     for (int attempt = 0; attempt < kPlaceAttempts; ++attempt) {
@@ -1103,12 +1145,15 @@ bool Containers::place_one(size_t kind_index, int ground,
             // A kind that names a plane keeps to the floors
             // above it: the engine counts z downward, the
             // sky 0, so a floor above 40 sits at a z under
-            // 40.
+            // 40 - and a floor under a plane, the kind's own
+            // or the pass's own word, sits at a z over it.
             for (int f = 6; f <= 61; ++f)
                 if (((col >> f) & 1ull) != 0ull &&
                     ((col >> (f - 4)) & 0xFull) == 0ull &&
                     (col & ((1ull << (f - 5)) - 1ull)) != 0ull &&
-                    (kind.above <= 0 || f < kind.above))
+                    (kind.above <= 0 || f < kind.above) &&
+                    (kind.below <= 0 || f > kind.below) &&
+                    (deep <= 0 || f > deep))
                     floors[room_count++] = f;
             if (room_count > 0)
                 z = floors[std::uniform_int_distribution<int>(

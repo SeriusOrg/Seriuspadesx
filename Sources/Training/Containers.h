@@ -169,11 +169,11 @@ public:
     std::vector<StandingContainer> standing;
     int count = 400;
     // The grounds' own counts: how many loot boxes stand
-    // inside under the covers and outside under the open
-    // sky. -1 keeps the old split of `count`, four of five
-    // inside.
-    int inside = -1;
+    // outside under the open sky, and under the ground
+    // plane the metro keeps. -1 keeps a fifth of `count`
+    // outside; the underground keeps fifty when unnamed.
     int outside = -1;
+    int underground = 50;
 
     // What each box holds, in the order it was put in, aligned with
     // `standing` by index. Shelves fill from the loot pools when
@@ -244,8 +244,11 @@ public:
 
 private:
     // Finds one cell for one kind, on one of the grounds it asks
-    // for; false when the map gave none this round.
-    bool place_one(size_t kind_index, int ground, StandingContainer& out);
+    // for. `deep` names the plane the floor must sit under, the
+    // engine's own z - 0 asks none. False when the map gave no
+    // cell this round.
+    bool place_one(size_t kind_index, int ground,
+                   StandingContainer& out, int deep = 0);
     // The kind's grounds, in random order when it asks for both;
     // false when none of them gave the kind a cell.
     bool place_kind(size_t kind_index, StandingContainer& out);

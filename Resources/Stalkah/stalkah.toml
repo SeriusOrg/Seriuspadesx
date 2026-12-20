@@ -5,11 +5,16 @@
 
 # The rooms own the loot under the covers now: every room
 # the map carries stands its own furniture and its own
-# crate slot, and no count asks that ground any more. This
-# count names the loot under the open sky alone; a file
-# that names none keeps a fifth of the old default.
+# crate slot, and no count asks that ground any more.
+# outside names the loot under the open sky; a file that
+# names none keeps a fifth of the old default.
+# underground names the loot under the ground plane, the
+# metro's own corridors - the old simple word, a cover and
+# four blocks of air, no room asked - and a file that
+# names none keeps fifty.
 [containers]
 outside = 50
+underground = 50
 
 # One kind of container a section. name: what the interface shows.
 # model: the kv6 the clients draw, a path as the paks carry it.
@@ -85,12 +90,12 @@ below = 40
 weapons = 3
 equipment = 6
 
-# The furniture the rooms stand, hugging the walls: the
-# commode, the wardrobe and the armchair above the ground
-# plane, the cabinet in the rooms the ground keeps under
-# it, and the props nobody loots. Every room takes one
-# wall piece and one crate slot. A shot or a blast fells
-# them, and they lend the map their cells until then.
+# The furniture that hugs the walls: the commode, the
+# wardrobe and the armchair in the rooms the buildings
+# carry above the ground plane, the cabinet with the loot
+# the metro's corridors draw under it. A shot or a blast
+# fells them, and they lend the map their cells until
+# then.
 [container.wooden-commode]
 name = Wooden commode
 model = Models/MapObjects/Containers/WoodenCommode.kv6
