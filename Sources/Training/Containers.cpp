@@ -462,7 +462,8 @@ void Containers::on_start(Host& h) {
                    k.name != "Armchair" &&
                    k.name != "Sofa" &&
                    k.name != "Camp bed" &&
-                   k.name != "Wooden bed") {
+                   k.name != "Wooden bed" &&
+                   k.name != "Wooden shelf") {
             // the rooms stand the tables, the chairs and the
             // armchairs themselves, one piece a room: no
             // scenery share draws them
@@ -671,6 +672,7 @@ void Containers::on_start(Host& h) {
                 kn == "Sofa" ||
                 kn == "Camp bed" ||
                 kn == "Wooden bed" ||
+                kn == "Wooden shelf" ||
                 kn == "Metal cabinet") {
                 wall_kind[i] = kinds[i].weight;
             } else if (kn == "Wooden crate") {

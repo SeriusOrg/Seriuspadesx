@@ -197,7 +197,7 @@ equipment = 0
 hits = 2
 
 # The tufts the map grows: four models at one weight,
-# three times the old share, each sprite standing at
+# six times the old share, each sprite standing at
 # its own drawn quarter turn.
 [container.grass]
 name = Grass
@@ -205,7 +205,7 @@ model = Models/MapObjects/Grass.kv6
 category = outside
 placement = crate
 scale = 0.05
-weight = 3
+weight = 6
 weapons = 0
 equipment = 0
 decoration = true
@@ -216,7 +216,7 @@ model = Models/MapObjects/Grass2.kv6
 category = outside
 placement = crate
 scale = 0.05
-weight = 3
+weight = 6
 weapons = 0
 equipment = 0
 decoration = true
@@ -227,7 +227,7 @@ model = Models/MapObjects/Grass3.kv6
 category = outside
 placement = crate
 scale = 0.05
-weight = 3
+weight = 6
 weapons = 0
 equipment = 0
 decoration = true
@@ -238,7 +238,7 @@ model = Models/MapObjects/Grass4.kv6
 category = outside
 placement = crate
 scale = 0.05
-weight = 3
+weight = 6
 weapons = 0
 equipment = 0
 decoration = true
