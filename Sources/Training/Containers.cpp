@@ -21,6 +21,26 @@ constexpr int kPlaceAttempts = 600;
 // Seconds between full standing-set resends, the same pace as the
 // sentries' state.
 constexpr double kResend = 5.0;
+// The rooms' own rules, read off the map's ceilings: a
+// ceiling cell is a solid block with air right under it, a
+// room a ceiling patch of one piece - walls reach the roof,
+// doors and windows never do, so the patch's border reads
+// the walls' own line. A room answers with floors four
+// blocks wide in the air at the least, and nine of its ten
+// border cells against a wall - a balcony's underside
+// opens on its free side and answers none.
+constexpr int kRoomMinFloor = 20;
+constexpr int kRoomWallShare = 90;
+// The rooms' own furniture: a wall piece's second two rolls
+// in ten, then the crate slot's shares - a wooden crate, a
+// metal one, a table with its chair (a second three rolls
+// in ten), the lone chairs (a second four rolls in ten).
+constexpr int kRoomSecondPiece = 20;
+constexpr int kRoomCrateWood = 20;
+constexpr int kRoomCrateMetal = 15;
+constexpr int kRoomTable = 35;
+constexpr int kChairWithTable = 30;
+constexpr int kChairSecond = 40;
 
 // A gun's full magazine size: the clip its kind and tier carry, the
 // rounds a fresh copy from a shelf starts with.
@@ -62,6 +82,128 @@ training::ContainerFootprint standing_footprint(const ContainerKind& k,
     return training::container_footprint(
         turned ? k.vox_y : k.vox_x, turned ? k.vox_x : k.vox_y,
         k.vox_z, k.scale, x, y, z, k.hitbox, back);
+}
+
+// One floor cell a room lent: the ground plane it stands on.
+struct RoomCell {
+    uint16_t x = 0, y = 0;
+    uint8_t z = 0;
+};
+
+// One room the map carries: the z plane its ceiling sits
+// at, and the floor cells that lie under it.
+struct RoomPatch {
+    int ceil_z = 0;
+    std::vector<RoomCell> cells;
+};
+
+// The rooms the map carries, read off its ceilings. A
+// ceiling cell is a solid block with air right under it, a
+// room a ceiling patch of one piece: walls reach up to the
+// roof and doors and windows never do, so the patch's
+// border is the walls' own line, the one line a window
+// never breaks. Every cell of the patch drops through its
+// air to the floor under it - four blocks of headroom at
+// the least - and a patch with too few such cells stands
+// no furniture. A border cell counts for the room only
+// against a wall, a neighbour solid at the ceiling's own
+// plane or a lower ceiling answering within the four below;
+// nine of the ten the room asks, or it is no room - a
+// balcony's underside opens on its free side and carries
+// none.
+std::vector<RoomPatch> detect_rooms(World& w) {
+    std::vector<RoomPatch> rooms;
+    // one bit a ceiling cell, the columns' own words
+    std::vector<uint64_t> seen(512 * 512, 0);
+    static constexpr int kDX[4] = {1, 0, -1, 0};
+    static constexpr int kDY[4] = {0, 1, 0, -1};
+    for (int x = 1; x <= 510; ++x)
+        for (int y = 1; y <= 510; ++y) {
+            const uint64_t col = w.phys_map.column(x, y);
+            for (int zc = 1; zc <= 62; ++zc) {
+                if (((col >> zc) & 1ull) == 0ull ||
+                    ((col >> (zc + 1)) & 1ull) != 0ull)
+                    continue;
+                const size_t ci =
+                  static_cast<size_t>(x) * 512 +
+                  static_cast<size_t>(y);
+                if (((seen[ci] >> zc) & 1ull) != 0ull)
+                    continue;
+                seen[ci] |= 1ull << zc;
+                RoomPatch patch;
+                patch.ceil_z = zc;
+                std::vector<int> stack;
+                stack.push_back(x * 512 + y);
+                int walled = 0, open = 0;
+                while (!stack.empty()) {
+                    const int cell = stack.back();
+                    stack.pop_back();
+                    const int cx = cell / 512;
+                    const int cy = cell % 512;
+                    // the floor under this ceiling cell
+                    const uint64_t ccol =
+                        w.phys_map.column(cx, cy);
+                    int f = zc + 1;
+                    while (f <= 61 &&
+                           ((ccol >> f) & 1ull) == 0ull)
+                        ++f;
+                    const bool spawn_close =
+                        std::abs(cx -
+                                 training::kZtalkahSpawnX) <=
+                          kSpawnClear &&
+                        std::abs(cy -
+                                 training::kZtalkahSpawnY) <=
+                          kSpawnClear;
+                    if (f <= 61 && f - zc - 1 >= 4 &&
+                        !spawn_close)
+                        patch.cells.push_back(RoomCell{
+                          static_cast<uint16_t>(cx),
+                          static_cast<uint16_t>(cy),
+                          static_cast<uint8_t>(f)});
+                    for (int d = 0; d < 4; ++d) {
+                        const int nx = cx + kDX[d];
+                        const int ny = cy + kDY[d];
+                        // the map's own edge reads as a wall
+                        if (nx < 1 || nx > 510 || ny < 1 ||
+                            ny > 510) {
+                            ++walled;
+                            continue;
+                        }
+                        const uint64_t ncol =
+                            w.phys_map.column(nx, ny);
+                        if (((ncol >> zc) & 1ull) == 0ull) {
+                            if ((ncol >> zc) & 0x1Full)
+                                // a lower ceiling answers
+                                // within the four below: a
+                                // step between two floors
+                                ++walled;
+                            else
+                                ++open;
+                            continue;
+                        }
+                        if (((ncol >> (zc + 1)) & 1ull) !=
+                            0ull) {
+                            // solid through: a wall's own top
+                            ++walled;
+                            continue;
+                        }
+                        const size_t ni =
+                          static_cast<size_t>(nx) * 512 +
+                          static_cast<size_t>(ny);
+                        if (((seen[ni] >> zc) & 1ull) != 0ull)
+                            continue;
+                        seen[ni] |= 1ull << zc;
+                        stack.push_back(nx * 512 + ny);
+                    }
+                }
+                if (patch.cells.size() >=
+                      static_cast<size_t>(kRoomMinFloor) &&
+                    walled * 100 >=
+                      (walled + open) * kRoomWallShare)
+                    rooms.push_back(std::move(patch));
+            }
+        }
+    return rooms;
 }
 
 }  // namespace
@@ -286,7 +428,12 @@ void Containers::on_start(Host& h) {
             // The kind the file counts out stands its own
             // count, its weight no longer drawn.
             exact_kind[i] = 1;
-        } else if (k.name != "Wooden chair") {
+        } else if (k.name != "Wooden chair" &&
+                   k.name != "Wooden table" &&
+                   k.name != "Armchair") {
+            // the rooms stand the tables, the chairs and the
+            // armchairs themselves, one piece a room: no
+            // scenery share draws them
             scene_kind[i] = 1;
             scene_total += k.weight;
         }
@@ -317,7 +464,8 @@ void Containers::on_start(Host& h) {
     // on the table's own floor, each clear of the table's own
     // cells and of every box but the set it serves, the back of
     // each turned away from the table it serves.
-    const auto bring_chairs = [&](const StandingContainer& table) {
+    const auto bring_chairs = [&](const StandingContainer& table,
+                                  int seats = -1) {
         if (chair_kind < 0 || table.z < 3) return;
         const ContainerKind& tk = kinds[table.kind];
         if (tk.vox_x < 1 || tk.vox_y < 1) return;
@@ -326,8 +474,9 @@ void Containers::on_start(Host& h) {
         std::vector<int> kin;
         kin.push_back(static_cast<int>(standing.size()) - 1);
         std::uniform_int_distribution<int> step(-2, 2);
-        const int seats =
-          std::uniform_int_distribution<int>(1, 2)(w.rng);
+        if (seats < 0)
+            seats = std::uniform_int_distribution<int>(
+              1, 2)(w.rng);
         for (int seat = 0; seat < seats; ++seat)
             for (int attempt = 0; attempt < 8; ++attempt) {
                 const int dx = step(w.rng);
@@ -409,32 +558,134 @@ void Containers::on_start(Host& h) {
         }
         return false;
     };
-    // The loot's own counts, the file's grounds each its own:
-    // the covers' boxes first, the open sky's after. A file
-    // that names neither ground keeps the old split of the
-    // count, four of five inside.
-    int want_inside = inside, want_outside = outside;
-    if (want_inside < 0 && want_outside < 0) {
-        want_inside = count * 4 / 5;
-        want_outside = count - want_inside;
-    } else if (want_inside < 0) {
-        want_inside = std::max(0, count - want_outside);
-    } else if (want_outside < 0) {
-        want_outside = std::max(0, count - want_inside);
-    }
-    int loot_in = 0, loot_out = 0;
-    for (int pass = 0; pass < 2; ++pass) {
-        const int ground = pass == 0 ? kStandInside
-                                     : kStandOutside;
-        int& stood = pass == 0 ? loot_in : loot_out;
-        const int want = pass == 0 ? want_inside
-                                   : want_outside;
-        int rounds = want * 8 + 64;
-        while (stood < want && rounds-- > 0) {
+    // The open sky's own count: the rooms own the covers'
+    // share now - one wall piece and one crate slot a room -
+    // and the file's inside no longer asked. A file that
+    // names no count keeps a fifth of the old default.
+    int want_outside = outside;
+    if (want_outside < 0)
+        want_outside = std::max(0, count / 5);
+    // The open sky draws its boxes by weight as before: the
+    // rooms own the covers' share now, a crate slot a room.
+    int loot_out = 0;
+    {
+        int rounds = want_outside * 8 + 64;
+        while (loot_out < want_outside && rounds-- > 0) {
             StandingContainer s;
-            if (place_loot(ground, s)) {
+            if (place_loot(kStandOutside, s)) {
                 standing.push_back(s);
-                ++stood;
+                ++loot_out;
+            }
+        }
+    }
+    // The rooms the map carries stand their own furniture:
+    // one wall piece - the commode, the wardrobe, the
+    // armchair, the share their own weights name - a second
+    // two rolls in ten, and one crate slot: a wooden crate,
+    // a metal one, a table with its chair (a second three
+    // rolls in ten), or the lone chairs (a second four
+    // rolls in ten). A map that carries no room stands no
+    // inside box at all.
+    int rooms_floored = 0, pieces_stood = 0, slots_stood = 0;
+    {
+        const std::vector<RoomPatch> rooms = detect_rooms(w);
+        std::vector<int> wall_kind(kinds.size(), 0);
+        int wall_total = 0, wood_kind = -1, metal_kind = -1;
+        for (size_t i = 0; i < kinds.size(); ++i) {
+            const std::string& kn = kinds[i].name;
+            if (kn == "Wooden commode" ||
+                kn == "Wooden wardrobe" || kn == "Armchair") {
+                wall_kind[i] = kinds[i].weight;
+                wall_total += kinds[i].weight;
+            } else if (kn == "Wooden crate") {
+                wood_kind = static_cast<int>(i);
+            } else if (kn == "Metal crate") {
+                metal_kind = static_cast<int>(i);
+            }
+        }
+        std::uniform_int_distribution<int> roll100(0, 99);
+        // One kind at one of the room's own cells, drawn by
+        // lot: the map's own word final - the neighbour
+        // rules, the boxes already standing - and a small
+        // room that walls every cell in waives the crate's
+        // own shyness on its second pass.
+        const auto room_place = [&](const RoomPatch& room,
+                                    size_t kind_index,
+                                    StandingContainer& out) {
+            std::uniform_int_distribution<size_t> pick(
+              0, room.cells.size() - 1);
+            for (int loose = 0; loose < 2; ++loose) {
+                for (int attempt = 0; attempt < 40;
+                     ++attempt) {
+                    const RoomCell& spot =
+                        room.cells[pick(w.rng)];
+                    if (place_at(kind_index, spot.x, spot.y,
+                                 spot.z, loose != 0, out))
+                        return true;
+                }
+            }
+            return false;
+        };
+        for (const RoomPatch& room : rooms) {
+            if (room.cells.empty())
+                continue;
+            ++rooms_floored;
+            // the wall piece, and its second two rolls in
+            // ten
+            for (int piece = 0; piece < 2; ++piece) {
+                if (piece == 1 &&
+                    roll100(w.rng) >= kRoomSecondPiece)
+                    break;
+                if (wall_total <= 0)
+                    break;
+                int roll =
+                  std::uniform_int_distribution<int>(
+                    0, wall_total - 1)(w.rng);
+                for (size_t i = 0; i < kinds.size(); ++i) {
+                    roll -= wall_kind[i];
+                    if (roll >= 0)
+                        continue;
+                    StandingContainer s;
+                    if (room_place(room, i, s)) {
+                        standing.push_back(s);
+                        ++pieces_stood;
+                    }
+                    break;
+                }
+            }
+            // the crate slot's own roll
+            const int slot = roll100(w.rng);
+            int slot_kind = -1;
+            if (slot < kRoomCrateWood)
+                slot_kind = wood_kind;
+            else if (slot < kRoomCrateWood + kRoomCrateMetal)
+                slot_kind = metal_kind;
+            else if (slot <
+                     kRoomCrateWood + kRoomCrateMetal +
+                       kRoomTable)
+                slot_kind = table_kind;
+            else
+                slot_kind = chair_kind;
+            if (slot_kind >= 0) {
+                StandingContainer s;
+                if (room_place(
+                      room, static_cast<size_t>(slot_kind),
+                      s)) {
+                    standing.push_back(s);
+                    ++slots_stood;
+                    if (slot_kind == table_kind)
+                        // a table brings its chairs: one
+                        // seat, a second three rolls in ten
+                        bring_chairs(standing.back(),
+                          1 + (roll100(w.rng) <
+                                 kChairWithTable ? 1 : 0));
+                    else if (slot_kind == chair_kind)
+                        // the lone chairs: one placed, a
+                        // second four rolls in ten
+                        bring_chairs(standing.back(),
+                          roll100(w.rng) <
+                            kChairSecond ? 1 : 0);
+                }
             }
         }
     }
@@ -711,12 +962,12 @@ void Containers::on_start(Host& h) {
     int breakable = 0;
     for (int left : hits_left)
         if (left > 0) ++breakable;
-    h.note("stalkah: " + std::to_string(loot_in) + " of " +
-           std::to_string(want_inside) + " inside, " +
-           std::to_string(loot_out) + " of " +
-           std::to_string(want_outside) + " outside, " +
-           std::to_string(standing.size() - loot_stood) +
-           " scenery, " + std::to_string(breakable) +
+    h.note("stalkah: " + std::to_string(rooms_floored) +
+           " rooms, " + std::to_string(pieces_stood) +
+           " wall pieces, " + std::to_string(slots_stood) +
+           " room slots, " + std::to_string(loot_out) +
+           " of " + std::to_string(want_outside) +
+           " outside, " + std::to_string(breakable) +
            " breakable standing");
     // The same book said aloud, for the eye that tests the
     // props without the log's own page.
@@ -729,6 +980,12 @@ void Containers::on_start(Host& h) {
     h.say("stalkah: " + std::to_string(breakable) +
           " breakable standing, " +
           std::to_string(unsized) + " unsized");
+    // The rooms' own book said aloud: what the map's floors
+    // carried, one line the eye that walks them reads.
+    h.say("stalkah: " + std::to_string(rooms_floored) +
+          " rooms, " + std::to_string(pieces_stood) +
+          " wall pieces, " + std::to_string(slots_stood) +
+          " crate slots");
     // Each breakable kind's own numbers, said aloud one line
     // apiece: the hits and the shot cut it was given, and the
     // voxels its own model reported - what the server stands
@@ -930,6 +1187,99 @@ bool Containers::place_one(size_t kind_index, int ground,
         return true;
     }
     return false;
+}
+
+// One kind at one named cell - a room's own floor cell - the
+// same word place_one gives a drawn cell: the neighbour
+// rules, the boxes already standing, the plane the kind
+// named. The loose pass waives the crate's own shyness of
+// walls, for the small rooms that wall every cell in.
+bool Containers::place_at(size_t kind_index, int x, int y,
+                          int z, bool loose,
+                          StandingContainer& out) {
+    const ContainerKind& kind = kinds[kind_index];
+    if (z < 1) return false;
+    // The plane the kind named: the engine counts z
+    // downward, so a floor above it sits at a z under it.
+    if (kind.above > 0 && z >= kind.above) return false;
+    // No two containers share a cell, or lean on one
+    // another's: wide kinds own cells a step off their own.
+    for (const StandingContainer& s : standing)
+        if (std::abs(static_cast<int>(s.x) - x) <= 2 &&
+            std::abs(static_cast<int>(s.y) - y) <= 2)
+            return false;
+    const training::ContainerFootprint body =
+        standing_footprint(kind, x, y, z, 0);
+    const int body_top = kind.vox_z >= 1 && kind.scale > 0.0F
+                           ? std::min(body.z_top, z - 2)
+                           : z - 2;
+    uint8_t face = 0;
+    if (kind.place == kPlaceFurniture) {
+        static constexpr int kDX[4] = {1, 0, -1, 0};
+        static constexpr int kDY[4] = {0, 1, 0, -1};
+        int walls[4];
+        int wall_count = 0;
+        for (int d = 0; d < 4; ++d) {
+            const uint64_t side =
+                w.phys_map.column(x + kDX[d], y + kDY[d]);
+            bool solid = true;
+            for (int b = z - 1; b >= body_top; --b)
+                if (!fills_cell(side, b)) {
+                    solid = false;
+                    break;
+                }
+            if (solid) walls[wall_count++] = d;
+        }
+        if (wall_count == 0) return false;
+        // The model's back is its +y side, so the quarter
+        // turn that places the back against wall direction
+        // d is three counts behind it.
+        face = static_cast<uint8_t>(
+            (walls[std::uniform_int_distribution<int>(
+                 0, wall_count - 1)(w.rng)] +
+             3) % 4);
+        // The flush box reaches from the wall's face into
+        // the room as far as its depth: every cell its
+        // footprint owns must carry air the body's own
+        // height, or the model stands its front or its
+        // side into another wall.
+        const training::ContainerFootprint reach =
+            standing_footprint(kind, x, y, z, face);
+        bool wedged = false;
+        for (int bx = reach.x0; bx <= reach.x1 && !wedged;
+             ++bx)
+            for (int by = reach.y0; by <= reach.y1; ++by) {
+                const uint64_t reach_col =
+                    w.phys_map.column(bx, by);
+                for (int b = z - 1; b >= body_top; --b)
+                    if (fills_cell(reach_col, b)) {
+                        wedged = true;
+                        break;
+                    }
+                if (wedged) break;
+            }
+        if (wedged) return false;
+    } else if (kind.place == kPlaceCrate && !loose) {
+        bool walled = false;
+        for (int dx = -2; dx <= 2 && !walled; ++dx)
+            for (int dy = -2; dy <= 2 && !walled; ++dy) {
+                if (dx == 0 && dy == 0) continue;
+                const uint64_t side =
+                    w.phys_map.column(x + dx, y + dy);
+                for (int b = z - 1; b >= body_top; --b)
+                    if (fills_cell(side, b)) {
+                        walled = true;
+                        break;
+                    }
+            }
+        if (walled) return false;
+    }
+    out.kind = static_cast<uint8_t>(kind_index);
+    out.x = static_cast<uint16_t>(x);
+    out.y = static_cast<uint16_t>(y);
+    out.z = static_cast<uint8_t>(z);
+    out.face = face;
+    return true;
 }
 
 void Containers::say() {

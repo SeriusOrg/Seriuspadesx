@@ -246,6 +246,15 @@ private:
     // The kind's grounds, in random order when it asks for both;
     // false when none of them gave the kind a cell.
     bool place_kind(size_t kind_index, StandingContainer& out);
+    // One kind at one named cell - a room's own floor cell -
+    // the same word place_one gives a drawn cell: the
+    // neighbour rules and the standing boxes' own space, the
+    // plane the kind named. The loose pass waives the crate's
+    // own shyness of walls, for the small rooms that wall
+    // every cell in. False when the cell answers none of the
+    // kind's rules.
+    bool place_at(size_t kind_index, int x, int y, int z,
+                  bool loose, StandingContainer& out);
     // The whole containers packet, to every player the mode can reach.
     void say();
     // The whole contents packet (sub 1), to every player the mode

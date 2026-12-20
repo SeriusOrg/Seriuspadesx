@@ -3,12 +3,12 @@
 # wins over it, as with any file the game reads. A new run reads the
 # new values in. Comments run from # or ; to the end of the line.
 
-# How many loot boxes the mode scatters over the map: the
-# count under the covers first, then the count under the
-# open sky. A file that names neither keeps the old count,
-# four of five of its boxes inside.
+# The rooms own the loot under the covers now: every room
+# the map carries stands its own furniture and its own
+# crate slot, and no count asks that ground any more. This
+# count names the loot under the open sky alone; a file
+# that names none keeps a fifth of the old default.
 [containers]
-inside = 400
 outside = 50
 
 # One kind of container a section. name: what the interface shows.
@@ -22,8 +22,9 @@ outside = 50
 # weight: the share of the loot's count a kind that loots
 # draws, or of the scenery the seen-only kinds share.
 # count: the exact number of its boxes a seen-only kind
-# stands, its weight no longer drawn - the kinds that loot
-# draw by weight alone, the [containers] counts their share.
+# stood on the old maps; the rooms stand the seen-only
+# furniture themselves now - one wall piece and one crate
+# slot a room - and no count asks it any more.
 # above: the plane the kind's floor stands above, in the
 # engine's own z - the sky is 0 and the rock 63, so a floor
 # above 40 sits at a z under 40. Absent: any floor.
@@ -80,10 +81,10 @@ weight = 2
 weapons = 3
 equipment = 6
 
-# The furniture the loot mode scatters with the crates: two
-# lootable pieces, then three props nobody loots - a shot or
-# a blast fells them, and they lend the map their cells until
-# then.
+# The furniture the rooms stand: two lootable pieces that
+# hug the walls, and the props nobody loots - every room
+# takes one wall piece and one crate slot. A shot or a blast
+# fells them, and they lend the map their cells until then.
 [container.wooden-commode]
 name = Wooden commode
 model = Models/MapObjects/Containers/WoodenCommode.kv6
@@ -111,7 +112,6 @@ category = inside
 placement = crate
 scale = 0.057143
 weight = 2
-count = 350
 above = 40
 weapons = 0
 equipment = 0
@@ -132,7 +132,6 @@ model = Models/MapObjects/WoodenChair.kv6
 category = inside
 scale = 0.05
 weight = 2
-count = 50
 above = 40
 weapons = 0
 equipment = 0
@@ -149,7 +148,6 @@ category = inside
 placement = furniture
 scale = 0.05
 weight = 1
-count = 50
 above = 40
 weapons = 0
 equipment = 0
