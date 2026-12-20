@@ -20,6 +20,7 @@
 
 #include "Stalkah.h"
 
+#include <chrono>
 #include <unordered_map>
 #include <utility>
 
@@ -508,14 +509,31 @@ namespace spades {
 					mark *= 1099511628211ull;
 				}
 				if (c->lootState.containers_stood &&
-				    mark == c->lootState.containers_word)
+				    mark == c->lootState.containers_word) {
+					++c->lootState.words_skipped;
 					return;
+				}
 			ServerContainerWorld word;
 			if (!ParseContainersBody(body, body_len, word)) {
 				SPLog("Dropped a Containers word the client could not read");
 				return;
 			}
+			// The clock says what a taken word costs, and the
+			// skip count what the skipping saves: the eye that
+			// reads the log reads both at once.
+			const auto took = std::chrono::steady_clock::now();
+			const std::size_t boxes = word.containers.size();
 			c->ApplyContainers(std::move(word));
+			const int ms = static_cast<int>(
+			  std::chrono::duration_cast<std::chrono::milliseconds>(
+			    std::chrono::steady_clock::now() - took).count());
+			SPLog("Ztalkah: standing word taken, %d boxes, %u "
+			       "identical skipped, %d ms",
+			       static_cast<int>(boxes),
+			       static_cast<unsigned>(
+			         c->lootState.words_skipped),
+			       ms);
+			c->lootState.words_skipped = 0;
 				// A word the world could not take yet is a word
 				// missed - the next one stands in for it - so
 				// only a word the world took leaves its mark.

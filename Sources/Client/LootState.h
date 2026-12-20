@@ -405,6 +405,8 @@ struct LootState {
 	 * mark. */
 	std::uint64_t containers_word = 0;
 	bool containers_stood = false;
+	/** Identical standing words skipped since the last one taken. */
+	std::uint32_t words_skipped = 0;
 
 	/** This player's pockets, as the server last sent them. */
 	std::vector<LootStack> pockets;
