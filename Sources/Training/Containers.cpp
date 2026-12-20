@@ -28,8 +28,10 @@ constexpr int kGroundPlane = 40;
 // The grass rule's own margins, in colour levels: the least
 // of red and green over the blue, and red's own drift from
 // green - the map's grass is an olive, its red and green
-// near level.
-constexpr int kGrassBlueGap = 12;
+// near level. The grey rock's own blue rides within eight
+// of its red, its light and jitter together reaching
+// eighteen: the bar stands over it.
+constexpr int kGrassBlueGap = 20;
 constexpr int kGrassRedDrift = 20;
 // The rooms' own rules, read off the map's ceilings: a
 // ceiling cell is a solid block with air right under it, a
@@ -45,6 +47,10 @@ constexpr int kRoomWallShare = 90;
 // in ten, then the crate slot's shares - a wooden crate, a
 // metal one, a table with its chair (a second three rolls
 // in ten), the lone chairs (a second four rolls in ten).
+// and the room's own bare share: four rolls in ten
+// stand nothing at all, the room the map drew keeping
+// its own quiet.
+constexpr int kRoomEmptyShare = 40;
 constexpr int kRoomSecondPiece = 20;
 constexpr int kRoomCrateWood = 20;
 constexpr int kRoomCrateMetal = 15;
@@ -700,6 +706,11 @@ void Containers::on_start(Host& h) {
             if (room.cells.empty())
                 continue;
             ++rooms_floored;
+            // The room's own bare draw, before any piece
+            // is stood: four rolls in ten the room keeps
+            // its own quiet.
+            if (roll100(w.rng) < kRoomEmptyShare)
+                continue;
             // The pool the room's own floors answer: the
             // wall pieces whose plane its cells sit on - the
             // furniture above ground, the cabinet under it.

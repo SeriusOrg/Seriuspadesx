@@ -17,7 +17,7 @@
 # names none keeps fifty.
 [containers]
 outside = 50
-underground = 50
+underground = 12
 
 # One kind of container a section. name: what the interface shows.
 # model: the kv6 the clients draw, a path as the paks carry it.
