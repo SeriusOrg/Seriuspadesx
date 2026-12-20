@@ -1148,14 +1148,21 @@ bool Containers::place_one(size_t kind_index, int ground,
             std::abs(y - training::kZtalkahSpawnY) <= kSpawnClear)
             continue;
         // no two containers share a cell, or lean on one another's:
-        // wide kinds own cells a step off their own
+        // wide kinds own cells a step off their own. A decoration
+        // owns no cell and leans on none: its own kind crowds as
+        // close as the map allows, keeping its step from the
+        // boxes alone.
         bool close = false;
-        for (const StandingContainer& s : standing)
+        for (const StandingContainer& s : standing) {
+            if (kind.decoration &&
+                kinds[s.kind].decoration)
+                continue;
             if (std::abs(static_cast<int>(s.x) - x) <= 2 &&
                 std::abs(static_cast<int>(s.y) - y) <= 2) {
                 close = true;
                 break;
             }
+        }
         if (close) continue;
         const uint64_t col = w.phys_map.column(x, y);
         if (!col) continue;
