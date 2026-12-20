@@ -215,9 +215,9 @@ weapons = 0
 equipment = 0
 hits = 2
 
-[container.grey-sofa]
+[container.orange-sofa]
 name = Sofa
-model = Models/MapObjects/GreySofa.kv6
+model = Models/MapObjects/OrangeSofa.kv6
 category = inside
 placement = furniture
 scale = 0.05
