@@ -108,7 +108,7 @@ struct StandingContainer {
     // its model is rotated by - a furniture's back is its +y side,
     // and the turn places that back against the wall the server
     // found. Kinds that mind no wall keep 0, the pose the model
-    // was drawn in.
+    // was drawn in - a decoration's own turn is drawn by lot.
     uint8_t face = 0;
 };
 

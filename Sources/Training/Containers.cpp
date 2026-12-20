@@ -1298,6 +1298,12 @@ bool Containers::place_one(size_t kind_index, int ground,
                 }
             if (walled) continue;
         }
+        // A decoration stands at no wall a face would name: its
+        // quarter turn is drawn by lot - each sprite faces
+        // one of the four ways.
+        if (kind.decoration)
+            face = static_cast<uint8_t>(
+              std::uniform_int_distribution<int>(0, 3)(w.rng));
         out.kind = static_cast<uint8_t>(kind_index);
         out.x = static_cast<uint16_t>(x);
         out.y = static_cast<uint16_t>(y);
