@@ -44,18 +44,18 @@ constexpr int kGrassRedDrift = 20;
 constexpr int kRoomMinFloor = 25;
 constexpr int kRoomWallShare = 90;
 // The rooms' own furniture, drawn by the size the
-// ceiling's own flood counts: a small room under
-// twenty-six cells asks the frames and the chairs its own
-// size shares, a middle room twenty-six to fifty-nine
-// stands a wall piece, a frame four rolls in ten and a
-// core box, a large room sixty cells and over stands two
-// wall pieces, a core box and a frame, then its own size
-// shares of a second frame, a second core box and a
-// chair. The chair a table brings adds a second three
-// rolls in ten, a lone chair a second three rolls in ten
-// in a small room and eight in a large one. Two rolls in
-// ten the room stands nothing at all, the room the map
-// drew keeping its own quiet.
+// ceiling's own flood counts: a small room under sixty
+// cells asks the frames and the chairs its own size
+// shares, a middle room sixty to ninety stands a wall
+// piece, a frame four rolls in ten and a core box, a
+// large room over ninety cells stands two wall pieces,
+// a core box and a frame, then its own size shares of a
+// second frame, a second core box and a chair. The chair
+// a table brings adds a second three rolls in ten, a
+// lone chair a second three rolls in ten in a small
+// room and eight in a large one. Two rolls in ten the
+// room stands nothing at all, the room the map drew
+// keeping its own quiet.
 constexpr int kRoomEmptyShare = 20;
 constexpr int kRoomSmallMax = 60;
 constexpr int kRoomLargeMin = 91;
