@@ -53,6 +53,9 @@ struct ContainerKind {
     // own z - the sky is 0 and the rock 63, so a floor above
     // 40 sits at a z under 40. Zero: no plane asked.
     int above = 0;
+    // The plane the kind's floor stands under, the same z:
+    // a floor below 40 sits at a z over 40. Zero: none.
+    int below = 0;
     float scale = 0.25F;  // the draw scale, blocks per model voxel
     int vox_x = 0, vox_y = 0, vox_z = 0;  // the model's own voxels
     // The kind's shelf counts: how many weapon and equipment slots

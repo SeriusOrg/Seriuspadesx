@@ -263,6 +263,13 @@ void Containers::load_tuning(const Toml& toml) {
                 k.above = e.second.number > 63
                               ? 63
                               : static_cast<int>(e.second.number);
+            else if (e.first == "below" && e.second.number >= 0)
+                // The plane the kind's floor stands under, the
+                // same z: a floor below 40 sits at a z over 40,
+                // the rooms the ground itself keeps.
+                k.below = e.second.number > 63
+                              ? 63
+                              : static_cast<int>(e.second.number);
             else if (e.first == "weapons" && e.second.number >= 0)
                 k.weapon_slots = e.second.number > 10
                                      ? 10
@@ -579,9 +586,10 @@ void Containers::on_start(Host& h) {
         }
     }
     // The rooms the map carries stand their own furniture:
-    // one wall piece - the commode, the wardrobe, the
-    // armchair, the cabinet, the share their own weights
-    // name - a second
+    // one wall piece, drawn from the pool the room's own
+    // floors answer - the commode, the wardrobe and the
+    // armchair above the ground plane, the cabinet in the
+    // rooms the ground keeps under it - a second
     // two rolls in ten, and one crate slot: a wooden crate,
     // a metal one, a table with its chair (a second three
     // rolls in ten), or the lone chairs (a second four
@@ -591,7 +599,7 @@ void Containers::on_start(Host& h) {
     {
         const std::vector<RoomPatch> rooms = detect_rooms(w);
         std::vector<int> wall_kind(kinds.size(), 0);
-        int wall_total = 0, wood_kind = -1, metal_kind = -1;
+        int wood_kind = -1, metal_kind = -1;
         for (size_t i = 0; i < kinds.size(); ++i) {
             const std::string& kn = kinds[i].name;
             if (kn == "Wooden commode" ||
@@ -599,7 +607,6 @@ void Containers::on_start(Host& h) {
                 kn == "Armchair" ||
                 kn == "Metal cabinet") {
                 wall_kind[i] = kinds[i].weight;
-                wall_total += kinds[i].weight;
             } else if (kn == "Wooden crate") {
                 wood_kind = static_cast<int>(i);
             } else if (kn == "Metal crate") {
@@ -633,19 +640,39 @@ void Containers::on_start(Host& h) {
             if (room.cells.empty())
                 continue;
             ++rooms_floored;
+            // The pool the room's own floors answer: the
+            // wall pieces whose plane its cells sit on - the
+            // furniture above ground, the cabinet under it.
+            int room_low = 64, room_high = 0;
+            for (const RoomCell& rc : room.cells) {
+                if (rc.z < room_low) room_low = rc.z;
+                if (rc.z > room_high) room_high = rc.z;
+            }
+            std::vector<int> piece_pool = wall_kind;
+            int piece_total = 0;
+            for (size_t i = 0; i < kinds.size(); ++i) {
+                if (piece_pool[i] <= 0) continue;
+                if (kinds[i].above > 0 &&
+                    room_low >= kinds[i].above)
+                    piece_pool[i] = 0;
+                else if (kinds[i].below > 0 &&
+                         room_high <= kinds[i].below)
+                    piece_pool[i] = 0;
+                piece_total += piece_pool[i];
+            }
             // the wall piece, and its second two rolls in
             // ten
             for (int piece = 0; piece < 2; ++piece) {
                 if (piece == 1 &&
                     roll100(w.rng) >= kRoomSecondPiece)
                     break;
-                if (wall_total <= 0)
+                if (piece_total <= 0)
                     break;
                 int roll =
                   std::uniform_int_distribution<int>(
-                    0, wall_total - 1)(w.rng);
+                    0, piece_total - 1)(w.rng);
                 for (size_t i = 0; i < kinds.size(); ++i) {
-                    roll -= wall_kind[i];
+                    roll -= piece_pool[i];
                     if (roll >= 0)
                         continue;
                     StandingContainer s;
@@ -1098,6 +1125,10 @@ bool Containers::place_one(size_t kind_index, int ground,
         // kind named: the outside stands on the surface
         // alone.
         if (kind.above > 0 && z >= kind.above) continue;
+        // And the ground's underside answers the same word
+        // the other way: a floor below the plane sits at a
+        // z over it.
+        if (kind.below > 0 && z <= kind.below) continue;
         // The decoration's own ground rule: it stands on green -
         // a block the map itself grew, grass or leaves, any tint
         // whose green leads both its red and its blue.
@@ -1205,6 +1236,9 @@ bool Containers::place_at(size_t kind_index, int x, int y,
     // The plane the kind named: the engine counts z
     // downward, so a floor above it sits at a z under it.
     if (kind.above > 0 && z >= kind.above) return false;
+    // The plane the other way: a floor below it sits at a z
+    // over it.
+    if (kind.below > 0 && z <= kind.below) return false;
     // No two containers share a cell, or lean on one
     // another's: wide kinds own cells a step off their own.
     for (const StandingContainer& s : standing)

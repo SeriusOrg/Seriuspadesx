@@ -28,6 +28,9 @@ outside = 50
 # above: the plane the kind's floor stands above, in the
 # engine's own z - the sky is 0 and the rock 63, so a floor
 # above 40 sits at a z under 40. Absent: any floor.
+# below: the plane the kind's floor stands under, the same
+# z - a floor below 40 sits at a z over 40, the ground the
+# metro and the sewers keep. Absent: any floor.
 # scale: how big the clients draw the model, blocks per model voxel.
 # hitbox: the height the box's cells lend the map, in blocks,
 # the model's own when left out - a table can lend one block
@@ -78,14 +81,16 @@ category = inside
 placement = furniture
 scale = 0.1154
 weight = 2
-above = 40
+below = 40
 weapons = 3
 equipment = 6
 
-# The furniture the rooms stand: three lootable pieces that
-# hug the walls, and the props nobody loots - every room
-# takes one wall piece and one crate slot. A shot or a blast
-# fells them, and they lend the map their cells until then.
+# The furniture the rooms stand, hugging the walls: the
+# commode, the wardrobe and the armchair above the ground
+# plane, the cabinet in the rooms the ground keeps under
+# it, and the props nobody loots. Every room takes one
+# wall piece and one crate slot. A shot or a blast fells
+# them, and they lend the map their cells until then.
 [container.wooden-commode]
 name = Wooden commode
 model = Models/MapObjects/Containers/WoodenCommode.kv6
@@ -93,6 +98,7 @@ category = inside
 placement = furniture
 scale = 0.058824
 weight = 2
+above = 40
 weapons = 1
 equipment = 2
 
@@ -103,6 +109,7 @@ category = inside
 placement = furniture
 scale = 0.078125
 weight = 1
+above = 40
 weapons = 1
 equipment = 4
 
