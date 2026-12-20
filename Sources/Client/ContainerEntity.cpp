@@ -29,6 +29,7 @@
 #include "Client.h"
 #include "GameMap.h"
 #include "IModel.h"
+#include "Player.h"
 #include "World.h"
 #include "IRenderer.h"
 #include "Stalkah.h"
@@ -118,6 +119,25 @@ void ContainerEntity::Flinch(int index) {
 
 			if (!model)
 				return;
+
+			// The fog's own economy: the world draws neither map
+			// nor player beyond its plane, and the standing set
+			// runs two thousand strong - almost all of it always
+			// somewhere else. Only the draw is cut here: the aim
+			// and the shot keep the whole registry, and the near
+			// boxes draw on as before.
+			static constexpr float kCullDistanceSq = 130.0F * 130.0F;
+			if (client.GetWorld()) {
+				const stmp::optional<Player&> seeing =
+					client.GetWorld()->GetLocalPlayer();
+				if (seeing) {
+					const Vector3 gap =
+						seeing->GetEye() - position;
+					if (gap.GetSquaredLength() > kCullDistanceSq)
+						return;
+				}
+			}
+
 			ModelRenderParam param;
 			// The kv6 pivot is defined by the file (the crate's sits at
 			// the box's centre, not its feet), so the draw anchors on
