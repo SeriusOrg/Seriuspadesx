@@ -57,9 +57,9 @@ constexpr int kRoomWallShare = 90;
 // ten the room stands nothing at all, the room the map
 // drew keeping its own quiet.
 constexpr int kRoomEmptyShare = 20;
-constexpr int kRoomSmallMax = 26;
-constexpr int kRoomLargeMin = 60;
-constexpr int kRoomFrameRise = 4;
+constexpr int kRoomSmallMax = 60;
+constexpr int kRoomLargeMin = 91;
+constexpr int kRoomFrameRise = 3;
 constexpr int kRoomFrameShare = 40;
 constexpr int kChairWithTable = 30;
 constexpr int kChairSmallSecond = 30;
