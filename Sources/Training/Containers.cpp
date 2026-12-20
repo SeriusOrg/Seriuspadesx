@@ -25,6 +25,12 @@ constexpr double kResend = 5.0;
 // own z - the sky 0, the rock 63: the buildings stand
 // above it, the metro and the sewers under.
 constexpr int kGroundPlane = 40;
+// The grass rule's own margins, in colour levels: the least
+// of red and green over the blue, and red's own drift from
+// green - the map's grass is an olive, its red and green
+// near level.
+constexpr int kGrassBlueGap = 12;
+constexpr int kGrassRedDrift = 20;
 // The rooms' own rules, read off the map's ceilings: a
 // ceiling cell is a solid block with air right under it, a
 // room a ceiling patch of one piece - walls reach the roof,
@@ -1174,14 +1180,20 @@ bool Containers::place_one(size_t kind_index, int ground,
         // the other way: a floor below the plane sits at a
         // z over it.
         if (kind.below > 0 && z <= kind.below) continue;
-        // The decoration's own ground rule: it stands on green -
-        // a block the map itself grew, grass or leaves, any tint
-        // whose green leads both its red and its blue.
+        // The decoration's own ground rule: it stands on the
+        // map's own grass - an olive the eye reads green, its
+        // red and green near level and both clearly over its
+        // blue. A gray keeps its channels level and a dirt's
+        // red runs far ahead, and neither answers.
         if (kind.decoration) {
             const uint32_t tint = w.map.color(x, y, z);
             const int cr = (tint >> 16) & 0xFF, cg = (tint >> 8) & 0xFF,
                       cb = tint & 0xFF;
-            if (!(cg > cr && cg > cb)) continue;
+            const int lo = cr < cg ? cr : cg;
+            if (!(lo - cb > kGrassBlueGap &&
+                  cr - cg <= kGrassRedDrift &&
+                  cg - cr <= kGrassRedDrift))
+                continue;
         }
         // The kind's neighbour rule. The body's cells run from the
         // ground plane's own cell (z - 1) up the height the model
