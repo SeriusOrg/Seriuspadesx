@@ -39,7 +39,7 @@ constexpr int kGrassRedDrift = 20;
 // blocks wide in the air at the least, and nine of its ten
 // border cells against a wall - a balcony's underside
 // opens on its free side and answers none.
-constexpr int kRoomMinFloor = 20;
+constexpr int kRoomMinFloor = 25;
 constexpr int kRoomWallShare = 90;
 // The rooms' own furniture: a wall piece's second two rolls
 // in ten, then the crate slot's shares - a wooden crate, a
@@ -51,6 +51,12 @@ constexpr int kRoomCrateMetal = 15;
 constexpr int kRoomTable = 35;
 constexpr int kChairWithTable = 30;
 constexpr int kChairSecond = 40;
+// The rooms' own measure in floors: the least a room
+// carries stands at kRoomMinFloor, and a room over
+// thirty-five floors stands a third box - the lot
+// between a wall piece and a crate slot drawn even.
+constexpr int kRoomWideFloor = 35;
+constexpr int kRoomWidePiece = 50;
 
 // A gun's full magazine size: the clip its kind and tier carry, the
 // rounds a fresh copy from a shelf starts with.
@@ -638,8 +644,11 @@ void Containers::on_start(Host& h) {
     // two rolls in ten, and one crate slot: a wooden crate,
     // a metal one, a table with its chair (a second three
     // rolls in ten), or the lone chairs (a second four
-    // rolls in ten). A map that carries no room stands no
-    // inside box at all.
+    // rolls in ten). A room under twenty-five floors
+    // stands none, a room over thirty-five a third box -
+    // the lot between the wall pool and the crate slot.
+    // A map that carries no room stands no inside box at
+    // all.
     int rooms_floored = 0, pieces_stood = 0, slots_stood = 0;
     {
         const std::vector<RoomPatch> rooms = detect_rooms(w);
@@ -705,14 +714,14 @@ void Containers::on_start(Host& h) {
                     piece_pool[i] = 0;
                 piece_total += piece_pool[i];
             }
-            // the wall piece, and its second two rolls in
-            // ten
-            for (int piece = 0; piece < 2; ++piece) {
-                if (piece == 1 &&
-                    roll100(w.rng) >= kRoomSecondPiece)
-                    break;
+            // the room's two draws, each its own word: a
+            // wall piece drawn by weight from the pool the
+            // room's own floors answer, a crate slot drawn
+            // from the slot's shares - a table brings its
+            // chairs, the lone chairs their own.
+            const auto stand_piece = [&]() {
                 if (piece_total <= 0)
-                    break;
+                    return;
                 int roll =
                   std::uniform_int_distribution<int>(
                     0, piece_total - 1)(w.rng);
@@ -727,40 +736,59 @@ void Containers::on_start(Host& h) {
                     }
                     break;
                 }
-            }
-            // the crate slot's own roll
-            const int slot = roll100(w.rng);
-            int slot_kind = -1;
-            if (slot < kRoomCrateWood)
-                slot_kind = wood_kind;
-            else if (slot < kRoomCrateWood + kRoomCrateMetal)
-                slot_kind = metal_kind;
-            else if (slot <
-                     kRoomCrateWood + kRoomCrateMetal +
-                       kRoomTable)
-                slot_kind = table_kind;
-            else
-                slot_kind = chair_kind;
-            if (slot_kind >= 0) {
+            };
+            const auto stand_slot = [&]() {
+                const int slot = roll100(w.rng);
+                int slot_kind = -1;
+                if (slot < kRoomCrateWood)
+                    slot_kind = wood_kind;
+                else if (slot < kRoomCrateWood +
+                                 kRoomCrateMetal)
+                    slot_kind = metal_kind;
+                else if (slot < kRoomCrateWood +
+                                 kRoomCrateMetal +
+                                   kRoomTable)
+                    slot_kind = table_kind;
+                else
+                    slot_kind = chair_kind;
+                if (slot_kind < 0)
+                    return;
                 StandingContainer s;
-                if (room_place(
+                if (!room_place(
                       room, static_cast<size_t>(slot_kind),
-                      s)) {
-                    standing.push_back(s);
-                    ++slots_stood;
-                    if (slot_kind == table_kind)
-                        // a table brings its chairs: one
-                        // seat, a second three rolls in ten
-                        bring_chairs(standing.back(),
-                          1 + (roll100(w.rng) <
-                                 kChairWithTable ? 1 : 0));
-                    else if (slot_kind == chair_kind)
-                        // the lone chairs: one placed, a
-                        // second four rolls in ten
-                        bring_chairs(standing.back(),
-                          roll100(w.rng) <
-                            kChairSecond ? 1 : 0);
-                }
+                      s))
+                    return;
+                standing.push_back(s);
+                ++slots_stood;
+                if (slot_kind == table_kind)
+                    // a table brings its chairs: one
+                    // seat, a second three rolls in ten
+                    bring_chairs(standing.back(),
+                      1 + (roll100(w.rng) <
+                             kChairWithTable ? 1 : 0));
+                else if (slot_kind == chair_kind)
+                    // the lone chairs: one placed, a
+                    // second four rolls in ten
+                    bring_chairs(standing.back(),
+                      roll100(w.rng) <
+                        kChairSecond ? 1 : 0);
+            };
+            // one wall piece, its second two rolls in ten,
+            // then the crate slot - and the wide rooms'
+            // own word: a room over thirty-five floors
+            // stands a third box, the lot between the wall
+            // pool and the crate kinds.
+            stand_piece();
+            if (roll100(w.rng) < kRoomSecondPiece)
+                stand_piece();
+            stand_slot();
+            if (room.cells.size() >
+                  static_cast<size_t>(kRoomWideFloor)) {
+                if (piece_total > 0 &&
+                    roll100(w.rng) < kRoomWidePiece)
+                    stand_piece();
+                else
+                    stand_slot();
             }
         }
     }

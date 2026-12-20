@@ -6,6 +6,9 @@
 # The rooms own the loot under the covers now: every room
 # the map carries stands its own furniture and its own
 # crate slot, and no count asks that ground any more.
+# A room under twenty-five floors stands none; a room
+# over thirty-five stands a third box, drawn by lot
+# between a wall piece and a crate slot.
 # outside names the loot under the open sky; a file that
 # names none keeps a fifth of the old default.
 # underground names the loot under the ground plane, the
@@ -29,7 +32,8 @@ underground = 50
 # count: the exact number of its boxes a seen-only kind
 # stood on the old maps; the rooms stand the seen-only
 # furniture themselves now - one wall piece and one crate
-# slot a room - and no count asks it any more.
+# slot a room, a third box past thirty-five floors - and
+# no count asks it any more.
 # above: the plane the kind's floor stands above, in the
 # engine's own z - the sky is 0 and the rock 63, so a floor
 # above 40 sits at a z under 40. Absent: any floor.
