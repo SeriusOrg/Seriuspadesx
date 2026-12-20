@@ -81,9 +81,10 @@ weapons = 3
 equipment = 6
 
 # The furniture the loot mode scatters with the crates: two
-# lootable pieces, then three props nobody loots - a shot or
-# a blast fells them, and they lend the map their cells until
-# then.
+# lootable pieces. The props that only stood to be seen -
+# tables, chairs, armchairs - are cut from this file for
+# now, their sections gone whole, until the mode wants
+# them back.
 [container.wooden-commode]
 name = Wooden commode
 model = Models/MapObjects/Containers/WoodenCommode.kv6
@@ -103,57 +104,6 @@ scale = 0.078125
 weight = 1
 weapons = 1
 equipment = 4
-
-[container.wooden-table]
-name = Wooden table
-model = Models/MapObjects/WoodenTable.kv6
-category = inside
-placement = crate
-scale = 0.057143
-weight = 2
-count = 350
-above = 40
-weapons = 0
-equipment = 0
-hitbox = 1
-hits = 2
-# The shot's own box keeps the plate's own depth, four
-# model voxels down from the top - the air under the plate
-# is not the table, and a bullet through it flies on.
-shot = 4
-
-# The chairs ride the tables: one or two come with every table
-# that lands, on its own floor and turned to face it - no wall
-# of their own. The count the section names stands seats of
-# their own besides, chairs with no table to serve.
-[container.wooden-chair]
-name = Wooden chair
-model = Models/MapObjects/WoodenChair.kv6
-category = inside
-scale = 0.05
-weight = 2
-count = 50
-above = 40
-weapons = 0
-equipment = 0
-hits = 1
-# The shot's own box keeps backrest and seat, eighteen
-# model voxels down from the top - the legs carry the
-# chair, and a bullet through their air flies on.
-shot = 18
-
-[container.armchair]
-name = Armchair
-model = Models/MapObjects/PurpleArmchair.kv6
-category = inside
-placement = furniture
-scale = 0.05
-weight = 1
-count = 50
-above = 40
-weapons = 0
-equipment = 0
-hits = 2
 
 [container.grass]
 name = Grass
