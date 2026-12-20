@@ -691,16 +691,16 @@ void Containers::on_start(Host& h) {
     }
     // The rooms the map carries stand their own furniture,
     // each by the size its ceiling names. A small room,
-    // under twenty-six cells, asks the frames and the
+    // under sixty cells, asks the frames and the
     // chairs, each its own share of the room's own size. A
-    // middle room, twenty-six to fifty-nine, stands one
+    // middle room, sixty to ninety, stands one
     // wall piece of the middle pool - the commode, the
     // armchair and the shelf above the ground plane, the
     // cabinet in the rooms the ground keeps under it - a
     // frame four rolls in ten and a core box the room's
     // own size shares: a bed, a table with its chairs, a
-    // crate or the trash. A large room, sixty cells and
-    // over, stands two wall pieces of the wide pool - the
+    // crate or the trash. A large room, over ninety
+    // cells, stands two wall pieces of the wide pool - the
     // sofas and the wardrobe join the middle pieces - a
     // core box and a frame, then the room's own size shares
     // of a second frame, a second core box and a chair, the
