@@ -78,10 +78,11 @@ category = inside
 placement = furniture
 scale = 0.1154
 weight = 2
+above = 40
 weapons = 3
 equipment = 6
 
-# The furniture the rooms stand: two lootable pieces that
+# The furniture the rooms stand: three lootable pieces that
 # hug the walls, and the props nobody loots - every room
 # takes one wall piece and one crate slot. A shot or a blast
 # fells them, and they lend the map their cells until then.

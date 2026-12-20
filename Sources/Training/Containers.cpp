@@ -580,7 +580,8 @@ void Containers::on_start(Host& h) {
     }
     // The rooms the map carries stand their own furniture:
     // one wall piece - the commode, the wardrobe, the
-    // armchair, the share their own weights name - a second
+    // armchair, the cabinet, the share their own weights
+    // name - a second
     // two rolls in ten, and one crate slot: a wooden crate,
     // a metal one, a table with its chair (a second three
     // rolls in ten), or the lone chairs (a second four
@@ -594,7 +595,9 @@ void Containers::on_start(Host& h) {
         for (size_t i = 0; i < kinds.size(); ++i) {
             const std::string& kn = kinds[i].name;
             if (kn == "Wooden commode" ||
-                kn == "Wooden wardrobe" || kn == "Armchair") {
+                kn == "Wooden wardrobe" ||
+                kn == "Armchair" ||
+                kn == "Metal cabinet") {
                 wall_kind[i] = kinds[i].weight;
                 wall_total += kinds[i].weight;
             } else if (kn == "Wooden crate") {
