@@ -128,7 +128,7 @@ void ContainerEntity::Flinch(int index) {
 			// boxes draw on as before.
 			static constexpr float kCullDistanceSq = 130.0F * 130.0F;
 			if (client.GetWorld()) {
-				const stmp::optional<Player&> seeing =
+				stmp::optional<Player&> seeing =
 					client.GetWorld()->GetLocalPlayer();
 				if (seeing) {
 					const Vector3 gap =
