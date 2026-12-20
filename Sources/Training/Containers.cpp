@@ -1149,16 +1149,18 @@ bool Containers::place_one(size_t kind_index, int ground,
             continue;
         // no two containers share a cell, or lean on one another's:
         // wide kinds own cells a step off their own. A decoration
-        // owns no cell and leans on none: its own kind crowds as
-        // close as the map allows, keeping its step from the
-        // boxes alone.
+        // owns no cell and leans on none: its own kind crowds to
+        // the neighbours' blocks - only the very cell another
+        // tuft holds is refused - and its step from the boxes
+        // kept.
         bool close = false;
         for (const StandingContainer& s : standing) {
-            if (kind.decoration &&
-                kinds[s.kind].decoration)
-                continue;
-            if (std::abs(static_cast<int>(s.x) - x) <= 2 &&
-                std::abs(static_cast<int>(s.y) - y) <= 2) {
+            const int step = kind.decoration &&
+                               kinds[s.kind].decoration
+                                 ? 0
+                                 : 2;
+            if (std::abs(static_cast<int>(s.x) - x) <= step &&
+                std::abs(static_cast<int>(s.y) - y) <= step) {
                 close = true;
                 break;
             }
