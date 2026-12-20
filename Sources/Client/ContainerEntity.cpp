@@ -126,7 +126,7 @@ void ContainerEntity::Flinch(int index) {
 			// somewhere else. Only the draw is cut here: the aim
 			// and the shot keep the whole registry, and the near
 			// boxes draw on as before.
-			static constexpr float kCullDistanceSq = 130.0F * 130.0F;
+			static constexpr float kCullDistanceSq = 100.0F * 100.0F;
 			if (client.GetWorld()) {
 				stmp::optional<Player&> seeing =
 					client.GetWorld()->GetLocalPlayer();
