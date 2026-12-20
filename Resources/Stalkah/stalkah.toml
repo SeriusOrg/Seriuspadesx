@@ -158,9 +158,23 @@ hits = 1
 # chair, and a bullet through their air flies on.
 shot = 18
 
+# The same chair in its other colour: the rooms draw
+# the pair at even weight.
 [container.armchair]
 name = Armchair
 model = Models/MapObjects/PurpleArmchair.kv6
+category = inside
+placement = furniture
+scale = 0.05
+weight = 1
+above = 40
+weapons = 0
+equipment = 0
+hits = 2
+
+[container.blue-armchair]
+name = Armchair
+model = Models/MapObjects/BlueArmchair.kv6
 category = inside
 placement = furniture
 scale = 0.05
