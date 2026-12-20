@@ -4,11 +4,15 @@
 # new values in. Comments run from # or ; to the end of the line.
 
 # The rooms own the loot under the covers now: every room
-# the map carries stands its own furniture and its own
-# crate slot, and no count asks that ground any more.
-# A room under twenty-five floors stands none; a room
-# over thirty-five stands a third box, drawn by lot
-# between a wall piece and a crate slot.
+# the map carries stands its own furniture, each by the
+# size its ceiling names - a small room, under twenty-six
+# cells, asks the frames and the chairs its own size
+# shares; a middle room, twenty-six to fifty-nine, stands
+# a wall piece, a frame four rolls in ten and a core box;
+# a large room, sixty cells and over, stands two wall
+# pieces, a core box and a frame, and its own size shares
+# of a second frame, a second core box and a chair - and
+# no count asks that ground any more.
 # outside names the loot under the open sky; a file that
 # names none keeps a fifth of the old default.
 # underground names the loot under the ground plane, the
@@ -31,9 +35,8 @@ underground = 12
 # draws, or of the scenery the seen-only kinds share.
 # count: the exact number of its boxes a seen-only kind
 # stood on the old maps; the rooms stand the seen-only
-# furniture themselves now - one wall piece and one crate
-# slot a room, a third box past thirty-five floors - and
-# no count asks it any more.
+# furniture themselves now, each by its own size's word,
+# and no count asks it any more.
 # above: the plane the kind's floor stands above, in the
 # engine's own z - the sky is 0 and the rock 63, so a floor
 # above 40 sits at a z under 40. Absent: any floor.
@@ -195,6 +198,203 @@ above = 40
 weapons = 0
 equipment = 0
 hits = 2
+
+# The sofas: the wide rooms' own wall pieces, two colours
+
+# the rooms draw at one weight apiece.
+
+[container.red-sofa]
+name = Sofa
+model = Models/MapObjects/RedSofa.kv6
+category = inside
+placement = furniture
+scale = 0.05
+weight = 1
+above = 40
+weapons = 0
+equipment = 0
+hits = 2
+
+[container.grey-sofa]
+name = Sofa
+model = Models/MapObjects/GreySofa.kv6
+category = inside
+placement = furniture
+scale = 0.05
+weight = 1
+above = 40
+weapons = 0
+equipment = 0
+hits = 2
+
+# The beds the middle rooms stand at their centre: the
+
+# crate's own word keeps every wall two blocks away.
+
+[container.camp-bed]
+name = Camp bed
+model = Models/MapObjects/CampBed.kv6
+category = inside
+placement = crate
+scale = 0.05
+weight = 1
+above = 40
+weapons = 0
+equipment = 0
+hits = 2
+
+[container.wooden-bed]
+name = Wooden bed
+model = Models/MapObjects/WoodenBed.kv6
+category = inside
+placement = crate
+scale = 0.05
+weight = 1
+above = 40
+weapons = 0
+equipment = 0
+hits = 2
+
+# The shelf the rooms stand against their walls, its back
+
+# the furniture's own word turns to the wall.
+
+[container.wooden-shelf]
+name = Wooden shelf
+model = Models/MapObjects/WoodenShelf.kv6
+category = inside
+placement = furniture
+scale = 0.05
+weight = 1
+above = 40
+weapons = 0
+equipment = 0
+hits = 2
+
+# The frames the walls carry: nine pictures at one weight
+
+# apiece, hung four blocks above the floor. A frame lends
+
+# the map no cell (collision = false): its plane hangs
+
+# flat on the wall, walked past and shot through.
+
+[container.frame1]
+name = Frame 1
+model = Models/MapObjects/Frame.kv6
+category = inside
+placement = furniture
+scale = 0.05
+weight = 1
+above = 40
+weapons = 0
+equipment = 0
+hits = 2
+collision = false
+
+[container.frame2]
+name = Frame 2
+model = Models/MapObjects/Frame2.kv6
+category = inside
+placement = furniture
+scale = 0.05
+weight = 1
+above = 40
+weapons = 0
+equipment = 0
+hits = 2
+collision = false
+
+[container.frame3]
+name = Frame 3
+model = Models/MapObjects/Frame3.kv6
+category = inside
+placement = furniture
+scale = 0.05
+weight = 1
+above = 40
+weapons = 0
+equipment = 0
+hits = 2
+collision = false
+
+[container.frame4]
+name = Frame 4
+model = Models/MapObjects/Frame4.kv6
+category = inside
+placement = furniture
+scale = 0.05
+weight = 1
+above = 40
+weapons = 0
+equipment = 0
+hits = 2
+collision = false
+
+[container.frame5]
+name = Frame 5
+model = Models/MapObjects/Frame5.kv6
+category = inside
+placement = furniture
+scale = 0.05
+weight = 1
+above = 40
+weapons = 0
+equipment = 0
+hits = 2
+collision = false
+
+[container.frame6]
+name = Frame 6
+model = Models/MapObjects/Frame6.kv6
+category = inside
+placement = furniture
+scale = 0.05
+weight = 1
+above = 40
+weapons = 0
+equipment = 0
+hits = 2
+collision = false
+
+[container.frame7]
+name = Frame 7
+model = Models/MapObjects/Frame7.kv6
+category = inside
+placement = furniture
+scale = 0.05
+weight = 1
+above = 40
+weapons = 0
+equipment = 0
+hits = 2
+collision = false
+
+[container.frame8]
+name = Frame 8
+model = Models/MapObjects/Frame8.kv6
+category = inside
+placement = furniture
+scale = 0.05
+weight = 1
+above = 40
+weapons = 0
+equipment = 0
+hits = 2
+collision = false
+
+[container.frame9]
+name = Frame 9
+model = Models/MapObjects/Frame9.kv6
+category = inside
+placement = furniture
+scale = 0.05
+weight = 1
+above = 40
+weapons = 0
+equipment = 0
+hits = 2
+collision = false
 
 # The tufts the map grows: four models at one weight,
 # six times the old share, each sprite standing at
