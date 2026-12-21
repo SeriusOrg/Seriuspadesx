@@ -174,63 +174,20 @@ namespace spades {
 			// explains, is no fall to read.
 			constexpr int kMaxFellAtOnce = 24;
 
-			// The falls the client itself brought down, between
-			// the packets: the burst was already thrown where the
-			// box stood, so the packet that agrees with the fall
-			// reads it out of the set quietly, without a second
-			// burst.
-			std::set<std::string> locally_felled;
 		} // namespace
 
-		ContainerEntity::ContainerEntity(Client &client, Handle<IModel> model,
-		                                  Vector3 position, float scale,
-		                                  int face, int index, int hits,
-		                                  Vector4 colour,
+		ContainerEntity::ContainerEntity(Client &client,
+		                                  Handle<IModel> model,
+		                                  Vector3 position,
+		                                  float scale, int face,
+		                                  int index,
 		                                  const std::string &name,
 		                                  bool decoration,
-		                                  float sink, float shot,
-		                                  const std::string &key)
-		    : client(client), model(std::move(model)), position(position),
-		      scale(scale), face(face), index(index), hits(hits),
-		      hits_left(hits),
-		      colour(colour), name(name), decoration(decoration),
-		      sink(sink), key(key) {
-			// The drawn box, baked into world space: the
-			// same turn and scale Render3D draws with, and a
-			// quarter turn only ever swaps the x and y extents.
-			// The box stands on the anchor's own centre, as the
-			// Render3D draw does: a pivot the mesh's own file
-			// sets at a corner would lean box, draw, aim and
-			// every shot a block off the cells the map lent.
-			if (model) {
-				const AABB3 bb = model->GetBoundingBox();
-				float ex = (bb.max.x - bb.min.x) * 0.5F * scale;
-				float ey = (bb.max.y - bb.min.y) * 0.5F * scale;
-				if (face & 1)
-					std::swap(ex, ey);
-				// The anchor is where the server's own cells stand:
-				// the box keeps to it, whatever the mesh's own
-				// pivot says - a corner pivot would lean box,
-				// draw, aim and every shot off the cells the
-				// map lent the kind. Render3D moves the draw
-				// the same way, so the two still match.
-				box.min = MakeVector3(position.x - ex,
-				                      position.y - ey,
-				                      position.z + sink * scale -
-				                        (bb.max.z - bb.min.z) * scale);
-				box.max = MakeVector3(position.x + ex,
-				                      position.y + ey,
-				                      position.z + sink * scale);
-
-				// The shot's own box: the drawn box cut to the
-				// kind's named depth - the air under a table's
-				// plate swallows no bullet, and the aim keeps
-				// the drawn box whole.
-				shot_box = box;
-				if (shot > 0.0F)
-					shot_box.max.z =
-					  std::min(box.max.z, box.min.z + shot * scale);
-			}
+		                                  float sink)
+		    : client(client), model(std::move(model)),
+		      position(position), scale(scale), face(face),
+		      index(index), name(name),
+		      decoration(decoration), sink(sink) {
 			Registry().push_back(this);
 		}
 
@@ -242,73 +199,6 @@ namespace spades {
 		}
 
 		bool ContainerEntity::Update(float dt) { clock += dt; return !dead; }
-
-// The shudder of a hit the box survives: the shot names
-// the index, the flinch is felt where the box stands.
-void ContainerEntity::Flinch(int index) {
-	for (ContainerEntity *e : Registry())
-		if (e->index == index) {
-			e->flinch_at = e->clock;
-			return;
-		}
-}
-
-// One pellet of the local player's own shot: the count the
-// client keeps decides the fall, on the spot and at once -
-// the same burst a packet-read fall throws, at the full
-// size, and the box is gone from the standing set. True
-// when the box fell: the server hears the word and agrees
-// with its own standing set.
-bool ContainerEntity::LocalShot(int index) {
-	for (ContainerEntity *e : Registry())
-		if (e->index == index && !e->dead) {
-			// A kind no shot fells keeps its stand.
-			if (e->hits <= 0)
-				return false;
-			if (e->hits_left > 0)
-				--e->hits_left;
-			if (e->hits_left > 0)
-				return false;
-			e->dead = true;
-			// The fall's own burst, and the packet that
-			// agrees with the fall reads it out of the set
-			// without a second burst.
-			locally_felled.insert(e->key);
-			const Vector3 span = e->box.max - e->box.min;
-			const Vector3 at =
-			  (e->box.min + e->box.max) * 0.5F;
-			const int drops =
-			  DebrisCount(span.x * span.y * span.z);
-			if (e->name.rfind("Frame ", 0) == 0) {
-				const int each = drops > 2 ? drops / 2 : 1;
-				PropDebris(e->client, at,
-				           FrameTone(frame_pick++), each,
-				           span * 0.35F, 1.0F);
-				PropDebris(e->client, at,
-				           FrameTone(frame_pick++), each,
-				           span * 0.35F, 1.0F);
-			} else {
-				PropDebris(e->client, at, e->colour, drops,
-				           span * 0.35F, 1.0F);
-			}
-			return true;
-		}
-	return false;
-}
-
-// The burst a surviving hit leaves where the shot went
-// down: the kind's own tone, the same weight the fall
-// throws, at half the fall's own size.
-void ContainerEntity::HitDebris(int index, Vector3 pos) {
-	for (ContainerEntity *e : Registry())
-		if (e->index == index && !e->dead) {
-			const Vector3 span = e->box.max - e->box.min;
-			PropDebris(e->client, pos, e->colour,
-			            DebrisCount(span.x * span.y * span.z),
-			            span * 0.35F, 0.5F);
-			return;
-		}
-}
 
 		void ContainerEntity::Render3D() {
 			SPADES_MARK_FUNCTION();
@@ -364,36 +254,14 @@ void ContainerEntity::HitDebris(int index, Vector3 pos) {
 				ox = cy;
 				oy = -cx;
 			}
-			// The hit's own answer in the legs: a quick hop off
-			// the ground, two blocks at the crest and back inside
-			// three quarters of a second, riding the same clock
-			// the shudder nods on.
-			static constexpr float kHopTime = 0.75F;
-			static constexpr float kHopHeight = 2.0F;
-			const float since = clock - flinch_at;
-			float hop = 0.0F;
-			if (since < kHopTime)
-				hop = kHopHeight *
-				  std::sin(since / kHopTime * 3.1415926F);
 			Matrix4 matrix = Matrix4::Translate(
 			  position - MakeVector3(ox, oy,
-			                         (bb.max.z - sink) * scale +
-			                         hop));
+			                         (bb.max.z - sink) * scale));
 			if (face != 0) {
 				static constexpr float kQuarterTurn = 1.5707963F;
 				matrix = matrix *
 				         Matrix4::Rotate(MakeVector3(0.f, 0.f, 1.f),
 				                         face * kQuarterTurn);
-			}
-			// The furniture answers a hit it survives with a
-			// shudder, a small nod about its anchor, that the
-			// shooter sees where the swallowed shot went down.
-			static constexpr float kFlinchTime = 0.25F;
-			if (since < kFlinchTime) {
-				const float t = since / kFlinchTime;
-				matrix = matrix * Matrix4::Rotate(
-				  MakeVector3(1.f, 0.f, 0.f),
-				  0.06F * (1.0F - t) * std::cos(t * 9.0F));
 			}
 			param.matrix = matrix * Matrix4::Scale(scale);
 			client.GetRenderer().RenderModel(*model, param);
@@ -415,11 +283,14 @@ void ContainerEntity::HitDebris(int index, Vector3 pos) {
 			static GameMap *last_map = nullptr;
 			static std::vector<StoodBox> last_stood;
 			std::vector<StoodBox> now_stood;
-			// Collision cells are replaced as a whole set: every cell
-			// the old set lent comes back, and the new set's cells are
-			// taken in their place.
-			if (map)
-				map->ClearExtraSolids();
+			// The blocks the last set hid come back first:
+			// the whole stand is replaced below, and what the
+			// new set takes is hidden again in its place.
+			static std::vector<IntVector3> hidden_cells;
+			if (map && last_map == map)
+				for (const IntVector3 &c : hidden_cells)
+					map->SetHidden(c.x, c.y, c.z, false);
+			hidden_cells.clear();
 
 			// What the packet does not name is not standing: every live
 			// container comes down, and the packet's own stand in its
@@ -476,21 +347,24 @@ void ContainerEntity::HitDebris(int index, Vector3 pos) {
 				    static_cast<float>(word_model.hitbox) * 0.1F, back);
 				const Vector3 pos(f.anchor_x, f.anchor_y,
 				                  static_cast<float>(c.z));
-				// A model that never loaded lends no collision cells - an
-				// invisible container is no wall - and a decoration
-				// lends none either, nor does a kind the packet says
-				// collides with nothing: the tufts and the fallen lie
-				// walked over and shot through - and map rays never see
-				// these cells, so nothing digs or destroys them: the box
-				// stands exactly as long as the packet names it.
+				// The blocks the server built for this box are real
+				// blocks - the map's own, hit by every bullet and
+				// spade - and the draw hides them: the model stands
+				// in their place. A model that never loaded, a
+				// decoration and a collide-less kind keep the map
+				// untouched: the tufts and the fallen lie walked
+				// over and shot through.
 				if (m && map && word_model.decoration == 0 &&
 				    word_model.collide != 0)
 					for (int bx = f.x0; bx <= f.x1; ++bx)
 						for (int by = f.y0; by <= f.y1; ++by)
 							for (int bz = f.z_top; bz < (int)c.z; ++bz)
-								if (bx >= 0 && bx < 512 && by >= 0 && by < 512 &&
-								    bz >= 0 && bz < 64)
-									map->SetExtraSolid(bx, by, bz, true);
+								if (bx >= 0 && bx < 512 && by >= 0 &&
+								    by < 512 && bz >= 0 && bz < 64) {
+									map->SetHidden(bx, by, bz, true);
+									hidden_cells.push_back(
+									  MakeIntVector3(bx, by, bz));
+								}
 					// The tone the kind breaks into - the frames walk
 				// their own three - and the box's own stand, kept
 			// for the next packet's read of what fell.
@@ -512,17 +386,13 @@ void ContainerEntity::HitDebris(int index, Vector3 pos) {
 				stood.half = MakeVector3(hx, hy, hz);
 				now_stood.push_back(stood);
 				cli.AddLocalEntity(stmp::make_unique<ContainerEntity>(
-					cli, std::move(model), pos, word_model.scale,
-					static_cast<int>(c.face), static_cast<int>(i),
-					static_cast<int>(word_model.hits),
-					stood.frame
-					  ? FrameTone(frame_pick)
-					  : PropTone(word_model.path),
-					word_model.name,
+					cli, std::move(model), pos,
+					word_model.scale,
+					static_cast<int>(c.face),
+					static_cast<int>(i), word_model.name,
 					word_model.decoration != 0,
-					static_cast<float>(word_model.sink) * 0.1F,
-					static_cast<float>(word_model.shot),
-					stood.key));
+					static_cast<float>(word_model.sink) *
+					  0.1F));
 			}
 			// The falls, read out of the two sets: every breakable,
 			// drawn box the last packet stood and this one no
@@ -547,12 +417,6 @@ void ContainerEntity::HitDebris(int index, Vector3 pos) {
 						if (!s.breakable || s.decoration ||
 						    !s.drawn)
 							continue;
-						// A fall the client itself brought down
-						// already spoke its burst where the box
-						// stood: the packet that agrees reads
-						// it out of the set quietly.
-						if (locally_felled.count(s.key) != 0)
-							continue;
 						const int drops = DebrisCount(
 						  s.half.x * s.half.y * s.half.z * 8.0F);
 						if (s.frame) {
@@ -572,14 +436,13 @@ void ContainerEntity::HitDebris(int index, Vector3 pos) {
 			}
 			last_map = map;
 			last_stood = std::move(now_stood);
-			locally_felled.clear();
 
 			// The breakable count names the boxes the shot test
 			// answers: zero standing means every pellet flies through
 			// the props it meets.
 			int breakable = 0;
-			for (const ContainerEntity *e : Registry())
-				if (!e->dead && e->hits > 0) ++breakable;
+			for (const StoodBox &s : now_stood)
+				if (s.breakable) ++breakable;
 			SPLog("Ztalkah: %d containers standing, %d kinds, "
 			      "%d breakable",
 			      static_cast<int>(word.containers.size()),
@@ -588,69 +451,6 @@ void ContainerEntity::HitDebris(int index, Vector3 pos) {
 
 		void Client::ApplyContainers(ServerContainerWorld word) {
 			ContainerEntity::ApplyServerContainers(*this, word);
-		}
-
-		int ContainerEntity::ShotHit(const Vector3 &start,
-		                           const Vector3 &dir, float maxDist,
-		                           Vector3 *hitPos) {
-			// The aim's own lesson: rays never see a container's
-			// cells, so the shot's own boxes answer - and only
-			// breakable ones, for a crate's cells are the map's
-			// business, not a shot's.
-			int best = -1;
-			float bestDist = maxDist;
-			Vector3 bestPos;
-			for (const ContainerEntity *e : Registry()) {
-				if (e->dead || e->hits <= 0 || !e->model)
-					continue;
-				// The slab test: the ray's reach through the box,
-				// in on the nearest face and out on the far one -
-				// an empty span is a miss.
-				float tmin = 0.0F, tmax = maxDist;
-				const float o[3] = {start.x, start.y, start.z};
-				const float d[3] = {dir.x, dir.y, dir.z};
-				const float lo[3] = {e->shot_box.min.x,
-				                     e->shot_box.min.y,
-				                     e->shot_box.min.z};
-				const float hi[3] = {e->shot_box.max.x,
-				                     e->shot_box.max.y,
-				                     e->shot_box.max.z};
-				bool miss = false;
-				for (int i = 0; i < 3; ++i) {
-					if (std::abs(d[i]) < 1.0E-8F) {
-						if (o[i] < lo[i] || o[i] > hi[i]) {
-							miss = true;
-							break;
-						}
-						continue;
-					}
-					float t1 = (lo[i] - o[i]) / d[i];
-					float t2 = (hi[i] - o[i]) / d[i];
-					if (t1 > t2) std::swap(t1, t2);
-					tmin = std::max(tmin, t1);
-					tmax = std::min(tmax, t2);
-					if (tmin > tmax) {
-						miss = true;
-						break;
-					}
-				}
-				if (miss) continue;
-				// A box the eye stands inside, or one whose near wall
-				// starts within a breath of it, eats no shot: the
-				// pellet starts in the box's own air and flies on to
-				// whatever stands beyond the box.
-				if (tmin < 0.1F) continue;
-				const Vector3 p = start + dir * tmin;
-				const float dist = (p - start).GetLength();
-				if (dist <= bestDist) {
-					best = e->index;
-					bestDist = dist;
-					bestPos = p;
-				}
-			}
-			if (hitPos && best >= 0)
-				*hitPos = bestPos;
-			return best;
 		}
 
 		int ContainerEntity::AimedContainer(const Vector3 &eye,
@@ -691,16 +491,6 @@ void ContainerEntity::HitDebris(int index, Vector3 pos) {
 				if (!e->dead && e->index == index)
 					return e->name;
 			return {};
-		}
-
-		Vector4 ContainerEntity::PropColour(int index) {
-			for (const ContainerEntity *e : Registry())
-				if (!e->dead && e->index == index)
-					return e->colour;
-			// No such box stands: a plain grey answers.
-			return MakeVector4(127.0F / 255.0F,
-			                   127.0F / 255.0F,
-			                   127.0F / 255.0F, 1.0F);
 		}
 
 		void Client::ApplyLootContents(

@@ -77,11 +77,9 @@ namespace spades {
 				// are not always the mesh's own.
 				std::uint8_t sink = 0;
 
-				// The shot box: the depth of the box a shot is
-				// tested against, kept down from the mesh's own
-				// top, in whole model voxels - the air under a
-				// table's plate is not the table, and a bullet
-				// through it flies on. Zero keeps the box whole.
+				// The shot cut still rides the wire, read and kept:
+				// the map's own blocks own the shots now, and the
+				// draw never tests a ray itself.
 				std::uint8_t shot = 0;
 			};
 			std::vector<Model> models;
@@ -102,24 +100,16 @@ namespace spades {
 			int face = 0;          // the quarter turn the box stands at
 			int index = -1;        // the container's index in the standing set
 			std::string name;      // the name the interface shows
-			AABB3 box;             // the drawn box, baked into world space
-			AABB3 shot_box;        // the shot's own cut of the drawn box
-			int hits = 0;          // the kind's own hits; 0: unbreakable
-			int hits_left = 0;     // the count this box still stands
-			Vector4 colour;       // the tone the kind breaks into
 			bool dead = false;
 			bool decoration = false;  // the seen-only kind: walked through, shot over
 			float sink = 0.0F;  // the draw's drop of the mesh, in voxels
 			float clock = 0.0F;      // the entity's own seconds
-			float flinch_at = -10.0F; // when a shot was last felt
-			std::string key;      // the packet's own name for this stand
 
 		public:
-			ContainerEntity(Client &client, Handle<IModel> model, Vector3 position,
-			                 float scale, int face, int index, int hits,
-			                 Vector4 colour, const std::string &name,
-			                 bool decoration, float sink, float shot,
-			                 const std::string &key);
+			ContainerEntity(Client &client, Handle<IModel> model,
+			                 Vector3 position, float scale, int face,
+			                 int index, const std::string &name,
+			                 bool decoration, float sink);
 			~ContainerEntity();
 
 			bool Update(float dt) override;
@@ -132,37 +122,15 @@ namespace spades {
 			                                   const ServerContainerWorld &word);
 
 			/** Returns the container the eye looks at within `reach`
-			 *  blocks, measured against the standing registry alone -
-			 *  map rays never see a container's cells, so the aim is
-			 *  tested against the boxes themselves. -1 when no box is
-			 *  looked at. */
+			 * blocks, measured against the standing registry: the
+			 * collide-less kinds lend the map no cell, so the aim
+			 * keeps the registry where a ray sees nothing. -1 when
+			 * no box is looked at. */
 			static int AimedContainer(const Vector3 &eye, const Vector3 &front,
 			                          float reach);
-			/** The first breakable prop a ray meets within
-			 *  `maxDist` blocks, against the standing registry's
-			 *  shot boxes alone - only the breakable ones answer,
-			 *  for a crate's cells are the map's own business. -1
-			 *  and an untouched `hitPos` when no prop is met. */
-			static int ShotHit(const Vector3 &start, const Vector3 &dir,
-			                   float maxDist, Vector3 *hitPos);
-			/** The named container shudders: a hit it survives
-			 *  still shows where the bullet went. */
-			static void Flinch(int index);
-			/** One pellet of the local player's own shot lands on
-			 * the named container: the client keeps the count, and
-			 * the box that has none left falls on the spot -
-			 * true when it fell, the word the server is told. */
-			static bool LocalShot(int index);
-			/** The burst a surviving hit throws from the spot the
-			 *  shot went down: the kind's own tone at half the
-			 *  fall's own size. */
-			static void HitDebris(int index, Vector3 pos);
 			/** The container's name, or the empty string when no
 			 *  container of that index is standing. */
 			static std::string ContainerName(int index);
-			/** The tone the kind of that index breaks into:
-			 *  a plain grey when no such container stands. */
-			static Vector4 PropColour(int index);
 			// Loot interaction distance (blocks) and aim radius: used
 			// by the aim and the pie menu tile.
 			static constexpr float kLootReach = 4.5F;

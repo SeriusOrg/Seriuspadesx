@@ -21,7 +21,6 @@
 
 #include "Player.h"
 
-#include "ContainerEntity.h"
 #include "GameConstants.h"
 #include "GameMap.h"
 #include "GameMapWrapper.h"
@@ -727,9 +726,6 @@ namespace spades {
 			// The custom state data, optionally set by `BulletHitPlayer`'s implementation
 			std::unique_ptr<IBulletHitScanState> stateCell;
 
-			// A breakable prop may stand in the shot's way: the
-			// local shooter counts the hits in the client, and the
-			// box that has none left falls on the spot.
 			std::vector<Vector3> shotMines;
 
 			Vector3 pelletDir = dir;
@@ -740,14 +736,6 @@ namespace spades {
 				pelletDir.z += ((SampleRandomInt(0, 32767) - SampleRandomInt(0, 32767)) / 16383.0F) * spread;
 
 				dir = pelletDir.Normalize();
-
-				// A breakable prop catches the pellet: its baked box
-				// answers the ray, and the nearer of it, the map and
-				// a body takes the shot.
-				Vector3 propPos;
-				const int propIndex = ContainerEntity::ShotHit(
-				  muzzle, dir, 128.0F, &propPos);
-				const float propDist = (propPos - muzzle).GetLength2D();
 
 				// first do map raycast
 				GameMap::RayCastResult mapResult;
@@ -855,27 +843,9 @@ namespace spades {
 
 				Vector3 finalHitPos = muzzle + dir * 128.0F;
 				const char* shotEnd = "miss";
-				int shotBox = -1;
 				float hitBlockDist2D = (mapResult.hitPos - muzzle).GetLength2D();
 
-				if (propIndex >= 0 &&
-				    (!mapResult.hit || propDist < hitBlockDist2D) &&
-				    (!hitPlayer || propDist < hitPlayerDist2D)) {
-					finalHitPos = propPos;
-					shotEnd = "prop";
-					shotBox = propIndex;
-					// The box swallows the shot whole: the furniture
-					// answers with its own dust, that the pellet never
-					// looks like a bullet that vanished.
-					if (listener)
-						listener->BulletHitProp(finalHitPos,
-						                        propIndex);
-					// The local shooter's own count: the client keeps
-					// the hits, and the box that has none left falls
-					// on the spot - the server only hears the fall.
-					if (listener && isLocal)
-						listener->LocalPlayerHitProp(propIndex);
-				} else if (mapResult.hit && hitBlockDist2D <= FOG_DISTANCE &&
+			if (mapResult.hit && hitBlockDist2D <= FOG_DISTANCE &&
 					(!hitPlayer || hitBlockDist2D < hitPlayerDist2D)) {
 					finalHitPos = mapResult.hitPos;
 					shotEnd = "block";
@@ -953,11 +923,11 @@ namespace spades {
 				// The local gun's own tally, for the eye that asks the
 				// console for it: every pellet, and where it went down.
 				if (isLocal && cg_shotLog)
-					SPLog("pellet %s %d eye(%.2f %.2f %.2f) "
-					       "hit(%.2f %.2f %.2f)",
-					       shotEnd, shotBox, muzzle.x, muzzle.y,
-					       muzzle.z, finalHitPos.x, finalHitPos.y,
-					       finalHitPos.z);
+				SPLog("pellet %s eye(%.2f %.2f %.2f) "
+				       "hit(%.2f %.2f %.2f)",
+				       shotEnd, muzzle.x, muzzle.y,
+				       muzzle.z, finalHitPos.x, finalHitPos.y,
+				       finalHitPos.z);
 				// register near shots
 				if (listener && nearPlayer && isLocal)
 					listener->BulletNearPlayer(*this);

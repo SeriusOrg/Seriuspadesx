@@ -2044,51 +2044,6 @@ namespace spades {
 			}
 		}
 
-		void Client::BulletHitProp(Vector3 hitPos, int propIndex) {
-		SPADES_MARK_FUNCTION();
-
-		// The furniture's own answer to the shot it swallows:
-		// the same word a block speaks, dust and all, that a
-		// bullet a table eats never looks like one that vanished.
-		static constexpr std::array<const char *, 4> snds = {
-		  "Sounds/Weapons/Impacts/Ricochet1.opus",
-		  "Sounds/Weapons/Impacts/Ricochet2.opus",
-		  "Sounds/Weapons/Impacts/Ricochet3.opus",
-		  "Sounds/Weapons/Impacts/Ricochet4.opus"};
-		if (!IsMuted()) {
-			Handle<IAudioChunk> c =
-			  audioDevice->RegisterSound("Sounds/Weapons/Impacts/Block.opus");
-			AudioParam param;
-			param.volume = 2.0F;
-			audioDevice->Play(c.GetPointerOrNull(), hitPos, param);
-
-			param.pitch = 0.9F + SampleRandomFloat() * 0.2F;
-			c = audioDevice->RegisterSound(SampleRandomElement(snds));
-			audioDevice->Play(c.GetPointerOrNull(), hitPos, param);
-		}
-		// A puff of the stuff the box itself is made of, the
-		// same drops the fall throws at half the size, and
-		// the box's own startle at the shot it took: the eye
-		// follows where the shot went down.
-		ContainerEntity::HitDebris(propIndex, hitPos);
-		ContainerEntity::Flinch(propIndex);
-		}
-
-		void Client::LocalPlayerHitProp(int containerIndex) {
-			SPADES_MARK_FUNCTION();
-
-			// The local shooter's own count: the client keeps the
-			// hits its pellets land, and the box that has none left
-			// falls on the spot - the same burst a packet-read fall
-			// throws. The server only hears the word of the fall
-			// itself: it places the props and learns which came
-			// down, nothing more.
-			if (ContainerEntity::LocalShot(containerIndex) &&
-			    Stalkah::IsMode(*this))
-				activeNet->sendChat(
-				    "/broke " + std::to_string(containerIndex), true);
-		}
-
 		void Client::LocalPlayerShotMine(Vector3 pos) {
 			SPADES_MARK_FUNCTION();
 
