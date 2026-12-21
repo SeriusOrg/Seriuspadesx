@@ -257,10 +257,14 @@ private:
     // neighbour rules and the standing boxes' own space, the
     // plane the kind named. The loose pass waives the crate's
     // own shyness of walls, for the small rooms that wall
-    // every cell in. False when the cell answers none of the
-    // kind's rules.
+    // every cell in. A furniture kind names its own wall
+    // with a direction of nought to three; any other
+    // kind, or -1, draws the wall the way it always drew.
+    // False when the cell answers none of the kind's
+    // rules.
     bool place_at(size_t kind_index, int x, int y, int z,
-                  bool loose, StandingContainer& out);
+                  bool loose, StandingContainer& out,
+                  int wall_dir = -1);
     // The whole containers packet, to every player the mode can reach.
     void say();
     // The whole contents packet (sub 1), to every player the mode

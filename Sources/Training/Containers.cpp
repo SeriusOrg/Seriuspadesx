@@ -43,9 +43,9 @@ constexpr int kGrassRedDrift = 20;
 // opens on its free side and answers none.
 constexpr int kRoomMinFloor = 25;
 constexpr int kRoomWallShare = 90;
-// A corridor the walls' own line draws narrow: a patch a
-// side of four blocks or fewer is one, and a corridor
-// stands no furniture.
+// A corridor the walls' own line draws narrow: a patch
+// any straight cut of four blocks or fewer, in either
+// axis, is one, and a corridor stands no furniture.
 constexpr int kRoomCorridorSide = 4;
 // The rooms' own furniture, drawn by the size the
 // ceiling's own flood counts: a small room under sixty
@@ -139,9 +139,10 @@ struct RoomPatch {
 // clean on the one level: a floor that breaks, cluttered
 // with blocks or split in storeys, is no floor the
 // furniture trusts. A patch under twenty-five cells
-// stands no furniture, and a patch a side of four blocks
-// or fewer is a corridor that stands none either. A
-// border cell counts for the room
+// stands no furniture, and a patch a straight cut of
+// four blocks or fewer, in either axis - a corridor,
+// though the hall it joins widen - stands none either.
+// A border cell counts for the room
 // only against a wall, a neighbour solid at the ceiling's
 // plane or a lower ceiling answering within the four below;
 // nine of the ten the room asks, or it is no room - a
@@ -172,9 +173,11 @@ std::vector<RoomPatch> detect_rooms(World& w) {
                 stack.push_back(x * 512 + y);
                 int walled = 0, open = 0;
                 // the flood's own bounds, the sides its
-                // span names
+                // span names, and every cell it covers,
+                // its straight cuts to count
                 int span_x0 = 511, span_x1 = 0;
                 int span_y0 = 511, span_y1 = 0;
+                std::vector<int> flood_cells;
                 // The ceiling's own flood counts the room,
                 // every cell it covers; the floors the
                 // columns land on name the room's own main
@@ -189,6 +192,7 @@ std::vector<RoomPatch> detect_rooms(World& w) {
                     const int cx = cell / 512;
                     const int cy = cell % 512;
                     ++ceil_n;
+                    flood_cells.push_back(cell);
                     if (cx < span_x0)
                         span_x0 = cx;
                     if (cx > span_x1)
@@ -264,20 +268,37 @@ std::vector<RoomPatch> detect_rooms(World& w) {
                 // the whole of the ceiling's area answered -
                 // a floor that breaks under its clutter or
                 // splits in storeys stands no furniture,
-                // and a span a side of four blocks or fewer
-                // names a corridor that stands none.
+                // and a straight cut of four blocks or
+                // fewer names a corridor that stands none.
                 int floor_star = 0, star_tally = 0;
                 for (int fl = 1; fl <= 63; ++fl)
                     if (floor_tally[fl] > star_tally) {
                         floor_star = fl;
                         star_tally = floor_tally[fl];
                     }
+                // The patch's own straight cuts, both axes:
+                // a cut of four blocks or fewer names a
+                // corridor - the hall it joins never waives
+                // the corridor's own narrow word.
+                bool side_ok = true;
+                {
+                    std::vector<int> cut_x(
+                      span_x1 - span_x0 + 1, 0);
+                    std::vector<int> cut_y(
+                      span_y1 - span_y0 + 1, 0);
+                    for (const int c : flood_cells) {
+                        ++cut_x[c / 512 - span_x0];
+                        ++cut_y[c % 512 - span_y0];
+                    }
+                    for (const int v : cut_x)
+                        if (v <= kRoomCorridorSide)
+                            side_ok = false;
+                    for (const int v : cut_y)
+                        if (v <= kRoomCorridorSide)
+                            side_ok = false;
+                }
                 if (ceil_n >= kRoomMinFloor &&
-                    star_tally == ceil_n &&
-                    span_x1 - span_x0 >
-                      kRoomCorridorSide &&
-                    span_y1 - span_y0 >
-                      kRoomCorridorSide &&
+                    star_tally == ceil_n && side_ok &&
                     walled * 100 >=
                       (walled + open) * kRoomWallShare) {
                     patch.ceil_n = ceil_n;
@@ -723,17 +744,18 @@ void Containers::on_start(Host& h) {
     // armchair and the shelf above the ground plane, the
     // cabinet in the rooms the ground keeps under it - a
     // frame four rolls in ten and a core box the room's
-    // own size shares: a bed, a table with its chairs, a
-    // crate or the trash. A large room, over a hundred
-    // thirty cells, stands two wall pieces of the wide pool - the
+    // own size shares: a bed, its head at the wall, a
+    // table with its chairs, a crate or the trash. A
+    // large room, over a hundred thirty cells, stands
+    // two wall pieces of the wide pool - the
     // sofas and the wardrobe join the middle pieces - a
     // core box and a frame, then the room's own size shares
     // of a second frame, a second core box and a chair, the
     // chair eight rolls in ten bringing its second seat
     // along. Two rolls in ten the room keeps its own quiet.
     // A map that carries no room stands no inside box at
-    // all, and a corridor - a patch a side of four blocks
-    // or fewer - stands none either.
+    // all, and a corridor - a patch a straight cut of
+    // four blocks or fewer - stands none either.
     int rooms_floored = 0, pieces_stood = 0, slots_stood = 0;
     int frames_stood = 0;
     {
@@ -743,7 +765,8 @@ void Containers::on_start(Host& h) {
         // the wider pieces the large rooms add, the frames
         // every class hangs, and the core boxes the middle
         // and the large rooms stand at their centre - the
-        // beds the middle rooms alone.
+        // beds, their head at the wall, the middle rooms
+        // alone.
         std::vector<int> wall_mid(kinds.size(), 0);
         std::vector<int> wall_wide(kinds.size(), 0);
         std::vector<int> frames(kinds.size(), 0);
@@ -832,7 +855,8 @@ void Containers::on_start(Host& h) {
         };
         // One core box at the room's centre: a table lands
         // with its chairs, one seat and a second three
-        // rolls in ten.
+        // rolls in ten. A bed leans its head against the
+        // wall the furniture's own word turns it to.
         const auto stand_core = [&](const RoomPatch& room,
                                     const std::vector<int>& pool,
                                     int total) {
@@ -850,24 +874,69 @@ void Containers::on_start(Host& h) {
                   1 + (roll100(w.rng) <
                          kChairWithTable ? 1 : 0));
         };
-        // One frame hung on the wall, four blocks above the
-        // floor: the wall's own face at the frame's own
-        // height names its quarter turn.
+        // One frame hung on the wall, three blocks above
+        // the floor: the wall's own face at the frame's own
+        // height names its quarter turn. The wall runs
+        // clear three blocks either way of the frame's own
+        // place - no door, no window, no corner within
+        // three of it.
         const auto stand_frame = [&](const RoomPatch& room,
                                      const std::vector<int>& pool,
                                      int total) {
             const int kind_index = pool_draw(pool, total);
             if (kind_index < 0) return;
+            static constexpr int kFDX[4] = {1, 0, -1, 0};
+            static constexpr int kFDY[4] = {0, 1, 0, -1};
+            // The wall at d, run out three blocks either
+            // way: every cell of the run solid the four
+            // blocks over the floor, or a door, a window
+            // or a corner breaks it.
+            const auto wall_clear = [&](int x, int y,
+                                        int f, int d) {
+                const int top =
+                  f - kRoomFrameRise - 1;
+                const int bx = x + kFDX[d];
+                const int by = y + kFDY[d];
+                const int ax = kFDX[(d + 1) % 4];
+                const int ay = kFDY[(d + 1) % 4];
+                for (int k = 0; k <= 3; ++k) {
+                    const int arms =
+                      k == 0 ? 1 : 2;
+                    for (int a = 0; a < arms; ++a) {
+                        const int side =
+                          k == 0 ? 1
+                                 : (a == 0 ? 1 : -1);
+                        const uint64_t col =
+                          w.phys_map.column(
+                            bx + ax * k * side,
+                            by + ay * k * side);
+                        for (int b = f - 1; b >= top;
+                             --b)
+                            if (!fills_cell(col, b))
+                                return false;
+                    }
+                }
+                return true;
+            };
             std::uniform_int_distribution<size_t> pick(
               0, room.cells.size() - 1);
             for (int attempt = 0; attempt < 40;
                  ++attempt) {
                 const RoomCell& spot =
                     room.cells[pick(w.rng)];
+                int walls[4], wall_n = 0;
+                for (int d = 0; d < 4; ++d)
+                    if (wall_clear(spot.x, spot.y,
+                                   spot.z, d))
+                        walls[wall_n++] = d;
+                if (wall_n == 0) continue;
+                const int wall = walls[
+                  std::uniform_int_distribution<int>(
+                    0, wall_n - 1)(w.rng)];
                 StandingContainer s;
                 if (place_at(kind_index, spot.x, spot.y,
                              spot.z - kRoomFrameRise,
-                             false, s)) {
+                             false, s, wall)) {
                     standing.push_back(s);
                     ++frames_stood;
                     return;
@@ -1517,7 +1586,8 @@ bool Containers::place_one(size_t kind_index, int ground,
 // walls, for the small rooms that wall every cell in.
 bool Containers::place_at(size_t kind_index, int x, int y,
                           int z, bool loose,
-                          StandingContainer& out) {
+                          StandingContainer& out,
+                          int wall_dir) {
     const ContainerKind& kind = kinds[kind_index];
     if (z < 1) return false;
     // The plane the kind named: the engine counts z
@@ -1544,6 +1614,8 @@ bool Containers::place_at(size_t kind_index, int x, int y,
         int walls[4];
         int wall_count = 0;
         for (int d = 0; d < 4; ++d) {
+            if (wall_dir >= 0 && d != wall_dir)
+                continue;
             const uint64_t side =
                 w.phys_map.column(x + kDX[d], y + kDY[d]);
             bool solid = true;

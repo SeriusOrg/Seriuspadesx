@@ -227,15 +227,15 @@ weapons = 0
 equipment = 0
 hits = 2
 
-# The beds the middle rooms stand at their centre: the
+# The beds the middle rooms stand head first: the
 
-# crate's own word keeps every wall two blocks away.
+# furniture's own word turns the headboard to the wall.
 
 [container.camp-bed]
 name = Camp bed
 model = Models/MapObjects/CampBed.kv6
 category = inside
-placement = crate
+placement = furniture
 scale = 0.05
 weight = 1
 above = 40
@@ -247,7 +247,7 @@ hits = 2
 name = Wooden bed
 model = Models/MapObjects/WoodenBed.kv6
 category = inside
-placement = crate
+placement = furniture
 scale = 0.05
 weight = 1
 above = 40
