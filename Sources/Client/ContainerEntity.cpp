@@ -144,6 +144,7 @@ namespace spades {
 					  BlockHitAction::Delete);
 					cli.AddLocalEntity(std::move(ent));
 				}
+			}
 
 			// The burst's own weight, read out of the box's
 			// volume in blocks: the littlest frames speak
@@ -156,7 +157,6 @@ namespace spades {
 				if (n > 12)
 					n = 12;
 				return n;
-			}
 			}
 
 			// One box the last packet stood, kept for the next
