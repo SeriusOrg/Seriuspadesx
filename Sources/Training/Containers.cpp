@@ -2787,6 +2787,27 @@ void Containers::settle() {
                 for (int cx = f.x0; cx <= f.x1 && !held; ++cx)
                     for (int cy = f.y0; cy <= f.y1 && !held; ++cy)
                         if (w.phys_map.solid(cx, cy, s.z)) held = true;
+                // A kind too thin to own a cell has no floor of
+                // its own to stand on, so the wall its back leans
+                // on holds it up, and a wall dug away behind it
+                // lets it ride down and rest on the floor.
+                if (!held && k.place == kPlaceFurniture &&
+                    (f.x0 > f.x1 || f.y0 > f.y1)) {
+                    const int back = (s.face + 1) % 4;
+                    static constexpr int kWX[4] = {1, 0, -1, 0};
+                    static constexpr int kWY[4] = {0, 1, 0, -1};
+                    const int wx = s.x + kWX[back];
+                    const int wy = s.y + kWY[back];
+                    for (int z = f.z_top; z < s.z && !held; ++z)
+                        if (w.phys_map.solid(wx, wy, z)) held = true;
+                    if (back & 1) {
+                        for (int px = f.x0; px <= f.x1 && !held; ++px)
+                            if (w.phys_map.solid(px, s.y, s.z)) held = true;
+                    } else {
+                        for (int py = f.y0; py <= f.y1 && !held; ++py)
+                            if (w.phys_map.solid(s.x, py, s.z)) held = true;
+                    }
+                }
                 if (held) break;
                 ++s.z;
             }
