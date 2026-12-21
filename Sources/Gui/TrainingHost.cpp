@@ -216,9 +216,68 @@ namespace spades {
 					}
 				}
 			}
+			// Ztalkah's own words and the voxels its models report, read
+			// before the thread stands: the paks answer one caller at a
+			// time - the zip behind them keeps a single stream - and the
+			// thread's reads would race whatever the main thread draws
+			// beside them. The main thread reads alone here, and the
+			// thread only carries what it read.
+			std::string stalkahToml;
+			std::vector<host::ModelSize> stalkahSizes;
+			if (run.mode == training::Mode::Ztalkah) {
+				try {
+					if (FileManager::FileExists("stalkah.toml"))
+						stalkahToml =
+						  FileManager::ReadAllBytes("stalkah.toml");
+				} catch (const std::exception& ex) {
+					SPLog("[Training] cannot read stalkah.toml: %s",
+					      ex.what());
+				}
+				// The server stands the boxes on its own map and asks
+				// their size of its own physics, and only the file
+				// manager reads the paks: each kind's kv6 goes through
+			// it here, and its own header says the voxels. A model
+				// the files do not carry says nothing, and the server
+				// gives that kind no wall.
+				const host::feature::Toml stalkah =
+				  host::feature::Toml::parse(stalkahToml);
+				for (const auto& sec : stalkah.sections()) {
+					if (sec.first.rfind("container.", 0) != 0)
+						continue;
+					const host::feature::Toml::Value* v =
+					  stalkah.find(sec.first, "model");
+					if (!v || v->text.empty())
+						continue;
+					std::string kv6;
+					try {
+						if (FileManager::FileExists(v->text.c_str()))
+							kv6 = FileManager::ReadAllBytes(v->text.c_str());
+					} catch (const std::exception& ex) {
+						SPLog("[Training] cannot read %s: %s",
+						      v->text.c_str(), ex.what());
+					}
+					// The kv6's own head: "Kvxl", then the voxels each
+					// way, three words of four bytes.
+					if (kv6.size() < 32 || kv6.compare(0, 4, "Kvxl") != 0)
+						continue;
+					const auto word = [&kv6](size_t at) {
+						return static_cast<int>(kv6[at]) |
+						       (static_cast<int>(kv6[at + 1]) << 8) |
+						       (static_cast<int>(kv6[at + 2]) << 16) |
+						       (static_cast<int>(kv6[at + 3]) << 24);
+					};
+					host::ModelSize size;
+					size.path = v->text;
+					size.x = word(4);
+					size.y = word(8);
+					size.z = word(12);
+					stalkahSizes.push_back(std::move(size));
+				}
+			}
 			impl->thread = std::thread([self, listenPort, run, timing, towerDefenseMap,
 			                            towerDefenseRoster, towerDefenseCoreX,
-			                            towerDefenseCoreY, testMap]() {
+			                            towerDefenseCoreY, testMap, stalkahToml,
+			                            stalkahSizes]() {
 				host::HostConfig cfg;
 				cfg.port = static_cast<uint16_t>(listenPort);
 				cfg.mode = run.mode;
@@ -315,58 +374,13 @@ namespace spades {
 							  client::Client::WriteTowerDefenseBests(book);
 						  };
 					} else if (run.mode == training::Mode::Ztalkah) {
-						// The loot mode's words come through the file manager the
-						// same way: the pak carries stalkah.toml, and a copy in
-						// the user's resource folder wins as it does for any file.
-						auto text = [](const char* name) {
-							try {
-								if (spades::FileManager::FileExists(name))
-										return spades::FileManager::ReadAllBytes(name);
-								} catch (const std::exception& ex) {
-									SPLog("[Training] cannot read %s: %s", name, ex.what());
-							}
-							return std::string();
-						};
-						cfg.stalkah_toml = text("stalkah.toml");
-						// The server stands the boxes on its own map and asks their
-						// size of its own physics, and only the file manager reads the
-						// paks: each kind's kv6 goes through it here, and its own
-						// header says the voxels. A model the files do not carry says
-						// nothing, and the server gives that kind no wall.
-						const host::feature::Toml stalkah =
-						  host::feature::Toml::parse(cfg.stalkah_toml);
-						for (const auto& sec : stalkah.sections()) {
-							if (sec.first.rfind("container.", 0) != 0)
-								continue;
-							const host::feature::Toml::Value* v =
-							  stalkah.find(sec.first, "model");
-							if (!v || v->text.empty())
-								continue;
-							std::string kv6;
-							try {
-								if (FileManager::FileExists(v->text.c_str()))
-									kv6 = FileManager::ReadAllBytes(v->text.c_str());
-							} catch (const std::exception& ex) {
-								SPLog("[Training] cannot read %s: %s", v->text.c_str(),
-								      ex.what());
-							}
-							// The kv6's own head: "Kvxl", then the voxels each way,
-							// three words of four bytes.
-							if (kv6.size() < 32 || kv6.compare(0, 4, "Kvxl") != 0)
-								continue;
-							const auto word = [&kv6](size_t at) {
-								return static_cast<int>(kv6[at]) |
-								       (static_cast<int>(kv6[at + 1]) << 8) |
-								       (static_cast<int>(kv6[at + 2]) << 16) |
-								       (static_cast<int>(kv6[at + 3]) << 24);
-							};
-							host::ModelSize size;
-							size.path = v->text;
-							size.x = word(4);
-							size.y = word(8);
-							size.z = word(12);
-							cfg.model_sizes.push_back(std::move(size));
-						}
+						// The loot mode's words and its models' own voxels
+						// were read on the main thread before this thread
+						// stood: the paks answer one caller at a time - the
+						// zip behind them keeps a single stream - and the
+						// reads would race the very files the game draws.
+						cfg.stalkah_toml = stalkahToml;
+						cfg.model_sizes = std::move(stalkahSizes);
 					}
 					cfg.aim = self->aim;
 					cfg.map_vxl = testMap;
