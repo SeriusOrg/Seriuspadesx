@@ -50,9 +50,10 @@ constexpr int kRoomCorridorSide = 4;
 // The rooms' own furniture, drawn by the size the
 // ceiling's own flood counts: a small room under sixty
 // cells asks the frames and the chairs its own size
-// shares, a middle room sixty to ninety stands a wall
-// piece, a frame four rolls in ten and a core box, a
-// large room over ninety cells stands two wall pieces,
+// shares, a middle room sixty to a hundred thirty
+// stands a wall piece, a frame four rolls in ten and a
+// core box, a large room over a hundred thirty cells
+// stands two wall pieces,
 // a core box and a frame, then its own size shares of a
 // second frame, a second core box and a chair. The chair
 // a table brings adds a second three rolls in ten, a
@@ -62,7 +63,7 @@ constexpr int kRoomCorridorSide = 4;
 // keeping its own quiet.
 constexpr int kRoomEmptyShare = 20;
 constexpr int kRoomSmallMax = 60;
-constexpr int kRoomLargeMin = 91;
+constexpr int kRoomLargeMin = 131;
 constexpr int kRoomFrameRise = 3;
 constexpr int kRoomFrameShare = 40;
 constexpr int kChairWithTable = 30;
@@ -717,14 +718,14 @@ void Containers::on_start(Host& h) {
     // each by the size its ceiling names. A small room,
     // under sixty cells, asks the frames and the
     // chairs, each its own share of the room's own size. A
-    // middle room, sixty to ninety, stands one
-    // wall piece of the middle pool - the commode, the
+    // middle room, sixty to a hundred thirty, stands
+    // one wall piece of the middle pool - the commode, the
     // armchair and the shelf above the ground plane, the
     // cabinet in the rooms the ground keeps under it - a
     // frame four rolls in ten and a core box the room's
     // own size shares: a bed, a table with its chairs, a
-    // crate or the trash. A large room, over ninety
-    // cells, stands two wall pieces of the wide pool - the
+    // crate or the trash. A large room, over a hundred
+    // thirty cells, stands two wall pieces of the wide pool - the
     // sofas and the wardrobe join the middle pieces - a
     // core box and a frame, then the room's own size shares
     // of a second frame, a second core box and a chair, the
