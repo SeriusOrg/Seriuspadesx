@@ -105,6 +105,7 @@ namespace spades {
 			AABB3 box;             // the drawn box, baked into world space
 			AABB3 shot_box;        // the shot's own cut of the drawn box
 			int hits = 0;          // the kind's own hits; 0: unbreakable
+			Vector4 colour;       // the tone the kind breaks into
 			bool dead = false;
 			bool decoration = false;  // the seen-only kind: walked through, shot over
 			float sink = 0.0F;  // the draw's drop of the mesh, in voxels
@@ -114,8 +115,8 @@ namespace spades {
 		public:
 			ContainerEntity(Client &client, Handle<IModel> model, Vector3 position,
 			                 float scale, int face, int index, int hits,
-			                 const std::string &name, bool decoration,
-			                 float sink, float shot);
+			                 Vector4 colour, const std::string &name,
+			                 bool decoration, float sink, float shot);
 			~ContainerEntity();
 
 			bool Update(float dt) override;
@@ -147,6 +148,9 @@ namespace spades {
 			/** The container's name, or the empty string when no
 			 *  container of that index is standing. */
 			static std::string ContainerName(int index);
+			/** The tone the kind of that index breaks into:
+			 *  a plain grey when no such container stands. */
+			static Vector4 PropColour(int index);
 			// Loot interaction distance (blocks) and aim radius: used
 			// by the aim and the pie menu tile.
 			static constexpr float kLootReach = 4.5F;

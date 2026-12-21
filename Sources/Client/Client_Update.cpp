@@ -2044,7 +2044,7 @@ namespace spades {
 			}
 		}
 
-		void Client::BulletHitProp(Vector3 hitPos) {
+		void Client::BulletHitProp(Vector3 hitPos, int propIndex) {
 		SPADES_MARK_FUNCTION();
 
 		// The furniture's own answer to the shot it swallows:
@@ -2066,9 +2066,17 @@ namespace spades {
 			c = audioDevice->RegisterSound(SampleRandomElement(snds));
 			audioDevice->Play(c.GetPointerOrNull(), hitPos, param);
 		}
-		// A puff of the wood the box is made of, that the eye
-		// follows where the shot went down.
-		EmitBlockFragments(hitPos, IntVectorFromColor(0x87694Bu));
+		// A puff of the stuff the box itself is made of,
+		// that the eye follows where the shot went down.
+		const Vector4 tone =
+			  ContainerEntity::PropColour(propIndex);
+		const auto channel = [](float c) {
+			return static_cast<int>(c * 255.0F + 0.5F);
+		};
+		EmitBlockFragments(
+			hitPos,
+			IntVector3(channel(tone.x), channel(tone.y),
+			            channel(tone.z)));
 		}
 
 		void Client::LocalPlayerHitProp(int containerIndex) {

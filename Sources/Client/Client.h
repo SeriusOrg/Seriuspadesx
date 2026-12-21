@@ -1669,7 +1669,8 @@ namespace spades {
 			void BulletHitBlock(Vector3, IntVector3 blockPos, IntVector3 normal) override;
 			// Any shot landed on a breakable prop's box: every eye
 			// sees the dust the furniture answers with.
-			void BulletHitProp(Vector3 hitPos) override;
+			void BulletHitProp(Vector3 hitPos, int propIndex)
+			    override;
 			// A local shot landed on a breakable prop: the server
 			// hears the box's index and counts the hits itself.
 			void LocalPlayerHitProp(int containerIndex) override;

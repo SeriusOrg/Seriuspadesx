@@ -25,15 +25,19 @@
 
 #include <algorithm>
 #include <cmath>
+#include <set>
 
 #include "Client.h"
+#include "GameConstants.h"
 #include "GameMap.h"
 #include "IModel.h"
+#include "ParticleSpriteEntity.h"
 #include "Player.h"
 #include "World.h"
 #include "IRenderer.h"
 #include "Stalkah.h"
 #include <Core/Debug.h>
+#include <Core/Settings.h>
 #include <Core/TMPUtils.h>
 #include <ScriptBindings/WeaponDress.h>
 #include <Training/ContainerFootprint.h>
@@ -47,15 +51,118 @@ namespace spades {
 			return live;
 		}
 
+		namespace {
+			// The tone a kind breaks into, read off the model's
+			// own name: the wood the crates and the furniture
+			// are made of, and the one colour each soft kind
+			// wears. Nothing of this leaves the client: the
+			// wire carries the standing set alone, and the eye
+			// reads the falls out of what it no longer names.
+			Vector4 PropTone(const std::string &path) {
+				if (path.find("BlueArmchair") != std::string::npos)
+					return MakeVector4(80.0F / 255.0F,
+					                   80.0F / 255.0F,
+					                   252.0F / 255.0F, 1.0F);
+				if (path.find("YellowArmchair") != std::string::npos)
+					return MakeVector4(192.0F / 255.0F,
+					                   152.0F / 255.0F,
+					                   44.0F / 255.0F, 1.0F);
+				if (path.find("PurpleArmchair") != std::string::npos)
+					return MakeVector4(156.0F / 255.0F, 0.0F,
+					                   152.0F / 255.0F, 1.0F);
+				if (path.find("RedSofa") != std::string::npos)
+					return MakeVector4(252.0F / 255.0F,
+					                   92.0F / 255.0F,
+					                   92.0F / 255.0F, 1.0F);
+				if (path.find("OrangeSofa") != std::string::npos)
+					return MakeVector4(212.0F / 255.0F,
+					                   92.0F / 255.0F,
+					                   8.0F / 255.0F, 1.0F);
+				// The plain wood everything else answers with.
+				return MakeVector4(135.0F / 255.0F,
+				                   105.0F / 255.0F,
+				                   75.0F / 255.0F, 1.0F);
+			}
+
+			// The frames' own three tones, for no one colour
+			// is the picture: the pick walks them, two sprays
+			// a fall.
+			Vector4 FrameTone(int pick) {
+				switch (pick % 3) {
+				case 0:
+					return MakeVector4(100.0F / 255.0F,
+					                   80.0F / 255.0F,
+					                   48.0F / 255.0F, 1.0F);
+				case 1:
+					return MakeVector4(112.0F / 255.0F,
+					                   112.0F / 255.0F,
+					                   252.0F / 255.0F, 1.0F);
+				default:
+					return MakeVector4(44.0F / 255.0F,
+					                   96.0F / 255.0F,
+					                   32.0F / 255.0F, 1.0F);
+				}
+			}
+			int frame_pick = 0;
+
+			// One fell prop's own burst of drops: the tone the
+			// kind wears, thrown up to fall back and lie where
+			// they land. No bounce, a quick fade, and the fog's
+			// own economy cuts what the eye never sees.
+			void PropDebris(Client &cli, Vector3 at, Vector4 colour,
+			                int drops) {
+				if (static_cast<int>(
+				      SPADES_SETTING(cg_particles)) == 0)
+					return;
+				const Vector3 gap =
+				  at - cli.GetLastSceneDef().viewOrigin;
+				if (gap.GetSquaredLength2D() > FOG_DISTANCE_SQ)
+					return;
+				Handle<IImage> img =
+				  cli.GetRenderer().RegisterWhiteImage();
+				for (int i = 0; i < drops; ++i) {
+					auto ent = stmp::make_unique<
+					  ParticleSpriteEntity>(cli, img, colour);
+					const Vector3 dir =
+					  RandomVector() +
+					  MakeVector3(0.0F, 0.0F, -1.4F);
+					ent->SetTrajectory(at + dir * 0.2F,
+					                 dir * 2.5F);
+					ent->SetRadius(0.16F +
+					  RandomVector().x * 0.09F);
+					ent->SetLifeTime(1.0F, 0.0F, 0.25F);
+					ent->SetBlockHitAction(
+					  BlockHitAction::Delete);
+					cli.AddLocalEntity(std::move(ent));
+				}
+			}
+
+			// One box the last packet stood, kept for the next
+			// one's read of what fell between them.
+			struct StoodBox {
+				std::string key, path;
+				bool breakable = false;
+				bool decoration = false;
+				bool frame = false;
+				bool drawn = false;
+				Vector3 at;
+			};
+			// A whole map's turn, or a mass vanish no fall
+			// explains, is no fall to read.
+			constexpr int kMaxFellAtOnce = 24;
+		} // namespace
+
 		ContainerEntity::ContainerEntity(Client &client, Handle<IModel> model,
 		                                  Vector3 position, float scale,
 		                                  int face, int index, int hits,
+		                                  Vector4 colour,
 		                                  const std::string &name,
 		                                  bool decoration,
 		                                  float sink, float shot)
 		    : client(client), model(std::move(model)), position(position),
 		      scale(scale), face(face), index(index), hits(hits),
-		      name(name), decoration(decoration), sink(sink) {
+		      colour(colour), name(name), decoration(decoration),
+		      sink(sink) {
 			// The drawn box, baked into world space: the
 			// same turn and scale Render3D draws with, and a
 			// quarter turn only ever swaps the x and y extents.
@@ -200,6 +307,13 @@ void ContainerEntity::Flinch(int index) {
 				return;
 			// A Handle is no bool to MSVC's && : the raw pointers are.
 			GameMap *map = cli.GetWorld()->GetMap().GetPointerOrNull();
+			// The last packet's own stand, read against this one:
+			// a breakable box the new set no longer names fell
+			// since it was said, and the eye gets to answer with
+			// nothing on the wire but the set itself.
+			static GameMap *last_map = nullptr;
+			static std::vector<StoodBox> last_stood;
+			std::vector<StoodBox> now_stood;
 			// Collision cells are replaced as a whole set: every cell
 			// the old set lent comes back, and the new set's cells are
 			// taken in their place.
@@ -267,15 +381,74 @@ void ContainerEntity::Flinch(int index) {
 								if (bx >= 0 && bx < 512 && by >= 0 && by < 512 &&
 								    bz >= 0 && bz < 64)
 									map->SetExtraSolid(bx, by, bz, true);
+					// The tone the kind breaks into - the frames walk
+				// their own three - and the box's own stand, kept
+			// for the next packet's read of what fell.
+				StoodBox stood;
+				stood.key = word_model.name + "#" +
+				  std::to_string(c.x) + "," +
+				  std::to_string(c.y) + "," +
+				  std::to_string(c.z) + "," +
+				  std::to_string(c.face);
+				stood.path = word_model.path;
+				stood.breakable = word_model.hits > 0;
+				stood.decoration = word_model.decoration != 0;
+				stood.frame =
+				  word_model.name.rfind("Frame ", 0) == 0;
+				stood.drawn = m != nullptr;
+				stood.at = pos + MakeVector3(
+				  0.0F, 0.0F,
+				  -dims.z * word_model.scale * 0.5F);
+				now_stood.push_back(stood);
 				cli.AddLocalEntity(stmp::make_unique<ContainerEntity>(
 					cli, std::move(model), pos, word_model.scale,
 					static_cast<int>(c.face), static_cast<int>(i),
 					static_cast<int>(word_model.hits),
+					stood.frame
+					  ? FrameTone(frame_pick)
+					  : PropTone(word_model.path),
 					word_model.name,
 					word_model.decoration != 0,
 					static_cast<float>(word_model.sink) * 0.1F,
 					static_cast<float>(word_model.shot)));
 			}
+			// The falls, read out of the two sets: every breakable,
+			// drawn box the last packet stood and this one no
+			// longer names broke since it was said - a burst of
+			// the kind's own tone where it stood. A whole map's
+			// turn is no fall to read, and a mass vanish past
+			// kMaxFellAtOnce is the map's own business, not a
+			// demolition the eye must answer.
+			if (last_map == map) {
+				std::set<std::string> stood_now;
+				for (const StoodBox &s : now_stood)
+					stood_now.insert(s.key);
+				int vanished = 0;
+				for (const StoodBox &s : last_stood)
+					if (stood_now.count(s.key) == 0 && s.breakable &&
+					    !s.decoration && s.drawn)
+						++vanished;
+				if (vanished <= kMaxFellAtOnce)
+					for (const StoodBox &s : last_stood) {
+						if (stood_now.count(s.key) != 0)
+							continue;
+						if (!s.breakable || s.decoration ||
+						    !s.drawn)
+							continue;
+						if (s.frame) {
+							PropDebris(cli, s.at,
+							          FrameTone(frame_pick++), 8);
+							PropDebris(cli, s.at,
+							          FrameTone(frame_pick++), 8);
+						} else {
+							PropDebris(cli, s.at,
+							          PropTone(s.path), 14);
+						}
+					}
+			}
+			last_map = map;
+			last_stood = std::move(now_stood);
+
 			// The breakable count names the boxes the shot test
 			// answers: zero standing means every pellet flies through
 			// the props it meets.
@@ -393,6 +566,16 @@ void ContainerEntity::Flinch(int index) {
 				if (!e->dead && e->index == index)
 					return e->name;
 			return {};
+		}
+
+		Vector4 ContainerEntity::PropColour(int index) {
+			for (const ContainerEntity *e : Registry())
+				if (!e->dead && e->index == index)
+					return e->colour;
+			// No such box stands: a plain grey answers.
+			return MakeVector4(127.0F / 255.0F,
+			                   127.0F / 255.0F,
+			                   127.0F / 255.0F, 1.0F);
 		}
 
 		void Client::ApplyLootContents(

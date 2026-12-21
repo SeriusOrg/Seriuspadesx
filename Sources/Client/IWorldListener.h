@@ -99,7 +99,8 @@ namespace spades {
 			/** Called when any shot lands on a breakable prop's
 			 *  box: the furniture answers with its own dust, that
 			 *  no bullet vanishes unseen. */
-			virtual void BulletHitProp(Vector3 /*hitPos*/) {}
+			virtual void BulletHitProp(Vector3 /*hitPos*/,
+			                          int /*propIndex*/) {}
 			/** Called when the local player's shot lands on a
 			 * breakable prop: the index names the container the
 			 * server is told about. */

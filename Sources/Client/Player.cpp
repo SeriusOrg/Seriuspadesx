@@ -871,7 +871,8 @@ namespace spades {
 					// answers with its own dust, that the pellet never
 					// looks like a bullet that vanished.
 					if (listener)
-						listener->BulletHitProp(finalHitPos);
+						listener->BulletHitProp(finalHitPos,
+						                        propIndex);
 					if (isLocal &&
 					    (propBreak < 0 || propDist < propBreakDist)) {
 						propBreak = propIndex;
