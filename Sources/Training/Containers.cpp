@@ -25,6 +25,21 @@ constexpr double kResend = 5.0;
 // own z - the sky 0, the rock 63: the buildings stand
 // above it, the metro and the sewers under.
 constexpr int kGroundPlane = 40;
+// The colour the prop blocks wear, said for the server's
+// own nobody before the builds: the clients that draw the
+// models hide the blocks, and an eye that missed the
+// packet reads no more than a plain wall out of them.
+constexpr uint32_t kPropBlockColour = 0x3C3C3Cu;
+// The health a breakable's blocks stand at, read off the
+// kind's own hits: a block's health rides its colour's
+// high byte, the word every bullet writes down. One hit
+// buys the first block one rifle round, two buy it two,
+// three or more the terrain's own full stock.
+constexpr uint32_t prop_block_health(int hits) {
+    if (hits <= 1) return 50u;
+    if (hits == 2) return 85u;
+    return 127u;
+}
 // The grass rule's own margins, in colour levels: the least
 // of red and green over the blue, and red's own drift from
 // green - the map's grass is an olive, its red and green
@@ -1145,26 +1160,63 @@ void Containers::on_start(Host& h) {
             }
         }
     }
-    // The boxes also occupy cells on the server's own map: the
-    // server simulates every player itself, and a box it does not
-    // know is a box the player stands on to their death - the client
-    // never showed the fall, the landing charges it. The cells are
-    // the ones the client walks its own copy of the player against
-    // (ContainerFootprint.h, the one arithmetic both sides share).
-    for (const StandingContainer& s : standing) {
-        const ContainerKind& k = kinds[s.kind];
-        // A decoration lends the map no cells: nothing stands
-        // on a tuft, nothing ever collides with one. Neither
-        // does a collision = false kind: a fallen body lies
-        // where it fell, walked over and shot through.
-        if (k.decoration || !k.collide) continue;
-        if (k.vox_x < 1 || k.vox_y < 1 || k.vox_z < 1) continue;
-        const training::ContainerFootprint f =
-            standing_footprint(k, s.x, s.y, s.z, s.face);
-        for (int cx = f.x0; cx <= f.x1; ++cx)
-            for (int cy = f.y0; cy <= f.y1; ++cy)
-                for (int cz = f.z_top; cz < static_cast<int>(s.z); ++cz)
-                    w.phys_map.set_block(cx, cy, cz, true);
+    // The boxes also stand on the map itself: every cell a
+    // box lends is built as a real block by the server's
+    // own nobody, the word the sentry pillars speak -
+    // walked on, shot at, dug out and blasted apart like
+    // any wall, and hidden by the clients that draw the
+    // model in their place (GameMap::SetHidden). The cells
+    // are the ones the client walks its own copy of the
+    // player against (ContainerFootprint.h, the one
+    // arithmetic both sides share).
+    box_cells.assign(standing.size(), {});
+    {
+        std::vector<Cell> built;
+        bool colour_said = false;
+        for (size_t i = 0; i < standing.size(); ++i) {
+            const StandingContainer& s = standing[i];
+            const ContainerKind& k = kinds[s.kind];
+            // A decoration lends the map no cells: nothing
+            // stands on a tuft, nothing ever collides with
+            // one. Neither does a collision = false kind: a
+            // fallen body lies where it fell, walked over
+            // and shot through.
+            if (k.decoration || !k.collide) continue;
+            if (k.vox_x < 1 || k.vox_y < 1 || k.vox_z < 1)
+                continue;
+            const training::ContainerFootprint f =
+                standing_footprint(k, s.x, s.y, s.z, s.face);
+            for (int cx = f.x0; cx <= f.x1; ++cx)
+                for (int cy = f.y0; cy <= f.y1; ++cy)
+                    for (int cz = f.z_top;
+                         cz < static_cast<int>(s.z); ++cz) {
+                        if (cz >= SolidMap::SIZE_Z - 2) continue;
+                        if (!colour_said) {
+                            colour_said = true;
+                            w.turret_colour_said(
+                              kPropBlockColour);
+                        }
+                        // The block's own health rides its
+                        // colour's high byte, the word every
+                        // bullet writes down: the kind's hits
+                        // buy the first block that many rifle
+                        // rounds before it gives and the box
+                        // falls whole.
+                        const uint32_t health =
+                          k.hits > 0 ? prop_block_health(k.hits)
+                                     : 0x7Fu;
+                        if (w.map.build_point(
+                              cx, cy, cz,
+                              (health << 24) | kPropBlockColour)) {
+                            built.push_back(
+                              Cell{cx, cy, cz});
+                            box_cells[i].push_back(
+                              Cell{cx, cy, cz});
+                            w.turret_block_built(cx, cy, cz);
+                        }
+                    }
+        }
+        w.touched(built, true);
     }
     // The second milestone's loot table: every shelf the kind carries
     // fills when the world opens, drawn from the pools. A weapon
@@ -1970,31 +2022,6 @@ bool Containers::on_chat(Host& h, int player, const std::string& text) {
     // buttons add their verbs on top: " put" hands a thing to a box,
     // " drop" removes it for good, " use" empties a case. Anything
     // else is not this feature's command.
-    // /broke <box>: the client's own word that a prop fell:
-    // it counts the hits its pellets land and fells the box
-    // on the spot; the server agrees and tells the rest.
-    if (text.rfind("/broke", 0) == 0) {
-        // The shooter's own word that a box fell: the client
-        // counts the hits its pellets land and fells the box
-        // on the spot, and the server agrees - the standing
-        // set is sent anew and every eye reads the fall. A
-        // word the standing set cannot answer (a box another
-        // shot felled first, an index the last packet moved
-        // past) is simply dropped: the next packet is the
-        // truth the eyes already hold.
-        char* end = nullptr;
-        const long box = std::strtol(text.c_str() + 6, &end, 10);
-        if (end != text.c_str() + 6 && box >= 0 &&
-            box < static_cast<long>(standing.size()) &&
-            box < static_cast<long>(hits_left.size()) &&
-            hits_left[box] > 0) {
-            const std::string name =
-              kinds[standing[box].kind].name;
-            break_box(static_cast<int>(box));
-            h.say("The " + name + " falls.");
-        }
-        return true;
-    }
     if (text.rfind("/loot", 0) != 0) return false;
     const char* args = text.c_str() + 5;
     char* end = nullptr;
@@ -2621,7 +2648,70 @@ void Containers::on_tick(Host&) {
 }
 
 
+// The blocks a box lent the map follow it down: the cells of
+// its old stand go back to the map, the ones its new stand
+// takes are built in their place, and the wire says both -
+// the word the pillars speak, a build and a destroy in the
+// same breath. A cell the map itself keeps solid stays the
+// map's own, whichever way the box moved through it.
+void Containers::move_cells(size_t box, int old_z) {
+    const StandingContainer& s = standing[box];
+    const ContainerKind& k = kinds[s.kind];
+    if (box >= box_cells.size()) box_cells.resize(box + 1);
+    // The old stand's own cells, already ordered topmost
+    // first: a destroy that starts at the top cannot take
+    // the cells above it with it.
+    std::vector<Cell> was = std::move(box_cells[box]);
+    box_cells[box].clear();
+    std::vector<Cell> removed;
+    for (const Cell& c : was)
+        if (w.map.solid(c.x, c.y, c.z)) {
+            ByteWriter bw;
+            bw.write_u8(static_cast<uint8_t>(PacketId::BlockAction));
+            bw.write_u8(kTurretBlockId);
+            bw.write_u8(static_cast<uint8_t>(kDestroyBlock));
+            bw.write_i32(c.x);
+            bw.write_i32(c.y);
+            bw.write_i32(c.z);
+            w.broadcast(bw, true);
+            w.map.destroy_point(c.x, c.y, c.z, &removed);
+        }
+    w.touched(removed, false);
+    // The new stand's cells, the same health the first stand
+    // wore.
+    const training::ContainerFootprint f =
+        standing_footprint(k, s.x, s.y, s.z, s.face);
+    std::vector<Cell> built;
+    bool colour_said = false;
+    for (int cx = f.x0; cx <= f.x1; ++cx)
+        for (int cy = f.y0; cy <= f.y1; ++cy)
+            for (int cz = f.z_top;
+                 cz < static_cast<int>(s.z); ++cz) {
+                if (cz >= SolidMap::SIZE_Z - 2) continue;
+                if (!colour_said) {
+                    colour_said = true;
+                    w.turret_colour_said(kPropBlockColour);
+                }
+                const uint32_t health =
+                  k.hits > 0 ? prop_block_health(k.hits) : 0x7Fu;
+                if (w.map.build_point(
+                      cx, cy, cz,
+                      (health << 24) | kPropBlockColour)) {
+                    built.push_back(Cell{cx, cy, cz});
+                    box_cells[box].push_back(
+                      Cell{cx, cy, cz});
+                    w.turret_block_built(cx, cy, cz);
+                }
+            }
+    w.touched(built, true);
+}
+
 void Containers::settle() {
+    // The pass already running owns the work: the blocks this
+    // pass moves call touched() themselves, and the settle
+    // they would start finds its own author standing here.
+    if (settling) return;
+    settling = true;
     // A box stands while any cell of its ground plane holds; dug from
     // under, it falls a block at a time until something takes it again
     // - the bottom of a shaft, another box's roof, whatever the map
@@ -2654,10 +2744,34 @@ void Containers::settle() {
         say();
         say_contents();
     }
+    // A breakable prop stands on its own blocks: the first
+    // of them the map gives up - a bullet, a spade, a blast
+    // - fells the whole box, exactly the word the sentries
+    // speak, and the blocks that remain go with it.
+    if (box_cells.size() < standing.size())
+        box_cells.resize(standing.size());
+    for (int box = static_cast<int>(standing.size()) - 1;
+         box >= 0; --box) {
+        if (box >= static_cast<int>(hits_left.size()) ||
+            hits_left[box] <= 0)
+            continue;
+        if (box_cells[box].empty()) continue;
+        bool lost = false;
+        for (const Cell& c : box_cells[box])
+            if (!w.map.solid(c.x, c.y, c.z)) {
+                lost = true;
+                break;
+            }
+        if (!lost) continue;
+        w.say("The " + kinds[standing[box].kind].name +
+              " falls.");
+        break_box(box);
+    }
     bool moved_any = true;
     while (moved_any) {
         moved_any = false;
-        for (StandingContainer& s : standing) {
+        for (size_t bi = 0; bi < standing.size(); ++bi) {
+            StandingContainer& s = standing[bi];
             const ContainerKind& k = kinds[s.kind];
             // A decoration falls nowhere: it rides its block down
             // to nothing with it. A kind that lends the map no
@@ -2685,55 +2799,56 @@ void Containers::settle() {
                 fell = true;
                 continue;
             }
-            // The cells the box owned at its old position go back
-            // to the map, and the ones it owns at its new position
-            // are taken - a cell the map itself keeps solid stays
-            // the map's own, whichever way the box moved through it.
-            const training::ContainerFootprint was =
-                standing_footprint(k, s.x, s.y, old_z, s.face);
-            for (int cx = was.x0; cx <= was.x1; ++cx)
-                for (int cy = was.y0; cy <= was.y1; ++cy)
-                    for (int cz = was.z_top; cz < old_z; ++cz)
-                        if (!w.map.solid(cx, cy, cz))
-                            w.phys_map.set_block(cx, cy, cz, false);
-            const training::ContainerFootprint rests =
-                standing_footprint(k, s.x, s.y, s.z, s.face);
-            for (int cx = rests.x0; cx <= rests.x1; ++cx)
-                for (int cy = rests.y0; cy <= rests.y1; ++cy)
-                    for (int cz = rests.z_top; cz < s.z; ++cz)
-                        if (!w.map.solid(cx, cy, cz))
-                            w.phys_map.set_block(cx, cy, cz, true);
+            // The cells the box owned at its old position go
+            // back to the map and the ones it owns at its new
+            // position are taken, as the real blocks they now
+            // are: the wire says both, the word the pillars
+            // speak, and the physics follows the same word.
+            move_cells(bi, old_z);
             moved_any = true;
             fell = true;
         }
     }
     if (fell) say();
+    settling = false;
 }
 
 void Containers::break_box(int box) {
     if (box < 0 || box >= static_cast<int>(standing.size())) return;
-    const StandingContainer s = standing[box];
-    const ContainerKind& k = kinds[s.kind];
-    // The cells the box lent go back to the map - the settle's
-    // own freeing, for the box falls whole, not a block at a
-    // time.
-    if (k.vox_x >= 1 && k.vox_y >= 1 && k.vox_z >= 1) {
-        const training::ContainerFootprint f =
-            standing_footprint(k, s.x, s.y, s.z, s.face);
-        for (int cx = f.x0; cx <= f.x1; ++cx)
-            for (int cy = f.y0; cy <= f.y1; ++cy)
-                for (int cz = f.z_top; cz < s.z; ++cz)
-                    if (!w.map.solid(cx, cy, cz))
-                        w.phys_map.set_block(cx, cy, cz, false);
-    }
-    // The standing list compacts behind the fallen box: whatever
-    // keeps a box's index follows it down, and the wire says
-    // so.
+    // The box leaves the standing list before its blocks go:
+    // the settle its blocks will call reads the list, and a
+    // box halfway down it is no box to fell twice.
     standing.erase(standing.begin() + box);
     if (box < static_cast<int>(holds.size()))
         holds.erase(holds.begin() + box);
     if (box < static_cast<int>(hits_left.size()))
         hits_left.erase(hits_left.begin() + box);
+    std::vector<Cell> mine;
+    if (box < static_cast<int>(box_cells.size())) {
+        mine = std::move(box_cells[box]);
+        box_cells.erase(box_cells.begin() + box);
+    }
+    // The blocks the box lent the map go with it, whole and
+    // at once: the wire says every one that still stands -
+    // topmost first, the way a destroy that holds nothing up
+    // wants - and the map gives them up the way any block
+    // does.
+    std::vector<Cell> removed;
+    for (const Cell& c : mine)
+        if (w.map.solid(c.x, c.y, c.z)) {
+            ByteWriter bw;
+            bw.write_u8(static_cast<uint8_t>(PacketId::BlockAction));
+            bw.write_u8(kTurretBlockId);
+            bw.write_u8(static_cast<uint8_t>(kDestroyBlock));
+            bw.write_i32(c.x);
+            bw.write_i32(c.y);
+            bw.write_i32(c.z);
+            w.broadcast(bw, true);
+            w.map.destroy_point(c.x, c.y, c.z, &removed);
+        }
+    w.touched(removed, false);
+    // The wire says the standing set anew: every eye reads
+    // the fall.
     say();
     say_contents();
 }

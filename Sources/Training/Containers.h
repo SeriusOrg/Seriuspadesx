@@ -67,9 +67,10 @@ struct ContainerKind {
     int place = kPlaceAny;
     // A breakable prop's own numbers: `hitbox` caps the cells
     // its box lends the map, in blocks (0: the model's own
-    // height), and `hits` is the shots and blasts it takes
-    // before it falls. Zero hits: a box no shot or blast
-    // ever fells.
+    // height), and `hits` marks the box breakable - the first
+    // of its blocks the map gives up fells it, and the count
+    // buys that block its health. Zero hits: a box no shot or
+    // blast ever fells.
     float hitbox = 0.0F;
     int hits = 0;
     // A decoration stands only to be seen: it lends the map no
@@ -170,8 +171,15 @@ public:
     std::vector<std::vector<proto::LootItem>> holds;
     // Each standing box's remaining hits, aligned with
     // `standing` by index: a box whose kind never set a count
-    // stands at 0, and one that spent them is gone for good.
+    // stands at 0, and the count names the boxes a bullet or
+    // a blast can fell.
     std::vector<uint8_t> hits_left;
+    // The cells the server's own nobody built for each box,
+    // aligned with `standing` by index: the real, invisible
+    // blocks a box stands its hitbox on - the word the sentry
+    // pillars speak. A box that lends the map no cell keeps an
+    // empty list.
+    std::vector<std::vector<Cell>> box_cells;
     // Each player's pockets, by slot (kSlots of them): what they
     // looted and have not spent. A slot's new occupant starts
     // empty, like the Shop account, and so does a risen body -
@@ -261,6 +269,10 @@ private:
     // Fells one box for good: its cells return to the map, its
     // shelves go with it, and the standing set is sent.
     void break_box(int box);
+    // The blocks a box lent the map follow it down: the cells
+    // of its old stand go back, the ones its new stand takes
+    // are built, and the wire says both.
+    void move_cells(size_t box, int old_z);
     // One player's pockets alone (sub 2), sent to that player only.
     void say_inventory(int player);
     // The worn gun's magazine, written into the pocket that keeps
@@ -324,6 +336,9 @@ private:
 
     World& w;
     double resend_next = 0.0;  // when the standing set is sent again
+    // settle() re-enters through touched() as it moves the
+    // blocks: the pass already running owns the work.
+    bool settling = false;
     std::vector<host::ModelSize> model_sizes;  // voxel sizes as read by the game
 };
 
