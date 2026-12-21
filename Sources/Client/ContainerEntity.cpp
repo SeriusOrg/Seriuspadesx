@@ -111,8 +111,8 @@ namespace spades {
 			// own economy cuts what the eye never sees.
 			void PropDebris(Client &cli, Vector3 at, Vector4 colour,
 			                int drops) {
-				if (static_cast<int>(
-				      SPADES_SETTING(cg_particles)) == 0)
+				SPADES_SETTING(cg_particles);
+				if ((int)cg_particles == 0)
 					return;
 				const Vector3 gap =
 				  at - cli.GetLastSceneDef().viewOrigin;
