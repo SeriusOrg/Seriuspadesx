@@ -1805,11 +1805,15 @@ struct Server::Impl final : public World {
             cellw.write_i32(c.z);
             broadcast(cellw, true);
         }
-        // The burst reaches the breakable props too: every box
-        // whose cells the circle touches takes a hit, and the
-        // fallen ones free their cells on the spot.
+        // The burst reaches the breakable props too, at the
+        // people's own reach and not the blocks': every box
+        // its circle touches falls whole - one blast is any
+        // prop's last - and the fallen ones free their cells
+        // on the spot.
         if (containers)
-            containers->break_in_blast(pos.x, pos.y, pos.z, reach);
+            containers->break_in_blast(
+              pos.x, pos.y, pos.z,
+              nade::kBlastCutoff * scale * reach_scale);
     }
 
 

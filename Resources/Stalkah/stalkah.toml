@@ -136,7 +136,7 @@ above = 40
 weapons = 0
 equipment = 0
 hitbox = 1
-hits = 2
+hits = 1
 # The shot's own box keeps the plate's own depth, four
 # model voxels down from the top - the air under the plate
 # is not the table, and a bullet through it flies on.
@@ -173,7 +173,7 @@ weight = 1
 above = 40
 weapons = 0
 equipment = 0
-hits = 2
+hits = 6
 
 [container.blue-armchair]
 name = Armchair
@@ -185,7 +185,7 @@ weight = 1
 above = 40
 weapons = 0
 equipment = 0
-hits = 2
+hits = 6
 
 [container.yellow-armchair]
 name = Armchair
@@ -197,7 +197,7 @@ weight = 1
 above = 40
 weapons = 0
 equipment = 0
-hits = 2
+hits = 6
 
 # The sofas: the wide rooms' own wall pieces, two colours
 
@@ -213,7 +213,7 @@ weight = 1
 above = 40
 weapons = 0
 equipment = 0
-hits = 2
+hits = 6
 
 [container.orange-sofa]
 name = Sofa
@@ -225,7 +225,7 @@ weight = 1
 above = 40
 weapons = 0
 equipment = 0
-hits = 2
+hits = 6
 
 # The beds the middle rooms stand head first: the
 
@@ -241,7 +241,7 @@ weight = 1
 above = 40
 weapons = 0
 equipment = 0
-hits = 2
+hits = 6
 
 [container.wooden-bed]
 name = Wooden bed
@@ -253,7 +253,7 @@ weight = 1
 above = 40
 weapons = 0
 equipment = 0
-hits = 2
+hits = 6
 
 # The shelf the rooms stand against their walls, its back
 
@@ -269,7 +269,7 @@ weight = 1
 above = 40
 weapons = 0
 equipment = 0
-hits = 2
+hits = 3
 
 # The frames the walls carry: nine pictures at one weight
 
@@ -289,7 +289,7 @@ weight = 1
 above = 40
 weapons = 0
 equipment = 0
-hits = 2
+hits = 1
 collision = false
 
 [container.frame2]
@@ -302,7 +302,7 @@ weight = 1
 above = 40
 weapons = 0
 equipment = 0
-hits = 2
+hits = 1
 collision = false
 
 [container.frame3]
@@ -315,7 +315,7 @@ weight = 1
 above = 40
 weapons = 0
 equipment = 0
-hits = 2
+hits = 1
 collision = false
 
 [container.frame4]
@@ -328,7 +328,7 @@ weight = 1
 above = 40
 weapons = 0
 equipment = 0
-hits = 2
+hits = 1
 collision = false
 
 [container.frame5]
@@ -341,7 +341,7 @@ weight = 1
 above = 40
 weapons = 0
 equipment = 0
-hits = 2
+hits = 1
 collision = false
 
 [container.frame6]
@@ -354,7 +354,7 @@ weight = 1
 above = 40
 weapons = 0
 equipment = 0
-hits = 2
+hits = 1
 collision = false
 
 [container.frame7]
@@ -367,7 +367,7 @@ weight = 1
 above = 40
 weapons = 0
 equipment = 0
-hits = 2
+hits = 1
 collision = false
 
 [container.frame8]
@@ -380,7 +380,7 @@ weight = 1
 above = 40
 weapons = 0
 equipment = 0
-hits = 2
+hits = 1
 collision = false
 
 [container.frame9]
@@ -393,7 +393,7 @@ weight = 1
 above = 40
 weapons = 0
 equipment = 0
-hits = 2
+hits = 1
 collision = false
 
 # The tufts the map grows: four models at one weight,

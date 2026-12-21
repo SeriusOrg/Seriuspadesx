@@ -876,10 +876,11 @@ void Containers::on_start(Host& h) {
         };
         // One frame hung on the wall, three blocks above
         // the floor: the wall's own face at the frame's own
-        // height names its quarter turn. The wall runs
-        // clear three blocks either way of the frame's own
-        // place - no door, no window, no corner within
-        // three of it.
+        // height names its quarter turn. The wall must run
+        // clean three blocks either way - no door and no
+        // window inside the three - and its own corner ends
+        // the run: the turn is no opening, the frame stands
+        // on wall either way of it.
         const auto stand_frame = [&](const RoomPatch& room,
                                      const std::vector<int>& pool,
                                      int total) {
@@ -888,9 +889,13 @@ void Containers::on_start(Host& h) {
             static constexpr int kFDX[4] = {1, 0, -1, 0};
             static constexpr int kFDY[4] = {0, 1, 0, -1};
             // The wall at d, run out three blocks either
-            // way: every cell of the run solid the four
-            // blocks over the floor, or a door, a window
-            // or a corner breaks it.
+            // way. A column answers with the pairs its
+            // cells make: both pairs whole is wall, the
+            // top pair alone is a door, the bottom pair
+            // alone is a window - and neither pair is the
+            // corner the wall turns at, unless a stub or
+            // a door's lintel still stands in it, for
+            // those are openings.
             const auto wall_clear = [&](int x, int y,
                                         int f, int d) {
                 const int top =
@@ -899,24 +904,46 @@ void Containers::on_start(Host& h) {
                 const int by = y + kFDY[d];
                 const int ax = kFDX[(d + 1) % 4];
                 const int ay = kFDY[(d + 1) % 4];
-                for (int k = 0; k <= 3; ++k) {
-                    const int arms =
-                      k == 0 ? 1 : 2;
-                    for (int a = 0; a < arms; ++a) {
-                        const int side =
-                          k == 0 ? 1
-                                 : (a == 0 ? 1 : -1);
+                // One side of the run, out to three: wall
+                // columns carry it on, an opening anywhere
+                // breaks it, and the wall's own end stops
+                // it clean.
+                const auto side_clear = [&](int side) {
+                    for (int k = 1; k <= 3; ++k) {
                         const uint64_t col =
                           w.phys_map.column(
                             bx + ax * k * side,
                             by + ay * k * side);
-                        for (int b = f - 1; b >= top;
-                             --b)
-                            if (!fills_cell(col, b))
-                                return false;
+                        const bool low =
+                          fills_cell(col, f - 1) &&
+                          fills_cell(col, f - 2);
+                        const bool high =
+                          fills_cell(
+                            col, f - kRoomFrameRise) &&
+                          fills_cell(col, top);
+                        if (low && high)
+                            continue;
+                        if (high)
+                            return false;
+                        if (low)
+                            return false;
+                        if (fills_cell(col, f - 1))
+                            return false;
+                        if (fills_cell(col, top))
+                            return false;
+                        return true;
                     }
-                }
-                return true;
+                    return true;
+                };
+                // The anchor's own column hangs the frame:
+                // it stands solid the whole height of it.
+                const uint64_t col =
+                  w.phys_map.column(bx, by);
+                for (int b = f - 1; b >= top; --b)
+                    if (!fills_cell(col, b))
+                        return false;
+                return side_clear(1) &&
+                       side_clear(-1);
             };
             std::uniform_int_distribution<size_t> pick(
               0, room.cells.size() - 1);
@@ -2723,8 +2750,9 @@ void Containers::break_box(int box) {
 void Containers::break_in_blast(float x, float y, float z,
                                float reach) {
     // A blast reaches the ground the boxes stand on: every
-    // breakable box whose cells the circle touches takes a hit
-    // - back to front, so the fallen never shift under the
+    // breakable box whose cells the circle touches falls
+    // whole, the one hit a box never stands back up from -
+    // back to front, so the fallen never shift under the
     // loop.
     if (reach <= 0.0F) return;
     // The book this blast writes: the boxes its circle found,
@@ -2733,7 +2761,8 @@ void Containers::break_in_blast(float x, float y, float z,
     // The circle's own reaches the gates turned away: a box
     // nobody breaks (hits), a box the server never sized
     // (vox) - said aloud so the eye that tests the props
-    // reads why a burst went unheard.
+    // reads why a burst went unheard. The unsized breakable
+    // falls all the same: its anchor's own place answers.
     int off_hits = 0, off_size = 0;
     for (int box = static_cast<int>(standing.size()) - 1;
          box >= 0; --box) {
@@ -2755,8 +2784,14 @@ void Containers::break_in_blast(float x, float y, float z,
             const float dz = static_cast<float>(s.z) - z;
             if (dx * dx + dy * dy + dz * dz <=
                 (reach + 1.0F) * (reach + 1.0F)) {
-                if (breakable) ++off_size;
-                else ++off_hits;
+                if (breakable) {
+                    ++off_size;
+                    break_box(box);
+                    ++taken;
+                    ++fell;
+                } else {
+                    ++off_hits;
+                }
             }
             continue;
         }
@@ -2775,19 +2810,18 @@ void Containers::break_in_blast(float x, float y, float z,
             }
         if (!touched) continue;
         ++found;
-        // The hit's own book, read off the list the fall itself
-        // compacts: the hit the box took, the fall it brought.
-        const size_t before = standing.size();
-        if (hit_box(box)) {
-            ++taken;
-            if (standing.size() < before) ++fell;
-        }
+        // The fall itself, whole and at once: the blast is
+        // the one hit the box never stands back up from, and
+        // the list it leaves compacts behind it.
+        break_box(box);
+        ++taken;
+        ++fell;
     }
     // The blast's own book, said aloud for the eye that tests
-    // the props: the boxes the circle found, the hits they
-    // took, the falls it brought, and the count the world
-    // still stands breakable - a burst the props never answer
-    // leaves its own silence to read too.
+    // the props: the boxes the circle found and the falls it
+    // brought whole, and the count the world still stands
+    // breakable - a burst the props never answer leaves its
+    // own silence to read too.
     int breakable = 0;
     for (int left : hits_left)
         if (left > 0) ++breakable;
