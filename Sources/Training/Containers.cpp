@@ -892,10 +892,11 @@ void Containers::on_start(Host& h) {
             // way. A column answers with the pairs its
             // cells make: both pairs whole is wall, the
             // top pair alone is a door, the bottom pair
-            // alone is a window - and neither pair is the
-            // corner the wall turns at, unless a stub or
-            // a door's lintel still stands in it, for
-            // those are openings.
+            // alone is a window - and neither pair filled
+            // is the corner the wall turns at or a doorway
+            // running wide: the run breaks there the same,
+            // and a frame hangs mid-wall, clear of corners
+            // and openings both.
             const auto wall_clear = [&](int x, int y,
                                         int f, int d) {
                 const int top =
@@ -905,9 +906,10 @@ void Containers::on_start(Host& h) {
                 const int ax = kFDX[(d + 1) % 4];
                 const int ay = kFDY[(d + 1) % 4];
                 // One side of the run, out to three: wall
-                // columns carry it on, an opening anywhere
-                // breaks it, and the wall's own end stops
-                // it clean.
+                // columns carry it on, and an opening, a
+                // stub or the wall's own end breaks it -
+                // the frame hangs mid-wall, clear of the
+                // corners and the doorways both.
                 const auto side_clear = [&](int side) {
                     for (int k = 1; k <= 3; ++k) {
                         const uint64_t col =
@@ -931,7 +933,12 @@ void Containers::on_start(Host& h) {
                             return false;
                         if (fills_cell(col, top))
                             return false;
-                        return true;
+                        // Neither pair stands filled: the wall
+                        // turned here or a doorway runs wide,
+                        // and the frame hangs nowhere near
+                        // either - the run must find wall the
+                        // whole three columns out.
+                        return false;
                     }
                     return true;
                 };
@@ -1696,6 +1703,25 @@ bool Containers::place_at(size_t kind_index, int x, int y,
                     }
             }
         if (walled) return false;
+    } else if (kind.place == kPlaceCrate) {
+        // The loose pass waives the wall-shy reach, never
+        // the ground itself: the cells the body owns carry
+        // the body's own height in air, that a small room's
+        // crate may lean against its wall without standing
+        // half into it.
+        bool wedged = false;
+        for (int bx = body.x0; bx <= body.x1 && !wedged; ++bx)
+            for (int by = body.y0; by <= body.y1; ++by) {
+                const uint64_t body_col =
+                  w.phys_map.column(bx, by);
+                for (int b = z - 1; b >= body_top; --b)
+                    if (fills_cell(body_col, b)) {
+                        wedged = true;
+                        break;
+                    }
+                if (wedged) break;
+            }
+        if (wedged) return false;
     }
     out.kind = static_cast<uint8_t>(kind_index);
     out.x = static_cast<uint16_t>(x);
@@ -2850,26 +2876,48 @@ void Containers::shot_ray(Host& h, int player, float ox, float oy,
         const ContainerKind& k = kinds[s.kind];
         if (box >= hits_left.size() || hits_left[box] == 0)
             continue;
-        if (k.vox_x < 1 || k.vox_y < 1 || k.vox_z < 1) continue;
         if (!(k.scale > 0.0F)) continue;
-        float ex = k.vox_x * 0.5F * k.scale;
-        float ey = k.vox_y * 0.5F * k.scale;
-        if ((s.face & 1) != 0) {
-            const float turn = ex;
-            ex = ey;
-            ey = turn;
+        const bool measured = k.vox_x >= 1 && k.vox_y >= 1 &&
+                              k.vox_z >= 1;
+        float ax, ay, ex, ey;
+        float lo[3], hi[3];
+        if (measured) {
+            ex = k.vox_x * 0.5F * k.scale;
+            ey = k.vox_y * 0.5F * k.scale;
+            if ((s.face & 1) != 0) {
+                const float turn = ex;
+                ex = ey;
+                ey = turn;
+            }
+            const training::ContainerFootprint f =
+              standing_footprint(k, s.x, s.y, s.z, s.face);
+            ax = f.anchor_x;
+            ay = f.anchor_y;
+            lo[2] = static_cast<float>(s.z) +
+                    k.sink * k.scale - k.vox_z * k.scale;
+            hi[2] = static_cast<float>(s.z) + k.sink * k.scale;
+        } else {
+            // A kind the game's own files never sized answers
+            // at its anchor alone, a block and a half either
+            // way and two and a half down - the same word the
+            // burst gives it. Only a client that drew the box
+            // sends the ray, so the answer never walls what no
+            // eye sees.
+            ax = static_cast<float>(s.x) + 0.5F;
+            ay = static_cast<float>(s.y) + 0.5F;
+            ex = 1.5F;
+            ey = 1.5F;
+            lo[2] = static_cast<float>(s.z) - 2.5F;
+            hi[2] = static_cast<float>(s.z);
         }
-        const training::ContainerFootprint f =
-          standing_footprint(k, s.x, s.y, s.z, s.face);
-        const float top = static_cast<float>(s.z) +
-                          k.sink * k.scale - k.vox_z * k.scale;
-        float lo[3] = {f.anchor_x - ex, f.anchor_y - ey, top};
-        float hi[3] = {f.anchor_x + ex, f.anchor_y + ey,
-                       static_cast<float>(s.z) + k.sink * k.scale};
+        lo[0] = ax - ex;
+        lo[1] = ay - ey;
+        hi[0] = ax + ex;
+        hi[1] = ay + ey;
         // The shot's own cut: the kind's own depth kept down
         // from the mesh's top - the air under a plate swallows
         // nothing.
-        if (k.shot > 0.0F && hi[2] > lo[2] + k.shot * k.scale)
+        if (measured && k.shot > 0.0F && hi[2] > lo[2] + k.shot * k.scale)
             hi[2] = lo[2] + k.shot * k.scale;
         // The slab test: in on the nearest face, out on the far
         // one - an empty span is a miss.
