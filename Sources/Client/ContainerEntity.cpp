@@ -107,10 +107,14 @@ namespace spades {
 
 			// One fell prop's own burst of drops: the tone the
 			// kind wears, thrown up to fall back and lie where
-			// they land. No bounce, a quick fade, and the fog's
+			// they land. The drops scatter across the box's own
+			// half extents, that a big model speaks from all its
+			// sides and not one point; the size halves the burst
+			// a single hit throws. No bounce, a quick fade, and
+			// the fog's
 			// own economy cuts what the eye never sees.
 			void PropDebris(Client &cli, Vector3 at, Vector4 colour,
-			                int drops) {
+			                int drops, Vector3 spread, float size) {
 				SPADES_SETTING(cg_particles);
 				if ((int)cg_particles == 0)
 					return;
@@ -126,15 +130,33 @@ namespace spades {
 					const Vector3 dir =
 					  RandomVector() +
 					  MakeVector3(0.0F, 0.0F, -1.4F);
-					ent->SetTrajectory(at + dir * 0.2F,
+					  const Vector3 scatter = RandomVector();
+					  const Vector3 spot = at +
+					    Vector3(scatter.x * spread.x,
+					             scatter.y * spread.y,
+					             scatter.z * spread.z);
+					ent->SetTrajectory(spot + dir * 0.2F,
 					                 dir * 2.5F);
-					ent->SetRadius(0.32F +
-					  RandomVector().x * 0.18F);
+					ent->SetRadius((0.32F +
+					  RandomVector().x * 0.18F) * size);
 					ent->SetLifeTime(1.0F, 0.0F, 0.25F);
 					ent->SetBlockHitAction(
 					  BlockHitAction::Delete);
 					cli.AddLocalEntity(std::move(ent));
 				}
+
+			// The burst's own weight, read out of the box's
+			// volume in blocks: the littlest frames speak
+			// twice, the fullest sofas twelve times, and the
+			// kinds between scale between.
+			int DebrisCount(float volume) {
+				int n = static_cast<int>(volume * 1.2F + 0.5F);
+				if (n < 2)
+					n = 2;
+				if (n > 12)
+					n = 12;
+				return n;
+			}
 			}
 
 			// One box the last packet stood, kept for the next
@@ -146,6 +168,7 @@ namespace spades {
 				bool frame = false;
 				bool drawn = false;
 				Vector3 at;
+				Vector3 half;  // the box's world half extents
 			};
 			// A whole map's turn, or a mass vanish no fall
 			// explains, is no fall to read.
@@ -221,6 +244,20 @@ void ContainerEntity::Flinch(int index) {
 		}
 }
 
+// The burst a surviving hit leaves where the shot went
+// down: the kind's own tone, the same weight the fall
+// throws, at half the fall's own size.
+void ContainerEntity::HitDebris(int index, Vector3 pos) {
+	for (ContainerEntity *e : Registry())
+		if (e->index == index && !e->dead) {
+			const Vector3 span = e->box.max - e->box.min;
+			PropDebris(e->client, pos, e->colour,
+			            DebrisCount(span.x * span.y * span.z),
+			            span * 0.35F, 0.5F);
+			return;
+		}
+}
+
 		void ContainerEntity::Render3D() {
 			SPADES_MARK_FUNCTION();
 
@@ -275,8 +312,21 @@ void ContainerEntity::Flinch(int index) {
 				ox = cy;
 				oy = -cx;
 			}
+			// The hit's own answer in the legs: a quick hop off
+			// the ground, two blocks at the crest and back inside
+			// three quarters of a second, riding the same clock
+			// the shudder nods on.
+			static constexpr float kHopTime = 0.75F;
+			static constexpr float kHopHeight = 2.0F;
+			const float since = clock - flinch_at;
+			float hop = 0.0F;
+			if (since < kHopTime)
+				hop = kHopHeight *
+				  std::sin(since / kHopTime * 3.1415926F);
 			Matrix4 matrix = Matrix4::Translate(
-			  position - MakeVector3(ox, oy, (bb.max.z - sink) * scale));
+			  position - MakeVector3(ox, oy,
+			                         (bb.max.z - sink) * scale +
+			                         hop));
 			if (face != 0) {
 				static constexpr float kQuarterTurn = 1.5707963F;
 				matrix = matrix *
@@ -287,7 +337,6 @@ void ContainerEntity::Flinch(int index) {
 			// shudder, a small nod about its anchor, that the
 			// shooter sees where the swallowed shot went down.
 			static constexpr float kFlinchTime = 0.25F;
-			const float since = clock - flinch_at;
 			if (since < kFlinchTime) {
 				const float t = since / kFlinchTime;
 				matrix = matrix * Matrix4::Rotate(
@@ -352,6 +401,15 @@ void ContainerEntity::Flinch(int index) {
 				// the server does, so both sides derive the same cells
 				// from the same data.
 				const bool turned = (c.face & 1) != 0;
+				// The drawn box's own half extents in the world, the
+				// same quarter turn the footprint and the box apply,
+				// that the burst scatters across the whole model it
+				// fells.
+				const float hx = (turned ? dims.y : dims.x) *
+				  word_model.scale * 0.5F;
+				const float hy = (turned ? dims.x : dims.y) *
+				  word_model.scale * 0.5F;
+				const float hz = dims.z * word_model.scale * 0.5F;
 				// A wall-hugging model leans its anchor on the wall's
 				// own face - the same flush the server's footprint
 				// makes, so both sides lend the map the same cells.
@@ -399,6 +457,7 @@ void ContainerEntity::Flinch(int index) {
 				stood.at = pos + MakeVector3(
 				  0.0F, 0.0F,
 				  -dims.z * word_model.scale * 0.5F);
+				stood.half = MakeVector3(hx, hy, hz);
 				now_stood.push_back(stood);
 				cli.AddLocalEntity(stmp::make_unique<ContainerEntity>(
 					cli, std::move(model), pos, word_model.scale,
@@ -435,14 +494,20 @@ void ContainerEntity::Flinch(int index) {
 						if (!s.breakable || s.decoration ||
 						    !s.drawn)
 							continue;
+						const int drops = DebrisCount(
+						  s.half.x * s.half.y * s.half.z * 8.0F);
 						if (s.frame) {
+							const int each = drops > 2 ? drops / 2 : 1;
 							PropDebris(cli, s.at,
-							          FrameTone(frame_pick++), 16);
+							          FrameTone(frame_pick++), each,
+							          s.half * 0.7F, 1.0F);
 							PropDebris(cli, s.at,
-							          FrameTone(frame_pick++), 16);
+							          FrameTone(frame_pick++), each,
+							          s.half * 0.7F, 1.0F);
 						} else {
 							PropDebris(cli, s.at,
-							          PropTone(s.path), 28);
+							          PropTone(s.path), drops,
+							          s.half * 0.7F, 1.0F);
 						}
 					}
 			}

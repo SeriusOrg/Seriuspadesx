@@ -2066,17 +2066,12 @@ namespace spades {
 			c = audioDevice->RegisterSound(SampleRandomElement(snds));
 			audioDevice->Play(c.GetPointerOrNull(), hitPos, param);
 		}
-		// A puff of the stuff the box itself is made of,
-		// that the eye follows where the shot went down.
-		const Vector4 tone =
-			  ContainerEntity::PropColour(propIndex);
-		const auto channel = [](float c) {
-			return static_cast<int>(c * 255.0F + 0.5F);
-		};
-		EmitBlockFragments(
-			hitPos,
-			IntVector3(channel(tone.x), channel(tone.y),
-			            channel(tone.z)));
+		// A puff of the stuff the box itself is made of, the
+		// same drops the fall throws at half the size, and
+		// the box's own startle at the shot it took: the eye
+		// follows where the shot went down.
+		ContainerEntity::HitDebris(propIndex, hitPos);
+		ContainerEntity::Flinch(propIndex);
 		}
 
 		void Client::LocalPlayerHitProp(int containerIndex) {

@@ -145,6 +145,10 @@ namespace spades {
 			/** The named container shudders: a hit it survives
 			 *  still shows where the bullet went. */
 			static void Flinch(int index);
+			/** The burst a surviving hit throws from the spot the
+			 *  shot went down: the kind's own tone at half the
+			 *  fall's own size. */
+			static void HitDebris(int index, Vector3 pos);
 			/** The container's name, or the empty string when no
 			 *  container of that index is standing. */
 			static std::string ContainerName(int index);

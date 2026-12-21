@@ -680,7 +680,6 @@ namespace spades {
 			Vector3 muzzle = GetToolOrigin() + (dir * 0.01F);
 			// The shot the server hears: the barrel's own ray,
 			// kept before the spread walks the pellets away.
-			const Vector3 aimDir = dir;
 
 			// The loot mode's RPG fires a rocket, not a bullet:
 			// the word crosses the wire the tower defense's dress
@@ -733,6 +732,7 @@ namespace spades {
 			// once per trigger pull, and the server counts the hits.
 			int propBreak = -1;
 			std::vector<Vector3> shotMines;
+			std::vector<Vector3> propShotDirs;
 			float propBreakDist = 0.0F;
 
 			Vector3 pelletDir = dir;
@@ -878,6 +878,8 @@ namespace spades {
 						propBreak = propIndex;
 						propBreakDist = propDist;
 					}
+					if (isLocal)
+						propShotDirs.push_back(dir);
 				} else if (mapResult.hit && hitBlockDist2D <= FOG_DISTANCE &&
 					(!hitPlayer || hitBlockDist2D < hitPlayerDist2D)) {
 					finalHitPos = mapResult.hitPos;
@@ -974,11 +976,13 @@ namespace spades {
 			if (listener && isLocal && propBreak >= 0)
 				listener->LocalPlayerHitProp(propBreak);
 
-			// The server hears the shot itself, wherever it went:
-			// its own boxes answer the ray, and its own count of
-			// the hits decides the fall.
+			// The server hears every pellet its boxes took, one
+			// ray apiece: its own boxes answer each, and its own
+			// count of the hits decides the fall.
 			if (listener && isLocal)
-				listener->LocalPlayerShotRay(muzzle, aimDir);
+				for (const Vector3 &pelletRay : propShotDirs)
+					listener->LocalPlayerShotRay(muzzle,
+					                             pelletRay);
 
 				// The shot tripped a placed mine: the server books the
 				// burst, the plate's place its own word.
