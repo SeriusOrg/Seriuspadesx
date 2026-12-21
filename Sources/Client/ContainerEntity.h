@@ -105,18 +105,21 @@ namespace spades {
 			AABB3 box;             // the drawn box, baked into world space
 			AABB3 shot_box;        // the shot's own cut of the drawn box
 			int hits = 0;          // the kind's own hits; 0: unbreakable
+			int hits_left = 0;     // the count this box still stands
 			Vector4 colour;       // the tone the kind breaks into
 			bool dead = false;
 			bool decoration = false;  // the seen-only kind: walked through, shot over
 			float sink = 0.0F;  // the draw's drop of the mesh, in voxels
 			float clock = 0.0F;      // the entity's own seconds
 			float flinch_at = -10.0F; // when a shot was last felt
+			std::string key;      // the packet's own name for this stand
 
 		public:
 			ContainerEntity(Client &client, Handle<IModel> model, Vector3 position,
 			                 float scale, int face, int index, int hits,
 			                 Vector4 colour, const std::string &name,
-			                 bool decoration, float sink, float shot);
+			                 bool decoration, float sink, float shot,
+			                 const std::string &key);
 			~ContainerEntity();
 
 			bool Update(float dt) override;
@@ -145,6 +148,11 @@ namespace spades {
 			/** The named container shudders: a hit it survives
 			 *  still shows where the bullet went. */
 			static void Flinch(int index);
+			/** One pellet of the local player's own shot lands on
+			 * the named container: the client keeps the count, and
+			 * the box that has none left falls on the spot -
+			 * true when it fell, the word the server is told. */
+			static bool LocalShot(int index);
 			/** The burst a surviving hit throws from the spot the
 			 *  shot went down: the kind's own tone at half the
 			 *  fall's own size. */

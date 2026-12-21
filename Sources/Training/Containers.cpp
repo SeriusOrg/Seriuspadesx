@@ -1970,53 +1970,28 @@ bool Containers::on_chat(Host& h, int player, const std::string& text) {
     // buttons add their verbs on top: " put" hands a thing to a box,
     // " drop" removes it for good, " use" empties a case. Anything
     // else is not this feature's command.
-    // /break <box>: the local shooter's own report of a shot
-    // that found a prop's box - the client never decides when
-    // a thing falls, the server counts the hits and the map
-    // agrees.
-    if (text.rfind("/break", 0) == 0) {
+    // /broke <box>: the client's own word that a prop fell:
+    // it counts the hits its pellets land and fells the box
+    // on the spot; the server agrees and tells the rest.
+    if (text.rfind("/broke", 0) == 0) {
+        // The shooter's own word that a box fell: the client
+        // counts the hits its pellets land and fells the box
+        // on the spot, and the server agrees - the standing
+        // set is sent anew and every eye reads the fall. A
+        // word the standing set cannot answer (a box another
+        // shot felled first, an index the last packet moved
+        // past) is simply dropped: the next packet is the
+        // truth the eyes already hold.
         char* end = nullptr;
         const long box = std::strtol(text.c_str() + 6, &end, 10);
-        if (end != text.c_str() + 6 &&
-            box >= 0 && box < static_cast<long>(standing.size())) {
-            // The shooter's own ears hear the box answer: the
-            // count it still stands, or the fall itself. A hit
-            // that nothing answers reads as a shot the wind
-            // took, and a box no shot can fell says so too.
-            const std::string name = kinds[standing[box].kind].name;
-            const size_t before = standing.size();
-            if (hit_box(static_cast<int>(box))) {
-                if (standing.size() < before)
-                    h.say("The " + name + " falls.");
-                else
-                    h.say("The " + name + " takes the shot, " +
-                          std::to_string(hits_left[box]) +
-                          " more to go.", player);
-            } else {
-                h.say("The " + name + " takes no shot.", player);
-            }
-        }
-        return true;
-    }
-    if (text.rfind("/shot", 0) == 0) {
-        // The shooter's ray in plain words: the muzzle at a
-        // hundredth of a block, the barrel in thousandths. The
-        // server tests its own boxes against the shot, its own
-        // count of the hits decides the fall.
-        float v[6];
-        int at = 0;
-        const char* walk = text.c_str() + 5;
-        while (at < 6) {
-            char* end = nullptr;
-            const long n = std::strtol(walk, &end, 10);
-            if (end == walk) break;
-            v[at++] = static_cast<float>(n);
-            walk = end;
-        }
-        if (at == 6) {
-            shot_ray(h, player, v[0] * 0.01F, v[1] * 0.01F,
-                     v[2] * 0.01F, v[3] * 0.001F, v[4] * 0.001F,
-                     v[5] * 0.001F);
+        if (end != text.c_str() + 6 && box >= 0 &&
+            box < static_cast<long>(standing.size()) &&
+            box < static_cast<long>(hits_left.size()) &&
+            hits_left[box] > 0) {
+            const std::string name =
+              kinds[standing[box].kind].name;
+            break_box(static_cast<int>(box));
+            h.say("The " + name + " falls.");
         }
         return true;
     }
@@ -2735,16 +2710,6 @@ void Containers::settle() {
     if (fell) say();
 }
 
-bool Containers::hit_box(int box) {
-    if (box < 0 || box >= static_cast<int>(standing.size()))
-        return false;
-    if (box >= static_cast<int>(hits_left.size()) ||
-        hits_left[box] == 0)
-        return false;  // the kind never made this box breakable
-    if (--hits_left[box] == 0) break_box(box);
-    return true;
-}
-
 void Containers::break_box(int box) {
     if (box < 0 || box >= static_cast<int>(standing.size())) return;
     const StandingContainer s = standing[box];
@@ -2857,111 +2822,6 @@ void Containers::break_in_blast(float x, float y, float z,
           std::to_string(off_hits) + ", unsized near " +
           std::to_string(off_size) + ", " +
           std::to_string(breakable) + " breakable standing");
-}
-void Containers::shot_ray(Host& h, int player, float ox, float oy,
-                          float oz, float dx, float dy, float dz) {
-    // The server's own test of the shot: every breakable box
-    // the standing set carries is baked the way its clients
-    // bake it - the same anchor, the same extents, the same
-    // cut of the top the kind's own shot word names - and the
-    // one the ray enters first takes the hit. The ray comes
-    // off the wire near unit length, so the reach it carries
-    // says so.
-    const float o[3] = {ox, oy, oz};
-    const float d[3] = {dx, dy, dz};
-    int best = -1;
-    float best_t = 128.0F;
-    for (size_t box = 0; box < standing.size(); ++box) {
-        const StandingContainer& s = standing[box];
-        const ContainerKind& k = kinds[s.kind];
-        if (box >= hits_left.size() || hits_left[box] == 0)
-            continue;
-        if (!(k.scale > 0.0F)) continue;
-        const bool measured = k.vox_x >= 1 && k.vox_y >= 1 &&
-                              k.vox_z >= 1;
-        float ax, ay, ex, ey;
-        float lo[3], hi[3];
-        if (measured) {
-            ex = k.vox_x * 0.5F * k.scale;
-            ey = k.vox_y * 0.5F * k.scale;
-            if ((s.face & 1) != 0) {
-                const float turn = ex;
-                ex = ey;
-                ey = turn;
-            }
-            const training::ContainerFootprint f =
-              standing_footprint(k, s.x, s.y, s.z, s.face);
-            ax = f.anchor_x;
-            ay = f.anchor_y;
-            lo[2] = static_cast<float>(s.z) +
-                    k.sink * k.scale - k.vox_z * k.scale;
-            hi[2] = static_cast<float>(s.z) + k.sink * k.scale;
-        } else {
-            // A kind the game's own files never sized answers
-            // at its anchor alone, a block and a half either
-            // way and two and a half down - the same word the
-            // burst gives it. Only a client that drew the box
-            // sends the ray, so the answer never walls what no
-            // eye sees.
-            ax = static_cast<float>(s.x) + 0.5F;
-            ay = static_cast<float>(s.y) + 0.5F;
-            ex = 1.5F;
-            ey = 1.5F;
-            lo[2] = static_cast<float>(s.z) - 2.5F;
-            hi[2] = static_cast<float>(s.z);
-        }
-        lo[0] = ax - ex;
-        lo[1] = ay - ey;
-        hi[0] = ax + ex;
-        hi[1] = ay + ey;
-        // The shot's own cut: the kind's own depth kept down
-        // from the mesh's top - the air under a plate swallows
-        // nothing.
-        if (measured && k.shot > 0.0F && hi[2] > lo[2] + k.shot * k.scale)
-            hi[2] = lo[2] + k.shot * k.scale;
-        // The slab test: in on the nearest face, out on the far
-        // one - an empty span is a miss.
-        float tmin = 0.0F, tmax = best_t;
-        bool miss = false;
-        for (int i = 0; i < 3; ++i) {
-            if (d[i] > -1.0E-8F && d[i] < 1.0E-8F) {
-                if (o[i] < lo[i] || o[i] > hi[i]) {
-                    miss = true;
-                    break;
-                }
-                continue;
-            }
-            float t1 = (lo[i] - o[i]) / d[i];
-            float t2 = (hi[i] - o[i]) / d[i];
-            if (t1 > t2) {
-                const float turn = t1;
-                t1 = t2;
-                t2 = turn;
-            }
-            if (t1 > tmin) tmin = t1;
-            if (t2 < tmax) tmax = t2;
-            if (tmin > tmax) {
-                miss = true;
-                break;
-            }
-        }
-        if (miss || tmin < 0.1F || tmin >= best_t) continue;
-        best = static_cast<int>(box);
-        best_t = tmin;
-    }
-    if (best < 0) return;
-    // The shooter's own ears hear the box answer: the count it
-    // still stands, or the fall itself.
-    const std::string name = kinds[standing[best].kind].name;
-    const size_t before = standing.size();
-    if (hit_box(best)) {
-        if (standing.size() < before)
-            h.say("The " + name + " falls.");
-        else
-            h.say("The " + name + " takes the shot, " +
-                  std::to_string(hits_left[best]) +
-                  " more to go.", player);
-    }
 }
 
 }  // namespace feature

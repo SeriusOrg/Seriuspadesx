@@ -2075,36 +2075,19 @@ namespace spades {
 		}
 
 		void Client::LocalPlayerHitProp(int containerIndex) {
-		SPADES_MARK_FUNCTION();
+			SPADES_MARK_FUNCTION();
 
-		// The local eye's own answer to the shot its pellets
-		// found: the shudder alone. The server hears the shot's
-		// ray itself and counts the hits its own boxes take -
-		// the fall is never the shooter's word to send.
-		ContainerEntity::Flinch(containerIndex);
-	}
-
-		void Client::LocalPlayerShotRay(Vector3 muzzle, Vector3 dir) {
-		SPADES_MARK_FUNCTION();
-
-		// Only the loot mode's server reads the ray; any other
-		// world would hear it as a shout.
-		if (!Stalkah::IsMode(*this))
-			return;
-		// The ray in plain words: the eye at a hundredth of a
-		// block, the barrel in thousandths. The server tests its
-		// own boxes against the shot and answers the count itself.
-		const auto fixed = [](float v, float scale) {
-			return std::to_string(
-			  static_cast<int>(v * scale));
-		};
-		activeNet->SendChat("/shot " + fixed(muzzle.x, 100.0F) +
-		                    " " + fixed(muzzle.y, 100.0F) +
-		                    " " + fixed(muzzle.z, 100.0F) +
-		                    " " + fixed(dir.x, 1000.0F) +
-		                    " " + fixed(dir.y, 1000.0F) +
-		                    " " + fixed(dir.z, 1000.0F), true);
-	}
+			// The local shooter's own count: the client keeps the
+			// hits its pellets land, and the box that has none left
+			// falls on the spot - the same burst a packet-read fall
+			// throws. The server only hears the word of the fall
+			// itself: it places the props and learns which came
+			// down, nothing more.
+			if (ContainerEntity::LocalShot(containerIndex) &&
+			    Stalkah::IsMode(*this))
+				activeNet->sendChat(
+				    "/broke " + std::to_string(containerIndex), true);
+		}
 
 		void Client::LocalPlayerShotMine(Vector3 pos) {
 			SPADES_MARK_FUNCTION();

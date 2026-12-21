@@ -1671,12 +1671,9 @@ namespace spades {
 			// sees the dust the furniture answers with.
 			void BulletHitProp(Vector3 hitPos, int propIndex)
 			    override;
-			// A local shot landed on a breakable prop: the server
-			// hears the box's index and counts the hits itself.
+			// One local pellet landed on a breakable prop: the
+			// client counts the hit, and a box that falls says so.
 			void LocalPlayerHitProp(int containerIndex) override;
-			// Every shot the local player fires: the ray crosses
-			// the wire and the server's own boxes answer it.
-			void LocalPlayerShotRay(Vector3 muzzle, Vector3 dir) override;
 			// A local shot tripped a placed mine: the server hears
 			// the plate's place and pays the burst itself.
 			void LocalPlayerShotMine(Vector3 pos) override;

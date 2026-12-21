@@ -173,6 +173,13 @@ namespace spades {
 			// A whole map's turn, or a mass vanish no fall
 			// explains, is no fall to read.
 			constexpr int kMaxFellAtOnce = 24;
+
+			// The falls the client itself brought down, between
+			// the packets: the burst was already thrown where the
+			// box stood, so the packet that agrees with the fall
+			// reads it out of the set quietly, without a second
+			// burst.
+			std::set<std::string> locally_felled;
 		} // namespace
 
 		ContainerEntity::ContainerEntity(Client &client, Handle<IModel> model,
@@ -181,11 +188,13 @@ namespace spades {
 		                                  Vector4 colour,
 		                                  const std::string &name,
 		                                  bool decoration,
-		                                  float sink, float shot)
+		                                  float sink, float shot,
+		                                  const std::string &key)
 		    : client(client), model(std::move(model)), position(position),
 		      scale(scale), face(face), index(index), hits(hits),
+		      hits_left(hits),
 		      colour(colour), name(name), decoration(decoration),
-		      sink(sink) {
+		      sink(sink), key(key) {
 			// The drawn box, baked into world space: the
 			// same turn and scale Render3D draws with, and a
 			// quarter turn only ever swaps the x and y extents.
@@ -242,6 +251,49 @@ void ContainerEntity::Flinch(int index) {
 			e->flinch_at = e->clock;
 			return;
 		}
+}
+
+// One pellet of the local player's own shot: the count the
+// client keeps decides the fall, on the spot and at once -
+// the same burst a packet-read fall throws, at the full
+// size, and the box is gone from the standing set. True
+// when the box fell: the server hears the word and agrees
+// with its own standing set.
+bool ContainerEntity::LocalShot(int index) {
+	for (ContainerEntity *e : Registry())
+		if (e->index == index && !e->dead) {
+			// A kind no shot fells keeps its stand.
+			if (e->hits <= 0)
+				return false;
+			if (e->hits_left > 0)
+				--e->hits_left;
+			if (e->hits_left > 0)
+				return false;
+			e->dead = true;
+			// The fall's own burst, and the packet that
+			// agrees with the fall reads it out of the set
+			// without a second burst.
+			locally_felled.insert(e->key);
+			const Vector3 span = e->box.max - e->box.min;
+			const Vector3 at =
+			  (e->box.min + e->box.max) * 0.5F;
+			const int drops =
+			  DebrisCount(span.x * span.y * span.z);
+			if (e->name.rfind("Frame ", 0) == 0) {
+				const int each = drops > 2 ? drops / 2 : 1;
+				PropDebris(e->client, at,
+				           FrameTone(frame_pick++), each,
+				           span * 0.35F, 1.0F);
+				PropDebris(e->client, at,
+				           FrameTone(frame_pick++), each,
+				           span * 0.35F, 1.0F);
+			} else {
+				PropDebris(e->client, at, e->colour, drops,
+				           span * 0.35F, 1.0F);
+			}
+			return true;
+		}
+	return false;
 }
 
 // The burst a surviving hit leaves where the shot went
@@ -469,7 +521,8 @@ void ContainerEntity::HitDebris(int index, Vector3 pos) {
 					word_model.name,
 					word_model.decoration != 0,
 					static_cast<float>(word_model.sink) * 0.1F,
-					static_cast<float>(word_model.shot)));
+					static_cast<float>(word_model.shot),
+					stood.key));
 			}
 			// The falls, read out of the two sets: every breakable,
 			// drawn box the last packet stood and this one no
@@ -494,6 +547,12 @@ void ContainerEntity::HitDebris(int index, Vector3 pos) {
 						if (!s.breakable || s.decoration ||
 						    !s.drawn)
 							continue;
+						// A fall the client itself brought down
+						// already spoke its burst where the box
+						// stood: the packet that agrees reads
+						// it out of the set quietly.
+						if (locally_felled.count(s.key) != 0)
+							continue;
 						const int drops = DebrisCount(
 						  s.half.x * s.half.y * s.half.z * 8.0F);
 						if (s.frame) {
@@ -513,6 +572,7 @@ void ContainerEntity::HitDebris(int index, Vector3 pos) {
 			}
 			last_map = map;
 			last_stood = std::move(now_stood);
+			locally_felled.clear();
 
 			// The breakable count names the boxes the shot test
 			// answers: zero standing means every pellet flies through

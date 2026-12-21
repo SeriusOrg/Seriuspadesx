@@ -101,19 +101,14 @@ namespace spades {
 			 *  no bullet vanishes unseen. */
 			virtual void BulletHitProp(Vector3 /*hitPos*/,
 			                          int /*propIndex*/) {}
-			/** Called when the local player's shot lands on a
-			 * breakable prop: the index names the container the
-			 * server is told about. */
+			/** Called once for every local pellet that lands on
+			 * a breakable prop: the index names the container
+			 * whose count the client keeps. */
 			virtual void LocalPlayerHitProp(int /*containerIndex*/) {}
 			/** Called when the local player's shot trips a placed
 			*  mine: the position names the plate the server is
 			*  told about. */
 			virtual void LocalPlayerShotMine(Vector3 /*pos*/) {}
-			/** Every shot the local player fires: the ray names the
-			 *  muzzle and the barrel - the server's own boxes
-			 *  answer it. */
-			virtual void LocalPlayerShotRay(Vector3 /*muzzle*/,
-			                                Vector3 /*dir*/) {}
 			virtual void AddBulletTracer(Player& player, Vector3 muzzlePos, Vector3 hitPos) = 0;
 
 			virtual void GrenadeExploded(const Grenade&) = 0;

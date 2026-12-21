@@ -727,13 +727,10 @@ namespace spades {
 			// The custom state data, optionally set by `BulletHitPlayer`'s implementation
 			std::unique_ptr<IBulletHitScanState> stateCell;
 
-			// A breakable prop may stand in the shot's way: the local
-			// shooter names the nearest box their pellets found,
-			// once per trigger pull, and the server counts the hits.
-			int propBreak = -1;
+			// A breakable prop may stand in the shot's way: the
+			// local shooter counts the hits in the client, and the
+			// box that has none left falls on the spot.
 			std::vector<Vector3> shotMines;
-			std::vector<Vector3> propShotDirs;
-			float propBreakDist = 0.0F;
 
 			Vector3 pelletDir = dir;
 			for (int i = 0; i < pellets; i++) {
@@ -873,13 +870,11 @@ namespace spades {
 					if (listener)
 						listener->BulletHitProp(finalHitPos,
 						                        propIndex);
-					if (isLocal &&
-					    (propBreak < 0 || propDist < propBreakDist)) {
-						propBreak = propIndex;
-						propBreakDist = propDist;
-					}
-					if (isLocal)
-						propShotDirs.push_back(dir);
+					// The local shooter's own count: the client keeps
+					// the hits, and the box that has none left falls
+					// on the spot - the server only hears the fall.
+					if (listener && isLocal)
+						listener->LocalPlayerHitProp(propIndex);
 				} else if (mapResult.hit && hitBlockDist2D <= FOG_DISTANCE &&
 					(!hitPlayer || hitBlockDist2D < hitPlayerDist2D)) {
 					finalHitPos = mapResult.hitPos;
@@ -970,19 +965,6 @@ namespace spades {
 				if (listener)
 					listener->AddBulletTracer(*this, muzzle, finalHitPos);
 			} // one pellet done
-
-			// The shot found a breakable prop: the server hears the
-			// box, its own count of the hits decides the fall.
-			if (listener && isLocal && propBreak >= 0)
-				listener->LocalPlayerHitProp(propBreak);
-
-			// The server hears every pellet its boxes took, one
-			// ray apiece: its own boxes answer each, and its own
-			// count of the hits decides the fall.
-			if (listener && isLocal)
-				for (const Vector3 &pelletRay : propShotDirs)
-					listener->LocalPlayerShotRay(muzzle,
-					                             pelletRay);
 
 				// The shot tripped a placed mine: the server books the
 				// burst, the plate's place its own word.

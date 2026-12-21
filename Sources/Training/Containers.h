@@ -146,22 +146,10 @@ public:
     // is sent anew. The server calls this after every map edit.
     void settle();
 
-    // A shot landed on a breakable prop: one hit off its
-    // count, and the last one fells it - its cells return to
-    // the map and the standing set is sent. False when no
-    // such breakable box stands.
-    bool hit_box(int box);
     // A blast reaches the boxes' cells: every breakable box
     // the circle touches takes a hit, the fallen ones freed
     // on the spot.
     void break_in_blast(float x, float y, float z, float reach);
-
-    // A shooter's ray, as their own word said it: the boxes are
-    // baked here the way their clients bake them, and the one
-    // the ray enters first takes the hit - the server's own
-    // count alone decides the fall.
-    void shot_ray(Host& h, int player, float ox, float oy, float oz,
-                  float dx, float dy, float dz);
 
     // The kinds the file named (or the defaults), the containers
     // standing on the map, and how many the mode scatters.
