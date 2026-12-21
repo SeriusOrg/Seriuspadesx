@@ -10,7 +10,8 @@ namespace host {
 
 VoxelMap::VoxelMap()
     : cols_(static_cast<size_t>(SX) * SY, 0),
-      colors_(static_cast<size_t>(SX) * SY * SZ, 0) {}
+      colors_(static_cast<size_t>(SX) * SY * SZ, 0),
+      props_(static_cast<size_t>(SX) * SY * SZ / 64, 0) {}
 
 void VoxelMap::set(int x, int y, int z, uint32_t argb) {
     if (!valid(x, y, z)) return;
@@ -22,6 +23,7 @@ void VoxelMap::clear(int x, int y, int z) {
     if (!valid(x, y, z)) return;
     cols_[idx2(x, y)] &= ~(1ull << z);
     colors_[idx3(x, y, z)] = 0;
+    props_[idx3(x, y, z) >> 6] &= ~(1ull << (idx3(x, y, z) & 63));
 }
 
 // --- the file format ---------------------------------------------------------
@@ -78,12 +80,19 @@ bool VoxelMap::load_vxl(const uint8_t* v, size_t len, std::string& err) {
 bool VoxelMap::is_surface(int x, int y, int z) const {
     if (!solid(x, y, z)) return false;
     if (z == 0) return true;
-    if (x > 0 && !solid(x - 1, y, z)) return true;
-    if (x + 1 < SX && !solid(x + 1, y, z)) return true;
-    if (y > 0 && !solid(x, y - 1, z)) return true;
-    if (y + 1 < SY && !solid(x, y + 1, z)) return true;
-    if (z > 0 && !solid(x, y, z - 1)) return true;
-    if (z + 1 < SZ && !solid(x, y, z + 1)) return true;
+    // A prop block is no cover: the map a joining client reads
+    // keeps the colour of the ground under a bed and the wall
+    // behind a cabinet, the same wall the eye that hides the
+    // prop itself still sees.
+    const auto covers = [&](int x, int y, int z) {
+        return solid(x, y, z) && !is_prop(x, y, z);
+    };
+    if (x > 0 && !covers(x - 1, y, z)) return true;
+    if (x + 1 < SX && !covers(x + 1, y, z)) return true;
+    if (y > 0 && !covers(x, y - 1, z)) return true;
+    if (y + 1 < SY && !covers(x, y + 1, z)) return true;
+    if (z > 0 && !covers(x, y, z - 1)) return true;
+    if (z + 1 < SZ && !covers(x, y, z + 1)) return true;
     return false;
 }
 
@@ -188,10 +197,18 @@ void VoxelMap::random_point(int x1, int y1, int x2, int y2, std::mt19937& rng, i
 
 // --- edits -------------------------------------------------------------------
 
-bool VoxelMap::build_point(int x, int y, int z, uint32_t argb) {
+bool VoxelMap::build_point(int x, int y, int z, uint32_t argb,
+                           bool prop) {
     if (!valid(x, y, z)) return false;
+    // A prop takes no cell the map itself keeps: the block the
+    // model stands for is never a wall's own.
+    if (prop && solid(x, y, z)) return false;
     if (!has_neighbors(x, y, z) || z >= 62) return false;
     set(x, y, z, argb);
+    if (prop) {
+        const size_t i = idx3(x, y, z);
+        props_[i >> 6] |= 1ull << (i & 63);
+    }
     return true;
 }
 

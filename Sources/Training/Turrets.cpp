@@ -418,11 +418,11 @@ bool Turrets::turret_place(Player& p, int level, std::string& reply) {
     const uint32_t rgb = kTurretColour[static_cast<size_t>(level) - 1];
     w.turret_colour_said(rgb);
     std::vector<Cell> built;
-    if (w.map.build_point(hx, hy, hz - 1, 0x7F000000u | rgb)) {
+    if (w.map.build_point(hx, hy, hz - 1, 0x7F000000u | rgb, true)) {
         built.push_back(Cell{hx, hy, hz - 1});
         w.turret_block_built(hx, hy, hz - 1);
     }
-    if (w.map.build_point(hx, hy, hz - 2, 0x7F000000u | rgb)) {
+    if (w.map.build_point(hx, hy, hz - 2, 0x7F000000u | rgb, true)) {
         built.push_back(Cell{hx, hy, hz - 2});
         w.turret_block_built(hx, hy, hz - 2);
     }

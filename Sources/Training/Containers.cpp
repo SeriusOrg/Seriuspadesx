@@ -1207,7 +1207,7 @@ void Containers::on_start(Host& h) {
                                      : 0x7Fu;
                         if (w.map.build_point(
                               cx, cy, cz,
-                              (health << 24) | kPropBlockColour)) {
+                              (health << 24) | kPropBlockColour, true)) {
                             built.push_back(
                               Cell{cx, cy, cz});
                             box_cells[i].push_back(
@@ -2696,7 +2696,7 @@ void Containers::move_cells(size_t box, int old_z) {
                   k.hits > 0 ? prop_block_health(k.hits) : 0x7Fu;
                 if (w.map.build_point(
                       cx, cy, cz,
-                      (health << 24) | kPropBlockColour)) {
+                      (health << 24) | kPropBlockColour, true)) {
                     built.push_back(Cell{cx, cy, cz});
                     box_cells[box].push_back(
                       Cell{cx, cy, cz});

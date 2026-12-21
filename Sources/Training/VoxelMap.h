@@ -66,8 +66,12 @@ public:
     bool has_neighbors(int x, int y, int z) const;
 
     // Place a block the way vxl.pyx build_point does: on the map, above the
-    // bottom two layers, touching something. False if refused.
-    bool build_point(int x, int y, int z, uint32_t argb);
+    // bottom two layers, touching something. False if refused. A prop
+    // block - one a model stands in the place of - is marked as such: it
+    // takes no cell the map itself keeps, and the colours the saved map
+    // writes count it as no cover.
+    bool build_point(int x, int y, int z, uint32_t argb,
+                     bool prop = false);
 
     // Remove a block and whatever it was holding up: vxl.pyx destroy_point.
     // Every voxel removed - the block itself first - is appended to `removed`
@@ -86,6 +90,18 @@ private:
         return (static_cast<size_t>(y) * SX + x) * SZ + static_cast<size_t>(z);
     }
     bool is_surface(int x, int y, int z) const;
+    // The prop blocks - the cells the containers and the sentry
+    // pillars lend the map, which their models draw over and the
+    // clients hide: solid to every shot and step, cover to no
+    // colour. The map a joining client is handed keeps the colours
+    // of the blocks they stand over and lean on, the same wall the
+    // eye that hides the prop still sees.
+    std::vector<uint64_t> props_;
+    bool is_prop(int x, int y, int z) const {
+        if (!valid(x, y, z)) return false;
+        const size_t i = idx3(x, y, z);
+        return ((props_[i >> 6] >> (i & 63)) & 1ull) != 0ull;
+    }
     // Flood from (x,y,z) through solid voxels. Reaching z >= 62 means it is
     // held up and nothing happens; otherwise the whole component falls.
     int check_node(int x, int y, int z, std::vector<Cell>* removed);
