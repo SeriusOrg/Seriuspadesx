@@ -31,6 +31,7 @@
 #include <Core/FileManager.h>
 #include <Core/Settings.h>
 #include <Core/TdTiming.h>
+#include <Training/Armory.h>
 #include <Training/Server.h>
 #include <Training/Tuning.h>
 
@@ -274,10 +275,87 @@ namespace spades {
 					stalkahSizes.push_back(std::move(size));
 				}
 			}
+			// The armory's own words too, read the same way: its
+			// reader runs once a run, and the main thread asks first -
+			// the server thread's own ask later answers nothing, and
+			// the paks keep their single stream for the main thread
+			// alone.
+			training::armory::LoadTuning();
+			// The run's own map and the tower defense's tuning words,
+			// read the same way: the thread only carries what the
+			// main thread read, never touching the paks itself.
+			std::string mapData, mapName, mapSettings;
+			const bool map_mode = run.mode == training::Mode::TowerDefense ||
+			                      run.mode == training::Mode::Ztalkah;
+			const std::string modeMap = run.mode == training::Mode::Ztalkah
+			                            ? std::string("Maps/Menu/GhostTown.vxl")
+			                            : towerDefenseMap;
+			std::string towerTuning, storeItems;
+			try {
+				if (map_mode && !modeMap.empty() &&
+				    FileManager::FileExists(modeMap.c_str())) {
+					mapData = FileManager::ReadAllBytes(modeMap.c_str());
+					mapName = modeMap;
+					std::string side = modeMap;
+					const size_t slash = side.rfind('/');
+					const size_t dot = side.rfind('.');
+					if (dot != std::string::npos &&
+					    (slash == std::string::npos || dot > slash))
+						side = side.substr(0, dot) + ".txt";
+					if (FileManager::FileExists(side.c_str()))
+						mapSettings =
+						    FileManager::ReadAllBytes(side.c_str());
+					SPLog("[Training] the named map %s rides the game files",
+					      modeMap.c_str());
+				} else if (run.mode == training::Mode::TowerDefense &&
+				           modeMap.empty() &&
+				           FileManager::FileExists(
+				               "Maps/Termina_FieldsTD.vxl")) {
+					mapData =
+					    FileManager::ReadAllBytes("Maps/Termina_FieldsTD.vxl");
+					if (FileManager::FileExists(
+					        "Maps/Termina_FieldsTD.txt"))
+						mapSettings =
+						    FileManager::ReadAllBytes(
+						        "Maps/Termina_FieldsTD.txt");
+					SPLog("[Training] the tower defense plays the "
+					      "shipped Termina Fields");
+				} else if (run.mode == training::Mode::TowerDefense &&
+				           modeMap.empty()) {
+					SPLog("[Training] no shipped Termina Fields in the "
+					      "game's files: rebuild the paks (Resources/"
+					      "mkpak) or the generated course stands in");
+				} else if (run.mode == training::Mode::Ztalkah) {
+					SPLog("[Training] no Ghost Town in the game's "
+					      "files: rebuild the paks (Resources/mkpak) or "
+					      "the generated course stands in");
+				}
+				if (run.mode == training::Mode::TowerDefense) {
+					auto text = [](const char* name) {
+						try {
+							if (FileManager::FileExists(name))
+								return FileManager::ReadAllBytes(
+								    name);
+						} catch (const std::exception& ex) {
+							SPLog("[Training] cannot read %s: %s",
+							      name, ex.what());
+						}
+						return std::string();
+					};
+					towerTuning = text("towerdefense.toml");
+					storeItems = text("Store/items.txt");
+				}
+			} catch (const std::exception& ex) {
+				SPLog("[Training] cannot read the run's own files: %s",
+				      ex.what());
+			}
+
 			impl->thread = std::thread([self, listenPort, run, timing, towerDefenseMap,
 			                            towerDefenseRoster, towerDefenseCoreX,
 			                            towerDefenseCoreY, testMap, stalkahToml,
-			                            stalkahSizes]() {
+			                            stalkahSizes, mapData, mapName,
+			                            mapSettings, towerTuning,
+			                            storeItems]() {
 				host::HostConfig cfg;
 				cfg.port = static_cast<uint16_t>(listenPort);
 				cfg.mode = run.mode;
@@ -294,78 +372,17 @@ namespace spades {
 				cfg.bind = run.mode == training::Mode::Ztalkah && run.lan
 				             ? "0.0.0.0"
 				             : "127.0.0.1";
-				// A map the Maps folder carries is played as a resource, read
-				// the same way every other asset is read - its settings .txt
-				// beside it too, and the server logs it by name. The setting
-				// only names a resource; a path the game cannot see falls back
-				// to map_file above, and a world with neither of them still
-				// stands the old road: the course, shipped in the paks, and
-				// behind it the generated one.
-				// Ztalkah stands on Ghost Town, the menu's own map, whatever
-				// the tower defense's setting says: the modes' grounds are
-				// their own, and the tower defense's roster stays untouched.
-				const bool map_mode = run.mode == training::Mode::TowerDefense ||
-				                      run.mode == training::Mode::Ztalkah;
-				const std::string modeMap = run.mode == training::Mode::Ztalkah
-				                              ? std::string("Maps/Menu/GhostTown.vxl")
-				                              : towerDefenseMap;
+				// The map's own bytes, the settings that ride beside
+				// it and the tower defense's tuning words were read
+				// on the main thread before this thread stood: the
+				// paks answer one caller at a time - the zip behind
+				// them keeps a single stream - and the reads would
+				// race the very files the game draws.
 				try {
-					if (map_mode &&
-					    !modeMap.empty() &&
-					    spades::FileManager::FileExists(modeMap.c_str())) {
-						cfg.map_data =
-						    spades::FileManager::ReadAllBytes(modeMap.c_str());
-						cfg.map_name = modeMap;
-						std::string side = modeMap;
-						const size_t slash = side.rfind('/');
-						const size_t dot = side.rfind('.');
-						if (dot != std::string::npos &&
-						    (slash == std::string::npos || dot > slash))
-							side = side.substr(0, dot) + ".txt";
-						if (spades::FileManager::FileExists(side.c_str()))
-							cfg.map_settings =
-							    spades::FileManager::ReadAllBytes(side.c_str());
-						SPLog("[Training] the named map %s rides the game files",
-						      modeMap.c_str());
-					} else if (run.mode == training::Mode::TowerDefense &&
-					    modeMap.empty() &&
-					    spades::FileManager::FileExists("Maps/Termina_FieldsTD.vxl")) {
-						cfg.map_data = spades::FileManager::ReadAllBytes("Maps/Termina_FieldsTD.vxl");
-						if (spades::FileManager::FileExists("Maps/Termina_FieldsTD.txt"))
-							cfg.map_settings =
-							    spades::FileManager::ReadAllBytes("Maps/Termina_FieldsTD.txt");
-						SPLog("[Training] the tower defense plays the shipped Termina Fields");
-					} else if (run.mode == training::Mode::TowerDefense && modeMap.empty()) {
-						// The paks carry the course with the game (Resources/mkpak
-						// packs Maps into pak005); an install whose paks are stale
-						// says so here instead of quietly standing the generated
-						// course in for Termina Fields.
-						SPLog("[Training] no shipped Termina Fields in the game's"
-						      " files: rebuild the paks (Resources/mkpak) or the"
-						      " generated course stands in");
-					} else if (run.mode == training::Mode::Ztalkah) {
-						// Ghost Town missing from the game's files: say so here
-						// instead of quietly standing the generated course in
-						// for the loot mode's own ground.
-						SPLog("[Training] no Ghost Town in the game's files: "
-						      "rebuild the paks (Resources/mkpak) or the "
-						      "generated course stands in");
-					}
+					cfg.map_data = mapData;
+					cfg.map_name = mapName;
+					cfg.map_settings = mapSettings;
 					if (run.mode == training::Mode::TowerDefense) {
-						// The mode's own tuning and store words come through the
-						// file manager: the paks carry them, and a copy in the
-						// user's resource folder wins as it does for any file.
-						auto text = [](const char* name) {
-							try {
-								if (spades::FileManager::FileExists(name))
-									return spades::FileManager::ReadAllBytes(name);
-							} catch (const std::exception& ex) {
-								SPLog("[Training] cannot read %s: %s", name, ex.what());
-							}
-							return std::string();
-						};
-						cfg.tuning_toml = text("towerdefense.toml");
-						cfg.store_items = text("Store/items.txt");
 						// The record book lives with the other bests, in the
 						// user's folder, where the singleplayer page reads it.
 						cfg.read_scores = [] { return client::Client::ReadTowerDefenseBests(); };
@@ -373,6 +390,8 @@ namespace spades {
 						  [](const std::vector<std::pair<std::string, int>>& book) {
 							  client::Client::WriteTowerDefenseBests(book);
 						  };
+							cfg.tuning_toml = towerTuning;
+							cfg.store_items = storeItems;
 					} else if (run.mode == training::Mode::Ztalkah) {
 						// The loot mode's words and its models' own voxels
 						// were read on the main thread before this thread
@@ -381,7 +400,7 @@ namespace spades {
 						// reads would race the very files the game draws.
 						cfg.stalkah_toml = stalkahToml;
 						cfg.model_sizes = std::move(stalkahSizes);
-					}
+						}
 					cfg.aim = self->aim;
 					cfg.map_vxl = testMap;
 					cfg.log = [](const std::string& line) { SPLog("[Training] %s", line.c_str()); };
