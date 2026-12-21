@@ -128,8 +128,8 @@ namespace spades {
 					  MakeVector3(0.0F, 0.0F, -1.4F);
 					ent->SetTrajectory(at + dir * 0.2F,
 					                 dir * 2.5F);
-					ent->SetRadius(0.16F +
-					  RandomVector().x * 0.09F);
+					ent->SetRadius(0.32F +
+					  RandomVector().x * 0.18F);
 					ent->SetLifeTime(1.0F, 0.0F, 0.25F);
 					ent->SetBlockHitAction(
 					  BlockHitAction::Delete);
@@ -437,12 +437,12 @@ void ContainerEntity::Flinch(int index) {
 							continue;
 						if (s.frame) {
 							PropDebris(cli, s.at,
-							          FrameTone(frame_pick++), 8);
+							          FrameTone(frame_pick++), 16);
 							PropDebris(cli, s.at,
-							          FrameTone(frame_pick++), 8);
+							          FrameTone(frame_pick++), 16);
 						} else {
 							PropDebris(cli, s.at,
-							          PropTone(s.path), 14);
+							          PropTone(s.path), 28);
 						}
 					}
 			}
