@@ -43,6 +43,10 @@ constexpr int kGrassRedDrift = 20;
 // opens on its free side and answers none.
 constexpr int kRoomMinFloor = 25;
 constexpr int kRoomWallShare = 90;
+// A corridor the walls' own line draws narrow: a patch a
+// side of four blocks or fewer is one, and a corridor
+// stands no furniture.
+constexpr int kRoomCorridorSide = 4;
 // The rooms' own furniture, drawn by the size the
 // ceiling's own flood counts: a small room under sixty
 // cells asks the frames and the chairs its own size
@@ -134,7 +138,9 @@ struct RoomPatch {
 // clean on the one level: a floor that breaks, cluttered
 // with blocks or split in storeys, is no floor the
 // furniture trusts. A patch under twenty-five cells
-// stands no furniture. A border cell counts for the room
+// stands no furniture, and a patch a side of four blocks
+// or fewer is a corridor that stands none either. A
+// border cell counts for the room
 // only against a wall, a neighbour solid at the ceiling's
 // plane or a lower ceiling answering within the four below;
 // nine of the ten the room asks, or it is no room - a
@@ -164,6 +170,10 @@ std::vector<RoomPatch> detect_rooms(World& w) {
                 std::vector<int> stack;
                 stack.push_back(x * 512 + y);
                 int walled = 0, open = 0;
+                // the flood's own bounds, the sides its
+                // span names
+                int span_x0 = 511, span_x1 = 0;
+                int span_y0 = 511, span_y1 = 0;
                 // The ceiling's own flood counts the room,
                 // every cell it covers; the floors the
                 // columns land on name the room's own main
@@ -178,6 +188,14 @@ std::vector<RoomPatch> detect_rooms(World& w) {
                     const int cx = cell / 512;
                     const int cy = cell % 512;
                     ++ceil_n;
+                    if (cx < span_x0)
+                        span_x0 = cx;
+                    if (cx > span_x1)
+                        span_x1 = cx;
+                    if (cy < span_y0)
+                        span_y0 = cy;
+                    if (cy > span_y1)
+                        span_y1 = cy;
                     // the floor under this ceiling cell
                     const uint64_t ccol =
                         w.phys_map.column(cx, cy);
@@ -244,7 +262,9 @@ std::vector<RoomPatch> detect_rooms(World& w) {
                 // column must land clean on the one level,
                 // the whole of the ceiling's area answered -
                 // a floor that breaks under its clutter or
-                // splits in storeys stands no furniture.
+                // splits in storeys stands no furniture,
+                // and a span a side of four blocks or fewer
+                // names a corridor that stands none.
                 int floor_star = 0, star_tally = 0;
                 for (int fl = 1; fl <= 63; ++fl)
                     if (floor_tally[fl] > star_tally) {
@@ -253,6 +273,10 @@ std::vector<RoomPatch> detect_rooms(World& w) {
                     }
                 if (ceil_n >= kRoomMinFloor &&
                     star_tally == ceil_n &&
+                    span_x1 - span_x0 >
+                      kRoomCorridorSide &&
+                    span_y1 - span_y0 >
+                      kRoomCorridorSide &&
                     walled * 100 >=
                       (walled + open) * kRoomWallShare) {
                     patch.ceil_n = ceil_n;
@@ -707,7 +731,8 @@ void Containers::on_start(Host& h) {
     // chair eight rolls in ten bringing its second seat
     // along. Two rolls in ten the room keeps its own quiet.
     // A map that carries no room stands no inside box at
-    // all.
+    // all, and a corridor - a patch a side of four blocks
+    // or fewer - stands none either.
     int rooms_floored = 0, pieces_stood = 0, slots_stood = 0;
     int frames_stood = 0;
     {
