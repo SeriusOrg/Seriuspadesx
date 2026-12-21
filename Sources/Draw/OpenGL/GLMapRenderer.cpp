@@ -508,21 +508,27 @@ namespace spades {
 					for (int z = viewOrigin.z - range; z <= viewOrigin.z + range; z++) {
 						if (z < 0 || z >= 63)
 							continue;
-						if (!m->IsSolidWrapped(x, y, z))
+						// The hidden blocks stay out of these inner faces:
+					// the Ztalkah props seat their collision in them,
+					// and the eye that comes near the furniture must
+					// not meet a black grid of blocks the world never
+					// shows: this reads them as air, the same way the
+					// chunk mesh and the light passes do.
+					if (!m->IsSolidLit(x, y, z))
 							continue;
-						SPAssert(m->IsSolidWrapped(x, y, z));
+						SPAssert(m->IsSolidLit(x, y, z));
 
-						if (m->IsSolidWrapped(x - 1, y, z))
+						if (m->IsSolidLit(x - 1, y, z))
 							EmitBackFace(x, y, z, 0, 1, 0, 0, 0, 1, vertices, indices);
-						if (m->IsSolidWrapped(x + 1, y, z))
+						if (m->IsSolidLit(x + 1, y, z))
 							EmitBackFace(x + 1, y, z, 0, 1, 0, 0, 0, 1, vertices, indices);
-						if (m->IsSolidWrapped(x, y - 1, z))
+						if (m->IsSolidLit(x, y - 1, z))
 							EmitBackFace(x, y, z, 1, 0, 0, 0, 0, 1, vertices, indices);
-						if (m->IsSolidWrapped(x, y + 1, z))
+						if (m->IsSolidLit(x, y + 1, z))
 							EmitBackFace(x, y + 1, z, 1, 0, 0, 0, 0, 1, vertices, indices);
-						if (m->IsSolidWrapped(x, y, z - 1))
+						if (m->IsSolidLit(x, y, z - 1))
 							EmitBackFace(x, y, z, 1, 0, 0, 0, 1, 0, vertices, indices);
-						if (m->IsSolidWrapped(x, y, z + 1))
+						if (m->IsSolidLit(x, y, z + 1))
 							EmitBackFace(x, y, z + 1, 1, 0, 0, 0, 1, 0, vertices, indices);
 					}
 				}
