@@ -141,7 +141,8 @@ namespace spades {
 
 				IntVector3 hitBlock;
 				float brightness = 1.0F;
-				if (map->CastRay(pos, dir, (float)RayLength, hitBlock)) {
+				if (map->CastRay(pos, dir, (float)RayLength, hitBlock) &&
+				    !map->IsHidden(hitBlock.x, hitBlock.y, hitBlock.z)) {
 					float dist = ((MakeVector3(hitBlock) + 0.5F) - pos).GetSquaredLength();
 					brightness = dist * (1.0F / float((RayLength - 1) * (RayLength - 1)));
 					if (brightness > 1.0F)
@@ -366,7 +367,7 @@ namespace spades {
 						  z + wOriginZ,
 						};
 
-						if (map->IsSolidWrapped(pos.x, pos.y, pos.z)) {
+						if (map->IsSolidLit(pos.x, pos.y, pos.z)) {
 							wData[z][y][x][0] = 0.0;
 							wData[z][y][x][1] = 0.0;
 						} else {
@@ -376,33 +377,33 @@ namespace spades {
 						// bit 0: solids
 						// bit 1: contact (by-surface voxel)
 						wFlags[z][y][x] =
-						  to_b(map->IsSolidWrapped(pos.x, pos.y, pos.z), 0) |
-						  to_b(map->IsSolidWrapped(pos.x - 1, pos.y - 1, pos.z - 1) ||
-						         map->IsSolidWrapped(pos.x - 1, pos.y - 1, pos.z) ||
-						         map->IsSolidWrapped(pos.x - 1, pos.y - 1, pos.z + 1) ||
-						         map->IsSolidWrapped(pos.x - 1, pos.y, pos.z - 1) ||
-						         map->IsSolidWrapped(pos.x - 1, pos.y, pos.z) ||
-						         map->IsSolidWrapped(pos.x - 1, pos.y, pos.z + 1) ||
-						         map->IsSolidWrapped(pos.x - 1, pos.y + 1, pos.z - 1) ||
-						         map->IsSolidWrapped(pos.x - 1, pos.y + 1, pos.z) ||
-						         map->IsSolidWrapped(pos.x - 1, pos.y + 1, pos.z + 1) ||
-						         map->IsSolidWrapped(pos.x - 1, pos.y - 1, pos.z - 1) ||
-						         map->IsSolidWrapped(pos.x, pos.y - 1, pos.z) ||
-						         map->IsSolidWrapped(pos.x, pos.y - 1, pos.z + 1) ||
-						         map->IsSolidWrapped(pos.x, pos.y, pos.z - 1) ||
-						         map->IsSolidWrapped(pos.x, pos.y, pos.z + 1) ||
-						         map->IsSolidWrapped(pos.x, pos.y + 1, pos.z - 1) ||
-						         map->IsSolidWrapped(pos.x, pos.y + 1, pos.z) ||
-						         map->IsSolidWrapped(pos.x, pos.y + 1, pos.z + 1) ||
-						         map->IsSolidWrapped(pos.x + 1, pos.y - 1, pos.z - 1) ||
-						         map->IsSolidWrapped(pos.x + 1, pos.y - 1, pos.z) ||
-						         map->IsSolidWrapped(pos.x + 1, pos.y - 1, pos.z + 1) ||
-						         map->IsSolidWrapped(pos.x + 1, pos.y, pos.z - 1) ||
-						         map->IsSolidWrapped(pos.x + 1, pos.y, pos.z) ||
-						         map->IsSolidWrapped(pos.x + 1, pos.y, pos.z + 1) ||
-						         map->IsSolidWrapped(pos.x + 1, pos.y + 1, pos.z - 1) ||
-						         map->IsSolidWrapped(pos.x + 1, pos.y + 1, pos.z) ||
-						         map->IsSolidWrapped(pos.x + 1, pos.y + 1, pos.z + 1),
+						  to_b(map->IsSolidLit(pos.x, pos.y, pos.z), 0) |
+						  to_b(map->IsSolidLit(pos.x - 1, pos.y - 1, pos.z - 1) ||
+						         map->IsSolidLit(pos.x - 1, pos.y - 1, pos.z) ||
+						         map->IsSolidLit(pos.x - 1, pos.y - 1, pos.z + 1) ||
+						         map->IsSolidLit(pos.x - 1, pos.y, pos.z - 1) ||
+						         map->IsSolidLit(pos.x - 1, pos.y, pos.z) ||
+						         map->IsSolidLit(pos.x - 1, pos.y, pos.z + 1) ||
+						         map->IsSolidLit(pos.x - 1, pos.y + 1, pos.z - 1) ||
+						         map->IsSolidLit(pos.x - 1, pos.y + 1, pos.z) ||
+						         map->IsSolidLit(pos.x - 1, pos.y + 1, pos.z + 1) ||
+						         map->IsSolidLit(pos.x - 1, pos.y - 1, pos.z - 1) ||
+						         map->IsSolidLit(pos.x, pos.y - 1, pos.z) ||
+						         map->IsSolidLit(pos.x, pos.y - 1, pos.z + 1) ||
+						         map->IsSolidLit(pos.x, pos.y, pos.z - 1) ||
+						         map->IsSolidLit(pos.x, pos.y, pos.z + 1) ||
+						         map->IsSolidLit(pos.x, pos.y + 1, pos.z - 1) ||
+						         map->IsSolidLit(pos.x, pos.y + 1, pos.z) ||
+						         map->IsSolidLit(pos.x, pos.y + 1, pos.z + 1) ||
+						         map->IsSolidLit(pos.x + 1, pos.y - 1, pos.z - 1) ||
+						         map->IsSolidLit(pos.x + 1, pos.y - 1, pos.z) ||
+						         map->IsSolidLit(pos.x + 1, pos.y - 1, pos.z + 1) ||
+						         map->IsSolidLit(pos.x + 1, pos.y, pos.z - 1) ||
+						         map->IsSolidLit(pos.x + 1, pos.y, pos.z) ||
+						         map->IsSolidLit(pos.x + 1, pos.y, pos.z + 1) ||
+						         map->IsSolidLit(pos.x + 1, pos.y + 1, pos.z - 1) ||
+						         map->IsSolidLit(pos.x + 1, pos.y + 1, pos.z) ||
+						         map->IsSolidLit(pos.x + 1, pos.y + 1, pos.z + 1),
 						       1);
 					}
 

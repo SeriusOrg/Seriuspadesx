@@ -199,7 +199,7 @@ namespace spades {
 		uint32_t GLMapShadowRenderer::GeneratePixel(int x, int y) {
 			for (int z = 0; z < d; z++) {
 				// z-plane hit
-				if (map->IsSolid(x, y, z) && z < 63) {
+				if (map->IsSolidLit(x, y, z) && z < 63) {
 					return BuildPixel(z, map->GetColor(x, y, z), false);
 					// return (uint8_t)z;
 				}
@@ -209,7 +209,7 @@ namespace spades {
 					y = 0;
 
 				// y-plane hit
-				if (map->IsSolid(x, y, z) && z < 63) {
+				if (map->IsSolidLit(x, y, z) && z < 63) {
 					return BuildPixel(z + 1, map->GetColor(x, y, z), true);
 					// return (uint8_t)z + 1;
 				}

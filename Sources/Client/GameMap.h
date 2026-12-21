@@ -128,6 +128,25 @@ namespace spades {
 				return ((GetSolidMapWrapped(x, y) >> (uint64_t)z) & 1ULL) != 0;
 			}
 
+			/**
+			 * A block the light passes treat as terrain: solid and
+			 * drawn. The shadow map and the ambient occlusion ask
+			 * this one, so the hidden blocks - solid to the rays and
+			 * the movers, nothing to the eye of the render - cast no
+			 * shadow and darken no corner: the walls behind the
+			 * props keep their color.
+			 */
+			inline bool IsSolidLit(int x, int y, int z) const {
+				if (z < 0)
+					return false;
+				if (z >= Depth())
+					return true;
+				x &= Width() - 1;
+				y &= Height() - 1;
+				return (((GetSolidMap(x, y) & ~GetHiddenMap(x, y)) >>
+				          (uint64_t)z) & 1ULL) != 0ULL;
+			}
+
 			inline bool HasNeighbors(int x, int y, int z) const {
 				return IsSolidWrapped(x + 1, y, z) 
 					|| IsSolidWrapped(x - 1, y, z) 
