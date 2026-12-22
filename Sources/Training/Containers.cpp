@@ -73,10 +73,10 @@ constexpr int kRoomCorridorSide = 4;
 // second frame, a second core box and a chair. The chair
 // a table brings adds a second three rolls in ten, a
 // lone chair a second three rolls in ten in a small
-// room and eight in a large one. Two rolls in ten the
+// room and eight in a large one. One roll in twenty the
 // room stands nothing at all, the room the map drew
 // keeping its own quiet.
-constexpr int kRoomEmptyShare = 20;
+constexpr int kRoomEmptyShare = 5;
 constexpr int kRoomSmallMax = 60;
 constexpr int kRoomLargeMin = 131;
 constexpr int kRoomFrameRise = 3;
@@ -767,7 +767,7 @@ void Containers::on_start(Host& h) {
     // core box and a frame, then the room's own size shares
     // of a second frame, a second core box and a chair, the
     // chair eight rolls in ten bringing its second seat
-    // along. Two rolls in ten the room keeps its own quiet.
+    // along. One roll in twenty the room keeps its own quiet.
     // A map that carries no room stands no inside box at
     // all, and a corridor - a patch a straight cut of
     // four blocks or fewer - stands none either.
@@ -1012,7 +1012,7 @@ void Containers::on_start(Host& h) {
                 continue;
             ++rooms_floored;
             // The room's own bare draw, before any piece
-            // is stood: two rolls in ten the room keeps
+            // is stood: one roll in twenty the room keeps
             // its own quiet.
             if (roll100(w.rng) < kRoomEmptyShare)
                 continue;
