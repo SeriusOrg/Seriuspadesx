@@ -23,6 +23,11 @@ on:
         type: boolean
         required: false
         default: false
+      unsigned_sums:
+        description: "Beta only: publish without the signed SHA256SUMS (no UPDATE_SIGNING_KEY secret yet)"
+        type: boolean
+        required: false
+        default: false
 
 jobs:
   check:
@@ -36,9 +41,14 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
           SKIP_ARM64: ${{ inputs.skip_macos_arm64 }}
+          UNSIGNED_SUMS: ${{ inputs.unsigned_sums }}
         run: |
           if [ "$SKIP_ARM64" = "true" ] && [[ "$VERSION" != *-beta.* ]]; then
             echo "::error::only a beta may leave out the Apple Silicon package"
+            exit 1
+          fi
+          if [ "$UNSIGNED_SUMS" = "true" ] && [[ "$VERSION" != *-beta.* ]]; then
+            echo "::error::only a beta may publish unsigned checksums"
             exit 1
           fi
           if ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[1-9][0-9]*)?$ ]]; then
@@ -115,6 +125,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          UNSIGNED_SUMS: ${{ inputs.unsigned_sums }}
         run: |
           mkdir -p release-assets
           # The newest artifact of each name, so a re-run job replaces its older upload
@@ -178,24 +189,32 @@ jobs:
           (cd release-assets && sha256sum * > SHA256SUMS)
 
           # The game's self-updater installs a package only if SHA256SUMS
-          # carries the release key's signature (Sources/Gui/UpdatePackage.h)
-          [ -n "$UPDATE_SIGNING_KEY" ] || { echo "::error::a release needs the UPDATE_SIGNING_KEY secret"; exit 1; }
-          (umask 077 && printf '%s\n' "$UPDATE_SIGNING_KEY" > signing.pem)
-          openssl pkeyutl -sign -inkey signing.pem -rawin -in release-assets/SHA256SUMS -out release-assets/SHA256SUMS.sig
-          openssl pkey -in signing.pem -pubout -out signing.pub
-          rm -f signing.pem
-          openssl pkeyutl -verify -pubin -inkey signing.pub -rawin -in release-assets/SHA256SUMS -sigfile release-assets/SHA256SUMS.sig
-          # The key the game has built in must be this one
-          built_in="$(sed -n '/static const UpdatePublicKey key = {/,/};/p' Sources/Gui/UpdatePackage.cpp | grep -o '0x[0-9a-f][0-9a-f]' | sed 's/0x//' | tr -d '\n')"
-          signing="$(openssl pkey -pubin -in signing.pub -outform DER | tail -c 32 | od -An -tx1 -v | tr -d ' \n')"
-          rm -f signing.pub
-          [ "$built_in" = "$signing" ] || { echo "::error::UPDATE_SIGNING_KEY is not the key built into the game"; exit 1; }
+          # carries the release key's signature (Sources/Gui/UpdatePackage.h).
+          # A beta may skip the signature instead: no game's updater ever
+          # offers a beta, so only humans ever read these checksums.
+          if [ "$UNSIGNED_SUMS" = "true" ]; then
+            echo "::warning::SHA256SUMS is unsigned: the game's self-updater would refuse these packages (a beta installs by hand)"
+          else
+            [ -n "$UPDATE_SIGNING_KEY" ] || { echo "::error::a release needs the UPDATE_SIGNING_KEY secret (or unsigned_sums on a beta)"; exit 1; }
+            (umask 077 && printf '%s\n' "$UPDATE_SIGNING_KEY" > signing.pem)
+            openssl pkeyutl -sign -inkey signing.pem -rawin -in release-assets/SHA256SUMS -out release-assets/SHA256SUMS.sig
+            openssl pkey -in signing.pem -pubout -out signing.pub
+            rm -f signing.pem
+            openssl pkeyutl -verify -pubin -inkey signing.pub -rawin -in release-assets/SHA256SUMS -sigfile release-assets/SHA256SUMS.sig
+            # The key the game has built in must be this one
+            built_in="$(sed -n '/static const UpdatePublicKey key = {/,/};/p' Sources/Gui/UpdatePackage.cpp | grep -o '0x[0-9a-f][0-9a-f]' | sed 's/0x//' | tr -d '\n')"
+            signing="$(openssl pkey -pubin -in signing.pub -outform DER | tail -c 32 | od -An -tx1 -v | tr -d ' \n')"
+            rm -f signing.pub
+            [ "$built_in" = "$signing" ] || { echo "::error::UPDATE_SIGNING_KEY is not the key built into the game"; exit 1; }
+          fi
           # What's new first: the game shows these lines when it offers the update
           base="${VERSION%%-*}"
           changes="$(awk -v v="## ${base#v}" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md | sed '/^[[:space:]]*$/d')"
           intro=""
           [[ "$VERSION" == *-beta.* ]] && intro="**A beta, for testing.** The game won't offer it as an update: download and install it by hand. When ${base#v} itself is released, the game offers it to this beta as usual."$'\n\n'
-          printf "%s## What's new\n%s\n\n## Downloads\n%s\nChecksums are in SHA256SUMS, signed in SHA256SUMS.sig by the release key.\n" "$intro" "$changes" "$list" > notes.md
+          sigline="Checksums are in SHA256SUMS, signed in SHA256SUMS.sig by the release key."
+          [ "$UNSIGNED_SUMS" = "true" ] && sigline="Checksums are in SHA256SUMS (unsigned: install this beta by hand)."
+          printf "%s## What's new\n%s\n\n## Downloads\n%s\n%s\n" "$intro" "$changes" "$list" "$sigline" > notes.md
           cat notes.md
 
       - name: Publish
