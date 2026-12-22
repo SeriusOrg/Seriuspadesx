@@ -463,8 +463,7 @@ namespace armory {
 
     // Reads the [armory.<name>] sections of stalkah.toml into
     // the rows above, once a run wherever first asked for: the
-    // training host fills its shelves before the client's own
-    // ctor runs, so the fill asks first, and the shelves keep
+    // host asks before its world stands, so the shelves keep
     // the file's word on the tiers.
     void LoadTuning();
 

@@ -2031,12 +2031,12 @@ namespace armory {
 
 // The armory's live numbers, as the game's files carry them:
 // the [armory.<name>] sections of stalkah.toml, read once a
-// run wherever first asked for. The training host stands and
-// fills its world before the client's own ctor runs, so the
-// shelf fill asks first; on a remote host the ctor's ask is
-// the one that reads. A weapon the file names by a name the
-// table does not carry, or a key the shape below does not
-// know, is skipped, as the toml's reader always does.
+// run wherever first asked for. The training host asks
+// before its world stands and the client's own ctor runs;
+// on a remote host the ctor's ask is the one that reads. A
+// weapon the file names by a name the table does not carry,
+// or a key the shape below does not know, is skipped, as
+// the toml's reader always does.
 void LoadTuning() {
 	static std::once_flag once;
 	std::call_once(once, [] {
