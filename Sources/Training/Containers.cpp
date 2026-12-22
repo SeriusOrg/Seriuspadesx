@@ -2767,6 +2767,12 @@ void Containers::settle() {
               " falls.");
         break_box(box);
     }
+    // The wall-hung boxes whose wall the map gave up: a
+    // frame with no wall left to hang on goes with the
+    // wall, felled once the moving pass is done - the
+    // moving pass reads the standing list, and a box
+    // halfway down it is no box to fell twice.
+    std::vector<int> doomed;
     bool moved_any = true;
     while (moved_any) {
         moved_any = false;
@@ -2787,10 +2793,13 @@ void Containers::settle() {
                 for (int cx = f.x0; cx <= f.x1 && !held; ++cx)
                     for (int cy = f.y0; cy <= f.y1 && !held; ++cy)
                         if (w.phys_map.solid(cx, cy, s.z)) held = true;
-                // A kind too thin to own a cell has no floor of
-                // its own to stand on, so the wall its back leans
-                // on holds it up, and a wall dug away behind it
-                // lets it ride down and rest on the floor.
+                // A kind too thin to own a cell hangs on the
+                // wall its back leans on: any block of that
+                // wall standing within the frame's own height
+                // holds it up, and a wall dug away behind it
+                // leaves nothing left to hang on - the frame
+                // goes with the wall, the way a tuft goes with
+                // the block it stands on.
                 if (!held && k.place == kPlaceFurniture &&
                     (f.x0 > f.x1 || f.y0 > f.y1)) {
                     const int back = (s.face + 1) % 4;
@@ -2800,12 +2809,12 @@ void Containers::settle() {
                     const int wy = s.y + kWY[back];
                     for (int z = f.z_top; z < s.z && !held; ++z)
                         if (w.phys_map.solid(wx, wy, z)) held = true;
-                    if (back & 1) {
-                        for (int px = f.x0; px <= f.x1 && !held; ++px)
-                            if (w.phys_map.solid(px, s.y, s.z)) held = true;
-                    } else {
-                        for (int py = f.y0; py <= f.y1 && !held; ++py)
-                            if (w.phys_map.solid(s.x, py, s.z)) held = true;
+                    if (!held) {
+                        if (std::find(doomed.begin(), doomed.end(),
+                                      static_cast<int>(bi)) ==
+                            doomed.end())
+                            doomed.push_back(static_cast<int>(bi));
+                        break;
                     }
                 }
                 if (held) break;
@@ -2830,6 +2839,8 @@ void Containers::settle() {
             fell = true;
         }
     }
+    for (int d = static_cast<int>(doomed.size()) - 1; d >= 0; --d)
+        break_box(doomed[d]);
     if (fell) say();
     settling = false;
 }
