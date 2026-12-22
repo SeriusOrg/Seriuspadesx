@@ -76,6 +76,13 @@ jobs:
   build:
     name: Build
     needs: check
+    # The doctor the called workflow runs asks for these, and a
+    # nested job may use only what the caller's own job grants:
+    # without this block the release never starts at all.
+    permissions:
+      actions: read
+      contents: write
+      issues: write
     uses: ./.github/workflows/ci.yml
     with:
       version: ${{ inputs.version }}
