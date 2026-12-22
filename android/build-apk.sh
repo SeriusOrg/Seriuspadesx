@@ -12,13 +12,16 @@
 # key $ANDROID_KEY_ALIAS) when it is set, or else with a throwaway debug key
 # made in the work folder: an APK for testing, not for installing over a
 # released one (a headset only updates an app signed with the same key).
+# --unsigned skips signing altogether: the APK installs nowhere until a
+# key signs it by hand (apksigner sign --ks ...), the word a release
+# without its keystore secret can still say.
 #
 # Needs: ANDROID_HOME (build-tools 34, platform android-34), ANDROID_NDK_HOME,
 # a JDK 17 on the PATH, python3.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-libs="" paks="" sdl="" version="" out="" release=0
+libs="" paks="" sdl="" version="" out="" release=0 unsigned=0
 build_tools="34.0.0" platform="android-34"
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -28,6 +31,7 @@ while [ $# -gt 0 ]; do
 		--version) version="$2"; shift 2 ;;
 		--out) out="$2"; shift 2 ;;
 		--release) release=1; shift ;;
+		--unsigned) unsigned=1; shift ;;
 		*) echo "unknown argument: $1" >&2; exit 2 ;;
 	esac
 done
@@ -100,17 +104,24 @@ with zipfile.ZipFile(os.path.join(w, 'base.apk')) as src, \
 EOF
 "$bt/zipalign" -p -f 4 "$work/unaligned.apk" "$work/aligned.apk"
 
-if [ -n "${ANDROID_KEYSTORE:-}" ]; then
-	"$bt/apksigner" sign --ks "$ANDROID_KEYSTORE" --ks-key-alias "$ANDROID_KEY_ALIAS" \
-		--ks-pass env:ANDROID_KEYSTORE_PASS --key-pass env:ANDROID_KEYSTORE_PASS \
-		--out "$out" "$work/aligned.apk"
+if [ "$unsigned" = 1 ]; then
+	# No key signs it: the APK installs nowhere until one does,
+	# the word a release without its keystore secret can still say.
+	echo "Unsigned APK: sign it with the release key before it installs"
+	cp "$work/aligned.apk" "$out"
 else
-	echo "No ANDROID_KEYSTORE: signing with a throwaway debug key (not for installing over a release)"
-	keytool -genkeypair -keystore "$work/debug.keystore" -storepass android -alias androiddebugkey \
-		-keypass android -keyalg RSA -keysize 2048 -validity 10000 \
-		-dname 'CN=Android Debug,O=Android,C=US' >/dev/null 2>&1
-	"$bt/apksigner" sign --ks "$work/debug.keystore" --ks-pass pass:android --key-pass pass:android \
-		--out "$out" "$work/aligned.apk"
+	if [ -n "${ANDROID_KEYSTORE:-}" ]; then
+		"$bt/apksigner" sign --ks "$ANDROID_KEYSTORE" --ks-key-alias "$ANDROID_KEY_ALIAS" \
+			--ks-pass env:ANDROID_KEYSTORE_PASS --key-pass env:ANDROID_KEYSTORE_PASS \
+			--out "$out" "$work/aligned.apk"
+	else
+		echo "No ANDROID_KEYSTORE: signing with a throwaway debug key (not for installing over a release)"
+		keytool -genkeypair -keystore "$work/debug.keystore" -storepass android -alias androiddebugkey \
+			-keypass android -keyalg RSA -keysize 2048 -validity 10000 \
+			-dname 'CN=Android Debug,O=Android,C=US' >/dev/null 2>&1
+		"$bt/apksigner" sign --ks "$work/debug.keystore" --ks-pass pass:android --key-pass pass:android \
+			--out "$out" "$work/aligned.apk"
+	fi
+	"$bt/apksigner" verify "$out"
 fi
-"$bt/apksigner" verify "$out"
 echo "== $out ($(du -h "$out" | cut -f1))"

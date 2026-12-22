@@ -20,6 +20,11 @@ on:
         type: boolean
         required: false
         default: false
+      unsigned_apk:
+        description: "Build the Quest APK unsigned (no keystore secret yet): sign before installing"
+        type: boolean
+        required: false
+        default: false
 
 jobs:
   guard:
@@ -387,7 +392,9 @@ jobs:
   # The Quest 3 APK: libmain.so and the paks for arm64 Android, packaged by
   # android/build-apk.sh. A release (release.yml, with a version) signs it with
   # the key every earlier Quest build was signed with, so headsets update in
-  # place; anything else signs with a throwaway key, for testing only.
+  # place; anything else signs with a throwaway key, for testing only, and a
+# release asked to (unsigned_apk) comes out unsigned, a key still to sign
+# it with by hand.
   build-android:
     name: Build (Quest 3 APK)
     runs-on: ubuntu-24.04
@@ -463,17 +470,23 @@ jobs:
       - name: Package the APK
         env:
           VERSION: ${{ inputs.version }}
+          UNSIGNED_APK: ${{ inputs.unsigned_apk }}
           KEYSTORE_B64: ${{ inputs.version != '' && secrets.ANDROID_KEYSTORE_B64 || '' }}
           ANDROID_KEYSTORE_PASS: ${{ inputs.version != '' && secrets.ANDROID_KEYSTORE_PASS || '' }}
           ANDROID_KEY_ALIAS: ${{ inputs.version != '' && secrets.ANDROID_KEY_ALIAS || '' }}
         run: |
+          sign_args=()
           if [ -n "$VERSION" ]; then
-            if [ -z "$KEYSTORE_B64" ]; then
-              echo "::error::a release APK needs the ANDROID_KEYSTORE_B64 secret"
+            if [ -n "$KEYSTORE_B64" ]; then
+              export ANDROID_KEYSTORE="$RUNNER_TEMP/release.keystore"
+              printf '%s' "$KEYSTORE_B64" | base64 -d > "$ANDROID_KEYSTORE"
+            elif [ "$UNSIGNED_APK" = "true" ]; then
+              echo "::warning::the release APK is unsigned: sign it with the release key by hand"
+              sign_args=(--unsigned)
+            else
+              echo "::error::a release APK needs the ANDROID_KEYSTORE_B64 secret (or unsigned_apk)"
               exit 1
             fi
-            export ANDROID_KEYSTORE="$RUNNER_TEMP/release.keystore"
-            printf '%s' "$KEYSTORE_B64" | base64 -d > "$ANDROID_KEYSTORE"
           fi
           version_args=()
           [ -n "$VERSION" ] && version_args=(--version "$VERSION" --release)
@@ -482,6 +495,7 @@ jobs:
             --paks "${{ runner.workspace }}/zerospades-android/Resources" \
             --sdl-source "$SDL_SOURCE" \
             --out "$RUNNER_TEMP/XRSpades-quest3.apk" \
+            "${sign_args[@]}" \
             "${version_args[@]}"
           rm -f "$RUNNER_TEMP/release.keystore"
 

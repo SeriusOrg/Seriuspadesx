@@ -18,6 +18,11 @@ on:
         type: boolean
         required: false
         default: false
+      unsigned_apk:
+        description: "Build the Quest APK unsigned (no keystore secret yet): sign before installing"
+        type: boolean
+        required: false
+        default: false
 
 jobs:
   check:
@@ -87,6 +92,7 @@ jobs:
     with:
       version: ${{ inputs.version }}
       skip_macos_arm64: ${{ inputs.skip_macos_arm64 }}
+      unsigned_apk: ${{ inputs.unsigned_apk }}
     secrets: inherit
 
   publish:
