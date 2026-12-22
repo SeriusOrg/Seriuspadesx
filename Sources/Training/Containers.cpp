@@ -2738,6 +2738,8 @@ void Containers::settle() {
             holds.erase(holds.begin() + box);
         if (box < static_cast<int>(hits_left.size()))
             hits_left.erase(hits_left.begin() + box);
+        if (box < static_cast<int>(box_cells.size()))
+            box_cells.erase(box_cells.begin() + box);
         gone = true;
     }
     if (gone) {
