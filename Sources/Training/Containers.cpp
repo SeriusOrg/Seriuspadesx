@@ -1192,7 +1192,8 @@ void Containers::on_start(Host& h) {
                         }
                     if (z < 1) continue;
                     StandingContainer s;
-                    if (!place_at(i, x, y, z, true, s)) continue;
+                    uint8_t face = 0;
+                    if (!place_at(i, x, y, z, true, s, face)) continue;
                     standing.push_back(s);
                     stood = true;
                     h.say("stalkah: Debug Crate standing at " +
@@ -1331,6 +1332,7 @@ void Containers::on_start(Host& h) {
             hits_left[i] = static_cast<uint8_t>(
               kinds[standing[i].kind].hits);
         for (size_t i = 0; i < standing.size(); ++i) {
+            const ContainerKind& k = kinds[standing[i].kind];
             if (k.name == "Debug Crate") {
                 // Every armory weapon at the top tier its table
                 // allows, the three class guns at theirs, and every
@@ -1381,7 +1383,6 @@ void Containers::on_start(Host& h) {
                     holds[i].push_back({proto::kLootSilencer, 1});
                 continue;
             }
-            const ContainerKind& k = kinds[standing[i].kind];
             for (int s = 0; s < k.weapon_slots; ++s) {
                 uint8_t id = proto::kLootSpade;
                 switch (kWeaponPool[weapon_pick(w.rng)]) {
