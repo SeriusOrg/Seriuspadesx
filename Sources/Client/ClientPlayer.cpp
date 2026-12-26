@@ -3134,10 +3134,12 @@ namespace spades {
 			Player& p = player;
 
 			bool isThirdPerson = ShouldRenderInThirdPersonView();
+			const bool silenced = p.GetWeapon().IsSilenced();
 
 			// make dlight
 			int muzzleMode = cg_muzzleFire;
-			if (muzzleMode == 1 || (muzzleMode == 2 && isThirdPerson)) {
+			if (!silenced &&
+			    (muzzleMode == 1 || (muzzleMode == 2 && isThirdPerson))) {
 				Vector3 muzzle = isThirdPerson
 					? GetMuzzlePosition()
 					: GetMuzzlePositionInFirstPersonView();
@@ -3175,6 +3177,16 @@ namespace spades {
 			}
 
 			{
+				// A silenced shot's sounds play muffled for the length
+				// of this call alone, as the reload's sounds play under
+				// their tag.
+				IAudioDevice& audioDevice = client.GetAudioDevice();
+				struct SilencedScope {
+					IAudioDevice& dev;
+					~SilencedScope() { dev.SetSilencedShot(false); }
+				} scope{audioDevice};
+				audioDevice.SetSilencedShot(silenced);
+
 				ScriptIWeaponSkin interface(skin);
 				interface.WeaponFired();
 			}

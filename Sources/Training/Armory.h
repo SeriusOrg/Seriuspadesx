@@ -461,6 +461,31 @@ namespace armory {
         g_drawn_set[weapon] = true;
     }
 
+    // A silencer's row for one weapon: whether the weapon takes
+    // one, and how far a silenced shot carries, in blocks. The
+    // [armory.<name>] silencer line writes over these; a weapon
+    // the file never names takes no silencer.
+    struct SilencerSpec {
+        bool compatible;
+        float radius;
+    };
+    inline SilencerSpec g_silencer_rows[kWeaponCount] = {};
+    inline bool g_silencer_set[kWeaponCount] = {};
+
+    inline SilencerSpec Silencer(int weapon) {
+        if (weapon < 0 || weapon >= kWeaponCount)
+            return {false, 0.0F};
+        return g_silencer_set[weapon] ? g_silencer_rows[weapon]
+                                      : SilencerSpec{false, 8.0F};
+    }
+
+    inline void SetSilencer(int weapon, bool compatible, float radius) {
+        if (weapon < 0 || weapon >= kWeaponCount)
+            return;
+        g_silencer_rows[weapon] = {compatible, radius};
+        g_silencer_set[weapon] = true;
+    }
+
     // Reads the [armory.<name>] sections of stalkah.toml into
     // the rows above, once a run wherever first asked for: the
     // host asks before its world stands, so the shelves keep

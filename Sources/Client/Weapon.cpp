@@ -57,6 +57,8 @@ namespace spades {
 		// row for a stock one. The v076 classes never climb a
 		// ladder, so their rung is the stock row.
 		float Weapon::GetSoundRadius() const {
+			if (silenced)
+				return silencedRadius;
 			if (armory >= 0 && armory < training::armory::kWeaponCount) {
 				const int t = std::min(std::max(tier, 1), 5);
 				return training::armory::Spec(armory, t)

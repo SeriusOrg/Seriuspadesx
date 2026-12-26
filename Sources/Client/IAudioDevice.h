@@ -33,11 +33,13 @@ namespace spades {
 			float volume;
 			float pitch;
 			float referenceDistance;
+			bool silenced;
 
 			AudioParam() {
 				volume = 1.0F;
 				pitch = 1.0F;
 				referenceDistance = 1.0F;
+				silenced = false;
 			}
 		};
 
@@ -72,6 +74,11 @@ namespace spades {
 			 * `0`, so that they can be stopped together with `StopTagged`.
 			 */
 			virtual void SetPlayTag(int tag) { (void)tag; }
+
+			/** While set, every sound played is a silenced shot's: the
+			 * device low-pass filters it and lowers its gain. Reset once
+			 * the shot's call returns. */
+			virtual void SetSilencedShot(bool) {}
 
 			/** Fades out and stops every sound still playing with `tag`. */
 			virtual void StopTagged(int tag) { (void)tag; }

@@ -66,6 +66,11 @@ namespace spades {
 			// its loot tier (1-5, its table row), not a rung.
 			int armory = -1;
 
+			// A fitted silencer: the shot is muffled and carries
+			// silencedRadius blocks instead of the table's own.
+			bool silenced = false;
+			float silencedRadius = 0.0F;
+
 			// Tower Defense never runs out of rounds: the server tops the
 			// reserve back up behind every answer, so its count never
 			// falls (see the public SetUnlimited below).
@@ -130,6 +135,12 @@ namespace spades {
 			// rows, the loot tier the row's index.
 			void SetArmory(int a) { armory = a; }
 			int GetArmory() const { return armory; }
+
+			void SetSilenced(bool v, float radius) {
+				silenced = v;
+				silencedRadius = radius;
+			}
+			bool IsSilenced() const { return silenced; }
 
 			// The radius a shot carries at full strength, in
 			// blocks: the tiers table's own, read before the

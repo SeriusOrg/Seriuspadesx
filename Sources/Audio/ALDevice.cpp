@@ -193,6 +193,8 @@ namespace spades {
 			ALuint reverbFX;
 
 			ALuint obstructionFilter;
+			ALuint silencerFilter;
+			bool silencedShot = false;
 
 			client::GameMap* map;
 
@@ -255,7 +257,10 @@ namespace spades {
 
 					al::qalSourcef(handle, AL_PITCH, param.pitch);
 					ALCheckErrorPrecise();
-					al::qalSourcef(handle, AL_GAIN, param.volume);
+					// A silenced shot plays quieter, whether or not EFX is
+					// there to low-pass it.
+					al::qalSourcef(handle, AL_GAIN,
+					               param.volume * (param.silenced ? 0.5F : 1.0F));
 					ALCheckErrorPrecise();
 					al::qalSourcef(handle, AL_REFERENCE_DISTANCE, param.referenceDistance);
 
@@ -334,7 +339,9 @@ namespace spades {
 						if (dist < 1.0F)
 							dist = 1.0F;
 						dist = 1.0F / dist;
-						al::qalSourcef(handle, AL_GAIN, param.volume * dist);
+						al::qalSourcef(handle, AL_GAIN,
+							               param.volume * dist *
+							                 (param.silenced ? 0.5F : 1.0F));
 						ALCheckError();
 					}
 
@@ -377,7 +384,9 @@ namespace spades {
 					ALuint fx = AL_EFFECTSLOT_NULL;
 					ALuint flt = AL_FILTER_NULL;
 
-					if (enableObstruction)
+					if (param.silenced)
+						flt = internal->silencerFilter;
+					else if (enableObstruction)
 						flt = internal->obstructionFilter;
 					if (eaxSource)
 						fx = internal->reverbFXSlot;
@@ -664,6 +673,14 @@ namespace spades {
 					ALCheckErrorPrecise();
 					al::qalFilterf(obstructionFilter, AL_LOWPASS_GAINHF, 0.1F);
 					ALCheckErrorPrecise();
+					al::qalGenFilters(1, &silencerFilter);
+					ALCheckErrorPrecise();
+					al::qalFilteri(silencerFilter, AL_FILTER_TYPE, AL_FILTER_LOWPASS);
+					ALCheckErrorPrecise();
+					al::qalFilterf(silencerFilter, AL_LOWPASS_GAIN, 1.0F);
+					ALCheckErrorPrecise();
+					al::qalFilterf(silencerFilter, AL_LOWPASS_GAINHF, 0.06F);
+					ALCheckErrorPrecise();
 
 					for (int i = 0; i < 128; i++) {
 						roomHistory.push_back(20000.0F);
@@ -715,7 +732,10 @@ namespace spades {
 					return;
 
 				src->stereo = chunk->GetFormat() == AL_FORMAT_STEREO16;
-				src->SetParam(param);
+				client::AudioParam shotParam = param;
+				if (silencedShot)
+					shotParam.silenced = true;
+				src->SetParam(shotParam);
 				src->Set3D(origin);
 				src->UpdateObstruction();
 				src->PlayBufferOneShot(chunk->GetHandle());
@@ -1009,6 +1029,8 @@ namespace spades {
 		}
 
 		void ALDevice::SetPlayTag(int tag) { d->playTag = tag; }
+
+		void ALDevice::SetSilencedShot(bool on) { d->silencedShot = on; }
 
 		void ALDevice::StopTagged(int tag) {
 			SPADES_MARK_FUNCTION();

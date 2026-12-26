@@ -2113,6 +2113,9 @@ void LoadTuning() {
 			// keeps the table's own.
 			bool allowed[5] = {};
 			bool tiersTouched = false;
+			bool silencerTouched = false;
+			bool silencerCompatible = false;
+			float silencerRadius = 8.0F;
 			for (const host::feature::Toml::Entry& e :
 			     sec.second) {
 				if (e.first != "tiers" ||
@@ -2131,6 +2134,15 @@ void LoadTuning() {
 					zoom = static_cast<float>(
 					  e.second.number);
 					zoomTouched = true;
+					continue;
+				}
+				if (key == "silencer" &&
+				    e.second.numbers.size() == 2) {
+					silencerCompatible =
+					  e.second.numbers[0] != 0.0;
+					silencerRadius = static_cast<float>(
+					  e.second.numbers[1]);
+					silencerTouched = true;
 					continue;
 				}
 				if (key.size() < 4 || key[0] != 't' ||
@@ -2257,6 +2269,13 @@ void LoadTuning() {
 						  training::armory::kWeapons[w]
 						    .zoom);
 				training::armory::SetZoom(w, zoom);
+			}
+			if (silencerTouched) {
+				SPLog("stalkah.toml: %s silencer: %d radius %g",
+				      training::armory::kWeapons[w].name,
+				      silencerCompatible ? 1 : 0, silencerRadius);
+				training::armory::SetSilencer(w, silencerCompatible,
+				                              silencerRadius);
 			}
 			if (tiersTouched) {
 				bool sameDrawn = true;
