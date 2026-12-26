@@ -550,6 +550,15 @@ namespace spades {
 			ApplyWeaponTiers();
 		}
 
+		void Client::ApplyLootSilencedFlags(
+		  const std::vector<std::uint8_t>& flags) {
+			if (!lootState.received || flags.size() != lootState.pockets.size())
+				return;
+			for (std::size_t i = 0; i < flags.size(); ++i)
+				lootState.pockets[i].silenced = flags[i] != 0;
+			ApplyWeaponTiers();
+		}
+
 		void Client::ApplyLootBlocks(std::uint8_t blocks) {
 			// The bricks the pouch carries, the server's own count:
 			// it stands over the hand's own measure at every rise,

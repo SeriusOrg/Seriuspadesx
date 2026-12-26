@@ -49,6 +49,7 @@ namespace spades {
 		constexpr std::uint8_t kZtalkahSubContents = 1;
 		constexpr std::uint8_t kZtalkahSubInventory = 2;
 		constexpr std::uint8_t kZtalkahSubBlocks = 3;
+		constexpr std::uint8_t kZtalkahSubSilencedFlags = 4;
 
 		/** Reads the body of a Containers sub packet - the bytes after
 		 *  the packet id and the sub packet byte - into `world`, and
@@ -119,7 +120,8 @@ namespace spades {
 				made[entry.container].clear();
 				for (const proto::LootItem &thing : entry.items)
 					made[entry.container].push_back(
-					  LootStack{thing.id, thing.count});
+					  LootStack{thing.id, thing.count,
+					  (thing.flags & proto::kLootFlagSilenced) != 0});
 			}
 			held = std::move(made);
 			return true;
@@ -144,12 +146,23 @@ namespace spades {
 				return false;
 			items.clear();
 			for (const proto::LootItem &thing : s.items)
-				items.push_back(LootStack{thing.id, thing.count});
+				items.push_back(LootStack{thing.id, thing.count,
+					  (thing.flags & proto::kLootFlagSilenced) != 0});
 			tier = s.tier;
 			helmet = LootStack{s.helmet.id, s.helmet.count};
 			vest = LootStack{s.vest.id, s.vest.count};
 			spade = s.spade;
 			return true;
+		}
+
+		/** Reads the pocket instance flags that follow an Inventory word. */
+		inline bool ParseSilencedFlagsBody(const std::uint8_t *data,
+		                                   std::size_t len,
+		                                   std::vector<std::uint8_t> &flags) {
+			proto::ByteReader br(data, len);
+			if (!proto::read_silenced_flags_body(br, flags))
+				return false;
+			return !br.can_read(1);
 		}
 
 	} // namespace client

@@ -579,6 +579,20 @@ namespace spades {
 			if (r.GetNumRemainingBytes() < 1)
 				return;
 			c->ApplyLootBlocks(r.ReadByte());
+		} else if (sub == kZtalkahSubSilencedFlags) {
+			// Instance flags for the pockets the previous Inventory
+			// word named. Older clients have no branch for this sub
+			// packet and ignore it; older servers simply never send it.
+			const std::size_t from = r.GetPosition();
+			const std::uint8_t *body =
+			  reinterpret_cast<const std::uint8_t *>(r.GetData().data()) + from;
+			const std::size_t body_len = r.GetNumRemainingBytes();
+			std::vector<std::uint8_t> flags;
+			if (!ParseSilencedFlagsBody(body, body_len, flags)) {
+				SPLog("Dropped a SilencedFlags word the client could not read");
+				return;
+			}
+			c->ApplyLootSilencedFlags(flags);
 		}
 		}
 

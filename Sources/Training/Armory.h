@@ -490,7 +490,7 @@ namespace armory {
         return Spec(weapon, tier).sound_radius * s.radius;
     }
 
-    inline void SetSilencer(int weapon, bool compatible, float radius) {    inline void SetSilencer(int weapon, bool compatible, float radius) {
+    inline void SetSilencer(int weapon, bool compatible, float radius) {
         if (weapon < 0 || weapon >= kWeaponCount)
             return;
         g_silencer_rows[weapon] = {compatible, radius};

@@ -82,6 +82,8 @@ constexpr std::uint8_t kLootItemIdMax = kLootItemSilencer;
 struct LootStack {
 	std::uint8_t item = 0;
 	std::uint8_t count = 1;
+	/** Instance flag: this gun has a silencer fitted. */
+	bool silenced = false;
 };
 
 /** Item categories for the drawing, mirroring Protocol.h's

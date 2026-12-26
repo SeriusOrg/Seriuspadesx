@@ -1991,6 +1991,13 @@ namespace spades {
 				Stalkah::LootRungs(*this, td, gun, rung, armory);
 				p->GetWeapon().SetArmory(armory);
 				p->GetWeapon().SetTier(rung);
+				bool silenced = false;
+				for (const LootStack& held : lootState.pockets)
+					if (LootIsGun(held.item)) {
+						silenced = held.silenced;
+						break;
+					}
+				p->GetWeapon().SetSilenced(silenced);
 				p->GetWeapon().SetUnlimited(td);
 			}
 			if (td)

@@ -1964,6 +1964,7 @@ namespace spades {
 					// own word stands.
 					Player& p = GetPlayer(pId);
 					p.SetWeaponType(GetWeaponType(weapon));
+					p.GetWeapon().SetSilenced(false);
 					// The loot's fourth byte names the armory entry
 					// the gun stands for, the entry and its tier
 					// packed together (255: a stock gun). A word
@@ -1982,6 +1983,8 @@ namespace spades {
 							w.SetTier(0);
 						}
 					}
+					if (r.GetNumRemainingBytes() >= 1)
+						p.GetWeapon().SetSilenced(r.ReadByte() != 0);
 					if (&p == GetLocalPlayerOrNull())
 						client->ApplyWeaponTiers();
 				} break;

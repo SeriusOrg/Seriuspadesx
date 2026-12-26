@@ -529,6 +529,42 @@ bool read_inventory_body(ByteReader& br, InventoryState& state) {
     return true;
 }
 
+void write_silenced_flags(ByteWriter& bw, const std::vector<LootItem>& items) {
+    bw.write_u8(static_cast<uint8_t>(PacketId::Ztalkah));
+    bw.write_u8(static_cast<uint8_t>(ZtalkahSub::SilencedFlags));
+    const uint8_t count = static_cast<uint8_t>(
+        items.size() > 255 ? 255 : items.size());
+    bw.write_u8(count);
+    const uint8_t bytes = static_cast<uint8_t>((count + 7) / 8);
+    for (uint8_t b = 0; b < bytes; ++b) {
+        uint8_t mask = 0;
+        for (uint8_t bit = 0; bit < 8; ++bit) {
+            const size_t k = static_cast<size_t>(b) * 8 + bit;
+            if (k < count && (items[k].flags & kLootFlagSilenced) != 0)
+                mask = static_cast<uint8_t>(mask | (1u << bit));
+        }
+        bw.write_u8(mask);
+    }
+}
+
+bool read_silenced_flags_body(ByteReader& br, std::vector<uint8_t>& flags) {
+    if (!br.can_read(1)) return false;
+    const uint8_t count = br.read_u8();
+    const size_t bytes = (static_cast<size_t>(count) + 7) / 8;
+    if (!br.can_read(bytes)) return false;
+    std::vector<uint8_t> made(count, 0);
+    for (size_t b = 0; b < bytes; ++b) {
+        const uint8_t mask = br.read_u8();
+        for (size_t bit = 0; bit < 8; ++bit) {
+            const size_t k = b * 8 + bit;
+            if (k < count) made[k] = (mask >> bit) & 1u;
+        }
+    }
+    if (br.can_read(1)) return false;
+    flags = std::move(made);
+    return true;
+}
+
 void write_store(ByteWriter& bw, const StoreState& state) {
     bw.write_u8(static_cast<uint8_t>(PacketId::Smoke));
     bw.write_u8(static_cast<uint8_t>(SmokeSub::Store));

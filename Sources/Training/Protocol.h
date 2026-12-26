@@ -507,12 +507,16 @@ constexpr uint8_t kLootSilencer = kLootRocketAmmo + 1;
 // a hundred and twenty-eight, heavy sixty, shells thirty-six,
 // bandages four, the bombs three - and everything else is
 // one to a case.
+// Instance flags; bit 0 says a silencer is fitted to this gun.
+constexpr uint8_t kLootFlagSilenced = 0x01;
+
 struct LootItem {
     uint8_t id = 0;      // the item, zero means no item
     // The stack count - a gun's magazine, the rounds its copy
     // keeps, an armor's durability, the hits its copy takes in
     // the body's place.
     uint8_t count = 1;
+    uint8_t flags = 0;   // instance flags, kLootFlag*
 };
 constexpr uint8_t loot_stack_max(uint8_t item) {
     if (item == kLootLightAmmo) return 128;
@@ -633,6 +637,7 @@ enum class ZtalkahSub : uint8_t {
     Contents = 1,    // what every box holds, box by box
     Inventory = 2,   // one player's pockets, to that player alone
     Blocks = 3,      // the pouch's bricks, to that player alone
+    SilencedFlags = 4, // pocket instance flags, after each Inventory
 };
 
 struct ContainerState {
@@ -731,6 +736,10 @@ struct InventoryState {
 };
 void write_inventory(ByteWriter& bw, const InventoryState& state);
 bool read_inventory_body(ByteReader& br, InventoryState& state);
+// The pocket flags ride their own word: the original Inventory body
+// keeps its exact length, so older readers never see trailing bytes.
+void write_silenced_flags(ByteWriter& bw, const std::vector<LootItem>& items);
+bool read_silenced_flags_body(ByteReader& br, std::vector<uint8_t>& flags);
 
 // --- Store state (Smoke sub 6) ---------------------------------------------
 // One player's view of the Tower Defense store. Sent to EACH player on its

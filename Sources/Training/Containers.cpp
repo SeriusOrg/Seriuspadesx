@@ -1940,6 +1940,9 @@ void Containers::say_inventory(int player) {
     ByteWriter bw;
     proto::write_inventory(bw, word);
     w.send(*p, bw);
+    ByteWriter silenced;
+    proto::write_silenced_flags(silenced, pockets[player]);
+    w.send(*p, silenced);
 }
 
 void Containers::sync_worn_clip(int player) {
