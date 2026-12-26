@@ -217,7 +217,8 @@ namespace spades {
 			// them; the gold tier gets a looping glint.
 			void DrawRow(client::IFont* font, IRenderer& r,
 			              const AABB2& rect, std::uint8_t item,
-			              int count, bool picked);
+			              int count, bool picked,
+			              bool silenced = false);
 			// The backpack panel: its slots are always drawn, filled
 			// or not - the guns first, one per line, then the cases
 			// two per line, an empty one labelled as such.
@@ -261,6 +262,7 @@ namespace spades {
 			void SayDrop(int index);
 			void SayUse(int index);
 			void SayWear(int index);
+			void SayMount(int index);
 			// The command a drag from an armor slot sends: the worn
 			// copy lands on the box's shelves.
 			void SayUnwear(int box, bool helmet);

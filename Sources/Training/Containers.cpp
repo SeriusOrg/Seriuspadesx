@@ -2137,6 +2137,12 @@ bool Containers::on_chat(Host& h, int player, const std::string& text) {
         return true;
     }
 
+    if (std::strncmp(args, " mount ", 7) == 0) {
+        const long slot = std::strtol(args + 7, nullptr, 10);
+        if (slot >= 0 && slot < 256)
+            mount(player, static_cast<int>(slot));
+        return true;
+    }
     if (std::strncmp(args, " swap", 5) == 0) {
         swap(player);
         return true;
@@ -2297,6 +2303,7 @@ bool Containers::take(int player, int box, int index) {
                 ? proto::loot_tier(item)
                 : training::tiers::loot_rung(proto::loot_tier(item));
         p.gun.reset();
+        p.gun.silenced = (entry.flags & proto::kLootFlagSilenced) != 0;
         p.gun.ammo =
             std::min<int>(std::max(0, static_cast<int>(entry.count)),
                      p.gun.spec().clip);
@@ -2313,6 +2320,7 @@ bool Containers::take(int player, int box, int index) {
                           static_cast<uint8_t>(p.gun.armory),
                           static_cast<uint8_t>(p.gun.tier))
                     : static_cast<uint8_t>(255));
+            change.write_u8(p.gun.silenced ? 1 : 0);
             w.broadcast(change, true);
         }
         w.send_gun_state(p);
@@ -2457,10 +2465,12 @@ bool Containers::take_off(int player, int index) {
     // body, not the gun.
     uint8_t next_gun = 0;
     int next_clip = 0;
+    uint8_t next_flags = 0;
     for (const proto::LootItem& held : pk) {
         if (proto::loot_is_gun(held.id) && next_gun == 0) {
             next_gun = held.id;
             next_clip = held.count;
+            next_flags = held.flags;
         }
     }
     if (worn_leaves && next_gun != 0) {
@@ -2475,6 +2485,7 @@ bool Containers::take_off(int player, int index) {
             proto::loot_is_armory(next_gun)
                 ? proto::loot_tier(next_gun)
                 : training::tiers::loot_rung(proto::loot_tier(next_gun));
+        p.gun.silenced = (next_flags & proto::kLootFlagSilenced) != 0;
         p.gun.ammo = std::min<int>(std::max(0, next_clip),
                                    p.gun.spec().clip);
         p.gun.stock =
@@ -2490,6 +2501,7 @@ bool Containers::take_off(int player, int index) {
                       static_cast<uint8_t>(p.gun.armory),
                       static_cast<uint8_t>(p.gun.tier))
                 : static_cast<uint8_t>(255));
+        change.write_u8(p.gun.silenced ? 1 : 0);
         w.broadcast(change, true);
         w.send_gun_state(p);
     }
@@ -2511,6 +2523,72 @@ bool Containers::take_off(int player, int index) {
     // held through the exchange stays the new gun's own.
     if (p.tool == kToolWeapon)
         p.gun.set_shoot(p.primary, w.world_time);
+    return true;
+}
+
+bool Containers::mount(int player, int index) {
+    if (player < 0 || player >= static_cast<int>(pockets.size()))
+        return false;
+    if (!w.players[player]) return false;
+    Player& p = *w.players[player];
+    if (!p.playing() || p.zombie || !p.alive) return false;
+    auto& pk = pockets[player];
+    if (index < 0 || index >= static_cast<int>(pk.size()))
+        return false;
+    proto::LootItem& gun = pk[index];
+    if (!proto::loot_is_armory(gun.id)) {
+        w.system_chat("Only an armory weapon can take a silencer.", p.id);
+        return false;
+    }
+    if ((gun.flags & proto::kLootFlagSilenced) != 0) {
+        w.system_chat("That weapon already has a silencer.", p.id);
+        return false;
+    }
+    const int armory = proto::loot_armory_index(gun.id);
+    if (!training::armory::Silencer(armory).compatible) {
+        w.system_chat("That weapon cannot take a silencer.", p.id);
+        return false;
+    }
+    int silencer = -1;
+    for (size_t k = 0; k < pk.size(); ++k)
+        if (pk[k].id == proto::kLootSilencer && pk[k].count > 0) {
+            silencer = static_cast<int>(k);
+            break;
+        }
+    if (silencer < 0) {
+        w.system_chat("No silencer in the backpack.", p.id);
+        return false;
+    }
+    const uint8_t item = gun.id;
+    bool worn = false;
+    for (size_t k = 0; k < pk.size(); ++k)
+        if (proto::loot_is_gun(pk[k].id)) {
+            worn = static_cast<int>(k) == index;
+            break;
+        }
+    gun.flags = static_cast<uint8_t>(gun.flags | proto::kLootFlagSilenced);
+    if (pk[silencer].count > 1)
+        --pk[silencer].count;
+    else
+        pk.erase(pk.begin() + silencer);
+    if (worn) {
+        p.gun.silenced = true;
+        const int type = static_cast<int>(proto::loot_gun_kind(item));
+        ByteWriter change;
+        change.write_u8(static_cast<uint8_t>(proto::PacketId::ChangeWeapon));
+        change.write_u8(static_cast<uint8_t>(p.id));
+        change.write_u8(static_cast<uint8_t>(type));
+        change.write_u8(
+            p.gun.armory >= 0
+                ? proto::loot_armory_code(
+                      static_cast<uint8_t>(p.gun.armory),
+                      static_cast<uint8_t>(p.gun.tier))
+                : static_cast<uint8_t>(255));
+        change.write_u8(1);
+        w.broadcast(change, true);
+    }
+    say_inventory(player);
+    w.system_chat("Silencer mounted.", p.id);
     return true;
 }
 
@@ -2558,6 +2636,7 @@ bool Containers::wear(int player, int index) {
         proto::loot_is_armory(item)
             ? proto::loot_tier(item)
             : training::tiers::loot_rung(proto::loot_tier(item));
+    p.gun.silenced = (gun.flags & proto::kLootFlagSilenced) != 0;
     p.gun.ammo =
         std::min<int>(std::max(0, static_cast<int>(gun.count)),
                  p.gun.spec().clip);
@@ -2574,6 +2653,7 @@ bool Containers::wear(int player, int index) {
                       static_cast<uint8_t>(p.gun.armory),
                       static_cast<uint8_t>(p.gun.tier))
                 : static_cast<uint8_t>(255));
+        change.write_u8(p.gun.silenced ? 1 : 0);
         w.broadcast(change, true);
     }
     w.send_gun_state(p);

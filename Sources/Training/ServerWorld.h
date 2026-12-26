@@ -419,6 +419,8 @@ struct Gun {
     // -1 a stock class. An armory gun's tier is its loot tier
     // (1-5, its table row), not a rung on the classes' ladders.
     int armory = -1;
+    // A silencer fitted to this instance of the gun.
+    bool silenced = false;
     int ammo = 10, stock = 50;
     // Rounds fired, ever, for the aim scenarios' accuracy (see fired_by).
     int fired = 0;

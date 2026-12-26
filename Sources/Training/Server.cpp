@@ -921,6 +921,7 @@ struct Server::Impl final : public World {
             // A fresh rise owes nothing to the armory: a worn gun
             // is loot's to give again.
             p.gun.armory = -1;
+            p.gun.silenced = false;
             p.gun.reset();
             refill(p);
             // The trigger's word outlives the rise: no new edge
@@ -2038,6 +2039,7 @@ struct Server::Impl final : public World {
                 // The store's word wears no armory weapon; the byte
                 // is there all the same, so the word's shape is one.
                 bw.write_u8(255);
+                bw.write_u8(0);  // no silencer on a store weapon
                 broadcast(bw, true);
                 kill(p, nullptr, kClassChangeKill);
             } break;
@@ -2296,6 +2298,8 @@ struct Server::Impl final : public World {
             // The damage bands the store sold, paid one shot at a time.
             amount =
                 p.gun.spec().damage[value] + gun_damage_bonus(p, p.gun.type);
+            if (p.gun.silenced)
+                amount = (amount * 9) / 10;
         }
         const int kill_type = melee ? kMeleeKill : value == kHead ? kHeadshotKill : kWeaponKill;
         if (victim.aim_bot) {

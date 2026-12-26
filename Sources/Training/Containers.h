@@ -316,6 +316,9 @@ private:
     // the copy - two of a kind are two guns, each with its own
     // magazine - so `index` is the pocket slot. False when the
     // named pocket slot holds no gun.
+    // Fits one pocket silencer to the armory gun in the named pocket
+    // slot. The flag stays on that instance; the silencer is consumed.
+    bool mount(int player, int index);
     bool wear(int player, int index);
 
     // Takes the worn armor off and lands it on a box's shelves,

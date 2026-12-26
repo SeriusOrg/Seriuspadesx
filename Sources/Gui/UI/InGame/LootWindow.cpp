@@ -650,7 +650,16 @@ namespace spades {
 							  c->GetLootContainerIndex();
 							if (box >= 0)
 								SayPut(box, index);
-						} else if ((panel == 2 || panel == 3) &&
+						} else if (panel == 1 && item == kLootItemSilencer) {
+						// A pocket silencer dropped on a pocket gun asks the
+						// server to fit it to that instance.
+						for (const Row& row : packRows)
+							if (row.rect.Contains(clientPosition) &&
+							    LootIsGun(row.item)) {
+								SayMount(row.index);
+								break;
+							}
+					} else if ((panel == 2 || panel == 3) &&
 						           boxPanel.Contains(
 						             clientPosition)) {
 							// The worn copy comes off and
@@ -1037,6 +1046,11 @@ namespace spades {
 			                          std::to_string(index));
 		}
 
+		void LootWindow::SayMount(int index) {
+			ui->GetHelper().SayGlobal("/loot mount " +
+			                          std::to_string(index));
+		}
+
 		void LootWindow::SayUnwear(int box, bool helmet) {
 			ui->GetHelper().SayGlobal("/loot unwear " +
 			                          std::to_string(box) +
@@ -1045,7 +1059,7 @@ namespace spades {
 
 		void LootWindow::DrawRow(client::IFont* font, IRenderer& r,
 		                         const AABB2& rect, std::uint8_t item,
-		                         int count, bool picked) {
+		                         int count, bool picked, bool silenced) {
 			const std::uint8_t tier = LootItemTier(item);
 			// The tier paints the tile: grey for plain goods, green,
 			// blue and purple the higher rungs, gold the fifth - a
@@ -1116,6 +1130,8 @@ namespace spades {
 			std::string text = LootItemName(item);
 			if (text.empty())
 				text = "?";
+			if (silenced)
+				text += " (Silenced)";
 			const float scale = 0.9F;
 			const Vector2 textSize = font->Measure(text) * scale;
 			float x = rect.min.x + 46.0F;
@@ -1195,7 +1211,7 @@ namespace spades {
 				                 panel.GetWidth() - 20.0F, 42.0F);
 				rows.push_back(Row{rect, slot.stack.item, slot.index});
 				DrawRow(font, r, rect, slot.stack.item, slot.stack.count,
-				         pending == slot.index);
+				         pending == slot.index, slot.stack.silenced);
 				y += 42.0F;
 			}
 			if (!goods.empty()) {
@@ -1212,7 +1228,8 @@ namespace spades {
 					rows.push_back(Row{rect, goods[k].stack.item, goods[k].index});
 					DrawRow(font, r, rect, goods[k].stack.item,
 					         goods[k].stack.count,
-					         pending == goods[k].index);
+					         pending == goods[k].index,
+					         goods[k].stack.silenced);
 				}
 			}
 		}
@@ -1315,7 +1332,7 @@ namespace spades {
 				const LootStack& gun = guns[k].stack;
 				rows.push_back(Row{rect, gun.item, guns[k].index});
 				DrawRow(font, r, rect, gun.item, gun.count,
-				         pending == guns[k].index);
+				         pending == guns[k].index, gun.silenced);
 				y += 42.0F;
 			}
 			if (!cases.empty()) {
@@ -1358,7 +1375,8 @@ namespace spades {
 					rows.push_back(Row{rect, cases[k].stack.item, cases[k].index});
 					DrawRow(font, r, rect, cases[k].stack.item,
 					         cases[k].stack.count,
-					         pending == cases[k].index);
+					         pending == cases[k].index,
+					         cases[k].stack.silenced);
 				}
 			}
 		}
