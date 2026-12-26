@@ -1192,8 +1192,7 @@ void Containers::on_start(Host& h) {
                         }
                     if (z < 1) continue;
                     StandingContainer s;
-                    uint8_t face = 0;
-                    if (!place_at(i, x, y, z, true, s, face)) continue;
+                    if (!place_at(i, x, y, z, true, s)) continue;
                     standing.push_back(s);
                     stood = true;
                     h.say("stalkah: Debug Crate standing at " +
