@@ -2783,6 +2783,11 @@ bool Containers::use(int player, int index) {
     // whole spends nothing - the word says so, the case
     // stays.
     const uint8_t held = pockets[player][index].id;
+    if (held == proto::kLootSilencer) {
+        w.system_chat("Drag the silencer onto a compatible armory weapon.",
+                      w.players[player] ? w.players[player]->id : player);
+        return false;
+    }
     if (held == proto::kLootBandage || held == proto::kLootMedkit) {
         auto* body = w.players[player].get();
         if (body && body->alive && body->hp >= 100) {
