@@ -86,7 +86,21 @@ weight = 3
 weapons = 2
 equipment = 4
 
-[container.metal-cabinet]
+# The debug crate: one box at the map's centre, stood by the
+# server itself (weight 0: the random placement never draws it).
+# It holds every weapon at its top tier and every item of the
+# mode, for the debug phases.
+[container.debug-crate]
+name = Debug Crate
+model = Models/MapObjects/Containers/MetalCrate.kv6
+category = both
+placement = crate
+scale = 0.0625
+weight = 0
+weapons = 25
+equipment = 25
+
+[container.metal-cabinet][container.metal-cabinet]
 name = Metal cabinet
 model = Models/MapObjects/Containers/MetalCabinet.kv6
 category = inside

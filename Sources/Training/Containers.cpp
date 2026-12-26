@@ -1169,7 +1169,40 @@ void Containers::on_start(Host& h) {
     // are the ones the client walks its own copy of the
     // player against (ContainerFootprint.h, the one
     // arithmetic both sides share).
-    box_cells.assign(standing.size(), {});
+    // The debug crate: one box at the map's centre, on the
+    // surface, holding every weapon at its top tier and every
+    // item of the mode. A kind named "Debug Crate" is never
+    // drawn by the random placement (weight 0); this is the only
+    // one that stands. If the centre itself is taken or unfit,
+    // the nearest free cell around it takes the box.
+    for (size_t i = 0; i < kinds.size(); ++i) {
+        if (kinds[i].name != "Debug Crate") continue;
+        bool stood = false;
+        for (int ring = 0; ring <= 3 && !stood; ++ring)
+            for (int dx = -ring; dx <= ring && !stood; ++dx)
+                for (int dy = -ring; dy <= ring && !stood; ++dy) {
+                    if (std::max(std::abs(dx), std::abs(dy)) != ring) continue;
+                    const int x = 256 + dx, y = 256 + dy;
+                    const uint64_t col = w.phys_map.column(x, y);
+                    int z = -1;
+                    for (int b = 1; b <= 61; ++b)
+                        if ((col >> b) & 1ull) {
+                            z = b;
+                            break;
+                        }
+                    if (z < 1) continue;
+                    StandingContainer s;
+                    if (!place_at(i, x, y, z, true, s)) continue;
+                    standing.push_back(s);
+                    stood = true;
+                    h.say("stalkah: Debug Crate standing at " +
+                          std::to_string(x) + ", " + std::to_string(y) +
+                          " z " + std::to_string(z));
+                }
+        if (!stood)
+            h.say("stalkah: Debug Crate found no cell near the map's centre");
+    }
+    box_cells.assign(standing.size(), {});    box_cells.assign(standing.size(), {});
     {
         std::vector<Cell> built;
         bool colour_said = false;
@@ -1298,6 +1331,57 @@ void Containers::on_start(Host& h) {
             hits_left[i] = static_cast<uint8_t>(
               kinds[standing[i].kind].hits);
         for (size_t i = 0; i < standing.size(); ++i) {
+            if (k.name == "Debug Crate") {
+                // Every armory weapon at the top tier its table
+                // allows, the three class guns at theirs, and every
+                // item of the mode, the stacks at their caps.
+                for (int wp = 0; wp < training::armory::kWeaponCount; ++wp) {
+                    int top = 1;
+                    for (int tier = 1; tier <= proto::kLootTierMax; ++tier)
+                        if (training::armory::DrawnAt(wp, tier)) top = tier;
+                    const uint8_t id = proto::loot_armory_id(
+                        static_cast<uint8_t>(wp), static_cast<uint8_t>(top));
+                    holds[i].push_back({id, gun_clip(id)});
+                }
+                for (uint8_t kind = 0; kind < 3; ++kind) {
+                    const uint8_t id =
+                        proto::loot_gun_id(kind, proto::kLootTierMax);
+                    holds[i].push_back({id, gun_clip(id)});
+                }
+                holds[i].push_back({proto::kLootSpade, 1});
+                for (uint8_t tier = 1; tier <= proto::kLootTierMax; ++tier)
+                    holds[i].push_back({proto::loot_backpack_id(tier), 1});
+                for (uint8_t tier = 1; tier <= proto::kLootTierMax; ++tier) {
+                    const uint8_t wear = static_cast<uint8_t>(
+                        proto::loot_armor_durability(tier));
+                    holds[i].push_back({proto::loot_vest_id(tier), wear});
+                    holds[i].push_back({proto::loot_helmet_id(tier), wear});
+                }
+                holds[i].push_back({proto::kLootBandage,
+                                    proto::loot_stack_max(proto::kLootBandage)});
+                holds[i].push_back({proto::kLootMedkit, 1});
+                holds[i].push_back({proto::kLootLightAmmo,
+                                    proto::loot_stack_max(proto::kLootLightAmmo)});
+                holds[i].push_back({proto::kLootHeavyAmmo,
+                                    proto::loot_stack_max(proto::kLootHeavyAmmo)});
+                holds[i].push_back({proto::kLootShotgunAmmo,
+                                    proto::loot_stack_max(proto::kLootShotgunAmmo)});
+                holds[i].push_back({proto::kLootGrenade,
+                                    proto::loot_stack_max(proto::kLootGrenade)});
+                holds[i].push_back({proto::kLootSmokeGrenade,
+                                    proto::loot_stack_max(proto::kLootSmokeGrenade)});
+                holds[i].push_back({proto::kLootMine,
+                                    proto::loot_stack_max(proto::kLootMine)});
+                holds[i].push_back({proto::kLootC4,
+                                    proto::loot_stack_max(proto::kLootC4)});
+                holds[i].push_back({proto::kLootRocketAmmo,
+                                    proto::loot_stack_max(proto::kLootRocketAmmo)});
+                // One silencer for each compatible weapon.
+                for (int s = 0; s < 6; ++s)
+                    holds[i].push_back({proto::kLootSilencer, 1});
+                continue;
+            }
+            const ContainerKind& k = kinds[standing[i].kind];
             const ContainerKind& k = kinds[standing[i].kind];
             for (int s = 0; s < k.weapon_slots; ++s) {
                 uint8_t id = proto::kLootSpade;
