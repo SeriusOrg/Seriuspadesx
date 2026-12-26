@@ -67,9 +67,9 @@ namespace spades {
 			int armory = -1;
 
 			// A fitted silencer: the shot is muffled and carries
-			// silencedRadius blocks instead of the table's own.
+			// the armory row's silenced radius instead of the
+			// tier's own.
 			bool silenced = false;
-			float silencedRadius = 0.0F;
 
 			// Tower Defense never runs out of rounds: the server tops the
 			// reserve back up behind every answer, so its count never
@@ -136,10 +136,7 @@ namespace spades {
 			void SetArmory(int a) { armory = a; }
 			int GetArmory() const { return armory; }
 
-			void SetSilenced(bool v, float radius) {
-				silenced = v;
-				silencedRadius = radius;
-			}
+			void SetSilenced(bool v) { silenced = v; }
 			bool IsSilenced() const { return silenced; }
 
 			// The radius a shot carries at full strength, in

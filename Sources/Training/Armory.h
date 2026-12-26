@@ -462,9 +462,10 @@ namespace armory {
     }
 
     // A silencer's row for one weapon: whether the weapon takes
-    // one, and how far a silenced shot carries, in blocks. The
-    // [armory.<name>] silencer line writes over these; a weapon
-    // the file never names takes no silencer.
+    // a mountable one, and how far a silenced shot carries. A
+    // radius over 1 is blocks; 1 or less is the fraction of the
+    // tier's own radius. The [armory.<name>] silencer line writes
+    // over these; a weapon the file never names takes none.
     struct SilencerSpec {
         bool compatible;
         float radius;
@@ -476,10 +477,20 @@ namespace armory {
         if (weapon < 0 || weapon >= kWeaponCount)
             return {false, 0.0F};
         return g_silencer_set[weapon] ? g_silencer_rows[weapon]
-                                      : SilencerSpec{false, 8.0F};
+                                      : SilencerSpec{false, 0.25F};
     }
 
-    inline void SetSilencer(int weapon, bool compatible, float radius) {
+    // The radius a silenced shot carries at one tier: the row's
+    // own when it names blocks, the tier's standard radius times
+    // the row's fraction otherwise.
+    inline float SilencedRadius(int weapon, int tier) {
+        const SilencerSpec s = Silencer(weapon);
+        if (s.radius > 1.0F)
+            return s.radius;
+        return Spec(weapon, tier).sound_radius * s.radius;
+    }
+
+    inline void SetSilencer(int weapon, bool compatible, float radius) {    inline void SetSilencer(int weapon, bool compatible, float radius) {
         if (weapon < 0 || weapon >= kWeaponCount)
             return;
         g_silencer_rows[weapon] = {compatible, radius};
