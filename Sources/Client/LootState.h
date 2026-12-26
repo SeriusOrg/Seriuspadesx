@@ -197,8 +197,8 @@ inline std::string LootItemDescribe(std::uint8_t item) {
 		return "Placed: a watcher, or a 10s wick.";
 	case kLootItemC4:
 		return "Thrown to wait; the remote's press.";
-	case kLootItemRocketAmmo: return "Feeds the RPG7.";	case kLootItemSilencer: return "Mounts on a compatible armory gun.";
 	case kLootItemRocketAmmo: return "Feeds the RPG7.";
+	case kLootItemSilencer: return "Mounts on a compatible armory gun.";
 	default: break;
 	}
 	if (LootIsBackpack(item))
@@ -226,8 +226,8 @@ inline std::string LootItemName(std::uint8_t item) {
 	case kLootItemSmokeGrenade: return "Smoke grenades";
 	case kLootItemMine: return "Mines";
 	case kLootItemC4: return "C4";
-	case kLootItemRocketAmmo: return "RPG rockets";	case kLootItemSilencer: return "Silencer";
 	case kLootItemRocketAmmo: return "RPG rockets";
+	case kLootItemSilencer: return "Silencer";
 	default: break;
 	}
 	if (LootIsArmory(item)) {
