@@ -100,7 +100,7 @@ weight = 0
 weapons = 25
 equipment = 25
 
-[container.metal-cabinet][container.metal-cabinet]
+[container.metal-cabinet]
 name = Metal cabinet
 model = Models/MapObjects/Containers/MetalCabinet.kv6
 category = inside

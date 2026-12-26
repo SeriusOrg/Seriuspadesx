@@ -1202,7 +1202,7 @@ void Containers::on_start(Host& h) {
         if (!stood)
             h.say("stalkah: Debug Crate found no cell near the map's centre");
     }
-    box_cells.assign(standing.size(), {});    box_cells.assign(standing.size(), {});
+    box_cells.assign(standing.size(), {});
     {
         std::vector<Cell> built;
         bool colour_said = false;
@@ -1381,7 +1381,6 @@ void Containers::on_start(Host& h) {
                     holds[i].push_back({proto::kLootSilencer, 1});
                 continue;
             }
-            const ContainerKind& k = kinds[standing[i].kind];
             const ContainerKind& k = kinds[standing[i].kind];
             for (int s = 0; s < k.weapon_slots; ++s) {
                 uint8_t id = proto::kLootSpade;
