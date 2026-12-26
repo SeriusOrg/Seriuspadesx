@@ -67,9 +67,13 @@ constexpr std::uint8_t kLootItemC4 =
 // clip loads one a shot from the stacks.
 constexpr std::uint8_t kLootItemRocketAmmo =
   kLootItemC4 + 1;
-// The last id the table knows - the rockets end it: every
+// The silencer: dragged onto a compatible armory gun to mount
+// it, and it stays on that gun once mounted.
+constexpr std::uint8_t kLootItemSilencer =
+  kLootItemRocketAmmo + 1;
+// The last id the table knows - the silencer ends it: every
 // client array indexed by id is sized past it.
-constexpr std::uint8_t kLootItemIdMax = kLootItemRocketAmmo;
+constexpr std::uint8_t kLootItemIdMax = kLootItemSilencer;
 
 /** One item lying in a box or a pocket, and the stack it sits in:
  * hand items count one, stackable goods count their own number.
@@ -151,6 +155,7 @@ inline bool LootIsEquipment(std::uint8_t item) {
 	       item == kLootItemShotgunAmmo || item == kLootItemGrenade ||
 	       item == kLootItemSmokeGrenade || item == kLootItemMine ||
 	       item == kLootItemC4 || item == kLootItemRocketAmmo ||
+	       item == kLootItemSilencer ||
 	       LootIsArmor(item);
 }
 /** The ammo item a gun feeds on: light ammo the SMG, shells the
@@ -190,6 +195,7 @@ inline std::string LootItemDescribe(std::uint8_t item) {
 		return "Placed: a watcher, or a 10s wick.";
 	case kLootItemC4:
 		return "Thrown to wait; the remote's press.";
+	case kLootItemRocketAmmo: return "Feeds the RPG7.";	case kLootItemSilencer: return "Mounts on a compatible armory gun.";
 	case kLootItemRocketAmmo: return "Feeds the RPG7.";
 	default: break;
 	}
@@ -218,6 +224,7 @@ inline std::string LootItemName(std::uint8_t item) {
 	case kLootItemSmokeGrenade: return "Smoke grenades";
 	case kLootItemMine: return "Mines";
 	case kLootItemC4: return "C4";
+	case kLootItemRocketAmmo: return "RPG rockets";	case kLootItemSilencer: return "Silencer";
 	case kLootItemRocketAmmo: return "RPG rockets";
 	default: break;
 	}
@@ -348,6 +355,9 @@ inline bool LootItemTint(std::uint8_t item, Vector3& tint) {
 		return true;
 	case kLootItemC4:
 		tint = MakeVector3(0.35F, 0.32F, 0.2F);
+		return true;
+	case kLootItemSilencer:
+		tint = MakeVector3(0.32F, 0.33F, 0.36F);
 		return true;
 	case kLootItemRocketAmmo:
 		tint = MakeVector3(0.42F, 0.45F, 0.32F);
