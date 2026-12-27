@@ -30,6 +30,10 @@
 		private ConfigItem cg_krissMagX("cg_krissMagX", "0.0");
 		private ConfigItem cg_krissMagY("cg_krissMagY", "58.0");
 		private ConfigItem cg_krissMagZ("cg_krissMagZ", "20.0");
+		// Random target roll and smooth blend for the current reload.
+		private bool reloadTiltActive = false;
+		private float reloadTiltAngle = 65.0F;
+		private float reloadTiltBlend = 0.0F;
 
 		private AudioChunk@[] fireSounds(4);
 		private AudioChunk@ fireFarSound;
@@ -63,6 +67,18 @@
 
 		void Update(float dt) {
 			BasicViewWeapon::Update(dt);
+
+			if (IsReloading && !reloadTiltActive) {
+				reloadTiltAngle = 45.0F + GetRandom() * 40.0F;
+				reloadTiltBlend = 0.0F;
+			}
+			reloadTiltActive = IsReloading;
+
+			if (IsReloading) {
+				reloadTiltBlend = Clamp(reloadTiltBlend + dt * 8.0F, 0.0F, 1.0F);
+			} else {
+				reloadTiltBlend = Clamp(reloadTiltBlend - dt * 8.0F, 0.0F, 1.0F);
+			}
 			
 			bool isSprinting = sprintState >= 1 or sprintState > lastSprintState;
 			bool isRaised = raiseState >= 1 or raiseState > lastRaiseState;
@@ -137,6 +153,9 @@
 
 			bool reloading = IsReloading;
 			float reload = ReloadProgress;
+			float tiltWeight = SmoothStep(reloadTiltBlend);
+			mat *= CreateRotateMatrix(
+				Vector3(0.0F, 1.0F, 0.0F), rad(reloadTiltAngle) * tiltWeight);
 			Vector3 leftHand, rightHand;
 
 			leftHand = mat * Vector3(1.f, 6.f, 2.f);

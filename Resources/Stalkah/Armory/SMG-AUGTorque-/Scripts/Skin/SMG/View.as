@@ -34,6 +34,10 @@
 		private ConfigItem cg_augPosX("cg_augPosX", "0.0");
 		private ConfigItem cg_augPosY("cg_augPosY", "0.0");
 		private ConfigItem cg_augPosZ("cg_augPosZ", "0.0");
+		// Random target roll and smooth blend for the current reload.
+		private bool reloadTiltActive = false;
+		private float reloadTiltAngle = 65.0F;
+		private float reloadTiltBlend = 0.0F;
 		
 		private AudioChunk@ fireSound;
 		private AudioChunk@ reloadSound;
@@ -59,6 +63,18 @@
 		
 		void Update(float dt) {
 			BasicViewWeapon::Update(dt);
+
+			if (IsReloading && !reloadTiltActive) {
+				reloadTiltAngle = 45.0F + GetRandom() * 40.0F;
+				reloadTiltBlend = 0.0F;
+			}
+			reloadTiltActive = IsReloading;
+
+			if (IsReloading) {
+				reloadTiltBlend = Clamp(reloadTiltBlend + dt * 8.0F, 0.0F, 1.0F);
+			} else {
+				reloadTiltBlend = Clamp(reloadTiltBlend - dt * 8.0F, 0.0F, 1.0F);
+			}
 
 			charmSprintSpring.desired = SprintState;
 			charmRaiseSpring.desired = 1.0F - RaiseState;
@@ -116,17 +132,24 @@
 			
 			Matrix4 mat = CreateScaleMatrix(modelScale);
 			mat = GetAUGViewWeaponMatrix() * mat;
+			Matrix4 handMat = CreateScaleMatrix(modelScale);
+			handMat = GetViewWeaponMatrix() * handMat;
 			
 			bool reloading = IsReloading;
 			float reload = ReloadProgress;
+			float tiltWeight = SmoothStep(reloadTiltBlend);
+			Matrix4 reloadTiltMatrix = CreateRotateMatrix(
+				Vector3(0.0F, 1.0F, 0.0F), rad(reloadTiltAngle) * tiltWeight);
+			mat *= reloadTiltMatrix;
+			handMat *= reloadTiltMatrix;
 			Vector3 leftHand, rightHand;
 			
-			leftHand = mat * Vector3(1.f, 8.f, 20.f);
-			rightHand = mat * Vector3(-13.f, -20.f, 30.f);
+			leftHand = handMat * Vector3(1.f, 8.f, 20.f);
+			rightHand = handMat * Vector3(-13.f, -20.f, 30.f);
 			
-			Vector3 leftHand2 = mat * Vector3(5.f, -10.f, 4.f);
-			Vector3 leftHand3 = mat * Vector3(1.f, 6.f, -4.f);
-			Vector3 leftHand4 = mat * Vector3(1.f, 9.f, -6.f);
+			Vector3 leftHand2 = handMat * Vector3(5.f, -10.f, 4.f);
+			Vector3 leftHand3 = handMat * Vector3(1.f, 6.f, -4.f);
+			Vector3 leftHand4 = handMat * Vector3(1.f, 9.f, -6.f);
 			
 			ModelRenderParam param;
 			param.matrix = eyeMatrix * mat;
@@ -173,16 +196,20 @@
 			}
 			
 			// magazine/reload action
-			mat *= CreateTranslateMatrix(Vector3(
+			Vector3 magazineOffset = Vector3(
 				cg_augMagX.FloatValue,
 				cg_augMagY.FloatValue,
-				cg_augMagZ.FloatValue));
+				cg_augMagZ.FloatValue);
+			mat *= CreateTranslateMatrix(magazineOffset);
+			Matrix4 handMagazineMatrix = handMat;
+			handMagazineMatrix *= CreateTranslateMatrix(magazineOffset);
 			reload *= 2.5f;
 			if(reloading) {
 				if(reload < 0.7f){
 					// magazine release
 					float per = reload / 0.7f;
 					mat *= CreateTranslateMatrix(0.f, 0.f, per*per*50.f);
+					handMagazineMatrix *= CreateTranslateMatrix(0.f, 0.f, per*per*50.f);
 					leftHand = Mix(leftHand, leftHand2, SmoothStep(per));
 				}else if(reload < 1.4f) {
 					// insert magazine
@@ -194,12 +221,13 @@
 					}
 					
 					mat *= CreateTranslateMatrix(0.f, 0.f, per*per*10.f);
-					leftHand = mat * Vector3(0.f, -2.f, 5.f);
+					handMagazineMatrix *= CreateTranslateMatrix(0.f, 0.f, per*per*10.f);
+					leftHand = handMagazineMatrix * Vector3(0.f, -2.f, 5.f);
 				}else if(reload < 1.9f){
 					// move the left hand to the original position
 					// and start doing something with the right hand
 					float per = (reload - 1.4f) / 0.5f;
-					leftHand = mat * Vector3(0.f, -2.f, 4.f);
+					leftHand = handMagazineMatrix * Vector3(0.f, -2.f, 4.f);
 					leftHand = Mix(leftHand, leftHand3, SmoothStep(per));
 				}else if(reload < 2.2f){
 					float per = (reload - 1.9f) / 0.3f;
