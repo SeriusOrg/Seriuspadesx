@@ -26,6 +26,14 @@
 		private AudioDevice@ audioDevice;
 		private Model@ gunModel;
 		private Model@ magazineModel;
+
+		// Live magazine seat in model voxels and whole-weapon offset in view units.
+		private ConfigItem cg_augMagX("cg_augMagX", "0.0");
+		private ConfigItem cg_augMagY("cg_augMagY", "-2.0");
+		private ConfigItem cg_augMagZ("cg_augMagZ", "1.0");
+		private ConfigItem cg_augPosX("cg_augPosX", "0.0");
+		private ConfigItem cg_augPosY("cg_augPosY", "0.0");
+		private ConfigItem cg_augPosZ("cg_augPosZ", "0.0");
 		
 		private AudioChunk@ fireSound;
 		private AudioChunk@ reloadSound;
@@ -82,9 +90,17 @@
 			charmVerticalSwingSpring.velocity += 0.1F;
 		}
 
+		Vector3 GetWeaponPositionOffset() {
+			return Vector3(cg_augPosX.FloatValue, cg_augPosY.FloatValue, cg_augPosZ.FloatValue);
+		}
+
+		Matrix4 GetAUGViewWeaponMatrix() {
+			return GetViewWeaponMatrix() * CreateTranslateMatrix(GetWeaponPositionOffset());
+		}
+
 		// IWeaponSkin3 (override BasicViewWeapon::{get_MuzzlePosition, get_CaseEjectPosition})
-		Vector3 MuzzlePosition { get { return GetViewWeaponMatrix() * (muzzleAttachment * modelScale); } }
-		Vector3 CaseEjectPosition { get { return GetViewWeaponMatrix() * (caseEjectAttachment * modelScale); } }
+		Vector3 MuzzlePosition { get { return GetAUGViewWeaponMatrix() * (muzzleAttachment * modelScale); } }
+		Vector3 CaseEjectPosition { get { return GetAUGViewWeaponMatrix() * (caseEjectAttachment * modelScale); } }
 		
 		float GetZPos() {
 			// the scope's axis (z = -20 voxels, drawn at 0.010) is on the eye line when aiming
@@ -98,8 +114,8 @@
 				return;
 			}
 			
-			Matrix4 mat = CreateScaleMatrix(0.010f);
-			mat = GetViewWeaponMatrix() * mat;
+			Matrix4 mat = CreateScaleMatrix(modelScale);
+			mat = GetAUGViewWeaponMatrix() * mat;
 			
 			bool reloading = IsReloading;
 			float reload = ReloadProgress;
@@ -157,7 +173,10 @@
 			}
 			
 			// magazine/reload action
-			mat *= CreateTranslateMatrix(0.f, -2.f, 1.f);
+			mat *= CreateTranslateMatrix(Vector3(
+				cg_augMagX.FloatValue,
+				cg_augMagY.FloatValue,
+				cg_augMagZ.FloatValue));
 			reload *= 2.5f;
 			if(reloading) {
 				if(reload < 0.7f){

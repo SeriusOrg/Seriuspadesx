@@ -25,6 +25,12 @@
 		private Model@ gunModel2;
 		private Model@ magazineModel;
 
+		// Live magazine seat relative to the gun body, in model voxels.
+		// Defaults reproduce the original KRISS attachment.
+		private ConfigItem cg_krissMagX("cg_krissMagX", "0.0");
+		private ConfigItem cg_krissMagY("cg_krissMagY", "58.0");
+		private ConfigItem cg_krissMagZ("cg_krissMagZ", "20.0");
+
 		private AudioChunk@[] fireSounds(4);
 		private AudioChunk@ fireFarSound;
 		private AudioChunk@ fireStereoSound;
@@ -141,9 +147,10 @@
 			Vector3 leftHand4 = mat * Vector3(1.f, 9.f, -6.f);
 
 			ModelRenderParam param;
-			Matrix4 weapMatrix = eyeMatrix * mat;
-			weapMatrix *= CreateTranslateMatrix(0.f, -5.f, 3.f);
-			weapMatrix *= CreateScaleMatrix(0.1f);
+			Matrix4 gunMatrix = mat;
+			gunMatrix *= CreateTranslateMatrix(0.f, -5.f, 3.f);
+			gunMatrix *= CreateScaleMatrix(0.1f);
+			Matrix4 weapMatrix = eyeMatrix * gunMatrix;
 			param.matrix = weapMatrix;
 			param.depthHack = true;
 			renderer.AddModel(gunModel2, param);
@@ -156,15 +163,18 @@
 			param.matrix = sightMat;
 			renderer.AddModel(gunModel1, param);
 
-			// magazine/reload action
-			mat *= CreateTranslateMatrix(0.f, 0.8f, 5.f);
-			mat *= CreateScaleMatrix(0.1f);
+			// magazine/reload action, anchored to the gun body
+			Matrix4 magazineMatrix = gunMatrix;
+			magazineMatrix *= CreateTranslateMatrix(Vector3(
+				cg_krissMagX.FloatValue,
+				cg_krissMagY.FloatValue,
+				cg_krissMagZ.FloatValue));
 			reload *= 2.5f;
 			if(reloading) {
 				if(reload < 0.7f){
 					// magazine release
 					float per = reload / 0.7f;
-					mat *= CreateTranslateMatrix(0.f, 0.f, per*per*50.f);
+					magazineMatrix *= CreateTranslateMatrix(0.f, 0.f, per*per*50.f);
 					leftHand = Mix(leftHand, leftHand2, SmoothStep(per));
 				}else if(reload < 1.4f) {
 					// insert magazine
@@ -175,13 +185,13 @@
 						per = Clamp(per, 0.0f, 0.3f);
 					}
 
-					mat *= CreateTranslateMatrix(0.f, 0.f, per*per*10.f);
-					leftHand = mat * Vector3(0.f, 0.f, 4.f);
+					magazineMatrix *= CreateTranslateMatrix(0.f, 0.f, per*per*10.f);
+					leftHand = magazineMatrix * Vector3(0.f, 0.f, 4.f);
 				}else if(reload < 1.9f){
 					// move the left hand to the original position
 					// and start doing something with the right hand
 					float per = (reload - 1.4f) / 0.5f;
-					leftHand = mat * Vector3(0.f, 0.f, 4.f);
+					leftHand = magazineMatrix * Vector3(0.f, 0.f, 4.f);
 					leftHand = Mix(leftHand, leftHand3, SmoothStep(per));
 				}else if(reload < 2.2f){
 					float per = (reload - 1.9f) / 0.3f;
@@ -192,7 +202,7 @@
 				}
 			}
 
-			param.matrix = eyeMatrix * mat;
+			param.matrix = eyeMatrix * magazineMatrix;
 			renderer.AddModel(magazineModel, param);
 
 			// draw charms
