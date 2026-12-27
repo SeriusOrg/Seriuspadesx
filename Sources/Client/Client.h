@@ -1489,6 +1489,9 @@ namespace spades {
 			                        LootStack helmet, LootStack vest,
 			                        std::uint8_t spade);
 			void ApplyLootSilencedFlags(const std::vector<std::uint8_t>& flags);
+			void ApplyLootContainerSilencedFlags(
+			  std::uint16_t container,
+			  const std::vector<std::uint8_t>& flags);
 			void ApplyLootBlocks(std::uint8_t blocks);
 			const LootState& GetLootState() const { return lootState; }
 			/** The box the last loot slice named (an index into the

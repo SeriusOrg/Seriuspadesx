@@ -1914,8 +1914,13 @@ void Containers::say_contents() {
             word.held.push_back({static_cast<uint16_t>(i), holds[i]});
     ByteWriter bw;
     proto::write_contents(bw, word);
+    ByteWriter silenced;
+    proto::write_container_silenced_flags(silenced, word);
     for (auto& o : w.players)
-        if (o && o->peer && !o->loading && o->playing()) w.send(*o, bw);
+        if (o && o->peer && !o->loading && o->playing()) {
+            w.send(*o, bw);
+            w.send(*o, silenced);
+        }
 }
 
 void Containers::say_inventory(int player) {

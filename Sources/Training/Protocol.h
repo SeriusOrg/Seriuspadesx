@@ -638,6 +638,7 @@ enum class ZtalkahSub : uint8_t {
     Inventory = 2,   // one player's pockets, to that player alone
     Blocks = 3,      // the pouch's bricks, to that player alone
     SilencedFlags = 4, // pocket instance flags, after each Inventory
+    ContainerSilencedFlags = 5, // box instance flags, after each Contents
 };
 
 struct ContainerState {
@@ -740,6 +741,18 @@ bool read_inventory_body(ByteReader& br, InventoryState& state);
 // keeps its exact length, so older readers never see trailing bytes.
 void write_silenced_flags(ByteWriter& bw, const std::vector<LootItem>& items);
 bool read_silenced_flags_body(ByteReader& br, std::vector<uint8_t>& flags);
+// Box instance flags follow Contents in their own word, so the original
+// Contents body keeps its exact length and older readers remain compatible.
+struct ContainerSilencedFlagsState {
+    struct Held {
+        uint16_t container = 0;
+        std::vector<uint8_t> flags;
+    };
+    std::vector<Held> held;
+};
+void write_container_silenced_flags(ByteWriter& bw, const ContentsState& state);
+bool read_container_silenced_flags_body(ByteReader& br,
+                                        ContainerSilencedFlagsState& state);
 
 // --- Store state (Smoke sub 6) ---------------------------------------------
 // One player's view of the Tower Defense store. Sent to EACH player on its

@@ -749,7 +749,10 @@ namespace spades {
 					return;
 
 				src->stereo = chunk->GetFormat() == AL_FORMAT_STEREO16;
-				src->SetParam(param);
+				client::AudioParam shotParam = param;
+				if (silencedShot)
+					shotParam.silenced = true;
+				src->SetParam(shotParam);
 				src->Set3D(origin, true);
 				src->UpdateObstruction();
 				src->PlayBufferOneShot(chunk->GetHandle());
@@ -762,7 +765,10 @@ namespace spades {
 					return;
 
 				src->stereo = chunk->GetFormat() == AL_FORMAT_STEREO16;
-				src->SetParam(param);
+				client::AudioParam shotParam = param;
+				if (silencedShot)
+					shotParam.silenced = true;
+				src->SetParam(shotParam);
 				src->Set2D();
 				src->UpdateObstruction();
 				src->PlayBufferOneShot(chunk->GetHandle());

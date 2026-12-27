@@ -50,6 +50,7 @@ namespace spades {
 		constexpr std::uint8_t kZtalkahSubInventory = 2;
 		constexpr std::uint8_t kZtalkahSubBlocks = 3;
 		constexpr std::uint8_t kZtalkahSubSilencedFlags = 4;
+		constexpr std::uint8_t kZtalkahSubContainerSilencedFlags = 5;
 
 		/** Reads the body of a Containers sub packet - the bytes after
 		 *  the packet id and the sub packet byte - into `world`, and
@@ -161,6 +162,17 @@ namespace spades {
 		                                   std::vector<std::uint8_t> &flags) {
 			proto::ByteReader br(data, len);
 			if (!proto::read_silenced_flags_body(br, flags))
+				return false;
+			return !br.can_read(1);
+		}
+
+
+		/** Reads the box instance flags that follow a Contents word. */
+		inline bool ParseContainerSilencedFlagsBody(
+		  const std::uint8_t *data, std::size_t len,
+		  proto::ContainerSilencedFlagsState &state) {
+			proto::ByteReader br(data, len);
+			if (!proto::read_container_silenced_flags_body(br, state))
 				return false;
 			return !br.can_read(1);
 		}

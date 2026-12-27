@@ -593,6 +593,19 @@ namespace spades {
 				return;
 			}
 			c->ApplyLootSilencedFlags(flags);
+		} else if (sub == kZtalkahSubContainerSilencedFlags) {
+			// Instance flags for the boxes the previous Contents word named.
+			const std::size_t from = r.GetPosition();
+			const std::uint8_t *body =
+			  reinterpret_cast<const std::uint8_t *>(r.GetData().data()) + from;
+			const std::size_t body_len = r.GetNumRemainingBytes();
+			proto::ContainerSilencedFlagsState state;
+			if (!ParseContainerSilencedFlagsBody(body, body_len, state)) {
+				SPLog("Dropped a ContainerSilencedFlags word the client could not read");
+				return;
+			}
+			for (const auto& held : state.held)
+				c->ApplyLootContainerSilencedFlags(held.container, held.flags);
 		}
 		}
 
