@@ -95,6 +95,10 @@
 		private Renderer@ renderer;
 		private AudioDevice@ audioDevice;
 		private Model@ model;
+		private ConfigItem cg_krissThirdScale("cg_krissThirdScale", "0.012");
+		private ConfigItem cg_krissThirdPosX("cg_krissThirdPosX", "0.35");
+		private ConfigItem cg_krissThirdPosY("cg_krissThirdPosY", "-1.0");
+		private ConfigItem cg_krissThirdPosZ("cg_krissThirdPosZ", "0.0");
 
 		private AudioChunk@[] fireMediumSounds(4);
 		private AudioChunk@ fireFarSound;
@@ -151,9 +155,11 @@
 		}
 
 		void AddToScene() {
-			Matrix4 mat = CreateScaleMatrix(0.012f);
+			Matrix4 mat = CreateScaleMatrix(cg_krissThirdScale.FloatValue);
 			mat = mat * CreateScaleMatrix(-1.f, -1.f, 1.f);
-			mat = CreateTranslateMatrix(0.35f, -1.f, 0.0f) * mat;
+			mat = CreateTranslateMatrix(
+				cg_krissThirdPosX.FloatValue, cg_krissThirdPosY.FloatValue,
+				cg_krissThirdPosZ.FloatValue) * mat;
 
 			ModelRenderParam param;
 			param.matrix = originMatrix * mat;

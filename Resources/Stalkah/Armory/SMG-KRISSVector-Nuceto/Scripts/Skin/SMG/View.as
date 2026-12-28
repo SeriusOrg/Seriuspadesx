@@ -25,15 +25,27 @@
 		private Model@ gunModel2;
 		private Model@ magazineModel;
 
+		// Live first-person transform. Scale is the final gun-model scale.
+		private ConfigItem cg_krissScale("cg_krissScale", "0.0033");
+		private ConfigItem cg_krissPosX("cg_krissPosX", "0.0");
+		private ConfigItem cg_krissPosY("cg_krissPosY", "0.0");
+		private ConfigItem cg_krissPosZ("cg_krissPosZ", "0.0");
 		// Live magazine seat relative to the gun body, in model voxels.
 		// Defaults reproduce the original KRISS attachment.
 		private ConfigItem cg_krissMagX("cg_krissMagX", "0.0");
 		private ConfigItem cg_krissMagY("cg_krissMagY", "58.0");
 		private ConfigItem cg_krissMagZ("cg_krissMagZ", "20.0");
-		// Random target roll and smooth blend for the current reload.
-		private bool reloadTiltActive = false;
-		private float reloadTiltAngle = 65.0F;
-		private float reloadTiltBlend = 0.0F;
+		private Vector3 muzzleAttachment = Vector3(0.0F, 125.75758F, -60.30303F);
+		// MP5K-style reload springs and events.
+		private ViewWeaponSpring reloadPitchSpring = ViewWeaponSpring(150, 12, 0);
+		private ViewWeaponSpring reloadRollSpring = ViewWeaponSpring(150, 16, 0);
+		private ViewWeaponSpring ZPitchSpring = ViewWeaponSpring(150, 16, 0);
+		private ViewWeaponSpring reloadOffsetSpring = ViewWeaponSpring(150, 12, 0);
+		private ViewWeaponEvent magazineTouched = ViewWeaponEvent();
+		private ViewWeaponEvent magazineRemoved = ViewWeaponEvent();
+		private ViewWeaponEvent magazineInserted = ViewWeaponEvent();
+		private ViewWeaponEvent chargingHandlePulled = ViewWeaponEvent();
+		private ViewWeaponEvent Slap = ViewWeaponEvent();
 
 		private AudioChunk@[] fireSounds(4);
 		private AudioChunk@ fireFarSound;
@@ -68,18 +80,11 @@
 		void Update(float dt) {
 			BasicViewWeapon::Update(dt);
 
-			if (IsReloading && !reloadTiltActive) {
-				reloadTiltAngle = 45.0F + GetRandom() * 40.0F;
-				reloadTiltBlend = 0.0F;
-			}
-			reloadTiltActive = IsReloading;
+			reloadPitchSpring.Update(dt);
+			reloadRollSpring.Update(dt);
+			ZPitchSpring.Update(dt);
+			reloadOffsetSpring.Update(dt);
 
-			if (IsReloading) {
-				reloadTiltBlend = Clamp(reloadTiltBlend + dt * 8.0F, 0.0F, 1.0F);
-			} else {
-				reloadTiltBlend = Clamp(reloadTiltBlend - dt * 8.0F, 0.0F, 1.0F);
-			}
-			
 			bool isSprinting = sprintState >= 1 or sprintState > lastSprintState;
 			bool isRaised = raiseState >= 1 or raiseState > lastRaiseState;
 
@@ -105,15 +110,164 @@
 		}
 
 		void ReloadingWeapon() {
+			magazineTouched.Reset();
+			magazineRemoved.Reset();
+			magazineInserted.Reset();
+			chargingHandlePulled.Reset();
+			Slap.Reset();
+
 			if(!IsMuted){
 				Vector3 origin = Vector3(0.4f, -0.3f, 0.5f);
 				AudioParam param;
 				param.volume = 0.2f;
 				audioDevice.PlayLocal(reloadSound, origin, param);
 			}
-			
+
 			charmHorizontalSwingSpring.velocity += 0.1F;
 			charmVerticalSwingSpring.velocity += 0.1F;
+		}
+
+		Matrix4 AdjustToReload(Matrix4 mat) {
+			if (reloadProgress < 0.25) {
+				reloadPitchSpring.desired = 0;
+				reloadRollSpring.desired = 0;
+				charmVerticalSwingSpring.desired = 0;
+			} else if (reloadProgress < 0.70) {
+				reloadPitchSpring.desired = 0.5;
+				reloadRollSpring.desired = 0.4;
+				charmVerticalSwingSpring.desired = -0.01F;
+			} else {
+				reloadPitchSpring.desired = 0;
+				reloadRollSpring.desired = 0;
+				charmVerticalSwingSpring.desired = 0;
+			}
+
+			if (magazineTouched.WasActivated()) {
+				magazineTouched.Acknowledge();
+				reloadPitchSpring.velocity = 4;
+			}
+
+			if (magazineRemoved.WasActivated()) {
+				magazineRemoved.Acknowledge();
+				reloadPitchSpring.velocity = -2;
+				charmVerticalSwingSpring.velocity += 0.1F;
+			}
+
+			if (magazineInserted.WasActivated()) {
+				magazineInserted.Acknowledge();
+				reloadPitchSpring.velocity = 4;
+				charmVerticalSwingSpring.velocity += 0.1F;
+			}
+
+			if (chargingHandlePulled.WasActivated()) {
+				chargingHandlePulled.Acknowledge();
+				reloadPitchSpring.velocity = 1;
+				ZPitchSpring.velocity = 1.5;
+				reloadOffsetSpring.velocity = 0.5;
+				charmVerticalSwingSpring.velocity += 0.2F;
+			}
+
+			if(reloadProgress > 0.82){
+				Slap.Activate();
+			}
+
+			if (Slap.WasActivated()) {
+				Slap.Acknowledge();
+				reloadPitchSpring.velocity = -2;
+				ZPitchSpring.velocity = -1.5;
+				charmHorizontalSwingSpring.velocity += 0.1F;
+				charmVerticalSwingSpring.velocity += 0.2F;
+			}
+
+			mat *= CreateEulerAnglesMatrix(Vector3(0.0, 0.6, 0.0) * reloadRollSpring.position);
+			mat *= CreateEulerAnglesMatrix(Vector3(-1.0, 0.0, 0.0) * reloadPitchSpring.position);
+			mat *= CreateEulerAnglesMatrix(Vector3(0.0, 0.0, -1.0) * ZPitchSpring.position);
+			mat *= CreateTranslateMatrix(Vector3(0.0, -1, 0) * reloadOffsetSpring.position);
+			return mat;
+		}
+
+		Matrix4 GetKrissViewWeaponMatrix() {
+			Matrix4 mat = AdjustToReload(GetViewWeaponMatrix());
+			mat = mat * CreateTranslateMatrix(Vector3(
+				cg_krissPosX.FloatValue, cg_krissPosY.FloatValue, cg_krissPosZ.FloatValue));
+			return mat;
+		}
+
+		Matrix4 GetKrissGunMatrix() {
+			return GetKrissViewWeaponMatrix()
+				* CreateTranslateMatrix(0.f, -0.165f, 0.099f)
+				* CreateScaleMatrix(cg_krissScale.FloatValue);
+		}
+
+		Vector3 GetMagazineBaseOffset() {
+			return Vector3(cg_krissMagX.FloatValue, cg_krissMagY.FloatValue, cg_krissMagZ.FloatValue);
+		}
+
+		Vector3 GetMagazineOffset() {
+			Vector3 magazineAttachment = GetMagazineBaseOffset();
+			Vector3 removedOffset = Vector3(0.0F, -120.0F, 140.0F);
+			if (reloadProgress < 0.30) {
+				return magazineAttachment;
+			} else if (reloadProgress < 0.35) {
+				magazineRemoved.Activate();
+				return Mix(magazineAttachment, magazineAttachment + removedOffset,
+					SmoothStep(Min(1.0, (reloadProgress - 0.30) / 0.10)));
+			} else if (reloadProgress < 0.50) {
+				return magazineAttachment + removedOffset;
+			} else if (reloadProgress < 0.60) {
+				return Mix(magazineAttachment + removedOffset, magazineAttachment,
+					SmoothStep(Min(1.0, (reloadProgress - 0.50) / 0.10)));
+			} else {
+				magazineInserted.Activate();
+				return magazineAttachment;
+			}
+		}
+
+		Vector3 GetMagazineHandOffset() {
+			Vector3 baseOffset = GetMagazineBaseOffset();
+			return GetMagazineOffset() / 2 + baseOffset / 2 + Vector3(0.0F, 0.0F, 4.0F);
+		}
+
+		Vector3 GetLeftHandOffset() {
+			Vector3 leftHandDefaultOffset = Vector3(10.0F, 110.0F, -10.0F);
+			Vector3 chargingHandle = Vector3(10.0F, 110.0F, -70.0F);
+			Vector3 chargingHandleBack = Vector3(10.0F, 140.0F, -90.0F);
+			Vector3 magazinePos = Vector3(50.0F, -50.0F, 10.0F);
+			Vector3 slapUp = chargingHandle;
+			Vector3 slapDown = chargingHandleBack;
+
+			if (reloadProgress < 0.10) {
+				return Mix(leftHandDefaultOffset, chargingHandle,
+					SmoothStep(Min(1.0, reloadProgress / 0.10)));
+			} else if (reloadProgress < 0.20) {
+				chargingHandlePulled.Activate();
+				return Mix(chargingHandle, chargingHandleBack,
+					SmoothStep(Min(1.0, (reloadProgress - 0.10) / 0.10)));
+			} else if (reloadProgress < 0.30) {
+				return Mix(chargingHandleBack, magazinePos,
+					SmoothStep(Min(1.0, (reloadProgress - 0.20) / 0.05)));
+			} else if (reloadProgress < 0.35) {
+				return Mix(magazinePos, GetMagazineHandOffset(),
+					SmoothStep(Min(1.0, (reloadProgress - 0.30) / 0.10)));
+			} else if (reloadProgress < 0.70) {
+				magazineTouched.Activate();
+				return GetMagazineHandOffset();
+			} else if (reloadProgress < 0.80) {
+				return Mix(GetMagazineHandOffset(), slapUp,
+					SmoothStep(Min(1.0, (reloadProgress - 0.70) / 0.10)));
+			} else if (reloadProgress < 0.85) {
+				return Mix(slapUp, slapDown,
+					SmoothStep(Min(1.0, (reloadProgress - 0.80) / 0.05)));
+			} else if (reloadProgress < 0.95) {
+				return Mix(slapDown, leftHandDefaultOffset,
+					SmoothStep(Min(1.0, (reloadProgress - 0.85) / 0.10)));
+			} else {
+				return leftHandDefaultOffset;
+			}
+		}
+
+		Vector3 GetRightHandOffset() {
+			return Vector3(0.0F, -30.0F, -10.0F);
 		}
 
 		float GetZPos() {
@@ -139,7 +293,7 @@
 		}
 		
 		// IWeaponSkin3 (override BasicViewWeapon::{get_MuzzlePosition, get_CaseEjectPosition})
-		Vector3 MuzzlePosition { get { return GetViewWeaponMatrix() * Vector3(0.0F, 0.25F, -0.1F); } }
+		Vector3 MuzzlePosition { get { return GetKrissGunMatrix() * muzzleAttachment; } }
 
 		void AddToScene() {
 			if (AimDownSightStateSmooth > 0.99F) {
@@ -148,28 +302,13 @@
 				return;
 			}
 			
-			Matrix4 mat = CreateScaleMatrix(0.033f);
-			mat = GetViewWeaponMatrix() * mat;
+			Matrix4 gunMatrix = GetKrissGunMatrix();
+			Matrix4 weapMatrix = eyeMatrix * gunMatrix;
 
-			bool reloading = IsReloading;
-			float reload = ReloadProgress;
-			float tiltWeight = SmoothStep(reloadTiltBlend);
-			mat *= CreateRotateMatrix(
-				Vector3(0.0F, 1.0F, 0.0F), rad(reloadTiltAngle) * tiltWeight);
-			Vector3 leftHand, rightHand;
-
-			leftHand = mat * Vector3(1.f, 6.f, 2.f);
-			rightHand = mat * Vector3(0.f, -8.f, 2.f);
-
-			Vector3 leftHand2 = mat * Vector3(5.f, -10.f, 4.f);
-			Vector3 leftHand3 = mat * Vector3(1.f, 6.f, -4.f);
-			Vector3 leftHand4 = mat * Vector3(1.f, 9.f, -6.f);
+			Vector3 leftHand = gunMatrix * GetLeftHandOffset();
+			Vector3 rightHand = gunMatrix * GetRightHandOffset();
 
 			ModelRenderParam param;
-			Matrix4 gunMatrix = mat;
-			gunMatrix *= CreateTranslateMatrix(0.f, -5.f, 3.f);
-			gunMatrix *= CreateScaleMatrix(0.1f);
-			Matrix4 weapMatrix = eyeMatrix * gunMatrix;
 			param.matrix = weapMatrix;
 			param.depthHack = true;
 			renderer.AddModel(gunModel2, param);
@@ -182,44 +321,8 @@
 			param.matrix = sightMat;
 			renderer.AddModel(gunModel1, param);
 
-			// magazine/reload action, anchored to the gun body
-			Matrix4 magazineMatrix = gunMatrix;
-			magazineMatrix *= CreateTranslateMatrix(Vector3(
-				cg_krissMagX.FloatValue,
-				cg_krissMagY.FloatValue,
-				cg_krissMagZ.FloatValue));
-			reload *= 2.5f;
-			if(reloading) {
-				if(reload < 0.7f){
-					// magazine release
-					float per = reload / 0.7f;
-					magazineMatrix *= CreateTranslateMatrix(0.f, 0.f, per*per*50.f);
-					leftHand = Mix(leftHand, leftHand2, SmoothStep(per));
-				}else if(reload < 1.4f) {
-					// insert magazine
-					float per = (1.4f - reload) / 0.7f;
-					if(per < 0.3f) {
-						// non-smooth insertion
-						per *= 4.f; per -= 0.4f;
-						per = Clamp(per, 0.0f, 0.3f);
-					}
-
-					magazineMatrix *= CreateTranslateMatrix(0.f, 0.f, per*per*10.f);
-					leftHand = magazineMatrix * Vector3(0.f, 0.f, 4.f);
-				}else if(reload < 1.9f){
-					// move the left hand to the original position
-					// and start doing something with the right hand
-					float per = (reload - 1.4f) / 0.5f;
-					leftHand = magazineMatrix * Vector3(0.f, 0.f, 4.f);
-					leftHand = Mix(leftHand, leftHand3, SmoothStep(per));
-				}else if(reload < 2.2f){
-					float per = (reload - 1.9f) / 0.3f;
-					leftHand = Mix(leftHand3, leftHand4, SmoothStep(per));
-				}else{
-					float per = (reload - 2.2f) / 0.3f;
-					leftHand = Mix(leftHand4, leftHand, SmoothStep(per));
-				}
-			}
+			// MP5K-style magazine removal and insertion, anchored to the gun body.
+			Matrix4 magazineMatrix = gunMatrix * CreateTranslateMatrix(GetMagazineOffset());
 
 			param.matrix = eyeMatrix * magazineMatrix;
 			renderer.AddModel(magazineModel, param);
