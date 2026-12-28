@@ -116,11 +116,8 @@
 		}
 
 		float GetReloadPositionWeight() {
-			float weight = SmoothStep(reloadTiltBlend);
-			if (IsReloading) {
-				weight *= SmoothStep(Clamp((1.0F - ReloadProgress) / 0.15F, 0.0F, 1.0F));
-			}
-			return weight;
+			// Share one blend so the weapon and hands return without bouncing.
+			return SmoothStep(reloadTiltBlend);
 		}
 
 		Vector3 GetReloadPositionOffset() {
@@ -150,15 +147,21 @@
 			Matrix4 mat = CreateScaleMatrix(modelScale);
 			mat = GetAUGViewWeaponMatrix() * mat;
 			Matrix4 handMat = CreateScaleMatrix(modelScale);
-			// Frozen offsets and reload movement apply to the weapon and both hands.
+			// Attached hands follow the complete weapon during reload.
 			handMat = GetAUGViewWeaponMatrix() * handMat;
+			Matrix4 defaultHandMat = CreateScaleMatrix(modelScale);
+			// Idle hands keep their original default positions.
+			defaultHandMat = GetViewWeaponMatrix() * defaultHandMat;
 			
 			bool reloading = IsReloading;
 			float tiltWeight = SmoothStep(reloadTiltBlend);
+			float handAttachWeight = GetReloadPositionWeight();
 			Matrix4 reloadTiltMatrix = CreateRotateMatrix(
 				Vector3(0.0F, 1.0F, 0.0F), rad(reloadTiltAngle) * tiltWeight);
 			mat *= reloadTiltMatrix;
 			handMat *= reloadTiltMatrix;
+			Vector3 defaultLeftHand = defaultHandMat * reloadLeftHandRest;
+			Vector3 defaultRightHand = defaultHandMat * reloadRightHandGrip;
 			Vector3 leftHand = handMat * reloadLeftHandRest;
 			Vector3 rightHand = handMat * reloadRightHandGrip;
 			
@@ -250,8 +253,8 @@
 			param.matrix = eyeMatrix * magazineMatrix;
 			renderer.AddModel(magazineModel, param);
 			
-			LeftHandPosition = leftHand;
-			RightHandPosition = rightHand;
+			LeftHandPosition = Mix(defaultLeftHand, leftHand, handAttachWeight);
+			RightHandPosition = Mix(defaultRightHand, rightHand, handAttachWeight);
 		}
 		
 	}
