@@ -126,7 +126,7 @@
 		}
 
 		Vector3 GetReloadPositionOffset() {
-			return Vector3(0.0F, -augFiringPosY * GetReloadPositionWeight(), 0.0F);
+			return Vector3(0.0F, -augFiringPosY * GetReloadPositionWeight() * 0.75F, 0.0F);
 		}
 
 		Matrix4 GetAUGViewWeaponMatrix() {
