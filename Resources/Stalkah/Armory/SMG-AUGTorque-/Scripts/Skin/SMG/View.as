@@ -50,7 +50,7 @@
 		private Vector3 charmAttachment = Vector3(2.9F, 7.5F, -1.5F);
 		private Vector3 reloadLeftHandRest = Vector3(1.0F, 8.0F, 20.0F);
 		private Vector3 reloadRightHandGrip = Vector3(-13.0F, -20.0F, 30.0F);
-		private Vector3 reloadMagazineGrabOffset = Vector3(0.0F, -2.0F, 5.0F);
+		private Vector3 reloadMagazineGrabOffset = Vector3(0.0F, -12.0F, 5.0F);
 		private float reloadMagazineExitDistance = 120.0F;
 		private float reloadMagazineLockOffset = 6.0F;
 		
