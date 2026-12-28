@@ -35,6 +35,9 @@
 		private ConfigItem cg_augPosX("cg_augPosX", "0.0");
 		private ConfigItem cg_augPosY("cg_augPosY", "-0.34");
 		private ConfigItem cg_augPosZ("cg_augPosZ", "0.045");
+		private ConfigItem cg_augRightHandX("cg_augRightHandX", "-13.0");
+		private ConfigItem cg_augRightHandY("cg_augRightHandY", "-20.0");
+		private ConfigItem cg_augRightHandZ("cg_augRightHandZ", "30.0");
 		// Random target roll and smooth blend for the current reload.
 		private bool reloadTiltActive = false;
 		private float reloadTiltAngle = 65.0F;
@@ -49,7 +52,6 @@
 		private Vector3 caseEjectAttachment = Vector3(2.5F, -35.0F, -5.0F);
 		private Vector3 charmAttachment = Vector3(2.9F, 7.5F, -1.5F);
 		private Vector3 reloadLeftHandRest = Vector3(1.0F, 8.0F, 20.0F);
-		private Vector3 reloadRightHandGrip = Vector3(-13.0F, -20.0F, 30.0F);
 		private Vector3 reloadMagazineGrabOffset = Vector3(0.0F, -18.5F, 5.0F);
 		private float reloadMagazineExitDistance = 120.0F;
 		private float reloadMagazineLockOffset = 6.0F;
@@ -188,7 +190,10 @@
 			handMat *= reloadTiltMatrix;
 			rightHandMat *= reloadTiltMatrix;
 			Vector3 leftHand = handMat * reloadLeftHandRest;
-			Vector3 rightHand = rightHandMat * reloadRightHandGrip;
+			Vector3 rightHandGrip = Vector3(
+				cg_augRightHandX.FloatValue, cg_augRightHandY.FloatValue,
+				cg_augRightHandZ.FloatValue);
+			Vector3 rightHand = rightHandMat * rightHandGrip;
 			
 			ModelRenderParam param;
 			param.matrix = eyeMatrix * mat;
