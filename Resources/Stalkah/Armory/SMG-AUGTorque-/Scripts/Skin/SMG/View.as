@@ -50,7 +50,7 @@
 		private Vector3 charmAttachment = Vector3(2.9F, 7.5F, -1.5F);
 		private Vector3 reloadLeftHandRest = Vector3(1.0F, 8.0F, 20.0F);
 		private Vector3 reloadRightHandGrip = Vector3(-13.0F, -20.0F, 30.0F);
-		private Vector3 reloadMagazineGrabOffset = Vector3(0.0F, -12.0F, 5.0F);
+		private Vector3 reloadMagazineGrabOffset = Vector3(0.0F, -18.5F, 5.0F);
 		private float reloadMagazineExitDistance = 120.0F;
 		private float reloadMagazineLockOffset = 6.0F;
 		
@@ -142,8 +142,30 @@
 			return 0.2f;
 		}
 		
+		void Draw2D() {
+			if (AimDownSightStateSmooth <= 0.99F) {
+				BasicViewWeapon::Draw2D();
+				return;
+			}
+
+			// The AUG always uses its own dressed PNG scope at full aim.
+			float sw = renderer.ScreenWidth;
+			float sh = renderer.ScreenHeight;
+			Vector2 imgSize = Vector2(scopeImage.Width, scopeImage.Height);
+			imgSize *= Max(1.0F, sw / 800.0F);
+			imgSize *= Min(1.0F, sh / 600.0F);
+
+			if (cg_scopeDynamic.BoolValue)
+				imgSize *= Max(Mix(1.25F, 1.0F, readyState), 1.0F);
+
+			Vector2 imgPos = Vector2(sw, sh) * 0.5F - (imgSize * 0.5F);
+			float alpha = Clamp(cg_scopeAlpha.IntValue, 0, 255) / 255.0F;
+			renderer.ColorNP = Vector4(1.0F, 1.0F, 1.0F, alpha);
+			renderer.DrawImage(scopeImage, AABB2(imgPos.x, imgPos.y, imgSize.x, imgSize.y));
+		}
+
 		void AddToScene() {
-			if (cg_pngScope.BoolValue and AimDownSightStateSmooth > 0.99F) {
+			if (AimDownSightStateSmooth > 0.99F) {
 				LeftHandPosition = Vector3(0.0F, 0.0F, 0.0F);
 				RightHandPosition = Vector3(0.0F, 0.0F, 0.0F);
 				return;
