@@ -2112,6 +2112,10 @@ void LoadTuning() {
 			bool touched[5] = {};
 			float zoom = 0.0F;
 			bool zoomTouched = false;
+			int kind = 0;
+			bool kindTouched = false;
+			int ammo = 0;
+			bool ammoTouched = false;
 			// The tiers the section names, the weapon's own
 			// word on where it belongs: a t<tier> line of a
 			// tier the list leaves out is ignored below,
@@ -2137,6 +2141,22 @@ void LoadTuning() {
 			for (const host::feature::Toml::Entry& e :
 			     sec.second) {
 				const std::string& key = e.first;
+				if (key == "kind") {
+					const int value = static_cast<int>(e.second.number);
+					if (value >= 0 && value <= 2) {
+						kind = value;
+						kindTouched = true;
+					}
+					continue;
+				}
+				if (key == "ammo") {
+					const int value = static_cast<int>(e.second.number);
+					if (value > 0 && value <= 255) {
+						ammo = value;
+						ammoTouched = true;
+					}
+					continue;
+				}
 				if (key == "zoom") {
 					zoom = static_cast<float>(
 					  e.second.number);
@@ -2264,6 +2284,18 @@ void LoadTuning() {
 					training::armory::SetTier(
 					  w, t + 1, rows[t]);
 				}
+			if (kindTouched) {
+				SPLog("stalkah.toml: %s kind: %d (table %d)",
+				      training::armory::kWeapons[w].name, kind,
+				      training::armory::kWeapons[w].kind);
+				training::armory::SetKind(w, kind);
+			}
+			if (ammoTouched) {
+				SPLog("stalkah.toml: %s ammo: %d (table %d)",
+				      training::armory::kWeapons[w].name, ammo,
+				      training::armory::kWeapons[w].ammo);
+				training::armory::SetAmmo(w, ammo);
+			}
 			if (zoomTouched) {
 				if (zoom !=
 				    training::armory::kWeapons[w].zoom)

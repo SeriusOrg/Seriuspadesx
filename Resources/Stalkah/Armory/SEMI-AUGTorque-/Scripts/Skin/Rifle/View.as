@@ -19,7 +19,7 @@
  */
  
  namespace spades {
-	class AUGTorqueSMGSkin: 
+	class AUGTorqueRifleSkin: 
 	IToolSkin, IViewToolSkin, IWeaponSkin,
 	BasicViewWeapon {
 		
@@ -54,14 +54,14 @@
 		private float reloadMagazineExitDistance = 120.0F;
 		private float reloadMagazineLockOffset = 6.0F;
 		
-		AUGTorqueSMGSkin(Renderer@ r, AudioDevice@ dev){
+		AUGTorqueRifleSkin(Renderer@ r, AudioDevice@ dev){
 			super(r);
 			@audioDevice = dev;
-			@gunModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/WeaponNoMagazine.kv6"));
-			@magazineModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Magazine.kv6"));
+			@gunModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/Rifle/WeaponNoMagazine.kv6"));
+			@magazineModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/Rifle/Magazine.kv6"));
 				
-			@fireSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireLocal.opus"));
-			@reloadSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/ReloadLocal.opus"));
+			@fireSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/Rifle/FireLocal.opus"));
+			@reloadSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/Rifle/ReloadLocal.opus"));
 
 			@scopeImage = renderer.RegisterImage(WeaponDressPath(1, "Gfx/Weapons/AUG/Scope.png")); // drawn when cg_pngScope is on
 			charmRaiseSpring.position = 1;
@@ -278,7 +278,7 @@
 		
 	}
 	
-	IWeaponSkin@ CreateAUGTorqueViewSMGSkin(Renderer@ r, AudioDevice@ dev) {
-		return AUGTorqueSMGSkin(r, dev);
+	IWeaponSkin@ CreateAUGTorqueViewRifleSkin(Renderer@ r, AudioDevice@ dev) {
+		return AUGTorqueRifleSkin(r, dev);
 	}
 }

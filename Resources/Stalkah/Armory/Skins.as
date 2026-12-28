@@ -12,7 +12,7 @@
 
 namespace spades {
 
-	// The rifles: tiers 10-15, the table's first six rows.
+	// The rifles: tiers 10-15 and 20, including the AUGTorque row.
 	IWeaponSkin@ ArmoryRifleSkin(int tier, Renderer@ r, AudioDevice@ dev) {
 		switch (tier) {
 		case 10: return BallistaRifleSkin(r, dev);
@@ -21,6 +21,7 @@ namespace spades {
 		case 13: return RPG7RPGModSkin(r, dev);
 		case 14: return RiflolverRifleSkin(r, dev);
 		case 15: return SV99RifleSkin(r, dev);
+		case 20: return AUGTorqueRifleSkin(r, dev);
 		}
 		return ViewRifleSkin(r, dev);
 	}
@@ -35,17 +36,17 @@ namespace spades {
 		case 13: return RPG7ThirdPersonRPGSkin(r, dev);
 		case 14: return RiflolverThirdPersonRifleSkin(r, dev);
 		case 15: return SV99ThirdPersonRifleSkin(r, dev);
+		case 20: return AUGTorqueThirdPersonRifleSkin(r, dev);
 		}
 		return ThirdPersonRifleSkin(r, dev);
 	}
 
-	// The SMGs: tiers 16 and 19-25, the table's rows six and
-	// nine to fifteen.
+	// The SMGs: tiers 16 and 19, then 21-25 after the AUG's
+	// move to the rifle class.
 	IWeaponSkin@ ArmorySMGSkin(int tier, Renderer@ r, AudioDevice@ dev) {
 		switch (tier) {
 		case 16: return USPTorqueSMGSkin(r, dev);
 		case 19: return AK47SMGSkin(r, dev);
-		case 20: return AUGTorqueSMGSkin(r, dev);
 		case 21: return BrenGunSMGSkin(r, dev);
 		case 22: return KRISSVectorSMGSkin(r, dev);
 		case 23: return M134MinigunMinigunModSkin(r, dev);
@@ -60,7 +61,6 @@ namespace spades {
 	                                AudioDevice@ dev) {
 		switch (tier) {
 		case 19: return AK47ThirdPersonSMGSkin(r, dev);
-		case 20: return AUGTorqueThirdPersonSMGSkin(r, dev);
 		case 21: return BrenGunThirdPersonSMGSkin(r, dev);
 		case 22: return KRISSVectorThirdPersonSMGSkin(r, dev);
 		case 23: return M134MinigunThirdPersonMinigunSkin(r, dev);

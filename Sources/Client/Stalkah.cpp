@@ -899,10 +899,11 @@ std::string Stalkah::LootDressFor(const Client& c,
 					if (!LootIsGun(held.item))
 						continue;
 					if (LootIsArmory(held.item)) {
-							const auto& w =
-								  training::armory::kWeapons
-								    [LootArmoryIndex(held.item)];
-							return w.kind == gun ? w.dress : "";
+							const int index = LootArmoryIndex(held.item);
+							const auto& w = training::armory::kWeapons[index];
+							return training::armory::Kind(index) == gun
+							         ? w.dress
+							         : "";
 						}
 						return "";
 					}
@@ -922,11 +923,9 @@ int Stalkah::LootDressTierFor(const Client& c,
 					if (!LootIsGun(held.item))
 						continue;
 					if (LootIsArmory(held.item)) {
-							const auto& w =
-								  training::armory::kWeapons
-								    [LootArmoryIndex(held.item)];
-							return w.kind == gun
-							         ? 10 + LootArmoryIndex(held.item)
+							const int index = LootArmoryIndex(held.item);
+							return training::armory::Kind(index) == gun
+							         ? 10 + index
 							         : 0;
 						}
 						return 0;

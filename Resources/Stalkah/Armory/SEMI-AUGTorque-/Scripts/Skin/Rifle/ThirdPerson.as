@@ -19,7 +19,7 @@
  */
  
  namespace spades {
-	class AUGTorqueThirdPersonSMGSkin: 
+	class AUGTorqueThirdPersonRifleSkin: 
 	IToolSkin, IThirdPersonToolSkin, IWeaponSkin {
 		private float sprintState;
 		private float raiseState;
@@ -84,14 +84,14 @@
 		private AudioChunk@ fireSound;
 		private AudioChunk@ reloadSound;
 		
-		AUGTorqueThirdPersonSMGSkin(Renderer@ r, AudioDevice@ dev) {
+		AUGTorqueThirdPersonRifleSkin(Renderer@ r, AudioDevice@ dev) {
 			@renderer = r;
 			@audioDevice = dev;
-			@model = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Weapon.kv6"));
+			@model = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/Rifle/Weapon.kv6"));
 				
 				
-			@fireSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/Fire.opus"));
-			@reloadSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/Reload.opus"));
+			@fireSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/Rifle/Fire.opus"));
+			@reloadSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/Rifle/Reload.opus"));
 				
 		}
 		
@@ -130,7 +130,7 @@
 		}
 	}
 	
-	IWeaponSkin@ CreateAUGTorqueThirdPersonSMGSkin(Renderer@ r, AudioDevice@ dev) {
-		return AUGTorqueThirdPersonSMGSkin(r, dev);
+	IWeaponSkin@ CreateAUGTorqueThirdPersonRifleSkin(Renderer@ r, AudioDevice@ dev) {
+		return AUGTorqueThirdPersonRifleSkin(r, dev);
 	}
 }

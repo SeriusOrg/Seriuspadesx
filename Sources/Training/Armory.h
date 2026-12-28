@@ -263,16 +263,15 @@ namespace armory {
                 {0.11F, 42, 120, 2.5F, false, {41, 105, 25, 25}, 0.6F, 36.0F},
             },
         },
-        {   // The AUGTorque: bullpup assault rifle. The paths
-            // point at the pak's own folder; the tiers start
-            // from the class ladder's loot rungs.
+        {   // The AUGTorque: bullpup rifle. Heavy ammo, with
+            // the paths pointing at its SEMI pak's rifle folder.
             "AUGTorque",
             "Bullpup assault rifle.",
-            "Armory/SMG-AUGTorque-/",
-            "Armory/SMG-AUGTorque-/Models/Weapons/SMG/Weapon.kv6",
+            "Armory/SEMI-AUGTorque-/",
+            "Armory/SEMI-AUGTorque-/Models/Weapons/Rifle/Weapon.kv6",
             1,
-            1,
-            4,
+            0,
+            5,
             0.0F,
             {true, true, true, true, true},
             {
@@ -398,6 +397,10 @@ namespace armory {
     inline bool g_tier_set[kWeaponCount][5] = {};
     inline float g_zoom_rows[kWeaponCount] = {};
     inline bool g_zoom_set[kWeaponCount] = {};
+    inline int g_kind_rows[kWeaponCount] = {};
+    inline bool g_kind_set[kWeaponCount] = {};
+    inline int g_ammo_rows[kWeaponCount] = {};
+    inline bool g_ammo_set[kWeaponCount] = {};
 
     // The live draws: the table's own above are the defaults,
     // and a section that names the weapon's tiers writes its
@@ -419,6 +422,17 @@ namespace armory {
     inline float Zoom(int weapon) {
         return g_zoom_set[weapon] ? g_zoom_rows[weapon]
                                   : kWeapons[weapon].zoom;
+    }
+
+    // The live class and ammo item, with the TOML word when present.
+    inline int Kind(int weapon) {
+        return g_kind_set[weapon] ? g_kind_rows[weapon]
+                                  : kWeapons[weapon].kind;
+    }
+
+    inline int Ammo(int weapon) {
+        return g_ammo_set[weapon] ? g_ammo_rows[weapon]
+                                  : kWeapons[weapon].ammo;
     }
 
     // Whether a shelf may draw the weapon at the loot tier:
@@ -449,6 +463,20 @@ namespace armory {
             return;
         g_zoom_rows[weapon] = zoom;
         g_zoom_set[weapon] = true;
+    }
+
+    inline void SetKind(int weapon, int kind) {
+        if (weapon < 0 || weapon >= kWeaponCount || kind < 0 || kind > 2)
+            return;
+        g_kind_rows[weapon] = kind;
+        g_kind_set[weapon] = true;
+    }
+
+    inline void SetAmmo(int weapon, int ammo) {
+        if (weapon < 0 || weapon >= kWeaponCount || ammo <= 0 || ammo > 255)
+            return;
+        g_ammo_rows[weapon] = ammo;
+        g_ammo_set[weapon] = true;
     }
 
     // The reader's word on where the weapon belongs: the

@@ -560,18 +560,19 @@ constexpr bool loot_is_armor(uint8_t item) {
 }
 // The gun's own kind, the Gun enum's own number: rifle, SMG,
 // shotgun. An armory weapon fights as the class its entry names.
-constexpr uint8_t loot_gun_kind(uint8_t item) {
+inline uint8_t loot_gun_kind(uint8_t item) {
     if (loot_is_armory(item))
         return static_cast<uint8_t>(
-          training::armory::kWeapons[loot_armory_index(item)].kind);
+          training::armory::Kind(loot_armory_index(item)));
     return (item - kLootGunBase) / kLootTierMax;
 }
 // The ammo a gun eats, the item id the reserve counts in stacks
 // of: heavy for a rifle, light for an SMG, shells for a shotgun.
 // An armory weapon feeds on the ammo its table row names.
-constexpr uint8_t loot_gun_ammo(uint8_t item) {
+inline uint8_t loot_gun_ammo(uint8_t item) {
     if (loot_is_armory(item))
-        return training::armory::kWeapons[loot_armory_index(item)].ammo;
+        return static_cast<uint8_t>(
+          training::armory::Ammo(loot_armory_index(item)));
     switch (loot_gun_kind(item)) {
         case 1: return kLootLightAmmo;
         case 2: return kLootShotgunAmmo;

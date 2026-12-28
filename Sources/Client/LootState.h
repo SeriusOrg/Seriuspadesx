@@ -128,7 +128,7 @@ inline bool LootIsArmor(std::uint8_t item) {
 inline std::uint8_t LootGunKind(std::uint8_t item) {
 	if (LootIsArmory(item))
 		return static_cast<std::uint8_t>(
-		  training::armory::kWeapons[LootArmoryIndex(item)].kind);
+		  training::armory::Kind(LootArmoryIndex(item)));
 	return (item - kLootItemGunBase) / kLootItemTierMax;
 }
 /** The tier an item has: its own rung for a gun, backpack or armor,
@@ -166,7 +166,7 @@ inline bool LootIsEquipment(std::uint8_t item) {
 inline std::uint8_t LootGunAmmo(std::uint8_t item) {
 	if (LootIsArmory(item))
 		return static_cast<std::uint8_t>(
-		  training::armory::kWeapons[LootArmoryIndex(item)].ammo);
+		  training::armory::Ammo(LootArmoryIndex(item)));
 	switch (LootGunKind(item)) {
 	case 1: return kLootItemLightAmmo;
 	case 2: return kLootItemShotgunAmmo;

@@ -516,6 +516,8 @@ sink = 3.0
 # tier or a field the section never names keeps the table's number.
 # zoom: the aim-down-sight delta, the scale the full aim adds
 # over the hip's 1.0 (0: the stock class's own).
+# kind: 0 rifle, 1 SMG, 2 shotgun. ammo: the item id the gun
+# feeds on (4 light ammo, 5 heavy ammo, 26 shotgun shells).
 # t<tier>.delay: seconds between shots. t<tier>.clip: the magazine, a byte on the wire: 255 at most.
 # t<tier>.stock: the pouch the ammo item holds. t<tier>.reload:
 # seconds a reload takes. t<tier>.slow: 1 when the gun slows the
@@ -711,6 +713,8 @@ t3.radius = 86
 name = AUGTorque
 tiers = 2, 3
 description = Bullpup assault rifle.
+kind = 0
+ammo = 5
 zoom = 0.8
 silencer = 1, 0.25
 t2.delay = 0.16
