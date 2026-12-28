@@ -27,13 +27,13 @@
 		private Model@ gunModel;
 		private Model@ magazineModel;
 
-		// Live magazine seat in model voxels and whole-weapon offset in view units.
+		// Live X offsets; the validated Y/Z seats are frozen below.
 		private ConfigItem cg_augMagX("cg_augMagX", "0.0");
-		private ConfigItem cg_augMagY("cg_augMagY", "-2.0");
-		private ConfigItem cg_augMagZ("cg_augMagZ", "1.0");
 		private ConfigItem cg_augPosX("cg_augPosX", "0.0");
-		private ConfigItem cg_augPosY("cg_augPosY", "0.0");
 		private ConfigItem cg_augPosZ("cg_augPosZ", "0.0");
+		private float augFiringPosY = -0.63F;
+		private float augMagazineY = 30.0F;
+		private float augMagazineZ = 5.0F;
 		// Random target roll and smooth blend for the current reload.
 		private bool reloadTiltActive = false;
 		private float reloadTiltAngle = 65.0F;
@@ -47,6 +47,11 @@
 		private Vector3 muzzleAttachment = Vector3(-1.0F, 111.5F, -5.83F);
 		private Vector3 caseEjectAttachment = Vector3(2.5F, -35.0F, -5.0F);
 		private Vector3 charmAttachment = Vector3(2.9F, 7.5F, -1.5F);
+		private Vector3 reloadLeftHandRest = Vector3(1.0F, 8.0F, 20.0F);
+		private Vector3 reloadRightHandGrip = Vector3(-13.0F, -20.0F, 30.0F);
+		private Vector3 reloadMagazineGrabOffset = Vector3(0.0F, -2.0F, 5.0F);
+		private float reloadMagazineExitDistance = 120.0F;
+		private float reloadMagazineLockOffset = 6.0F;
 		
 		AUGTorqueSMGSkin(Renderer@ r, AudioDevice@ dev){
 			super(r);
@@ -107,11 +112,23 @@
 		}
 
 		Vector3 GetWeaponPositionOffset() {
-			return Vector3(cg_augPosX.FloatValue, cg_augPosY.FloatValue, cg_augPosZ.FloatValue);
+			return Vector3(cg_augPosX.FloatValue, augFiringPosY, cg_augPosZ.FloatValue);
+		}
+
+		float GetReloadPositionWeight() {
+			float weight = SmoothStep(reloadTiltBlend);
+			if (IsReloading) {
+				weight *= SmoothStep(Clamp((1.0F - ReloadProgress) / 0.15F, 0.0F, 1.0F));
+			}
+			return weight;
+		}
+
+		Vector3 GetReloadPositionOffset() {
+			return Vector3(0.0F, -augFiringPosY * GetReloadPositionWeight(), 0.0F);
 		}
 
 		Matrix4 GetAUGViewWeaponMatrix() {
-			return GetViewWeaponMatrix() * CreateTranslateMatrix(GetWeaponPositionOffset());
+			return GetViewWeaponMatrix() * CreateTranslateMatrix(GetWeaponPositionOffset() + GetReloadPositionOffset());
 		}
 
 		// IWeaponSkin3 (override BasicViewWeapon::{get_MuzzlePosition, get_CaseEjectPosition})
@@ -133,23 +150,17 @@
 			Matrix4 mat = CreateScaleMatrix(modelScale);
 			mat = GetAUGViewWeaponMatrix() * mat;
 			Matrix4 handMat = CreateScaleMatrix(modelScale);
+			// The reload PosY offset moves the weapon only, not the hands.
 			handMat = GetViewWeaponMatrix() * handMat;
 			
 			bool reloading = IsReloading;
-			float reload = ReloadProgress;
 			float tiltWeight = SmoothStep(reloadTiltBlend);
 			Matrix4 reloadTiltMatrix = CreateRotateMatrix(
 				Vector3(0.0F, 1.0F, 0.0F), rad(reloadTiltAngle) * tiltWeight);
 			mat *= reloadTiltMatrix;
 			handMat *= reloadTiltMatrix;
-			Vector3 leftHand, rightHand;
-			
-			leftHand = handMat * Vector3(1.f, 8.f, 20.f);
-			rightHand = handMat * Vector3(-13.f, -20.f, 30.f);
-			
-			Vector3 leftHand2 = handMat * Vector3(5.f, -10.f, 4.f);
-			Vector3 leftHand3 = handMat * Vector3(1.f, 6.f, -4.f);
-			Vector3 leftHand4 = handMat * Vector3(1.f, 9.f, -6.f);
+			Vector3 leftHand = handMat * reloadLeftHandRest;
+			Vector3 rightHand = handMat * reloadRightHandGrip;
 			
 			ModelRenderParam param;
 			param.matrix = eyeMatrix * mat;
@@ -195,50 +206,48 @@
 				renderer.AddModel(charmModel, charmParam);
 			}
 			
-			// magazine/reload action
+			// Bullpup magazine/reload action: the left hand works the rear magazine.
 			Vector3 magazineOffset = Vector3(
-				cg_augMagX.FloatValue,
-				cg_augMagY.FloatValue,
-				cg_augMagZ.FloatValue);
-			mat *= CreateTranslateMatrix(magazineOffset);
-			Matrix4 handMagazineMatrix = handMat;
-			handMagazineMatrix *= CreateTranslateMatrix(magazineOffset);
-			reload *= 2.5f;
-			if(reloading) {
-				if(reload < 0.7f){
-					// magazine release
-					float per = reload / 0.7f;
-					mat *= CreateTranslateMatrix(0.f, 0.f, per*per*50.f);
-					handMagazineMatrix *= CreateTranslateMatrix(0.f, 0.f, per*per*50.f);
-					leftHand = Mix(leftHand, leftHand2, SmoothStep(per));
-				}else if(reload < 1.4f) {
-					// insert magazine
-					float per = (1.4f - reload) / 0.7f;
-					if(per < 0.3f) {
-						// non-smooth insertion
-						per *= 4.f; per -= 0.4f;
-						per = Clamp(per, 0.0f, 0.3f);
-					}
-					
-					mat *= CreateTranslateMatrix(0.f, 0.f, per*per*10.f);
-					handMagazineMatrix *= CreateTranslateMatrix(0.f, 0.f, per*per*10.f);
-					leftHand = handMagazineMatrix * Vector3(0.f, -2.f, 5.f);
-				}else if(reload < 1.9f){
-					// move the left hand to the original position
-					// and start doing something with the right hand
-					float per = (reload - 1.4f) / 0.5f;
-					leftHand = handMagazineMatrix * Vector3(0.f, -2.f, 4.f);
-					leftHand = Mix(leftHand, leftHand3, SmoothStep(per));
-				}else if(reload < 2.2f){
-					float per = (reload - 1.9f) / 0.3f;
-					leftHand = Mix(leftHand3, leftHand4, SmoothStep(per));
-				}else{
-					float per = (reload - 2.2f) / 0.3f;
-					leftHand = Mix(leftHand4, leftHand, SmoothStep(per));
+				cg_augMagX.FloatValue, augMagazineY, augMagazineZ);
+			Matrix4 magazineMatrix = mat * CreateTranslateMatrix(magazineOffset);
+			Matrix4 handMagazineMatrix = handMat * CreateTranslateMatrix(magazineOffset);
+			float p = Clamp(ReloadProgress, 0.0F, 1.0F);
+			float magazineDrop = 0.0F;
+
+			if (reloading) {
+				if (p < 0.12F) {
+					// Reach back from the foregrip to the bullpup magazine.
+					float per = SmoothStep(p / 0.12F);
+					leftHand = Mix(leftHand, handMagazineMatrix * reloadMagazineGrabOffset, per);
+				} else if (p < 0.32F) {
+					// Pull the magazine down and out of view.
+					float per = (p - 0.12F) / 0.20F;
+					magazineDrop = reloadMagazineExitDistance * per * per;
+				} else if (p < 0.40F) {
+					// Brief pause while the magazine is offscreen.
+					magazineDrop = reloadMagazineExitDistance;
+				} else if (p < 0.60F) {
+					// Bring a fresh magazine back from below.
+					float per = SmoothStep((p - 0.40F) / 0.20F);
+					magazineDrop = Mix(reloadMagazineExitDistance, reloadMagazineLockOffset, per);
+				} else if (p < 0.70F) {
+					// Seat and lock the magazine.
+					float per = SmoothStep((p - 0.60F) / 0.10F);
+					magazineDrop = Mix(reloadMagazineLockOffset, 0.0F, per);
+				} else if (p < 0.88F) {
+					// Return the left hand to its firing position.
+					float per = SmoothStep((p - 0.70F) / 0.18F);
+					leftHand = Mix(handMagazineMatrix * reloadMagazineGrabOffset, leftHand, per);
+				}
+
+				if (p >= 0.12F && p < 0.70F) {
+					magazineMatrix *= CreateTranslateMatrix(0.0F, 0.0F, magazineDrop);
+					handMagazineMatrix *= CreateTranslateMatrix(0.0F, 0.0F, magazineDrop);
+					leftHand = handMagazineMatrix * reloadMagazineGrabOffset;
 				}
 			}
-			
-			param.matrix = eyeMatrix * mat;
+
+			param.matrix = eyeMatrix * magazineMatrix;
 			renderer.AddModel(magazineModel, param);
 			
 			LeftHandPosition = leftHand;
