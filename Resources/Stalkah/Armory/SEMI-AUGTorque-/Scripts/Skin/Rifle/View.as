@@ -28,12 +28,12 @@
 		private Model@ magazineModel;
 
 		// Live scale and offsets; defaults match the validated AUG setup.
-		private ConfigItem cg_augScale("cg_augScale", "0.010");
+		private ConfigItem cg_augScale("cg_augScale", "0.009");
 		private ConfigItem cg_augMagX("cg_augMagX", "0.0");
-		private ConfigItem cg_augMagY("cg_augMagY", "30.0");
-		private ConfigItem cg_augMagZ("cg_augMagZ", "5.0");
+		private ConfigItem cg_augMagY("cg_augMagY", "14.0");
+		private ConfigItem cg_augMagZ("cg_augMagZ", "1.35");
 		private ConfigItem cg_augPosX("cg_augPosX", "0.0");
-		private ConfigItem cg_augPosY("cg_augPosY", "-0.63");
+		private ConfigItem cg_augPosY("cg_augPosY", "-0.34");
 		private ConfigItem cg_augPosZ("cg_augPosZ", "0.0");
 		// Random target roll and smooth blend for the current reload.
 		private bool reloadTiltActive = false;
@@ -174,8 +174,11 @@
 			Matrix4 mat = CreateScaleMatrix(cg_augScale.FloatValue);
 			mat = GetAUGViewWeaponMatrix() * mat;
 			Matrix4 handMat = CreateScaleMatrix(cg_augScale.FloatValue);
+			Matrix4 rightHandMat = CreateScaleMatrix(cg_augScale.FloatValue);
 			// Keep the idle hand frame and follow only the reload delta.
 			handMat = GetViewWeaponMatrix() * CreateTranslateMatrix(GetReloadPositionOffset()) * handMat;
+			// Halve only the right hand forward travel during the reload.
+			rightHandMat = GetViewWeaponMatrix() * CreateTranslateMatrix(GetReloadPositionOffset() * 0.5F) * rightHandMat;
 			
 			bool reloading = IsReloading;
 			float tiltWeight = SmoothStep(reloadTiltBlend);
@@ -183,8 +186,9 @@
 				Vector3(0.0F, 1.0F, 0.0F), rad(reloadTiltAngle) * tiltWeight);
 			mat *= reloadTiltMatrix;
 			handMat *= reloadTiltMatrix;
+			rightHandMat *= reloadTiltMatrix;
 			Vector3 leftHand = handMat * reloadLeftHandRest;
-			Vector3 rightHand = handMat * reloadRightHandGrip;
+			Vector3 rightHand = rightHandMat * reloadRightHandGrip;
 			
 			ModelRenderParam param;
 			param.matrix = eyeMatrix * mat;

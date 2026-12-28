@@ -80,6 +80,10 @@
 		private Renderer@ renderer;
 		private AudioDevice@ audioDevice;
 		private Model@ model;
+		// Live third-person scale and Y/Z offsets; X remains fixed at 0.35.
+		private ConfigItem cg_augThirdScale("cg_augThirdScale", "0.009");
+		private ConfigItem cg_augThirdPosY("cg_augThirdPosY", "-1.0");
+		private ConfigItem cg_augThirdPosZ("cg_augThirdPosZ", "0.0");
 		
 		private AudioChunk@ fireSound;
 		private AudioChunk@ reloadSound;
@@ -120,9 +124,9 @@
 		}
 		
 		void AddToScene() {
-			Matrix4 mat = CreateScaleMatrix(0.009f);
+			Matrix4 mat = CreateScaleMatrix(cg_augThirdScale.FloatValue);
 			mat = mat * CreateScaleMatrix(-1.f, -1.f, 1.f);
-			mat = CreateTranslateMatrix(0.35f, -1.f, 0.0f) * mat;
+			mat = CreateTranslateMatrix(0.35f, cg_augThirdPosY.FloatValue, cg_augThirdPosZ.FloatValue) * mat;
 			
 			ModelRenderParam param;
 			param.matrix = originMatrix * mat;
