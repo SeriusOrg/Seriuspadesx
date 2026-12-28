@@ -34,7 +34,7 @@
 		private ConfigItem cg_augMagZ("cg_augMagZ", "1.35");
 		private ConfigItem cg_augPosX("cg_augPosX", "0.0");
 		private ConfigItem cg_augPosY("cg_augPosY", "-0.34");
-		private ConfigItem cg_augPosZ("cg_augPosZ", "0.0");
+		private ConfigItem cg_augPosZ("cg_augPosZ", "0.045");
 		// Random target roll and smooth blend for the current reload.
 		private bool reloadTiltActive = false;
 		private float reloadTiltAngle = 65.0F;
