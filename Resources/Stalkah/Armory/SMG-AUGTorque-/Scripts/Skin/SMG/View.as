@@ -150,8 +150,8 @@
 			Matrix4 mat = CreateScaleMatrix(modelScale);
 			mat = GetAUGViewWeaponMatrix() * mat;
 			Matrix4 handMat = CreateScaleMatrix(modelScale);
-			// The reload PosY offset moves the weapon only, not the hands.
-			handMat = GetViewWeaponMatrix() * handMat;
+			// Frozen offsets and reload movement apply to the weapon and both hands.
+			handMat = GetAUGViewWeaponMatrix() * handMat;
 			
 			bool reloading = IsReloading;
 			float tiltWeight = SmoothStep(reloadTiltBlend);
