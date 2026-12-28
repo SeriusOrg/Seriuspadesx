@@ -38,9 +38,9 @@
 		private ConfigItem cg_augRightHandX("cg_augRightHandX", "-10.0");
 		private ConfigItem cg_augRightHandY("cg_augRightHandY", "-25.0");
 		private ConfigItem cg_augRightHandZ("cg_augRightHandZ", "35.0");
-		private ConfigItem cg_augRightHandReloadX("cg_augRightHandReloadX", "0.0");
-		private ConfigItem cg_augRightHandReloadY("cg_augRightHandReloadY", "0.0");
-		private ConfigItem cg_augRightHandReloadZ("cg_augRightHandReloadZ", "0.0");
+		private ConfigItem cg_augRightHandReloadX("cg_augRightHandReloadX", "-15.0");
+		private ConfigItem cg_augRightHandReloadY("cg_augRightHandReloadY", "-15.0");
+		private ConfigItem cg_augRightHandReloadZ("cg_augRightHandReloadZ", "-15.0");
 		// Random target roll and smooth blend for the current reload.
 		private bool reloadTiltActive = false;
 		private float reloadTiltAngle = 65.0F;
