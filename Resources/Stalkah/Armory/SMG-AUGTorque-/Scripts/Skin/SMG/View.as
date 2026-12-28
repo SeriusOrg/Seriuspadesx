@@ -38,6 +38,7 @@
 		private bool reloadTiltActive = false;
 		private float reloadTiltAngle = 65.0F;
 		private float reloadTiltBlend = 0.0F;
+		private float reloadPositionBlend = 0.0F;
 		
 		private AudioChunk@ fireSound;
 		private AudioChunk@ reloadSound;
@@ -72,13 +73,17 @@
 			if (IsReloading && !reloadTiltActive) {
 				reloadTiltAngle = 45.0F + GetRandom() * 40.0F;
 				reloadTiltBlend = 0.0F;
+				reloadPositionBlend = 0.0F;
 			}
 			reloadTiltActive = IsReloading;
 
 			if (IsReloading) {
 				reloadTiltBlend = Clamp(reloadTiltBlend + dt * 8.0F, 0.0F, 1.0F);
+				// Ease the forward move over about 0.33 s instead of snapping.
+				reloadPositionBlend = Clamp(reloadPositionBlend + dt * 3.0F, 0.0F, 1.0F);
 			} else {
 				reloadTiltBlend = Clamp(reloadTiltBlend - dt * 8.0F, 0.0F, 1.0F);
+				reloadPositionBlend = Clamp(reloadPositionBlend - dt * 3.0F, 0.0F, 1.0F);
 			}
 
 			charmSprintSpring.desired = SprintState;
@@ -116,8 +121,8 @@
 		}
 
 		float GetReloadPositionWeight() {
-			// Share one blend so the weapon and hands return without bouncing.
-			return SmoothStep(reloadTiltBlend);
+			// A separate, slower blend softens the forward move and its return.
+			return SmoothStep(reloadPositionBlend);
 		}
 
 		Vector3 GetReloadPositionOffset() {
@@ -147,21 +152,15 @@
 			Matrix4 mat = CreateScaleMatrix(modelScale);
 			mat = GetAUGViewWeaponMatrix() * mat;
 			Matrix4 handMat = CreateScaleMatrix(modelScale);
-			// Attached hands follow the complete weapon during reload.
-			handMat = GetAUGViewWeaponMatrix() * handMat;
-			Matrix4 defaultHandMat = CreateScaleMatrix(modelScale);
-			// Idle hands keep their original default positions.
-			defaultHandMat = GetViewWeaponMatrix() * defaultHandMat;
+			// Keep the idle hand frame and follow only the reload delta.
+			handMat = GetViewWeaponMatrix() * CreateTranslateMatrix(GetReloadPositionOffset()) * handMat;
 			
 			bool reloading = IsReloading;
 			float tiltWeight = SmoothStep(reloadTiltBlend);
-			float handAttachWeight = GetReloadPositionWeight();
 			Matrix4 reloadTiltMatrix = CreateRotateMatrix(
 				Vector3(0.0F, 1.0F, 0.0F), rad(reloadTiltAngle) * tiltWeight);
 			mat *= reloadTiltMatrix;
 			handMat *= reloadTiltMatrix;
-			Vector3 defaultLeftHand = defaultHandMat * reloadLeftHandRest;
-			Vector3 defaultRightHand = defaultHandMat * reloadRightHandGrip;
 			Vector3 leftHand = handMat * reloadLeftHandRest;
 			Vector3 rightHand = handMat * reloadRightHandGrip;
 			
@@ -213,7 +212,6 @@
 			Vector3 magazineOffset = Vector3(
 				cg_augMagX.FloatValue, augMagazineY, augMagazineZ);
 			Matrix4 magazineMatrix = mat * CreateTranslateMatrix(magazineOffset);
-			Matrix4 handMagazineMatrix = handMat * CreateTranslateMatrix(magazineOffset);
 			float p = Clamp(ReloadProgress, 0.0F, 1.0F);
 			float magazineDrop = 0.0F;
 
@@ -221,7 +219,7 @@
 				if (p < 0.12F) {
 					// Reach back from the foregrip to the bullpup magazine.
 					float per = SmoothStep(p / 0.12F);
-					leftHand = Mix(leftHand, handMagazineMatrix * reloadMagazineGrabOffset, per);
+					leftHand = Mix(leftHand, magazineMatrix * reloadMagazineGrabOffset, per);
 				} else if (p < 0.32F) {
 					// Pull the magazine down and out of view.
 					float per = (p - 0.12F) / 0.20F;
@@ -240,21 +238,20 @@
 				} else if (p < 0.88F) {
 					// Return the left hand to its firing position.
 					float per = SmoothStep((p - 0.70F) / 0.18F);
-					leftHand = Mix(handMagazineMatrix * reloadMagazineGrabOffset, leftHand, per);
+					leftHand = Mix(magazineMatrix * reloadMagazineGrabOffset, leftHand, per);
 				}
 
 				if (p >= 0.12F && p < 0.70F) {
 					magazineMatrix *= CreateTranslateMatrix(0.0F, 0.0F, magazineDrop);
-					handMagazineMatrix *= CreateTranslateMatrix(0.0F, 0.0F, magazineDrop);
-					leftHand = handMagazineMatrix * reloadMagazineGrabOffset;
+					leftHand = magazineMatrix * reloadMagazineGrabOffset;
 				}
 			}
 
 			param.matrix = eyeMatrix * magazineMatrix;
 			renderer.AddModel(magazineModel, param);
 			
-			LeftHandPosition = Mix(defaultLeftHand, leftHand, handAttachWeight);
-			RightHandPosition = Mix(defaultRightHand, rightHand, handAttachWeight);
+			LeftHandPosition = leftHand;
+			RightHandPosition = rightHand;
 		}
 		
 	}
