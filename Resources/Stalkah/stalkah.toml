@@ -709,8 +709,8 @@ t3.damage = 28, 70, 22, 22
 t3.recoil = 2.6
 t3.radius = 86
 
-[armory.augtorque]
-name = AUGTorque
+[armory.aug]
+name = AUG
 tiers = 2, 3
 description = Bullpup assault rifle.
 kind = 0

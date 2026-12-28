@@ -263,9 +263,9 @@ namespace armory {
                 {0.11F, 42, 120, 2.5F, false, {41, 105, 25, 25}, 0.6F, 36.0F},
             },
         },
-        {   // The AUGTorque: bullpup rifle. Heavy ammo, with
+        {   // The AUG: bullpup rifle. Heavy ammo, with
             // the paths pointing at its SEMI pak's rifle folder.
-            "AUGTorque",
+            "AUG",
             "Bullpup assault rifle.",
             "Armory/SEMI-AUGTorque-/",
             "Armory/SEMI-AUGTorque-/Models/Weapons/Rifle/Weapon.kv6",
