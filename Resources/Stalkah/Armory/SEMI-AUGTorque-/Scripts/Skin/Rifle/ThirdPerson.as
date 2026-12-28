@@ -87,11 +87,11 @@
 		AUGTorqueThirdPersonRifleSkin(Renderer@ r, AudioDevice@ dev) {
 			@renderer = r;
 			@audioDevice = dev;
-			@model = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/Rifle/Weapon.kv6"));
+			@model = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Weapon.kv6"));
 				
 				
-			@fireSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/Rifle/Fire.opus"));
-			@reloadSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/Rifle/Reload.opus"));
+			@fireSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/Fire.opus"));
+			@reloadSound = dev.RegisterSound(WeaponDressPath(0, "Sounds/Weapons/Rifle/Reload.opus"));
 				
 		}
 		
