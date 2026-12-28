@@ -35,9 +35,9 @@
 		private ConfigItem cg_augPosX("cg_augPosX", "0.0");
 		private ConfigItem cg_augPosY("cg_augPosY", "-0.34");
 		private ConfigItem cg_augPosZ("cg_augPosZ", "0.045");
-		private ConfigItem cg_augRightHandX("cg_augRightHandX", "-13.0");
-		private ConfigItem cg_augRightHandY("cg_augRightHandY", "-20.0");
-		private ConfigItem cg_augRightHandZ("cg_augRightHandZ", "30.0");
+		private ConfigItem cg_augRightHandX("cg_augRightHandX", "-10.0");
+		private ConfigItem cg_augRightHandY("cg_augRightHandY", "-25.0");
+		private ConfigItem cg_augRightHandZ("cg_augRightHandZ", "35.0");
 		// Random target roll and smooth blend for the current reload.
 		private bool reloadTiltActive = false;
 		private float reloadTiltAngle = 65.0F;
@@ -190,9 +190,10 @@
 			handMat *= reloadTiltMatrix;
 			rightHandMat *= reloadTiltMatrix;
 			Vector3 leftHand = handMat * reloadLeftHandRest;
+			// Shift the right hand 10 model voxels right during the reload blend.
 			Vector3 rightHandGrip = Vector3(
-				cg_augRightHandX.FloatValue, cg_augRightHandY.FloatValue,
-				cg_augRightHandZ.FloatValue);
+				cg_augRightHandX.FloatValue + 10.0F * GetReloadPositionWeight(),
+				cg_augRightHandY.FloatValue, cg_augRightHandZ.FloatValue);
 			Vector3 rightHand = rightHandMat * rightHandGrip;
 			
 			ModelRenderParam param;

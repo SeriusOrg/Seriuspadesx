@@ -81,9 +81,9 @@
 		private AudioDevice@ audioDevice;
 		private Model@ model;
 		// Live third-person scale and Y/Z offsets; X remains fixed at 0.35.
-		private ConfigItem cg_augThirdScale("cg_augThirdScale", "0.009");
-		private ConfigItem cg_augThirdPosY("cg_augThirdPosY", "-1.0");
-		private ConfigItem cg_augThirdPosZ("cg_augThirdPosZ", "0.0");
+		private ConfigItem cg_augThirdScale("cg_augThirdScale", "0.0085");
+		private ConfigItem cg_augThirdPosY("cg_augThirdPosY", "-0.7");
+		private ConfigItem cg_augThirdPosZ("cg_augThirdPosZ", "-0.12");
 		
 		private AudioChunk@ fireSound;
 		private AudioChunk@ reloadSound;
