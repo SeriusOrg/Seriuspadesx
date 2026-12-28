@@ -267,14 +267,9 @@
 		}
 
 		Vector3 GetRightHandOffset() {
-			// The first-person body is 18 voxels wide; -X moves the hand right.
-			// Keep the previous grip during the central reload animation.
-			float reloadWeight = SmoothStep(Min(1.0F, reloadProgress / 0.10F));
-			if (reloadProgress > 0.90F) {
-				reloadWeight = 1.0F - SmoothStep(Min(1.0F, (reloadProgress - 0.90F) / 0.10F));
-			}
-			float idleWeight = 1.0F - reloadWeight;
-			return Vector3(-18.0F * idleWeight, -30.0F, -10.0F);
+			// Half the 18-voxel body width; -X moves the hand right.
+			// Fixed during reload so the hand never covers the magazine.
+			return Vector3(-9.0F, -30.0F, -10.0F);
 		}
 
 		float GetZPos() {
