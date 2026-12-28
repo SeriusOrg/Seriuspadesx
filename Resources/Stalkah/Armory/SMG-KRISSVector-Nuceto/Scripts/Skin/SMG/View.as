@@ -31,10 +31,10 @@
 		private ConfigItem cg_krissPosY("cg_krissPosY", "0.0");
 		private ConfigItem cg_krissPosZ("cg_krissPosZ", "0.0");
 		// Live magazine seat relative to the gun body, in model voxels.
-		// Defaults reproduce the original KRISS attachment.
+		// Default seat: X=0, Y=50, Z=50.
 		private ConfigItem cg_krissMagX("cg_krissMagX", "0.0");
-		private ConfigItem cg_krissMagY("cg_krissMagY", "58.0");
-		private ConfigItem cg_krissMagZ("cg_krissMagZ", "20.0");
+		private ConfigItem cg_krissMagY("cg_krissMagY", "50.0");
+		private ConfigItem cg_krissMagZ("cg_krissMagZ", "50.0");
 		private Vector3 muzzleAttachment = Vector3(0.0F, 125.75758F, -60.30303F);
 		// MP5K-style reload springs and events.
 		private ViewWeaponSpring reloadPitchSpring = ViewWeaponSpring(150, 12, 0);
@@ -267,7 +267,14 @@
 		}
 
 		Vector3 GetRightHandOffset() {
-			return Vector3(0.0F, -30.0F, -10.0F);
+			// The first-person body is 18 voxels wide; -X moves the hand right.
+			// Keep the previous grip during the central reload animation.
+			float reloadWeight = SmoothStep(Min(1.0F, reloadProgress / 0.10F));
+			if (reloadProgress > 0.90F) {
+				reloadWeight = 1.0F - SmoothStep(Min(1.0F, (reloadProgress - 0.90F) / 0.10F));
+			}
+			float idleWeight = 1.0F - reloadWeight;
+			return Vector3(-18.0F * idleWeight, -30.0F, -10.0F);
 		}
 
 		float GetZPos() {
