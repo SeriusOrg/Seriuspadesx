@@ -179,8 +179,8 @@
 			Matrix4 rightHandMat = CreateScaleMatrix(cg_augScale.FloatValue);
 			// Keep the idle hand frame and follow only the reload delta.
 			handMat = GetViewWeaponMatrix() * CreateTranslateMatrix(GetReloadPositionOffset()) * handMat;
-			// Halve only the right hand forward travel during the reload.
-			rightHandMat = GetViewWeaponMatrix() * CreateTranslateMatrix(GetReloadPositionOffset() * 0.5F) * rightHandMat;
+			// Follow the full reload translation with the right hand.
+			rightHandMat = GetViewWeaponMatrix() * CreateTranslateMatrix(GetReloadPositionOffset()) * rightHandMat;
 			
 			bool reloading = IsReloading;
 			float tiltWeight = SmoothStep(reloadTiltBlend);
@@ -190,10 +190,9 @@
 			handMat *= reloadTiltMatrix;
 			rightHandMat *= reloadTiltMatrix;
 			Vector3 leftHand = handMat * reloadLeftHandRest;
-			// Shift the right hand 10 model voxels right during the reload blend.
 			Vector3 rightHandGrip = Vector3(
-				cg_augRightHandX.FloatValue + 10.0F * GetReloadPositionWeight(),
-				cg_augRightHandY.FloatValue, cg_augRightHandZ.FloatValue);
+				cg_augRightHandX.FloatValue, cg_augRightHandY.FloatValue,
+				cg_augRightHandZ.FloatValue);
 			Vector3 rightHand = rightHandMat * rightHandGrip;
 			
 			ModelRenderParam param;
