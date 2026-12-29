@@ -684,6 +684,39 @@ bool read_container_charm_flags_body(ByteReader& br,
     return true;
 }
 
+void write_scrap_state(ByteWriter& bw, const ScrapState& state) {
+    bw.write_u8(static_cast<uint8_t>(PacketId::Ztalkah));
+    bw.write_u8(static_cast<uint8_t>(ZtalkahSub::ScrapState));
+    bw.write_u32(state.scraps);
+    const uint8_t count = static_cast<uint8_t>(
+        state.values.size() > 255 ? 255 : state.values.size());
+    bw.write_u8(count);
+    for (uint8_t k = 0; k < count; ++k) {
+        bw.write_u8(state.values[k].item);
+        bw.write_u32(state.values[k].craft);
+        bw.write_u32(state.values[k].recycle);
+    }
+}
+
+bool read_scrap_state_body(ByteReader& br, ScrapState& state) {
+    if (!br.can_read(5)) return false;
+    ScrapState made;
+    made.scraps = br.read_u32();
+    const uint8_t count = br.read_u8();
+    if (!br.can_read(static_cast<size_t>(count) * 9)) return false;
+    for (uint8_t k = 0; k < count; ++k) {
+        ScrapState::Value value;
+        value.item = br.read_u8();
+        value.craft = br.read_u32();
+        value.recycle = br.read_u32();
+        if (value.item == 0 || value.item > kLootScraps) return false;
+        made.values.push_back(value);
+    }
+    if (br.can_read(1)) return false;
+    state = std::move(made);
+    return true;
+}
+
 void write_store(ByteWriter& bw, const StoreState& state) {
     bw.write_u8(static_cast<uint8_t>(PacketId::Smoke));
     bw.write_u8(static_cast<uint8_t>(SmokeSub::Store));

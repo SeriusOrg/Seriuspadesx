@@ -33,6 +33,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -278,7 +279,8 @@ namespace spades {
 				button->SetBounds(AABB2(contents.min.x + 20.0F,
 				                        contents.max.y - 44.0F, 110.0F, 30.0F));
 				button->activated = [this](UIElement&) {
-					if (healPhase != 0 || pendingBoxIndex < 0)
+					if (healPhase != 0 || scrapPhase != 0 ||
+					    pendingBoxIndex < 0)
 						return;
 					const int index = pendingBoxIndex;
 					pendingBoxIndex = -1;
@@ -298,7 +300,8 @@ namespace spades {
 				// constructor's ui, not the member, which is only
 				// assigned later.
 				button->activated = [this, ui](UIElement&) {
-					if (healPhase != 0 || pendingPackIndex < 0)
+					if (healPhase != 0 || scrapPhase != 0 ||
+					    pendingPackIndex < 0)
 						return;
 					Client* c = ui->client;
 					if (c == nullptr)
@@ -316,10 +319,24 @@ namespace spades {
 					}
 					const int index = pendingPackIndex;
 					pendingPackIndex = -1;
-					if (box >= 0)
+					if (box >= 0) {
 						SayPut(box, index);
-					else
-						SayDrop(index);
+						return;
+					}
+					const LootState& loot = c->GetLootState();
+					if (index >= static_cast<int>(loot.pockets.size()))
+						return;
+					const LootStack& selected = loot.pockets[index];
+					const std::uint32_t gain =
+					  ScrapValue(selected.item, selected.count);
+					if (gain == 0)
+						return;
+					scrapPhase = 1;
+					scrapIndex = index;
+					scrapItem = selected.item;
+					scrapCount = selected.count;
+					scrapGain = gain;
+					pendingBoxIndex = -1;
 				};
 				send_button = button.GetPointerOrNull();
 				AddChild(send_button.GetPointerOrNull());
@@ -336,7 +353,8 @@ namespace spades {
 						  (manager->screenWidth - 150.0F) * 0.5F,
 						  contents.max.y - 44.0F, 150.0F, 30.0F));
 						button->activated = [this, ui](UIElement&) {
-							if (healPhase != 0 || pendingPackIndex < 0)
+							if (healPhase != 0 || scrapPhase != 0 ||
+							    pendingPackIndex < 0)
 								return;
 							Client* c = ui->client;
 							if (c == nullptr)
@@ -364,7 +382,7 @@ namespace spades {
 				button->SetBounds(AABB2(contents.max.x - 150,
 				                        contents.max.y - 44, 130, 30));
 				button->activated = [this](UIElement&) {
-					if (healPhase != 0)
+					if (healPhase != 0 || scrapPhase != 0)
 						return;
 					Close();
 				};
@@ -381,6 +399,11 @@ namespace spades {
 
 		void LootWindow::Close() {
 			Handle<LootWindow> keepAlive(this);
+			scrapPhase = 0;
+			scrapIndex = -1;
+			scrapItem = 0;
+			scrapCount = 0;
+			scrapGain = 0;
 			// The body's scene goes with the page: the camera
 			// returns to the player's own eye at once.
 			ui->ClearLootBodyScene();
@@ -388,9 +411,9 @@ namespace spades {
 		}
 
 		void LootWindow::HotKey(const std::string& key) {
-			// The mend's popup holds the page: no key leaves it,
-			// only the Cancel button closes the ask.
-			if (healPhase != 0)
+			// A popup holds the page: no key leaves it, only its own
+			// Cancel button closes the ask.
+			if (healPhase != 0 || scrapPhase != 0)
 				return;
 			if (IsEnabled() && key == "Escape") {
 				// The picked rows are cleared first; only a bare Escape
@@ -407,16 +430,21 @@ namespace spades {
 		}
 
 		void LootWindow::MouseWheel(float delta) {
-			// The mend's popup swallows the wheel with the page.
-			if (healPhase != 0)
+			// A popup swallows the wheel with the page.
+			if (healPhase != 0 || scrapPhase != 0)
 				return;
 			// The wheel scrolls the panel the cursor is over; the two
 			// shelves scroll independently, and the loadout panel
 			// stands still, for it has nothing to scroll.
 			const float x = GetManager().mouseCursorPosition.x;
 			if (x < packPanel.min.x) {
-				boxOffset =
-				  std::max(0.0F, boxOffset - delta * 48.0F);
+				Client* c = ui->client;
+				if (c != nullptr && c->GetLootContainerIndex() < 0)
+					craftOffset =
+					  std::max(0.0F, craftOffset - delta * 48.0F);
+				else
+					boxOffset =
+					  std::max(0.0F, boxOffset - delta * 48.0F);
 			} else if (x < armorPanel.min.x) {
 				packOffset =
 				  std::max(0.0F, packOffset - delta * 48.0F);
@@ -475,6 +503,23 @@ namespace spades {
 
 		void LootWindow::MouseDown(gui::ui::MouseButton button,
 		                           Vector2 clientPosition) {
+			// Recycling owns the page just as the mend's ask does.
+			if (scrapPhase != 0) {
+				if (scrapPhase == 1 &&
+				    button == gui::ui::MouseButton::Left) {
+					if (scrapUseRect.Contains(clientPosition)) {
+						scrapPhase = 2;
+						scrapSince = GetManager().time;
+					} else if (scrapCancelRect.Contains(clientPosition)) {
+						scrapPhase = 0;
+						scrapIndex = -1;
+						scrapItem = 0;
+						scrapCount = 0;
+						scrapGain = 0;
+					}
+				}
+				return;
+			}
 			// The mend's popup owns the page while it stands: the
 			// page under it is grey and answers nothing, and only
 			// the popup's own two buttons speak.
@@ -498,6 +543,24 @@ namespace spades {
 				return;
 			}
 			if (button == gui::ui::MouseButton::Left) {
+				Client* client = ui->client;
+				const int openBox =
+				  client != nullptr ? client->GetLootContainerIndex() : -1;
+				if (openBox >= 0 && scrapAllRect.Contains(clientPosition)) {
+					if (scrapAllEnabled)
+						SayScrapAll(openBox);
+					return;
+				}
+				if (openBox < 0) {
+					for (const Row& row : craftRows) {
+						if (!row.rect.Contains(clientPosition))
+							continue;
+						bool room = false;
+						if (CanCraft(row.item, room))
+							SayCraft(row.item);
+						return;
+					}
+				}
 				// A press on a row arms the drag: it becomes a drag
 				// when the cursor moves clear of the row, a plain
 				// click when the button comes back up without
@@ -577,9 +640,8 @@ namespace spades {
 		}
 
 		void LootWindow::MouseMove(Vector2 clientPosition) {
-			// The mend's popup holds the cursor's page: no hover
-			// moves under the ask.
-			if (healPhase != 0)
+			// A popup holds the cursor's page: no hover moves under it.
+			if (healPhase != 0 || scrapPhase != 0)
 				return;
 			// The preview's drag turns the body with the cursor, one
 			// turn of the yaw for every fifty pixels travelled.
@@ -606,8 +668,8 @@ namespace spades {
 
 		void LootWindow::MouseUp(gui::ui::MouseButton button,
 		                         Vector2 clientPosition) {
-			// The mend's popup swallows the release with the page.
-			if (healPhase != 0)
+			// A popup swallows the release with the page.
+			if (healPhase != 0 || scrapPhase != 0)
 				return;
 			if (button == gui::ui::MouseButton::Left && previewTurn) {
 				// The turn ends where the button comes up: the
@@ -901,6 +963,117 @@ namespace spades {
 			}
 		}
 
+		void LootWindow::DrawScrapPopup(IRenderer& r,
+		                                client::IFont* font) {
+			const float sw = GetManager().screenWidth;
+			const float sh = GetManager().screenHeight;
+			SetColorNP(r, MakeVector4(0, 0, 0, 0.6F));
+			r.DrawImage(nullptr, AABB2(0, 0, sw, sh));
+			scrapRect = AABB2((sw - 400.0F) * 0.5F,
+			                  (sh - 190.0F) * 0.5F, 400.0F, 190.0F);
+			SetColorNP(r, MakeVector4(0.13F, 0.13F, 0.13F, 0.95F));
+			FillRounded(r, scrapRect, kTileRadius);
+			SetColorNP(r, MakeVector4(0.7F, 0.7F, 0.7F, 0.55F));
+			for (const AABB2& part :
+			     FrameStrips(scrapRect, kTileRadius, kTileBorder))
+				r.DrawImage(nullptr, part);
+
+			const std::string name = LootItemName(scrapItem);
+			const std::string gain =
+			  "+" + std::to_string(scrapGain) + " scraps";
+			auto drawCentered = [&](const std::string& text, float y,
+			                        float scale) {
+				if (font == nullptr)
+					return;
+				const Vector2 size = font->Measure(text) * scale;
+				font->DrawShadow(
+				  text,
+				  MakeVector2((scrapRect.min.x + scrapRect.max.x - size.x) *
+				                0.5F,
+				              y),
+				  scale, MakeVector4(1, 1, 1, 1),
+				  MakeVector4(0, 0, 0, 0.4F));
+			};
+			drawCentered((scrapPhase == 1 ? "Recycle " : "Recycling ") +
+			               name + (scrapPhase == 1 ? " ?" : ""),
+			             scrapRect.min.y + 24.0F, 0.95F);
+			const bool singleItem = LootIsGun(scrapItem) ||
+			  LootIsArmor(scrapItem) || LootIsBackpack(scrapItem) ||
+			  scrapItem == kLootItemSpade;
+			const std::string quantity =
+			  "Quantity : " + std::to_string(singleItem ? 1 : scrapCount) +
+			  "   ";
+			drawCentered((scrapPhase == 1 ? quantity : "") + gain,
+			             scrapRect.min.y + 52.0F, 0.85F);
+
+			if (scrapPhase == 1) {
+				scrapUseRect = AABB2(scrapRect.min.x + 30.0F,
+				                     scrapRect.max.y - 66.0F, 160.0F, 36.0F);
+				scrapCancelRect = AABB2(scrapRect.max.x - 190.0F,
+				                        scrapRect.max.y - 66.0F,
+				                        160.0F, 36.0F);
+				auto drawButton = [&](const AABB2& rect,
+				                      const std::string& text) {
+					SetColorNP(r, MakeVector4(0.32F, 0.32F, 0.32F, 0.95F));
+					FillRounded(r, rect, kTileRadius);
+					SetColorNP(r, MakeVector4(0.7F, 0.7F, 0.7F, 0.55F));
+					for (const AABB2& part :
+					     FrameStrips(rect, kTileRadius, kTileBorder))
+						r.DrawImage(nullptr, part);
+					if (font != nullptr) {
+						const float scale = 0.9F;
+						const Vector2 size = font->Measure(text) * scale;
+						font->DrawShadow(
+						  text,
+						  MakeVector2((rect.min.x + rect.max.x - size.x) * 0.5F,
+						              (rect.min.y + rect.max.y - size.y) * 0.5F),
+						  scale, MakeVector4(1, 1, 1, 1),
+						  MakeVector4(0, 0, 0, 0.4F));
+					}
+				};
+				drawButton(scrapUseRect, "Recycle");
+				drawButton(scrapCancelRect, "Cancel");
+				return;
+			}
+
+			// One tenth of a second per scrap, from 1.1 to 10 seconds.
+			const float duration =
+			  1.0F + std::min(9.0F, static_cast<float>(scrapGain) * 0.1F);
+			const float frac =
+			  (GetManager().time - scrapSince) / duration;
+			const AABB2 track(scrapRect.min.x + 30.0F,
+			                  scrapRect.max.y - 66.0F,
+			                  scrapRect.GetWidth() - 60.0F, 36.0F);
+			SetColorNP(r, MakeVector4(0.25F, 0.25F, 0.25F, 0.9F));
+			FillRounded(r, track, kTileRadius);
+			constexpr int cells = 24;
+			constexpr float gap = 2.0F;
+			const float cellW =
+			  (track.GetWidth() - gap * (cells + 1)) / cells;
+			const int lit = std::min(
+			  cells, std::max(0, static_cast<int>(frac * cells)));
+			for (int i = 0; i < cells; ++i) {
+				const AABB2 cell(track.min.x + gap + i * (cellW + gap),
+				                 track.min.y + 4.0F, cellW,
+				                 track.GetHeight() - 8.0F);
+				SetColorNP(r, i < lit
+				                    ? MakeVector4(0.4F, 0.85F, 0.45F, 0.95F)
+				                    : MakeVector4(0.4F, 0.4F, 0.4F, 0.5F));
+				r.DrawImage(nullptr, cell);
+			}
+			if (frac >= 1.0F) {
+				const int spent = scrapIndex;
+				const std::uint8_t spentItem = scrapItem;
+				const int spentCount = scrapCount;
+				scrapPhase = 0;
+				scrapIndex = -1;
+				scrapItem = 0;
+				scrapCount = 0;
+				scrapGain = 0;
+				SayRecycle(spent, spentItem, spentCount);
+			}
+		}
+
 		Handle<IImage> LootWindow::ItemImage(IRenderer& r,
 		                                     std::uint8_t item) {
 			if (item == 0 || item > kLootItemIdMax)
@@ -1041,9 +1214,20 @@ namespace spades {
 			                          " " + std::to_string(index));
 		}
 		
-		void LootWindow::SayDrop(int index) {
-			ui->GetHelper().SayGlobal("/loot drop " +
-			                          std::to_string(index));
+		void LootWindow::SayRecycle(int index, std::uint8_t item, int count) {
+			ui->GetHelper().SayGlobal("/loot recycle " +
+			                          std::to_string(index) + " " +
+			                          std::to_string(item) + " " +
+			                          std::to_string(count));
+		}
+
+		void LootWindow::SayScrapAll(int box) {
+			ui->GetHelper().SayGlobal("/loot scrap " + std::to_string(box));
+		}
+
+		void LootWindow::SayCraft(std::uint8_t item) {
+			ui->GetHelper().SayGlobal("/loot craft " +
+			                          std::to_string(item));
 		}
 		
 		void LootWindow::SayUse(int index) {
@@ -1090,10 +1274,100 @@ namespace spades {
 			return cases < static_cast<int>(LootItemSlots(loot.tier));
 		}
 
+		std::uint32_t LootWindow::ScrapValue(std::uint8_t item,
+		                                     int count) const {
+			if (item == kLootItemScraps)
+				return count > 0 ? static_cast<std::uint32_t>(count) : 0;
+			Client* c = ui->client;
+			if (c == nullptr || item == 0 || count < 0)
+				return 0;
+			const LootState& loot = c->GetLootState();
+			const std::uint32_t unit = loot.scrapItems[item].recycle;
+			if (unit == 0)
+				return 0;
+			const std::uint64_t multiplier =
+			  LootIsGun(item) || LootIsArmor(item) ||
+			      LootIsBackpack(item) || item == kLootItemSpade
+			    ? 1
+			    : static_cast<std::uint64_t>(count);
+			const std::uint64_t total =
+			  static_cast<std::uint64_t>(unit) * multiplier;
+			return static_cast<std::uint32_t>(std::min<std::uint64_t>(
+			  total, std::numeric_limits<std::uint32_t>::max()));
+		}
+
+		bool LootWindow::CanCraft(std::uint8_t item, bool& room) const {
+			room = false;
+			Client* c = ui->client;
+			if (c == nullptr || item == 0 || item >= kLootItemScraps)
+				return false;
+			const LootState& loot = c->GetLootState();
+			const std::uint32_t cost = loot.scrapItems[item].craft;
+			if (cost == 0)
+				return false;
+			if (item == kLootItemSpade) {
+				room = !loot.spadeWorn;
+			} else if (LootIsGun(item)) {
+				int guns = 0;
+				for (const LootStack& held : loot.pockets)
+					if (LootIsGun(held.item))
+						++guns;
+				room = guns < static_cast<int>(LootWeaponSlots(loot.tier));
+			} else if (LootIsBackpack(item)) {
+				room = LootItemTier(item) > loot.tier;
+			} else if (LootIsArmor(item)) {
+				room = LootIsHelmet(item) ? loot.helmet.item == 0
+				                          : loot.vest.item == 0;
+			} else if (LootIsEquipment(item)) {
+				const std::uint8_t cap = LootStackMax(item);
+				int cases = 0;
+				for (const LootStack& held : loot.pockets) {
+					if (LootIsEquipment(held.item))
+						++cases;
+					if (cap > 1 && held.item == item &&
+					    held.count < cap) {
+						room = true;
+						break;
+					}
+				}
+				if (!room)
+					room = cases < static_cast<int>(LootItemSlots(loot.tier));
+			}
+			return room && loot.scraps >= cost;
+		}
+
 		void LootWindow::SayUnwear(int box, bool helmet) {
 			ui->GetHelper().SayGlobal("/loot unwear " +
 			                          std::to_string(box) +
 			                          (helmet ? " helmet" : " vest"));
+		}
+
+		void LootWindow::DrawTextTooltip(IRenderer& r, client::IFont* font,
+		                                 const AABB2& tile,
+		                                 const std::string& text) {
+			if (font == nullptr || text.empty())
+				return;
+			const float scale = 0.8F;
+			const float boxW = font->Measure(text).x * scale + 20.0F;
+			const float boxH = 32.0F;
+			const float sw = GetManager().screenWidth;
+			const float sh = GetManager().screenHeight;
+			float x = tile.min.x + (tile.GetWidth() - boxW) * 0.5F;
+			x = std::max(0.0F, std::min(x, sw - boxW));
+			float y = tile.min.y - boxH - 10.0F;
+			if (y < 0.0F)
+				y = tile.max.y + 10.0F;
+			y = std::max(0.0F, std::min(y, sh - boxH));
+			const AABB2 box(x, y, boxW, boxH);
+			SetColorNP(r, MakeVector4(0.13F, 0.13F, 0.13F, 0.95F));
+			FillRounded(r, box, kTileRadius);
+			SetColorNP(r, MakeVector4(0.7F, 0.7F, 0.7F, 0.55F));
+			for (const AABB2& part :
+			     FrameStrips(box, kTileRadius, kTileBorder))
+				r.DrawImage(nullptr, part);
+			font->DrawShadow(text, MakeVector2(x + 10.0F, y + 6.0F),
+			                 scale, MakeVector4(1, 1, 1, 1),
+			                 MakeVector4(0, 0, 0, 0.4F));
 		}
 
 		void LootWindow::DrawRow(client::IFont* font, IRenderer& r,
@@ -1219,7 +1493,8 @@ namespace spades {
 					weapons.push_back(thing);
 					continue;
 				}
-				if (LootIsEquipment(thing.stack.item))
+				if (LootIsEquipment(thing.stack.item) ||
+				    thing.stack.item == kLootItemScraps)
 					goods.push_back(thing);
 			}
 
@@ -1227,7 +1502,8 @@ namespace spades {
 			const float zoneGap = 20.0F;
 			const float stride = 42.0F + caseGap;
 			const float innerTop = panel.min.y + 30.0F;
-			const float innerH = panel.max.y - 8.0F - innerTop;
+			// Keep the bottom strip for "Scrap all container content".
+			const float innerH = panel.max.y - 52.0F - innerTop;
 			const float caseW =
 			  (panel.GetWidth() - 20.0F - caseGap) * 0.5F;
 			const float goodsH =
@@ -1244,7 +1520,7 @@ namespace spades {
 			auto* font = GetFont();
 			float y = innerTop - offset;
 			for (const auto& slot : weapons) {
-				if (y > panel.max.y - 8.0F - 42.0F)
+				if (y > panel.max.y - 52.0F - 42.0F)
 					break;
 				const AABB2 rect(panel.min.x + 10.0F, y,
 				                 panel.GetWidth() - 20.0F, 42.0F);
@@ -1258,7 +1534,7 @@ namespace spades {
 					y += zoneGap;
 				for (std::size_t k = 0; k < goods.size(); ++k) {
 					const float gy = y + (k / 2) * stride;
-					if (gy > panel.max.y - 8.0F - 42.0F)
+					if (gy > panel.max.y - 52.0F - 42.0F)
 						break;
 					const AABB2 rect(
 					  panel.min.x + 10.0F +
@@ -1275,7 +1551,7 @@ namespace spades {
 
 		void LootWindow::DrawSlots(IRenderer& r, const AABB2& panel,
 		                         const std::vector<LootStack>& items,
-		                         std::uint8_t tier,
+		                         std::uint8_t tier, std::uint32_t scraps,
 		                         std::vector<Row>& rows, float& offset,
 		                         int& pending) {
 			// The panel's slate, as with the shelves.
@@ -1318,7 +1594,8 @@ namespace spades {
 			const float zoneGap = 20.0F;
 			const float stride = 42.0F + caseGap;
 			const float innerTop = panel.min.y + 30.0F;
-			const float innerH = panel.max.y - 8.0F - innerTop;
+			// The bottom strip carries the scrap purse, left aligned.
+			const float innerH = panel.max.y - 38.0F - innerTop;
 			const float caseW =
 			  (panel.GetWidth() - 20.0F - caseGap) * 0.5F;
 			const float casesH =
@@ -1338,7 +1615,7 @@ namespace spades {
 			auto* font = GetFont();
 			float y = innerTop - offset;
 			for (std::size_t k = 0; k < gunSlots; ++k) {
-				if (y > panel.max.y - 8.0F - 42.0F)
+				if (y > panel.max.y - 38.0F - 42.0F)
 					break;
 				const AABB2 rect(panel.min.x + 10.0F, y,
 				                 panel.GetWidth() - 20.0F, 42.0F);
@@ -1378,7 +1655,7 @@ namespace spades {
 				y += zoneGap;
 				for (std::size_t k = 0; k < cases.size(); ++k) {
 					const float cy = y + (k / 2) * stride;
-					if (cy > panel.max.y - 8.0F - 42.0F)
+					if (cy > panel.max.y - 38.0F - 42.0F)
 						break;
 					const AABB2 rect(
 					  panel.min.x + 10.0F +
@@ -1417,6 +1694,105 @@ namespace spades {
 					         pending == cases[k].index,
 					         cases[k].stack.silenced);
 				}
+			}
+			// Repaint the strip so a scrolled row cannot cover the purse.
+			SetColorNP(r, MakeVector4(0.13F, 0.13F, 0.13F, 0.98F));
+			r.DrawImage(nullptr,
+			            AABB2(panel.min.x + 1.0F, panel.max.y - 30.0F,
+			                  panel.GetWidth() - 2.0F, 29.0F));
+			if (font != nullptr) {
+				const std::string text =
+				  "Scraps : " + std::to_string(scraps);
+				font->DrawShadow(text,
+				                 MakeVector2(panel.min.x + 10.0F,
+				                             panel.max.y - 23.0F),
+				                 0.9F, MakeVector4(1, 1, 1, 1),
+				                 MakeVector4(0, 0, 0, 0.4F));
+			}
+		}
+
+		void LootWindow::DrawCraftList(IRenderer& r, const AABB2& panel,
+		                               const LootState& loot) {
+			SetColorNP(r, MakeVector4(0.13F, 0.13F, 0.13F, 0.9F));
+			r.DrawImage(nullptr, panel);
+			SetColorNP(r, MakeVector4(0.6F, 0.6F, 0.6F, 0.4F));
+			r.DrawOutlinedRect(panel.min.x, panel.min.y,
+			                   panel.max.x, panel.max.y);
+			craftRows.clear();
+
+			std::vector<std::uint8_t> items;
+			for (int item = 1; item < kLootItemScraps; ++item)
+				if (loot.scrapItems[item].craft > 0)
+					items.push_back(static_cast<std::uint8_t>(item));
+			constexpr float rowH = 48.0F;
+			constexpr float gap = 6.0F;
+			constexpr float stride = rowH + gap;
+			const float innerTop = panel.min.y + 30.0F;
+			const float innerBottom = panel.max.y - 8.0F;
+			const float innerH = innerBottom - innerTop;
+			const float totalH =
+			  items.empty() ? 0.0F : items.size() * stride - gap;
+			craftOffset = std::min(
+			  std::max(0.0F, craftOffset),
+			  std::max(0.0F, totalH - innerH));
+			auto* font = GetFont();
+			float y = innerTop - craftOffset;
+			for (const std::uint8_t item : items) {
+				if (y + rowH < innerTop) {
+					y += stride;
+					continue;
+				}
+				if (y > innerBottom - rowH)
+					break;
+				const AABB2 rect(panel.min.x + 10.0F, y,
+				                 panel.GetWidth() - 20.0F, rowH);
+				bool room = false;
+				const bool enabled = CanCraft(item, room);
+				craftRows.push_back(Row{rect, item, static_cast<int>(item)});
+				SetColorNP(r, enabled ? LootTierColor(LootItemTier(item))
+				                      : MakeVector4(0.18F, 0.18F, 0.18F, 0.75F));
+				FillRounded(r, rect, kTileRadius);
+				SetColorNP(r, MakeVector4(0.7F, 0.7F, 0.7F,
+				                          enabled ? 0.45F : 0.2F));
+				for (const AABB2& part :
+				     FrameStrips(rect, kTileRadius, kTileBorder))
+					r.DrawImage(nullptr, part);
+				Handle<IImage> img = ItemImage(r, item);
+				if (img) {
+					SetColorNP(r, MakeVector4(1, 1, 1,
+					                          enabled ? 1.0F : 0.3F));
+					r.DrawImage(img, AABB2(rect.min.x + 5.0F,
+					                       rect.min.y + 6.0F, 36.0F, 36.0F));
+				}
+				if (font != nullptr) {
+					const Vector4 color = enabled
+					  ? MakeVector4(1, 1, 1, 1)
+					  : MakeVector4(0.55F, 0.55F, 0.55F, 0.8F);
+					font->DrawShadow(LootItemName(item),
+					                 MakeVector2(rect.min.x + 48.0F,
+					                             rect.min.y + 4.0F),
+					                 0.85F, color,
+					                 MakeVector4(0, 0, 0, 0.4F));
+					const std::string cost =
+					  "Cost : " +
+					  std::to_string(loot.scrapItems[item].craft) + " scraps";
+					font->DrawShadow(cost,
+					                 MakeVector2(rect.min.x + 48.0F,
+					                             rect.min.y + 26.0F),
+					                 0.8F, color,
+					                 MakeVector4(0, 0, 0, 0.4F));
+				}
+				y += stride;
+			}
+			if (items.empty() && font != nullptr) {
+				const std::string text = "No craftable items";
+				const Vector2 size = font->Measure(text) * 0.9F;
+				font->DrawShadow(text,
+				                 MakeVector2(panel.min.x +
+				                               (panel.GetWidth() - size.x) * 0.5F,
+				                             innerTop + 12.0F),
+				                 0.9F, MakeVector4(0.6F, 0.6F, 0.6F, 1),
+				                 MakeVector4(0, 0, 0, 0.4F));
 			}
 		}
 
@@ -1981,24 +2357,25 @@ bool LootWindow::SceneBodyPreview() {
 			// Both panels read the loot state afresh every frame: the
 			// wire's answer repaints the window unprompted.
 			std::vector<SlottedStack> boxItems;
-		std::vector<LootStack> packItems;
+			std::vector<LootStack> packItems;
 			std::string status = "Backpack";
-			std::string boxHead = "-";
+			std::string boxHead = "Crafting";
 			std::uint8_t tier = 1;
+			int openBox = -1;
 			const Client* c = ui->client;
 			if (c != nullptr) {
 				const LootState& loot = c->GetLootState();
 				tier = loot.tier;
-				const int box = c->GetLootContainerIndex();
-				if (box >= 0) {
+				openBox = c->GetLootContainerIndex();
+				if (openBox >= 0) {
 					std::string name = c->GetLootContainerName();
 					if (name.empty())
 						name = "container";
 					status = "Container: " + name;
 					boxHead = "Container";
 					if (loot.contentsReceived &&
-					    box < static_cast<int>(loot.held.size())) {
-						const std::vector<LootStack>& held = loot.held[box];
+					    openBox < static_cast<int>(loot.held.size())) {
+						const std::vector<LootStack>& held = loot.held[openBox];
 						// The box's shelves: the weapons first, the
 						// equipment under them, the wire order kept - and
 						// every row carries its shelf slot, the number a
@@ -2008,7 +2385,8 @@ bool LootWindow::SceneBodyPreview() {
 								boxItems.push_back(SlottedStack{
 								    static_cast<int>(i), held[i]});
 						for (std::size_t i = 0; i < held.size(); ++i)
-							if (LootIsEquipment(held[i].item))
+							if (LootIsEquipment(held[i].item) ||
+							    held[i].item == kLootItemScraps)
 								boxItems.push_back(SlottedStack{
 								    static_cast<int>(i), held[i]});
 					}
@@ -2025,31 +2403,47 @@ bool LootWindow::SceneBodyPreview() {
 			pack_header->text =
 			  "Backpack (tier " + std::to_string(tier) + ")";
 
-			DrawRows(r, boxPanel, boxItems, boxRows, boxOffset,
-			         pendingBoxIndex);
-			DrawSlots(r, packPanel, packItems, tier, packRows,
-			           packOffset, pendingPackIndex);
-			// The loadout panel reads the loot state afresh as
-			// well: the armor slots repaint with every packet,
-			// and the body's preview stands under them.
-			{
-				const LootState bare;
-				const LootState& loot =
-				  c != nullptr ? c->GetLootState() : bare;
-				DrawArmorPanel(r, loot);
+			const LootState bare;
+			const LootState& loot = c != nullptr ? c->GetLootState() : bare;
+			boxRows.clear();
+			craftRows.clear();
+			scrapAllRect = AABB2(0.0F, 0.0F, 0.0F, 0.0F);
+			scrapAllEnabled = false;
+			if (openBox >= 0) {
+				DrawRows(r, boxPanel, boxItems, boxRows, boxOffset,
+				         pendingBoxIndex);
+				for (const SlottedStack& thing : boxItems)
+					if (ScrapValue(thing.stack.item, thing.stack.count) > 0)
+						scrapAllEnabled = true;
+				scrapAllRect = AABB2(boxPanel.min.x + 10.0F,
+				                     boxPanel.max.y - 38.0F,
+				                     boxPanel.GetWidth() - 20.0F, 30.0F);
+			} else {
+				pendingBoxIndex = -1;
+				DrawCraftList(r, boxPanel, loot);
 			}
+			DrawSlots(r, packPanel, packItems, tier, loot.scraps, packRows,
+			           packOffset, pendingPackIndex);
+			DrawArmorPanel(r, loot);
 			take_button->caption = pendingBoxIndex >= 0 ? "Take" : "-";
 			const bool unmount =
-			  c != nullptr && c->GetLootContainerIndex() < 0 &&
-			  IsUnmountSelection();
-			send_button->enable = !unmount || CanUnmountSilencer();
+			  c != nullptr && openBox < 0 && IsUnmountSelection();
+			std::uint32_t recycleGain = 0;
+			if (pendingPackIndex >= 0 && openBox < 0 && !unmount &&
+			    pendingPackIndex < static_cast<int>(loot.pockets.size())) {
+				const LootStack& selected = loot.pockets[pendingPackIndex];
+				recycleGain = ScrapValue(selected.item, selected.count);
+			}
+			send_button->enable =
+			  unmount ? CanUnmountSilencer()
+			          : (openBox >= 0 || pendingPackIndex < 0 ||
+			             recycleGain > 0);
 			send_button->caption =
 			  pendingPackIndex >= 0
 			    ? (unmount
 			         ? "Unmount silencer"
-			         : (c != nullptr && c->GetLootContainerIndex() >= 0
-			              ? "Send to container"
-			              : "Remove permanently"))
+			         : (openBox >= 0 ? "Send to container"
+			                         : "Recycle into scraps"))
 			    : "-";
 			std::uint8_t useItem = 0;
 			for (const Row& row : packRows)
@@ -2063,10 +2457,56 @@ bool LootWindow::SceneBodyPreview() {
 			    ? "Equip"
 			    : "Use";
 			UIElement::Render();
+
+			if (openBox >= 0) {
+				const bool hovered =
+				  scrapAllRect.Contains(GetManager().mouseCursorPosition);
+				SetColorNP(r, scrapAllEnabled
+				                    ? MakeVector4(hovered ? 0.42F : 0.32F,
+				                                  hovered ? 0.42F : 0.32F,
+				                                  hovered ? 0.42F : 0.32F, 0.95F)
+				                    : MakeVector4(0.18F, 0.18F, 0.18F, 0.75F));
+				FillRounded(r, scrapAllRect, kTileRadius);
+				SetColorNP(r, MakeVector4(0.7F, 0.7F, 0.7F,
+				                          scrapAllEnabled ? 0.55F : 0.2F));
+				for (const AABB2& part :
+				     FrameStrips(scrapAllRect, kTileRadius, kTileBorder))
+					r.DrawImage(nullptr, part);
+				auto* font = GetFont();
+				if (font != nullptr) {
+					const std::string text = "Scrap all container content";
+					const float scale = 0.8F;
+					const Vector2 size = font->Measure(text) * scale;
+					font->DrawShadow(
+					  text,
+					  MakeVector2((scrapAllRect.min.x + scrapAllRect.max.x -
+					                size.x) *
+					                0.5F,
+					              (scrapAllRect.min.y + scrapAllRect.max.y -
+					                size.y) *
+					                0.5F),
+					  scale,
+					  scrapAllEnabled ? MakeVector4(1, 1, 1, 1)
+					                  : MakeVector4(0.55F, 0.55F, 0.55F, 0.8F),
+					  MakeVector4(0, 0, 0, 0.4F));
+				}
+			} else if (healPhase == 0 && scrapPhase == 0 && !dragActive) {
+				const Vector2 pos = GetManager().mouseCursorPosition;
+				for (const Row& row : craftRows) {
+					if (!row.rect.Contains(pos))
+						continue;
+					bool room = false;
+					if (!CanCraft(row.item, room))
+						DrawTextTooltip(r, GetFont(), row.rect,
+						                room ? "Not enough scraps"
+						                     : "No room in backpack");
+					break;
+				}
+			}
 			// A disabled Unmount button explains itself while hovered.
 			// This is drawn by the window rather than the button so the
 			// message still appears when the disabled control ignores input.
-			if (healPhase == 0 && !dragActive && unmount &&
+			if (healPhase == 0 && scrapPhase == 0 && !dragActive && unmount &&
 			    !send_button->enable) {
 				const AABB2 buttonRect(contents.max.x - 312.0F,
 				                        contents.max.y - 44.0F, 150.0F, 30.0F);
@@ -2103,7 +2543,10 @@ bool LootWindow::SceneBodyPreview() {
 			// and idle under it.
 			if (healPhase != 0)
 				DrawHealPopup(r, GetFont());
-			if (dragActive && dragItem != 0) {
+			if (scrapPhase != 0)
+				DrawScrapPopup(r, GetFont());
+			if (healPhase == 0 && scrapPhase == 0 && dragActive &&
+			    dragItem != 0) {
 				// The thing in the hand rides the cursor above
 				// everything, and the panel it would land in is lit.
 				const Vector2 pos = GetManager().mouseCursorPosition;
@@ -2159,8 +2602,8 @@ bool LootWindow::SceneBodyPreview() {
 			// worn gun - the first gun in the pockets - is the
 			// weapon object's own word; every other tile speaks by
 			// its copy.
-			if (healPhase == 0 && !dragActive && hoverPanel >= 0 &&
-			    GetManager().time - hoverSince >= 0.6F &&
+			if (healPhase == 0 && scrapPhase == 0 && !dragActive &&
+			    hoverPanel >= 0 && GetManager().time - hoverSince >= 0.6F &&
 			    c != nullptr) {
 				const std::vector<Row>& rows =
 				  hoverPanel == 0 ? boxRows : packRows;

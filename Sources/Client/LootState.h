@@ -6,6 +6,7 @@
 // with proto::write_contents() and proto::write_inventory() in
 // Training/Protocol.cpp, and the item ids with Protocol.h's table.
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <string>
@@ -71,9 +72,12 @@ constexpr std::uint8_t kLootItemRocketAmmo =
 // it, and it stays on that gun once mounted.
 constexpr std::uint8_t kLootItemSilencer =
   kLootItemRocketAmmo + 1;
-// The last id the table knows - the silencer ends it: every
-// client array indexed by id is sized past it.
-constexpr std::uint8_t kLootItemIdMax = kLootItemSilencer;
+// Scraps feed the counter directly when taken; they never occupy a case.
+constexpr std::uint8_t kLootItemScraps =
+  kLootItemSilencer + 1;
+// The last id the table knows: every client array indexed by id is sized
+// past it.
+constexpr std::uint8_t kLootItemIdMax = kLootItemScraps;
 
 /** One item lying in a box or a pocket, and the stack it sits in:
  * hand items count one, stackable goods count their own number.
@@ -162,6 +166,19 @@ inline bool LootIsEquipment(std::uint8_t item) {
 	       item == kLootItemSilencer ||
 	       LootIsArmor(item);
 }
+/** Pocket stack limits, mirrored from proto::loot_stack_max. */
+inline std::uint8_t LootStackMax(std::uint8_t item) {
+	if (item == kLootItemScraps) return 255;
+	if (item == kLootItemLightAmmo) return 128;
+	if (item == kLootItemHeavyAmmo) return 60;
+	if (item == kLootItemShotgunAmmo) return 36;
+	if (item == kLootItemBandage) return 4;
+	if (item == kLootItemRocketAmmo) return 3;
+	if (item == kLootItemGrenade || item == kLootItemSmokeGrenade ||
+	    item == kLootItemMine || item == kLootItemC4)
+		return 3;
+	return 1;
+}
 /** The ammo item a gun feeds on: light ammo the SMG, shells the
  *  shotgun, heavy ammo the rifle, the armory entry's own for an
  *  armory weapon. */
@@ -201,6 +218,7 @@ inline std::string LootItemDescribe(std::uint8_t item) {
 		return "Thrown to wait; the remote's press.";
 	case kLootItemRocketAmmo: return "Feeds the RPG7.";
 	case kLootItemSilencer: return "Mounts on a compatible armory gun.";
+	case kLootItemScraps: return "Crafting currency. Take to add to your scraps.";
 	default: break;
 	}
 	if (LootIsBackpack(item))
@@ -230,6 +248,7 @@ inline std::string LootItemName(std::uint8_t item) {
 	case kLootItemC4: return "C4";
 	case kLootItemRocketAmmo: return "RPG rockets";
 	case kLootItemSilencer: return "Silencer";
+	case kLootItemScraps: return "Scraps";
 	default: break;
 	}
 	if (LootIsArmory(item)) {
@@ -281,6 +300,8 @@ inline const char* LootItemModel(std::uint8_t item) {
 		return "Models/Items/C4.kv6";
 	case kLootItemRocketAmmo:
 		return "Models/Items/Rocket.kv6";
+	case kLootItemScraps:
+		return "Models/Items/Scraps.kv6";
 	default: break;
 	}
 	if (LootIsArmory(item))
@@ -405,7 +426,18 @@ inline std::uint8_t LootItemSlots(std::uint8_t tier) {
 	return tier * 2;
 }
 
+/** Server-owned economy values for one item. A zero craft cost hides the
+ * item from the crafting list; a zero recycle value disables its recycling. */
+struct ScrapItemState {
+	std::uint32_t craft = 0;
+	std::uint32_t recycle = 0;
+};
+
 struct LootState {
+	/** This player's scraps and the economy table, sent by the server. */
+	std::uint32_t scraps = 0;
+	std::array<ScrapItemState, 256> scrapItems{};
+
 	/** What every box holds, by the box's index in the standing set.
 	 * A box the packet does not name holds nothing. */
 	std::vector<std::vector<LootStack>> held;

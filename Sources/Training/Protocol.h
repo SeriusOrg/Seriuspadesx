@@ -500,6 +500,9 @@ constexpr uint8_t kLootRocketAmmo = kLootC4 + 1;
 // whose [armory.<name>] silencer line allows one. Once mounted
 // it stays on that gun.
 constexpr uint8_t kLootSilencer = kLootRocketAmmo + 1;
+// Scraps are a special shelf stack: taking one feeds the player's scrap
+// counter directly instead of occupying a backpack case.
+constexpr uint8_t kLootScraps = kLootSilencer + 1;
 
 // One item on a shelf or in a pocket, and the stack it sits in: hand
 // items count one, stackable goods count their own number. The
@@ -533,6 +536,7 @@ struct LootItem {
     uint8_t flags = 0;   // instance flags, kLootFlag*
 };
 constexpr uint8_t loot_stack_max(uint8_t item) {
+    if (item == kLootScraps) return 255;
     if (item == kLootLightAmmo) return 128;
     if (item == kLootHeavyAmmo) return 60;
     if (item == kLootShotgunAmmo) return 36;
@@ -656,6 +660,7 @@ enum class ZtalkahSub : uint8_t {
     ContainerSilencedFlags = 5, // box instance flags, after each Contents
     CharmFlags = 6,     // pocket charm indices, after each Inventory
     ContainerCharmFlags = 7, // box charm indices, after each Contents
+    ScrapState = 8,     // scrap counter and server-owned craft/recycle values
 };
 
 struct ContainerState {
@@ -779,6 +784,21 @@ using ContainerCharmFlagsState = ContainerSilencedFlagsState;
 void write_container_charm_flags(ByteWriter& bw, const ContentsState& state);
 bool read_container_charm_flags_body(ByteReader& br,
                                      ContainerCharmFlagsState& state);
+
+// --- Scrap economy (sub 8) --------------------------------------------------
+// The server owns both the counter and the economy tables: the client reads
+// no TOML. Only entries with a nonzero craft cost or recycle value are sent.
+struct ScrapState {
+    struct Value {
+        uint8_t item = 0;
+        uint32_t craft = 0;
+        uint32_t recycle = 0;  // per unit; guns and armor count as one item
+    };
+    uint32_t scraps = 0;
+    std::vector<Value> values;
+};
+void write_scrap_state(ByteWriter& bw, const ScrapState& state);
+bool read_scrap_state_body(ByteReader& br, ScrapState& state);
 
 // --- Store state (Smoke sub 6) ---------------------------------------------
 // One player's view of the Tower Defense store. Sent to EACH player on its

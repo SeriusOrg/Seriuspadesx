@@ -63,6 +63,11 @@ struct ContainerKind {
     // a box of this kind fills when the world opens.
     int weapon_slots = 1;
     int equipment_slots = 2;
+    // Random scraps left in each box of this kind when the world opens.
+    // Zero/zero, the default, leaves no scraps. The wire stack is one byte,
+    // so both bounds are capped to 255.
+    int scrap_min = 0;
+    int scrap_max = 0;
     // The highest loot tier this kind can draw, 1..5: guns,
     // backpacks and armor included. An armory weapon with no
     // tier at or below the cap stays out of this kind's shelves.
@@ -212,6 +217,15 @@ public:
     // risen body wears none: death takes the armor with the rest.
     std::vector<proto::LootItem> worn_helmet;
     std::vector<proto::LootItem> worn_vest;
+    // Scrap purse, reset with the rest of the loot on death or player change.
+    std::vector<uint32_t> scraps;
+    // Server-owned [scrap_items] table, indexed by item id. Each value is a
+    // craft cost and a per-unit recycle value; guns and armor count as one.
+    struct ScrapValue {
+        uint32_t craft = 0;
+        uint32_t recycle = 0;
+    };
+    std::vector<ScrapValue> scrap_values;
     // Whether this player wears a looted spade: the spade tool's
     // gate, asked by the server.
     bool holds_spade(int player) const;
@@ -300,6 +314,19 @@ private:
     // a kind sit on two slots, each its own, so `index` is the
     // shelf slot. False when the box holds no such slot.
     bool take(int player, int box, int index);
+    // Shared placement path for a real container (box >= 0) and the craft
+    // output (box = -1, items supplied by craft). Keeping one path preserves
+    // the existing gun, armor, backpack and stacking rules.
+    bool take_from(std::vector<proto::LootItem>& items, int player, int box,
+                   int index);
+    // Scrap economy commands. Every value and capacity is checked again on
+    // the server; the client only displays the last table it received.
+    void add_scraps(int player, uint32_t amount);
+    uint32_t scrap_stack_value(uint8_t item, uint8_t count) const;
+    bool can_craft(int player, uint8_t item) const;
+    bool recycle(int player, int index, uint8_t item, uint8_t count);
+    bool scrap_all(int player, int box);
+    bool craft(int player, uint8_t item);
     // Moves one item out of the pockets back onto a box's shelves:
     // shelves fill from the pools once at the opening, but a handed
     // back item always finds a place, however full they are. The

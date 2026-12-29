@@ -673,6 +673,21 @@ namespace spades {
 			}
 			for (const auto& held : state.held)
 				c->ApplyLootContainerCharmFlags(held.container, held.flags);
+		} else if (sub == kZtalkahSubScrapState) {
+			const std::size_t from = r.GetPosition();
+			const std::uint8_t *body =
+			  reinterpret_cast<const std::uint8_t *>(r.GetData().data()) + from;
+			const std::size_t body_len = r.GetNumRemainingBytes();
+			proto::ScrapState state;
+			if (!ParseScrapStateBody(body, body_len, state)) {
+				SPLog("Dropped a ScrapState word the client could not read");
+				return;
+			}
+			c->lootState.scraps = state.scraps;
+			c->lootState.scrapItems.fill(ScrapItemState{});
+			for (const auto& value : state.values)
+				c->lootState.scrapItems[value.item] =
+				  ScrapItemState{value.craft, value.recycle};
 		}
 		}
 

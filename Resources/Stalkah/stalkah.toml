@@ -101,6 +101,145 @@ armory.spas12.t3 = 1
 armory.spas12.t4 = 1
 armory.spas12.t5 = 1
 
+
+# Scrap economy. Each item line is:
+#   key = craft_cost, recycle_per_unit
+# Crafting creates one unit (one gun with a full magazine, or one armor
+# with full durability). Recycling removes the whole stack; plain
+# stackable goods pay per unit, while guns, armor, backpacks and the
+# spade pay once regardless of magazine/durability. Craft cost 0 hides
+# the item from the crafting list; recycle value 0 disables recycling.
+# The defaults below make crafting cost twice the recycle value so the
+# loop cannot mint scraps. All values are adjustable per item.
+# Armory crafting also follows each [armory.*] tiers list; recycling stays
+# available for copies already in the world.
+[scrap_items]
+spade = 10, 5
+bandage = 2, 1
+medkit = 8, 4
+light_ammo = 2, 1
+heavy_ammo = 4, 2
+rifle.t1 = 10, 5
+rifle.t2 = 20, 10
+rifle.t3 = 30, 15
+rifle.t4 = 40, 20
+rifle.t5 = 50, 25
+smg.t1 = 10, 5
+smg.t2 = 20, 10
+smg.t3 = 30, 15
+smg.t4 = 40, 20
+smg.t5 = 50, 25
+shotgun.t1 = 10, 5
+shotgun.t2 = 20, 10
+shotgun.t3 = 30, 15
+shotgun.t4 = 40, 20
+shotgun.t5 = 50, 25
+backpack.t1 = 10, 5
+backpack.t2 = 20, 10
+backpack.t3 = 30, 15
+backpack.t4 = 40, 20
+backpack.t5 = 50, 25
+shotgun_ammo = 4, 2
+vest.t1 = 10, 5
+vest.t2 = 20, 10
+vest.t3 = 30, 15
+vest.t4 = 40, 20
+vest.t5 = 50, 25
+helmet.t1 = 10, 5
+helmet.t2 = 20, 10
+helmet.t3 = 30, 15
+helmet.t4 = 40, 20
+helmet.t5 = 50, 25
+armory.ballista.t1 = 10, 5
+armory.ballista.t2 = 20, 10
+armory.ballista.t3 = 30, 15
+armory.ballista.t4 = 40, 20
+armory.ballista.t5 = 50, 25
+armory.kar98k.t1 = 10, 5
+armory.kar98k.t2 = 20, 10
+armory.kar98k.t3 = 30, 15
+armory.kar98k.t4 = 40, 20
+armory.kar98k.t5 = 50, 25
+armory.m14.t1 = 10, 5
+armory.m14.t2 = 20, 10
+armory.m14.t3 = 30, 15
+armory.m14.t4 = 40, 20
+armory.m14.t5 = 50, 25
+armory.rpg7.t1 = 10, 5
+armory.rpg7.t2 = 20, 10
+armory.rpg7.t3 = 30, 15
+armory.rpg7.t4 = 40, 20
+armory.rpg7.t5 = 50, 25
+armory.riflolver.t1 = 10, 5
+armory.riflolver.t2 = 20, 10
+armory.riflolver.t3 = 30, 15
+armory.riflolver.t4 = 40, 20
+armory.riflolver.t5 = 50, 25
+armory.sv99.t1 = 10, 5
+armory.sv99.t2 = 20, 10
+armory.sv99.t3 = 30, 15
+armory.sv99.t4 = 40, 20
+armory.sv99.t5 = 50, 25
+armory.ak47.t1 = 10, 5
+armory.ak47.t2 = 20, 10
+armory.ak47.t3 = 30, 15
+armory.ak47.t4 = 40, 20
+armory.ak47.t5 = 50, 25
+armory.aug.t1 = 10, 5
+armory.aug.t2 = 20, 10
+armory.aug.t3 = 30, 15
+armory.aug.t4 = 40, 20
+armory.aug.t5 = 50, 25
+armory.brengun.t1 = 10, 5
+armory.brengun.t2 = 20, 10
+armory.brengun.t3 = 30, 15
+armory.brengun.t4 = 40, 20
+armory.brengun.t5 = 50, 25
+armory.krissvector.t1 = 10, 5
+armory.krissvector.t2 = 20, 10
+armory.krissvector.t3 = 30, 15
+armory.krissvector.t4 = 40, 20
+armory.krissvector.t5 = 50, 25
+armory.m134minigun.t1 = 10, 5
+armory.m134minigun.t2 = 20, 10
+armory.m134minigun.t3 = 30, 15
+armory.m134minigun.t4 = 40, 20
+armory.m134minigun.t5 = 50, 25
+armory.m4magpul.t1 = 10, 5
+armory.m4magpul.t2 = 20, 10
+armory.m4magpul.t3 = 30, 15
+armory.m4magpul.t4 = 40, 20
+armory.m4magpul.t5 = 50, 25
+armory.mp5k.t1 = 10, 5
+armory.mp5k.t2 = 20, 10
+armory.mp5k.t3 = 30, 15
+armory.mp5k.t4 = 40, 20
+armory.mp5k.t5 = 50, 25
+armory.usptorque.t1 = 10, 5
+armory.usptorque.t2 = 20, 10
+armory.usptorque.t3 = 30, 15
+armory.usptorque.t4 = 40, 20
+armory.usptorque.t5 = 50, 25
+armory.remington870.t1 = 10, 5
+armory.remington870.t2 = 20, 10
+armory.remington870.t3 = 30, 15
+armory.remington870.t4 = 40, 20
+armory.remington870.t5 = 50, 25
+armory.spas12.t1 = 10, 5
+armory.spas12.t2 = 20, 10
+armory.spas12.t3 = 30, 15
+armory.spas12.t4 = 40, 20
+armory.spas12.t5 = 50, 25
+grenade = 8, 4
+smoke_grenade = 6, 3
+mine = 10, 5
+c4 = 12, 6
+rocket_ammo = 8, 4
+silencer = 16, 8
+# scrap_min/scrap_max: random scraps in each box of this kind when the
+# world opens, inclusive bounds from 0 to 255. Every section carries
+# its own pair; the default 0/0 generates no scraps. A kind with
+# scrap_max above zero remains lootable even without item shelves.
 # One kind of container a section. name: what the interface shows.
 # model: the kv6 the clients draw, a path as the paks carry it.
 # category: outside stands under open sky, inside under a cover
@@ -137,6 +276,8 @@ armory.spas12.t5 = 1
 # to 5 - guns, backpacks and armor included. Absent: 5. An
 # armory weapon with no tier at or below the cap is not drawn.
 [container.wooden-crate]
+scrap_min = 0
+scrap_max = 0
 name = Wooden crate
 model = Models/MapObjects/Containers/WoodenCrate.kv6
 category = both
@@ -149,6 +290,8 @@ equipment = 2
 max_tier = 5
 
 [container.trash-box]
+scrap_min = 0
+scrap_max = 0
 name = Trash box
 model = Models/MapObjects/Containers/TrashBox.kv6
 category = both
@@ -160,6 +303,8 @@ equipment = 2
 max_tier = 5
 
 [container.metal-crate]
+scrap_min = 0
+scrap_max = 0
 name = Metal crate
 model = Models/MapObjects/Containers/MetalCrate.kv6
 category = both
@@ -175,6 +320,8 @@ max_tier = 5
 # It holds every weapon at its top tier and every item of the
 # mode, for the debug phases.
 [container.debug-crate]
+scrap_min = 0
+scrap_max = 0
 name = Debug Crate
 model = Models/MapObjects/Containers/MetalCrate.kv6
 category = both
@@ -186,6 +333,8 @@ equipment = 25
 max_tier = 5
 
 [container.metal-cabinet]
+scrap_min = 0
+scrap_max = 0
 name = Metal cabinet
 model = Models/MapObjects/Containers/MetalCabinet.kv6
 category = inside
@@ -204,6 +353,8 @@ max_tier = 5
 # fells them, and they lend the map their cells until
 # then.
 [container.wooden-commode]
+scrap_min = 0
+scrap_max = 0
 name = Wooden commode
 model = Models/MapObjects/Containers/WoodenCommode.kv6
 category = inside
@@ -216,6 +367,8 @@ equipment = 2
 max_tier = 5
 
 [container.wooden-wardrobe]
+scrap_min = 0
+scrap_max = 0
 name = Wooden wardrobe
 model = Models/MapObjects/Containers/WoodenWardrobe.kv6
 category = inside
@@ -228,6 +381,8 @@ equipment = 4
 max_tier = 5
 
 [container.wooden-table]
+scrap_min = 0
+scrap_max = 0
 name = Wooden table
 model = Models/MapObjects/WoodenTable.kv6
 category = inside
@@ -249,6 +404,8 @@ shot = 4
 # of their own. The count the section names stands seats of
 # their own besides, chairs with no table to serve.
 [container.wooden-chair]
+scrap_min = 0
+scrap_max = 0
 name = Wooden chair
 model = Models/MapObjects/WoodenChair.kv6
 category = inside
@@ -266,6 +423,8 @@ shot = 18
 # The armchair's colours: the rooms draw them all at
 # one weight apiece.
 [container.armchair]
+scrap_min = 0
+scrap_max = 0
 name = Armchair
 model = Models/MapObjects/PurpleArmchair.kv6
 category = inside
@@ -278,6 +437,8 @@ equipment = 0
 hits = 6
 
 [container.blue-armchair]
+scrap_min = 0
+scrap_max = 0
 name = Armchair
 model = Models/MapObjects/BlueArmchair.kv6
 category = inside
@@ -290,6 +451,8 @@ equipment = 0
 hits = 6
 
 [container.yellow-armchair]
+scrap_min = 0
+scrap_max = 0
 name = Armchair
 model = Models/MapObjects/YellowArmchair.kv6
 category = inside
@@ -306,6 +469,8 @@ hits = 6
 # the rooms draw at one weight apiece.
 
 [container.red-sofa]
+scrap_min = 0
+scrap_max = 0
 name = Sofa
 model = Models/MapObjects/RedSofa.kv6
 category = inside
@@ -318,6 +483,8 @@ equipment = 0
 hits = 6
 
 [container.orange-sofa]
+scrap_min = 0
+scrap_max = 0
 name = Sofa
 model = Models/MapObjects/OrangeSofa.kv6
 category = inside
@@ -334,6 +501,8 @@ hits = 6
 # furniture's own word turns the headboard to the wall.
 
 [container.camp-bed]
+scrap_min = 0
+scrap_max = 0
 name = Camp bed
 model = Models/MapObjects/CampBed.kv6
 category = inside
@@ -346,6 +515,8 @@ equipment = 0
 hits = 6
 
 [container.wooden-bed]
+scrap_min = 0
+scrap_max = 0
 name = Wooden bed
 model = Models/MapObjects/WoodenBed.kv6
 category = inside
@@ -362,6 +533,8 @@ hits = 6
 # the furniture's own word turns to the wall.
 
 [container.wooden-shelf]
+scrap_min = 0
+scrap_max = 0
 name = Wooden shelf
 model = Models/MapObjects/WoodenShelf.kv6
 category = inside
@@ -382,6 +555,8 @@ hits = 3
 # flat on the wall, walked past and shot through.
 
 [container.frame1]
+scrap_min = 0
+scrap_max = 0
 name = Frame 1
 model = Models/MapObjects/Frame.kv6
 category = inside
@@ -395,6 +570,8 @@ hits = 1
 collision = false
 
 [container.frame2]
+scrap_min = 0
+scrap_max = 0
 name = Frame 2
 model = Models/MapObjects/Frame2.kv6
 category = inside
@@ -408,6 +585,8 @@ hits = 1
 collision = false
 
 [container.frame3]
+scrap_min = 0
+scrap_max = 0
 name = Frame 3
 model = Models/MapObjects/Frame3.kv6
 category = inside
@@ -421,6 +600,8 @@ hits = 1
 collision = false
 
 [container.frame4]
+scrap_min = 0
+scrap_max = 0
 name = Frame 4
 model = Models/MapObjects/Frame4.kv6
 category = inside
@@ -434,6 +615,8 @@ hits = 1
 collision = false
 
 [container.frame5]
+scrap_min = 0
+scrap_max = 0
 name = Frame 5
 model = Models/MapObjects/Frame5.kv6
 category = inside
@@ -447,6 +630,8 @@ hits = 1
 collision = false
 
 [container.frame6]
+scrap_min = 0
+scrap_max = 0
 name = Frame 6
 model = Models/MapObjects/Frame6.kv6
 category = inside
@@ -460,6 +645,8 @@ hits = 1
 collision = false
 
 [container.frame7]
+scrap_min = 0
+scrap_max = 0
 name = Frame 7
 model = Models/MapObjects/Frame7.kv6
 category = inside
@@ -473,6 +660,8 @@ hits = 1
 collision = false
 
 [container.frame8]
+scrap_min = 0
+scrap_max = 0
 name = Frame 8
 model = Models/MapObjects/Frame8.kv6
 category = inside
@@ -486,6 +675,8 @@ hits = 1
 collision = false
 
 [container.frame9]
+scrap_min = 0
+scrap_max = 0
 name = Frame 9
 model = Models/MapObjects/Frame9.kv6
 category = inside
@@ -502,6 +693,8 @@ collision = false
 # six times the old share, each sprite standing at
 # its own drawn quarter turn.
 [container.grass]
+scrap_min = 0
+scrap_max = 0
 name = Grass
 model = Models/MapObjects/Grass.kv6
 category = outside
@@ -513,6 +706,8 @@ equipment = 0
 decoration = true
 
 [container.grass2]
+scrap_min = 0
+scrap_max = 0
 name = Grass
 model = Models/MapObjects/Grass2.kv6
 category = outside
@@ -524,6 +719,8 @@ equipment = 0
 decoration = true
 
 [container.grass3]
+scrap_min = 0
+scrap_max = 0
 name = Grass
 model = Models/MapObjects/Grass3.kv6
 category = outside
@@ -535,6 +732,8 @@ equipment = 0
 decoration = true
 
 [container.grass4]
+scrap_min = 0
+scrap_max = 0
 name = Grass
 model = Models/MapObjects/Grass4.kv6
 category = outside
@@ -554,6 +753,8 @@ decoration = true
 # any box.
 
 [container.fallen-rifleman]
+scrap_min = 0
+scrap_max = 0
 name = Fallen rifleman
 model = Models/Player/Rifle/Dead.kv6
 category = both
@@ -570,6 +771,8 @@ collision = false
 sink = 3.0
 
 [container.fallen-smg]
+scrap_min = 0
+scrap_max = 0
 name = Fallen submachine gunner
 model = Models/Player/SMG/Dead.kv6
 category = both
@@ -586,6 +789,8 @@ collision = false
 sink = 3.0
 
 [container.fallen-shotgunner]
+scrap_min = 0
+scrap_max = 0
 name = Fallen shotgunner
 model = Models/Player/Shotgun/Dead.kv6
 category = both

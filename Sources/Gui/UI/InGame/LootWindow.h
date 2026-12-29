@@ -128,6 +128,17 @@ namespace spades {
 			float healSince = 0.0F;
 			AABB2 healRect, healUseRect, healCancelRect;
 
+			// Recycling asks first, then fills a bar whose duration grows
+			// with the scraps obtained. Phase zero: no popup; one: confirmation;
+			// two: progress. The server remains the final authority on the value.
+			int scrapPhase = 0;
+			int scrapIndex = -1;
+			std::uint8_t scrapItem = 0;
+			int scrapCount = 0;
+			std::uint32_t scrapGain = 0;
+			float scrapSince = 0.0F;
+			AABB2 scrapRect, scrapUseRect, scrapCancelRect;
+
 			// The drag: a tile grabbed with the left button. The armed
 			// fields remember the tile the button went down on; the
 			// press turns into a drag when the cursor moves clear of
@@ -162,9 +173,11 @@ namespace spades {
 				std::uint8_t item;
 				int index;
 			};
-			std::vector<Row> boxRows, packRows;
+			std::vector<Row> boxRows, packRows, craftRows;
 			AABB2 boxPanel, packPanel;
-			float boxOffset = 0.0F, packOffset = 0.0F;
+			AABB2 scrapAllRect;
+			float boxOffset = 0.0F, packOffset = 0.0F, craftOffset = 0.0F;
+			bool scrapAllEnabled = false;
 
 			// The third panel, right of the backpack and its own
 			// size: the armor the body wears on two slots, the body
@@ -224,8 +237,17 @@ namespace spades {
 			// two per line, an empty one labelled as such.
 			void DrawSlots(IRenderer&, const AABB2& panel,
 			              const std::vector<LootStack>& items,
-			              std::uint8_t tier, std::vector<Row>& rows,
-			              float& offset, int& pending);
+			              std::uint8_t tier, std::uint32_t scraps,
+			              std::vector<Row>& rows, float& offset, int& pending);
+			// With no container open, the left panel becomes the crafting
+			// list. Its rows have their own scroll and name the item and cost.
+			void DrawCraftList(IRenderer&, const AABB2& panel,
+			                   const LootState& loot);
+			// Mirror the server's capacity and purse checks for display only.
+			bool CanCraft(std::uint8_t item, bool& room) const;
+			std::uint32_t ScrapValue(std::uint8_t item, int count) const;
+			void DrawTextTooltip(IRenderer&, client::IFont*,
+			                     const AABB2& tile, const std::string& text);
 			// The third panel: the worn helmet and vest on two
 			// slots, labelled when the body wears none, and the
 			// body's own preview under them.
@@ -254,16 +276,17 @@ namespace spades {
 			void HandleClick(int panel, int index,
 			                 std::uint8_t item);
 			// The commands the buttons and double clicks send: take,
-			// put back, drop for good, use and wear - all but the
-			// take by the slot the item sits in, two of a kind
-			// apart.
+			// put back, recycle, use and wear - all but the take by
+			// the slot the item sits in, two of a kind apart.
 			void SayTake(int index);
 			void SayPut(int box, int index);
-			void SayDrop(int index);
 			void SayUse(int index);
 			void SayWear(int index);
 			void SayMount(int index);
 			void SayUnmount(int index);
+			void SayRecycle(int index, std::uint8_t item, int count);
+			void SayScrapAll(int box);
+			void SayCraft(std::uint8_t item);
 			// Whether the picked pocket row is an armory gun with a
 			// silencer, and whether its silencer can return to the
 			// backpack. A silencer currently takes one whole case, so
@@ -282,6 +305,7 @@ namespace spades {
 			// buttons of phase one, the filling bar of phase two,
 			// drawn over everything else the window drew.
 			void DrawHealPopup(IRenderer&, client::IFont*);
+			void DrawScrapPopup(IRenderer&, client::IFont*);
 			// The tooltip's own bookkeeping: which row the cursor
 			// stands on and how long it has stood still on it.
 			void UpdateHover(Vector2 clientPosition);

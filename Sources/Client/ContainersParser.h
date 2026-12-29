@@ -53,6 +53,7 @@ namespace spades {
 		constexpr std::uint8_t kZtalkahSubContainerSilencedFlags = 5;
 		constexpr std::uint8_t kZtalkahSubCharmFlags = 6;
 		constexpr std::uint8_t kZtalkahSubContainerCharmFlags = 7;
+		constexpr std::uint8_t kZtalkahSubScrapState = 8;
 
 		/** Reads the body of a Containers sub packet - the bytes after
 		 *  the packet id and the sub packet byte - into `world`, and
@@ -187,6 +188,16 @@ namespace spades {
 		                                std::vector<std::uint8_t>& charms) {
 			proto::ByteReader br(data, len);
 			if (!proto::read_charm_flags_body(br, charms))
+				return false;
+			return !br.can_read(1);
+		}
+
+		/** Reads the server-owned scrap counter and economy table. */
+		inline bool ParseScrapStateBody(const std::uint8_t *data,
+		                                std::size_t len,
+		                                proto::ScrapState &state) {
+			proto::ByteReader br(data, len);
+			if (!proto::read_scrap_state_body(br, state))
 				return false;
 			return !br.can_read(1);
 		}
