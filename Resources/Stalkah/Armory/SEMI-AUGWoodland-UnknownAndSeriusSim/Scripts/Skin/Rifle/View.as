@@ -19,7 +19,7 @@
  */
  
  namespace spades {
-	class AUGTorqueRifleSkin: 
+	class AUGWoodlandRifleSkin: 
 	IToolSkin, IViewToolSkin, IWeaponSkin,
 	BasicViewWeapon {
 		
@@ -46,7 +46,7 @@
 		private float reloadMagazineExitDistance = 120.0F;
 		private float reloadMagazineLockOffset = 6.0F;
 		
-		AUGTorqueRifleSkin(Renderer@ r, AudioDevice@ dev){
+		AUGWoodlandRifleSkin(Renderer@ r, AudioDevice@ dev){
 			super(r);
 			@audioDevice = dev;
 			@gunModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/WeaponNoMagazine.kv6"));
@@ -284,7 +284,7 @@
 		
 	}
 	
-	IWeaponSkin@ CreateAUGTorqueViewRifleSkin(Renderer@ r, AudioDevice@ dev) {
-		return AUGTorqueRifleSkin(r, dev);
+	IWeaponSkin@ CreateAUGWoodlandViewRifleSkin(Renderer@ r, AudioDevice@ dev) {
+		return AUGWoodlandRifleSkin(r, dev);
 	}
 }

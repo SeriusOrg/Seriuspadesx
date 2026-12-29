@@ -19,7 +19,7 @@
  */
 
 namespace spades {
-	class USPTorqueThirdPersonSMGSkin : IToolSkin, IThirdPersonToolSkin, IWeaponSkin, IWeaponSkin2, IWeaponSkin3, IVRWeaponSkin {
+	class USPStealthThirdPersonSMGSkin : IToolSkin, IThirdPersonToolSkin, IWeaponSkin, IWeaponSkin2, IWeaponSkin3, IVRWeaponSkin {
 		private float sprintState;
 		private float raiseState;
 		private Vector3 teamColor;
@@ -82,7 +82,7 @@ namespace spades {
 		private AudioChunk@[] fireLargeReverbSounds(4);
 		private AudioChunk@ reloadSound;
 
-		USPTorqueThirdPersonSMGSkin(Renderer@ r, AudioDevice@ dev) {
+		USPStealthThirdPersonSMGSkin(Renderer@ r, AudioDevice@ dev) {
 			@renderer = r;
 			@audioDevice = dev;
 			@model = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/weapon.kv6"));
@@ -224,7 +224,7 @@ namespace spades {
 		}
 	}
 
-	IWeaponSkin@ CreateUSPTorqueThirdPersonSMGSkin(Renderer@ r, AudioDevice@ dev) {
-		return USPTorqueThirdPersonSMGSkin(r, dev);
+	IWeaponSkin@ CreateUSPStealthThirdPersonSMGSkin(Renderer@ r, AudioDevice@ dev) {
+		return USPStealthThirdPersonSMGSkin(r, dev);
 	}
 }

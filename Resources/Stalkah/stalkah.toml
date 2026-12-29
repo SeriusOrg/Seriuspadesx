@@ -89,11 +89,17 @@ armory.krissvector.t5 = 1
 armory.m134minigun.t5 = 1
 armory.m4magpul.t4 = 3
 armory.m4magpul.t5 = 1
-armory.mp5k.t4 = 3
-armory.mp5k.t5 = 1
-armory.usptorque.t3 = 6
-armory.usptorque.t4 = 3
-armory.usptorque.t5 = 1
+armory.mp5stealth.t4 = 3
+armory.mp5stealth.t5 = 1
+armory.mp5.t1 = 1
+armory.mp5.t2 = 1
+armory.mp5.t3 = 1
+armory.uspstealth.t3 = 6
+armory.uspstealth.t4 = 3
+armory.uspstealth.t5 = 1
+armory.usp.t3 = 1
+armory.usp.t4 = 1
+armory.usp.t5 = 1
 armory.remington870.t2 = 8
 armory.remington870.t3 = 6
 armory.remington870.t4 = 3
@@ -180,11 +186,11 @@ armory.krissvector.t5 = 2500, 350
 armory.m134minigun.t5 = 0
 armory.m4magpul.t4 = 0
 armory.m4magpul.t5 = 2500, 350
-armory.mp5k.t4 = 0
-armory.mp5k.t5 = 2500, 350
-armory.usptorque.t3 = 0
-armory.usptorque.t4 = 1000, 100
-armory.usptorque.t5 = 2500, 350
+armory.mp5stealth.t4 = 0
+armory.mp5stealth.t5 = 2500, 350
+armory.uspstealth.t3 = 0
+armory.uspstealth.t4 = 1000, 100
+armory.uspstealth.t5 = 2500, 350
 armory.remington870.t2 = 0
 armory.remington870.t3 = 600, 60
 armory.remington870.t4 = 1000, 100
@@ -786,7 +792,7 @@ sink = 3.0
 # blocks; 1 or less, the fraction of the tier's own radius
 # (0.25: a quarter as far). A weapon whose model already wears
 # a suppressor (USP Stealth, MP5 Stealth) stays at 0.
-# DEBUG: all 16 temporarily compatible for first-person muzzle calibration.
+# Standard MP5 and USP variants have no integrated suppressor.
 # name: the name the interface shows. description: the loot
 # tooltip's one line. Both mirror the table's own word,
 # written out to read; the game skips them.
@@ -795,7 +801,7 @@ sink = 3.0
 # is ignored, the list writes over the table's row of
 # draws, and a section without the line keeps the table's.
 #
-# The armory's own sixteen, the table's defaults written out:
+# The armory's own eighteen, the table's defaults written out:
 # a line deleted keeps the table's number, a line changed
 # writes over it.
 
@@ -1117,8 +1123,8 @@ t5.damage = 32, 72, 25, 25
 t5.recoil = 1.45
 t5.radius = 165
 
-[armory.mp5k]
-name = MP5K Stealth
+[armory.mp5stealth]
+name = MP5 Stealth
 tiers = 4, 5
 description = Compact submachine gun, equipped with a custom silencer.
 zoom = 0.3
@@ -1140,7 +1146,14 @@ t5.damage = 24, 61, 14, 14
 t5.recoil = 0.95
 t5.radius = 36
 
-[armory.usptorque]
+[armory.mp5]
+name = MP5
+tiers = 1, 2, 3
+description = Compact submachine gun.
+zoom = 0.3
+silencer = 0, 0.25
+
+[armory.uspstealth]
 name = USP Stealth
 tiers = 3, 4, 5
 description = Semi-automatic pistol, equipped with a custom silencer.
@@ -1170,6 +1183,13 @@ t5.slow = 0
 t5.damage = 41, 81, 28, 28
 t5.recoil = 1.4
 t5.radius = 46
+
+[armory.usp]
+name = USP
+tiers = 3, 4, 5
+description = Semi-automatic pistol.
+zoom = 0.1
+silencer = 0, 0.25
 
 [armory.remington870]
 name = Remington870

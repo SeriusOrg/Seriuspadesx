@@ -12,7 +12,7 @@
 
 namespace spades {
 
-	// The rifles: tiers 10-15 and 20, including the AUGTorque row.
+	// The rifles: tiers 10-15 and 20, including the AUG Woodland row.
 	IWeaponSkin@ ArmoryRifleSkin(int tier, Renderer@ r, AudioDevice@ dev) {
 		switch (tier) {
 		case 10: return BallistaRifleSkin(r, dev);
@@ -21,7 +21,7 @@ namespace spades {
 		case 13: return RPG7RPGModSkin(r, dev);
 		case 14: return RiflolverRifleSkin(r, dev);
 		case 15: return SV99RifleSkin(r, dev);
-		case 20: return AUGTorqueRifleSkin(r, dev);
+		case 20: return AUGWoodlandRifleSkin(r, dev);
 		}
 		return ViewRifleSkin(r, dev);
 	}
@@ -36,22 +36,24 @@ namespace spades {
 		case 13: return RPG7ThirdPersonRPGSkin(r, dev);
 		case 14: return RiflolverThirdPersonRifleSkin(r, dev);
 		case 15: return SV99ThirdPersonRifleSkin(r, dev);
-		case 20: return AUGTorqueThirdPersonRifleSkin(r, dev);
+		case 20: return AUGWoodlandThirdPersonRifleSkin(r, dev);
 		}
 		return ThirdPersonRifleSkin(r, dev);
 	}
 
-	// The SMGs: tiers 16 and 19, then 21-25 after the AUG's
-	// move to the rifle class.
+	// The SMGs: tiers 16 and 19, then 21-27 after the AUG's
+	// move to the rifle class. MP5/USP standard append at 26/27.
 	IWeaponSkin@ ArmorySMGSkin(int tier, Renderer@ r, AudioDevice@ dev) {
 		switch (tier) {
-		case 16: return USPTorqueSMGSkin(r, dev);
+		case 16: return USPStealthSMGSkin(r, dev);
 		case 19: return AK47SMGSkin(r, dev);
 		case 21: return BrenGunSMGSkin(r, dev);
 		case 22: return KRISSVectorSMGSkin(r, dev);
 		case 23: return M134MinigunMinigunModSkin(r, dev);
 		case 24: return M4MagpulSMGSkin(r, dev);
-		case 25: return MP5KSMGSkin(r, dev);
+		case 25: return MP5StealthSMGSkin(r, dev);
+		case 26: return MP5SMGSkin(r, dev);
+		case 27: return USPSMGSkin(r, dev);
 		}
 		return ViewSMGSkin(r, dev);
 	}
@@ -60,13 +62,15 @@ namespace spades {
 	IWeaponSkin@ ArmoryThirdSMGSkin(int tier, Renderer@ r,
 	                                AudioDevice@ dev) {
 		switch (tier) {
-		case 16: return USPTorqueThirdPersonSMGSkin(r, dev);
+		case 16: return USPStealthThirdPersonSMGSkin(r, dev);
 		case 19: return AK47ThirdPersonSMGSkin(r, dev);
 		case 21: return BrenGunThirdPersonSMGSkin(r, dev);
 		case 22: return KRISSVectorThirdPersonSMGSkin(r, dev);
 		case 23: return M134MinigunThirdPersonMinigunSkin(r, dev);
 		case 24: return M4MagpulThirdPersonSMGSkin(r, dev);
-		case 25: return MP5KThirdPersonSMGSkin(r, dev);
+		case 25: return MP5StealthThirdPersonSMGSkin(r, dev);
+		case 26: return MP5ThirdPersonSMGSkin(r, dev);
+		case 27: return USPThirdPersonSMGSkin(r, dev);
 		}
 		return ThirdPersonSMGSkin(r, dev);
 	}

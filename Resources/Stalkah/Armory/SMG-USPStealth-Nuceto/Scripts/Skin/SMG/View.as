@@ -19,7 +19,7 @@
  */
 
 namespace spades {
-	class USPTorqueSMGSkin : BasicViewWeapon {
+	class USPStealthSMGSkin : BasicViewWeapon {
 		private AudioDevice@ audioDevice;
 		private Model@ gunBottomModel;
 		private Model@ gunMidModel;
@@ -229,7 +229,7 @@ namespace spades {
 			return Vector3(1.0F, -1.0F, 0.0F);
 		}
 
-		USPTorqueSMGSkin(Renderer@ r, AudioDevice@ dev) {
+		USPStealthSMGSkin(Renderer@ r, AudioDevice@ dev) {
 			super(r);
 			@audioDevice = dev;
 
@@ -512,7 +512,7 @@ namespace spades {
 		}
 	}
 
-	IWeaponSkin@ CreateUSPTorqueViewSMGSkin(Renderer@ r, AudioDevice@ dev) {
-		return USPTorqueSMGSkin(r, dev);
+	IWeaponSkin@ CreateUSPStealthViewSMGSkin(Renderer@ r, AudioDevice@ dev) {
+		return USPStealthSMGSkin(r, dev);
 	}
 }

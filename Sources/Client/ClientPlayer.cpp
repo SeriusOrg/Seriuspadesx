@@ -127,7 +127,8 @@ spades::Vector3 GetArmoryMuzzleOffset(int armory) {
 		case 12: return spades::MakeVector3(0.F, 0.3F, 0.F);      // KRISS Vector
 		case 13: return spades::MakeVector3(0.F, 1.F, 0.F);       // M134 Minigun
 		case 14: return spades::MakeVector3(0.F, 0.2F, 0.F);      // M4 Magpul
-		case 15: return spades::MakeVector3(0.F, 0.1F, 0.F);      // MP5K
+		case 15: return spades::MakeVector3(0.F, 0.1F, 0.F);      // MP5Stealth
+		case 16: return spades::MakeVector3(0.F, 0.1F, 0.F);      // MP5
 		default: return spades::MakeVector3(0.F, 0.F, 0.F);
 	}
 }

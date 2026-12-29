@@ -19,19 +19,16 @@
  */
 
 namespace spades {
-	class USPTorqueSMGSkin : BasicViewWeapon {
+	class USPSMGSkin : BasicViewWeapon {
 		private AudioDevice@ audioDevice;
 		private Model@ gunBottomModel;
 		private Model@ gunMidModel;
 		private Model@ gunTopModel;
-		private Model@ supressorModel;
 		private Model@ magazineModel;
 		private Model@ chargingHandleModel;
 
 		private AudioChunk@ fireFarSound;
 		private AudioChunk@ fireStereoSound;
-		private AudioChunk@ fireFarSupressedSound;
-		private AudioChunk@ fireStereoSupressedSound;
 		private AudioChunk@ fireSmallReverbSound;
 		private AudioChunk@ fireLargeReverbSound;
 		private AudioChunk@ reloadSound;
@@ -70,8 +67,6 @@ namespace spades {
 		// A bunch of states.
 		private double lastSprintState = 0;
 		private double lastRaiseState = 0;
-
-		private ConfigItem usp_spr("usp_spr", "1");
 
 		Matrix4 AdjustToReload(Matrix4 mat) {
 			if (reloadProgress < 0.6) {
@@ -229,21 +224,18 @@ namespace spades {
 			return Vector3(1.0F, -1.0F, 0.0F);
 		}
 
-		USPTorqueSMGSkin(Renderer@ r, AudioDevice@ dev) {
+		USPSMGSkin(Renderer@ r, AudioDevice@ dev) {
 			super(r);
 			@audioDevice = dev;
 
 			@gunBottomModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Bottom.kv6"));
 			@gunMidModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Mid.kv6"));
 			@gunTopModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Top.kv6"));
-			@supressorModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Supressor.kv6"));
 			@magazineModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Magazine.kv6"));
 			@chargingHandleModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/ChargingHandle.kv6"));
 
 			@fireFarSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireFar.opus"));
 			@fireStereoSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireStereo.opus"));
-			@fireFarSupressedSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireFarSupressed.opus"));
-			@fireStereoSupressedSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireStereoSupressed.opus"));
 			@reloadSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/ReloadLocal.opus"));
 
 			@fireSmallReverbSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/Rifle/V2AmbienceSmall.opus"));
@@ -299,21 +291,16 @@ namespace spades {
 			if (!IsMuted) {
 				Vector3 origin = Vector3(0.4F, -0.3F, 0.5F);
 				AudioParam param;
-				if (not usp_spr.BoolValue) {
-					param.referenceDistance = 4.0F;
-					param.volume = 1.0F;
-					audioDevice.PlayLocal(fireFarSound, origin, param);
-					param.referenceDistance = 1.0F;
-					audioDevice.PlayLocal(fireStereoSound, origin, param);
+				param.referenceDistance = 4.0F;
+				param.volume = 1.0F;
+				audioDevice.PlayLocal(fireFarSound, origin, param);
+				param.referenceDistance = 1.0F;
+				audioDevice.PlayLocal(fireStereoSound, origin, param);
 
-					param.volume = 8.0F * environmentRoom;
-					audioDevice.PlayLocal((environmentSize < 0.5F)
-						? fireSmallReverbSound : fireLargeReverbSound,
-						origin, param);
-				} else {
-					param.volume = 0.5F;
-					audioDevice.PlayLocal(fireStereoSupressedSound, origin, param);
-				}
+				param.volume = 8.0F * environmentRoom;
+				audioDevice.PlayLocal((environmentSize < 0.5F)
+					? fireSmallReverbSound : fireLargeReverbSound,
+					origin, param);
 			}
 
 			recoilVerticalSpring.velocity += 1.5;
@@ -406,7 +393,7 @@ namespace spades {
 		}
 
 		// IWeaponSkin3 (override BasicViewWeapon::{get_MuzzlePosition, get_CaseEjectPosition})
-		Vector3 MuzzlePosition { get { return GetViewWeaponMatrix() * Vector3(0.0F, usp_spr.BoolValue ? 0.55F : 0.25F, -0.1F); } }
+		Vector3 MuzzlePosition { get { return GetViewWeaponMatrix() * Vector3(0.0F, 0.25F, -0.1F); } }
 		Vector3 CaseEjectPosition { get { return GetViewWeaponMatrix() * Vector3(0.0F, 0.25F, -0.05F); } }
 
 		void Draw2D() {
@@ -452,10 +439,6 @@ namespace spades {
 			renderer.AddModel(gunBottomModel, param);
 			renderer.AddModel(gunMidModel, param);
 			renderer.AddModel(gunTopModel, param);
-
-			// draw supressor
-			if (usp_spr.BoolValue)
-			   renderer.AddModel(supressorModel, param);
 
 			// draw charging handle
 			param.matrix = weapMatrix
@@ -505,14 +488,14 @@ namespace spades {
 				renderer.AddModel(charmModel, param);
 			}
 
-			DrawDebugSilencer(eyeMatrix * mat, eyeMatrix * mat * (Vector3(0.0F, usp_spr.BoolValue ? 0.55F : 0.25F, -0.1F) * (1.0F / globalScale)));
+			DrawDebugSilencer(eyeMatrix * mat, eyeMatrix * mat * (Vector3(0.0F, 0.25F, -0.1F) * (1.0F / globalScale)));
 
 			LeftHandPosition = leftHand;
 			RightHandPosition = rightHand;
 		}
 	}
 
-	IWeaponSkin@ CreateUSPTorqueViewSMGSkin(Renderer@ r, AudioDevice@ dev) {
-		return USPTorqueSMGSkin(r, dev);
+	IWeaponSkin@ CreateUSPViewSMGSkin(Renderer@ r, AudioDevice@ dev) {
+		return USPSMGSkin(r, dev);
 	}
 }

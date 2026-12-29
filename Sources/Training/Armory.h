@@ -185,13 +185,13 @@ namespace armory {
                 {0.5F, 14, 50, 2.5F, false, {69, 140, 46, 46}, 0.6F, 80.0F},
             },
         },
-        {   // The USPTorque: a pistol that fights among the SMGs -
+        {   // The USPStealth: a pistol that fights among the SMGs -
             // light rounds, the SMG's own folder and tree. The
             // tiers start from the class ladder's loot rungs.
-            "USPTorque",
+            "USPStealth",
             "Semi-automatic pistol.",
-            "Armory/SMG-USPTorque-Nuceto/",
-            "Armory/SMG-USPTorque-Nuceto/Models/Weapons/SMG/weapon.kv6",
+            "Armory/SMG-USPStealth-Nuceto/",
+            "Armory/SMG-USPStealth-Nuceto/Models/Weapons/SMG/weapon.kv6",
             1,
             1,
             4,
@@ -269,8 +269,8 @@ namespace armory {
             // the paths pointing at its SEMI pak's rifle folder.
             "AUG",
             "Bullpup assault rifle.",
-            "Armory/SEMI-AUGTorque-/",
-            "Armory/SEMI-AUGTorque-/Models/Weapons/Rifle/Weapon.kv6",
+            "Armory/SEMI-AUGWoodland-UnknownAndSeriusSim/",
+            "Armory/SEMI-AUGWoodland-UnknownAndSeriusSim/Models/Weapons/Rifle/Weapon.kv6",
             1,
             0,
             5,
@@ -364,18 +364,52 @@ namespace armory {
                 {0.11F, 42, 120, 2.5F, false, {41, 105, 25, 25}, 0.6F, 36.0F},
             },
         },
-        {   // The MP5K: submachine gun. The paths
-            // point at the pak's own folder; the tiers start
-            // from the class ladder's loot rungs.
-            "MP5K",
-            "Submachine gun.",
-            "Armory/SMG-MP5K-Nuceto/",
-            "Armory/SMG-MP5K-Nuceto/Models/Weapons/SMG/WeaponFP.kv6",
+        {   // The MP5Stealth: integrated suppressor and DotSight by default.
+            "MP5Stealth",
+            "Submachine gun with integrated suppressor.",
+            "Armory/SMG-MP5Stealth-Nuceto/",
+            "Armory/SMG-MP5Stealth-Nuceto/Models/Weapons/SMG/WeaponFP.kv6",
             1,
             1,
             4,
             0.0F,
             {true, true, true, true, true},
+            {
+                {0.11F, 30, 120, 2.5F, false, {29, 75, 18, 18}, 1.0F, 36.0F},
+                {0.11F, 33, 120, 2.5F, false, {32, 83, 20, 20}, 0.9F, 36.0F},
+                {0.11F, 36, 120, 2.5F, false, {35, 90, 22, 22}, 0.8F, 36.0F},
+                {0.11F, 39, 120, 2.5F, false, {38, 98, 23, 23}, 0.7F, 36.0F},
+                {0.11F, 42, 120, 2.5F, false, {41, 105, 25, 25}, 0.6F, 36.0F},
+            },
+        },
+        {   // The standard MP5: iron sights, tiers 1-3, no integrated suppressor.
+            "MP5",
+            "Compact submachine gun.",
+            "Armory/SMG-MP5-Nuceto/",
+            "Armory/SMG-MP5-Nuceto/Models/Weapons/SMG/WeaponFP.kv6",
+            1,
+            1,
+            4,
+            0.0F,
+            {true, true, true, false, false},
+            {
+                {0.11F, 30, 120, 2.5F, false, {29, 75, 18, 18}, 1.0F, 36.0F},
+                {0.11F, 33, 120, 2.5F, false, {32, 83, 20, 20}, 0.9F, 36.0F},
+                {0.11F, 36, 120, 2.5F, false, {35, 90, 22, 22}, 0.8F, 36.0F},
+                {0.11F, 39, 120, 2.5F, false, {38, 98, 23, 23}, 0.7F, 36.0F},
+                {0.11F, 42, 120, 2.5F, false, {41, 105, 25, 25}, 0.6F, 36.0F},
+            },
+        },
+        {   // The standard USP: no integrated suppressor; initially the Stealth tiers.
+            "USP",
+            "Semi-automatic pistol.",
+            "Armory/SMG-USP-NucetoandSeriusSim/",
+            "Armory/SMG-USP-NucetoandSeriusSim/Models/Weapons/SMG/Weapon.kv6",
+            1,
+            1,
+            4,
+            0.0F,
+            {false, false, true, true, true},
             {
                 {0.11F, 30, 120, 2.5F, false, {29, 75, 18, 18}, 1.0F, 36.0F},
                 {0.11F, 33, 120, 2.5F, false, {32, 83, 20, 20}, 0.9F, 36.0F},

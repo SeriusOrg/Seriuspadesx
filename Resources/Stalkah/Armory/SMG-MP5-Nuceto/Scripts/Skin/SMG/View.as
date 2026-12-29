@@ -21,23 +21,21 @@
  */
 
  namespace spades {
-	class MP5KSMGSkin : BasicViewWeapon {
+	class MP5SMGSkin : BasicViewWeapon {
 		private AudioDevice@ audioDevice;
 		private Model@ Weapon;
 		private Model@ chargingHandle;
 		private Model@ FrontSight;
 		private Model@ DotSight;
-		private Model@ Suppressor;
 		private Model@ ironSight;
 
 		private Model@ MagFull;
 		private Model@ MagEmpty;
 
-		private ConfigItem mp5_sp("mp5_sp", "1");
+		private ConfigItem mp5_sight("mp5_sight", "0");
 		private ConfigItem mp5_disablephys("mp5_disablephys", "0");
 
 		private AudioChunk@[] fireSounds(4);
-		private AudioChunk@[] spfireSounds(4);
 		private AudioChunk@ fireFarSound;
 		private AudioChunk@ reloadSound;
 
@@ -229,7 +227,7 @@
 			return Vector3(1, 30.0, 12.0)-pivot;
 		}
 
-		MP5KSMGSkin(Renderer@ r, AudioDevice@ dev){
+		MP5SMGSkin(Renderer@ r, AudioDevice@ dev){
 			super(r);
 			@audioDevice = dev;
 			@Weapon = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/WeaponFP.kv6"));
@@ -238,18 +236,12 @@
 			@MagEmpty = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/MagazineEmpty.kv6"));
 			@chargingHandle = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/ChargingHandle.kv6"));
 			@FrontSight = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/FrontSight.kv6"));
-			@Suppressor = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Suppressor.kv6"));
 			@ironSight = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/ironSight.kv6"));
 
 			@fireSounds[0] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Local1.opus"));
 			@fireSounds[1] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Local2.opus"));
 			@fireSounds[2] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Local3.opus"));
 			@fireSounds[3] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Local4.opus"));
-
-			@spfireSounds[0] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/spV2Local1.opus"));
-			@spfireSounds[1] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/spV2Local2.opus"));
-			@spfireSounds[2] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/spV2Local3.opus"));
-			@spfireSounds[3] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/spV2Local4.opus"));
 
 			@fireFarSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/FireFar.opus"));
 			@reloadSound = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/ReloadLocal.opus"));
@@ -307,11 +299,7 @@
 				Vector3 origin = Vector3(0.4f, -0.3f, 0.5f);
 				AudioParam param;
 				param.volume = 8.f;
-				if(mp5_sp.FloatValue > 0){
-					audioDevice.PlayLocal(spfireSounds[GetRandom(spfireSounds.length)], origin, param);
-				}else{
-					audioDevice.PlayLocal(fireSounds[GetRandom(fireSounds.length)], origin, param);
-				}
+				audioDevice.PlayLocal(fireSounds[GetRandom(fireSounds.length)], origin, param);
 			}
 
 			recoilVerticalSpring.velocity += 0.75;
@@ -386,7 +374,7 @@
 			// add weapon offset
 			Vector3 trans(0.0F, 0.0F, 0.0F);
 
-			bool reflexScope = cg_reflexScope.BoolValue;
+			bool reflexScope = mp5_sight.BoolValue;
 			Vector3 sightAttachment = reflexScope ? reflexSightAttachment : frontSightAttachment;
 			Vector3 offset = reflexScope ? Vector3(sightAttachment.x, 0.0F, -53.0F) : Vector3(sightAttachment.x, 0.0F, -56.75F);
 			Vector3 sightPos = (sightAttachment - offset) * (globalScale * 0.13F);
@@ -427,12 +415,13 @@
 		}
 
 		// IWeaponSkin3 (override BasicViewWeapon::{get_MuzzlePosition, get_CaseEjectPosition})
-		Vector3 MuzzlePosition { get { return GetViewWeaponMatrix() * Vector3(-0.02F,  mp5_sp.BoolValue ? 0.45F : 0.3F, -0.085F); } }
+		Vector3 MuzzlePosition { get { return GetViewWeaponMatrix() * Vector3(-0.02F,  0.3F, -0.085F); } }
 		Vector3 CaseEjectPosition { get { return GetViewWeaponMatrix() * Vector3(-0.025F, 0.085F, -0.1F); } }
 
 		void Draw2D() {
 			// draw reflex sight (2D image)
-			if (cg_reflexScope.IntValue >= 3
+			if (mp5_sight.BoolValue
+				and cg_reflexScope.IntValue >= 3
 				and not cg_pngScope.BoolValue
 				and AimDownSightStateSmooth > 0.8F) {
 				DrawReflexSight2D(GetViewWeaponMatrix(), 0.0075F);
@@ -475,13 +464,6 @@
 				* CreateEulerAnglesMatrix(Vector3(0, rad(90), 0));
 			renderer.AddModel((reloadProgress < 0.4F) ? MagEmpty : MagFull, param);
 
-			// draw suppressor
-			if (mp5_sp.BoolValue) {
-				param.matrix = weapMatrix
-					* CreateTranslateMatrix(-10.f, 130.f, -44.f);
-				renderer.AddModel(Suppressor, param);
-			}
-
 			// draw charginghandle
 			if (reloadProgress < 0.10) {
 				param.matrix = weapMatrix
@@ -505,7 +487,7 @@
 			renderer.AddModel(chargingHandle, param);
 
 			// draw dotsight
-			if (cg_reflexScope.BoolValue) {
+			if (mp5_sight.BoolValue) {
 				param.matrix = weapMatrix
 					* CreateScaleMatrix(0.5F)
 					* CreateTranslateMatrix(reflexSightAttachment)
@@ -518,11 +500,13 @@
 				renderer.AddModel(ironSight, param);
 			}
 
-			// draw frontsight
-			param.matrix = weapMatrix
-				* CreateScaleMatrix(0.5F)
-				* CreateTranslateMatrix(frontSightAttachment);
-			renderer.AddModel(FrontSight, param);
+			// draw frontsight only with the iron-sight configuration
+			if (not mp5_sight.BoolValue) {
+				param.matrix = weapMatrix
+					* CreateScaleMatrix(0.5F)
+					* CreateTranslateMatrix(frontSightAttachment);
+				renderer.AddModel(FrontSight, param);
+			}
 
 			// draw charms
 			if (cg_weaponCharms.BoolValue) {
@@ -561,7 +545,7 @@
 			}
 
 			// draw reflex sight (3D sprite)
-			int reflexMode = cg_reflexScope.IntValue;
+			int reflexMode = mp5_sight.BoolValue ? cg_reflexScope.IntValue : 0;
 			if ((reflexMode >= 1 and reflexMode < 3) and not cg_pngScope.BoolValue and AimDownSightStateSmooth > 0.8F) {
 				bool dotReflex = reflexMode == 1;
 				float reflexSize = 1.0F / (dotReflex ? 50.0F : 8.0F);
@@ -570,14 +554,14 @@
 				DrawReflexSight3D(dotReflex ? ballImage : reflexImage, weapMatrix * sightPos, reflexSize);
 			}
 
-			DrawDebugSilencer(eyeMatrix * mat, eyeMatrix * mat * (Vector3(-0.02F,  mp5_sp.BoolValue ? 0.45F : 0.3F, -0.085F) * (1.0F / globalScale)));
+			DrawDebugSilencer(eyeMatrix * mat, eyeMatrix * mat * (Vector3(-0.02F,  0.3F, -0.085F) * (1.0F / globalScale)));
 
 			LeftHandPosition = leftHand;
 			RightHandPosition = rightHand;
 		}
 	}
 
-	IWeaponSkin@ CreateMP5KViewSMGSkin(Renderer@ r, AudioDevice@ dev) {
-		return MP5KSMGSkin(r, dev);
+	IWeaponSkin@ CreateMP5ViewSMGSkin(Renderer@ r, AudioDevice@ dev) {
+		return MP5SMGSkin(r, dev);
 	}
 }

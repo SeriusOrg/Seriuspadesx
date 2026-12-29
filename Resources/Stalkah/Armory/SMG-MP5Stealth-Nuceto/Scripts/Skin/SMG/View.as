@@ -21,7 +21,7 @@
  */
 
  namespace spades {
-	class MP5KSMGSkin : BasicViewWeapon {
+	class MP5StealthSMGSkin : BasicViewWeapon {
 		private AudioDevice@ audioDevice;
 		private Model@ Weapon;
 		private Model@ chargingHandle;
@@ -35,6 +35,7 @@
 
 		private ConfigItem mp5_sp("mp5_sp", "1");
 		private ConfigItem mp5_disablephys("mp5_disablephys", "0");
+		private ConfigItem mp5stealth_sight("mp5stealth_sight", "1");
 
 		private AudioChunk@[] fireSounds(4);
 		private AudioChunk@[] spfireSounds(4);
@@ -229,7 +230,7 @@
 			return Vector3(1, 30.0, 12.0)-pivot;
 		}
 
-		MP5KSMGSkin(Renderer@ r, AudioDevice@ dev){
+		MP5StealthSMGSkin(Renderer@ r, AudioDevice@ dev){
 			super(r);
 			@audioDevice = dev;
 			@Weapon = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/WeaponFP.kv6"));
@@ -386,7 +387,7 @@
 			// add weapon offset
 			Vector3 trans(0.0F, 0.0F, 0.0F);
 
-			bool reflexScope = cg_reflexScope.BoolValue;
+			bool reflexScope = mp5stealth_sight.BoolValue;
 			Vector3 sightAttachment = reflexScope ? reflexSightAttachment : frontSightAttachment;
 			Vector3 offset = reflexScope ? Vector3(sightAttachment.x, 0.0F, -53.0F) : Vector3(sightAttachment.x, 0.0F, -56.75F);
 			Vector3 sightPos = (sightAttachment - offset) * (globalScale * 0.13F);
@@ -432,7 +433,8 @@
 
 		void Draw2D() {
 			// draw reflex sight (2D image)
-			if (cg_reflexScope.IntValue >= 3
+			if (mp5stealth_sight.BoolValue
+				and cg_reflexScope.IntValue >= 3
 				and not cg_pngScope.BoolValue
 				and AimDownSightStateSmooth > 0.8F) {
 				DrawReflexSight2D(GetViewWeaponMatrix(), 0.0075F);
@@ -505,7 +507,7 @@
 			renderer.AddModel(chargingHandle, param);
 
 			// draw dotsight
-			if (cg_reflexScope.BoolValue) {
+			if (mp5stealth_sight.BoolValue) {
 				param.matrix = weapMatrix
 					* CreateScaleMatrix(0.5F)
 					* CreateTranslateMatrix(reflexSightAttachment)
@@ -518,11 +520,13 @@
 				renderer.AddModel(ironSight, param);
 			}
 
-			// draw frontsight
-			param.matrix = weapMatrix
-				* CreateScaleMatrix(0.5F)
-				* CreateTranslateMatrix(frontSightAttachment);
-			renderer.AddModel(FrontSight, param);
+			// draw frontsight only with the iron-sight configuration
+			if (not mp5stealth_sight.BoolValue) {
+				param.matrix = weapMatrix
+					* CreateScaleMatrix(0.5F)
+					* CreateTranslateMatrix(frontSightAttachment);
+				renderer.AddModel(FrontSight, param);
+			}
 
 			// draw charms
 			if (cg_weaponCharms.BoolValue) {
@@ -561,7 +565,7 @@
 			}
 
 			// draw reflex sight (3D sprite)
-			int reflexMode = cg_reflexScope.IntValue;
+			int reflexMode = mp5stealth_sight.BoolValue ? cg_reflexScope.IntValue : 0;
 			if ((reflexMode >= 1 and reflexMode < 3) and not cg_pngScope.BoolValue and AimDownSightStateSmooth > 0.8F) {
 				bool dotReflex = reflexMode == 1;
 				float reflexSize = 1.0F / (dotReflex ? 50.0F : 8.0F);
@@ -577,7 +581,7 @@
 		}
 	}
 
-	IWeaponSkin@ CreateMP5KViewSMGSkin(Renderer@ r, AudioDevice@ dev) {
-		return MP5KSMGSkin(r, dev);
+	IWeaponSkin@ CreateMP5StealthViewSMGSkin(Renderer@ r, AudioDevice@ dev) {
+		return MP5StealthSMGSkin(r, dev);
 	}
 }

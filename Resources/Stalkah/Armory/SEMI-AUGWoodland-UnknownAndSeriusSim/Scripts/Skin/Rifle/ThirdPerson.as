@@ -19,7 +19,7 @@
  */
  
  namespace spades {
-	class AUGTorqueThirdPersonRifleSkin: 
+	class AUGWoodlandThirdPersonRifleSkin: 
 	IToolSkin, IThirdPersonToolSkin, IWeaponSkin {
 		private float sprintState;
 		private float raiseState;
@@ -85,7 +85,7 @@
 		private AudioChunk@ fireSound;
 		private AudioChunk@ reloadSound;
 		
-		AUGTorqueThirdPersonRifleSkin(Renderer@ r, AudioDevice@ dev) {
+		AUGWoodlandThirdPersonRifleSkin(Renderer@ r, AudioDevice@ dev) {
 			@renderer = r;
 			@audioDevice = dev;
 			@model = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Weapon.kv6"));
@@ -131,7 +131,7 @@
 		}
 	}
 	
-	IWeaponSkin@ CreateAUGTorqueThirdPersonRifleSkin(Renderer@ r, AudioDevice@ dev) {
-		return AUGTorqueThirdPersonRifleSkin(r, dev);
+	IWeaponSkin@ CreateAUGWoodlandThirdPersonRifleSkin(Renderer@ r, AudioDevice@ dev) {
+		return AUGWoodlandThirdPersonRifleSkin(r, dev);
 	}
 }

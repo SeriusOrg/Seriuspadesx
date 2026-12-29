@@ -19,7 +19,7 @@
  */
 
  namespace spades {
-	class MP5KThirdPersonSMGSkin:
+	class MP5ThirdPersonSMGSkin:
 	IToolSkin, IThirdPersonToolSkin, IWeaponSkin, IWeaponSkin2 {
 		private float sprintState;
 		private float raiseState;
@@ -95,9 +95,7 @@
 		private Renderer@ renderer;
 		private AudioDevice@ audioDevice;
 
-		private AudioChunk@[] spfireMediumSounds(4);
 		private AudioChunk@[] fireMediumSounds(4);
-		private AudioChunk@ spfireFarSound;
 		private AudioChunk@ fireFarSound;
 		private AudioChunk@[] fireSmallReverbSounds(4);
 		private AudioChunk@[] fireLargeReverbSounds(4);
@@ -106,12 +104,12 @@
 		private Model@ Weapon;
 		private Model@ chargingHandle;
 		private Model@ FrontSight;
-		private Model@ Suppressor;
+		private Model@ DotSight;
 		private Model@ ironSight;
 		private Model@ MagFull;
-		private ConfigItem mp5_sp("mp5_sp", "1");
+		private ConfigItem mp5_sight("mp5_sight", "0");
 
-		MP5KThirdPersonSMGSkin(Renderer@ r, AudioDevice@ dev) {
+		MP5ThirdPersonSMGSkin(Renderer@ r, AudioDevice@ dev) {
 			@renderer = r;
 			@audioDevice = dev;
 
@@ -119,13 +117,8 @@
 			@MagFull = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/MagazineFull.kv6"));
 			@chargingHandle = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/ChargingHandle.kv6"));
 			@FrontSight = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/FrontSight.kv6"));
-			@Suppressor = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Suppressor.kv6"));
+			@DotSight = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/DotSight.kv6"));
 			@ironSight = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/ironSight.kv6"));
-
-			@spfireMediumSounds[0] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/spV2Third1.opus"));
-			@spfireMediumSounds[1] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/spV2Third2.opus"));
-			@spfireMediumSounds[2] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/spV2Third3.opus"));
-			@spfireMediumSounds[3] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/spV2Third4.opus"));
 
 			@fireMediumSounds[0] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Third1.opus"));
 			@fireMediumSounds[1] = dev.RegisterSound(WeaponDressPath(1, "Sounds/Weapons/SMG/V2Third2.opus"));
@@ -146,11 +139,7 @@
 				Vector3 origin = soundOrigin;
 				AudioParam param;
 				param.volume = 2.f;
-				if(mp5_sp.FloatValue > 0){
-					audioDevice.Play(spfireMediumSounds[GetRandom(fireMediumSounds.length)], origin, param);
-				}else{
-					audioDevice.Play(fireMediumSounds[GetRandom(fireMediumSounds.length)], origin, param);
-				}
+				audioDevice.Play(fireMediumSounds[GetRandom(fireMediumSounds.length)], origin, param);
 
 				param.volume = .2f;
 				param.referenceDistance = 10.f;
@@ -203,11 +192,13 @@
 
 			renderer.AddModel(chargingHandle, param);
 
-			// draw frontsight
-			param.matrix = weapMatrix
-				* CreateScaleMatrix(0.15f)
-				* CreateTranslateMatrix(Vector3(-19.3f, 248.5f, -133.f)-pivot*2);
-			renderer.AddModel(FrontSight, param);
+			// draw frontsight only with the iron-sight configuration
+			if (not mp5_sight.BoolValue) {
+				param.matrix = weapMatrix
+					* CreateScaleMatrix(0.15f)
+					* CreateTranslateMatrix(Vector3(-19.3f, 248.5f, -133.f)-pivot*2);
+				renderer.AddModel(FrontSight, param);
+			}
 
 			// draw magazine
 			param.matrix = weapMatrix
@@ -216,24 +207,23 @@
 				* CreateEulerAnglesMatrix(Vector3(0.f, 1.55f, 0.f));
 			renderer.AddModel(MagFull, param);
 
-			// draw suppressor
-			param.matrix = weapMatrix
-				* CreateScaleMatrix(0.3f)
-				* CreateTranslateMatrix(Vector3(-10.f, 130.f, -44.f)-pivot);
-
-			if(mp5_sp.FloatValue > 0){
-				renderer.AddModel(Suppressor, param);
+			// draw the variant sight
+			if (mp5_sight.BoolValue) {
+				param.matrix = weapMatrix
+					* CreateScaleMatrix(0.15f)
+					* CreateTranslateMatrix(Vector3(-18.5f, 40.f, -145.f)-pivot*2)
+					* CreateEulerAnglesMatrix(Vector3(0.f, rad(90), 0.f));
+				renderer.AddModel(DotSight, param);
+			} else {
+				param.matrix = weapMatrix
+					* CreateScaleMatrix(0.15f)
+					* CreateTranslateMatrix(Vector3(-19.5f, -35.f, -120.5f)-pivot*2);
+				renderer.AddModel(ironSight, param);
 			}
-
-			// draw ironSight
-			param.matrix = weapMatrix
-				* CreateScaleMatrix(0.15f)
-				* CreateTranslateMatrix(Vector3(-19.5f, -35.f, -120.5f)-pivot*2);
-			renderer.AddModel(ironSight, param);
 		}
 	}
 
-	IWeaponSkin@ CreateMP5KThirdPersonSMGSkin(Renderer@ r, AudioDevice@ dev) {
-		return MP5KThirdPersonSMGSkin(r, dev);
+	IWeaponSkin@ CreateMP5ThirdPersonSMGSkin(Renderer@ r, AudioDevice@ dev) {
+		return MP5ThirdPersonSMGSkin(r, dev);
 	}
 }
