@@ -62,6 +62,10 @@ struct ContainerKind {
     // a box of this kind fills when the world opens.
     int weapon_slots = 1;
     int equipment_slots = 2;
+    // The highest loot tier this kind can draw, 1..5: guns,
+    // backpacks and armor included. An armory weapon with no
+    // tier at or below the cap stays out of this kind's shelves.
+    int max_tier = 5;
     // The neighbour rule the kind asks for: a wall at its back
     // (furniture) or no wall within two blocks (crate).
     int place = kPlaceAny;

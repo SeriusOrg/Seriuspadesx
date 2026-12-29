@@ -55,6 +55,9 @@ underground = 12
 # the drawn box whole.
 # collision: false and the box lends the map no cell at
 # all, walked over and shot through, its shelves intact.
+# max_tier: the highest tier this kind's loot can have, from 1
+# to 5 - guns, backpacks and armor included. Absent: 5. An
+# armory weapon with no tier at or below the cap is not drawn.
 [container.wooden-crate]
 name = Wooden crate
 model = Models/MapObjects/Containers/WoodenCrate.kv6
@@ -65,6 +68,7 @@ weight = 3
 # The kind's shelf counts: weapon slots, then equipment slots.
 weapons = 1
 equipment = 2
+max_tier = 5
 
 [container.trash-box]
 name = Trash box
@@ -75,6 +79,7 @@ scale = 0.0625
 weight = 1
 weapons = 0
 equipment = 2
+max_tier = 5
 
 [container.metal-crate]
 name = Metal crate
@@ -85,6 +90,7 @@ scale = 0.0625
 weight = 3
 weapons = 2
 equipment = 4
+max_tier = 5
 
 # The debug crate: one box at the map's centre, stood by the
 # server itself (weight 0: the random placement never draws it).
@@ -99,6 +105,7 @@ scale = 0.0625
 weight = 0
 weapons = 25
 equipment = 25
+max_tier = 5
 
 [container.metal-cabinet]
 name = Metal cabinet
@@ -110,6 +117,7 @@ weight = 2
 below = 40
 weapons = 3
 equipment = 6
+max_tier = 5
 
 # The furniture that hugs the walls: the commode, the
 # wardrobe and the armchair in the rooms the buildings
@@ -127,6 +135,7 @@ weight = 2
 above = 40
 weapons = 1
 equipment = 2
+max_tier = 5
 
 [container.wooden-wardrobe]
 name = Wooden wardrobe
@@ -138,6 +147,7 @@ weight = 1
 above = 40
 weapons = 1
 equipment = 4
+max_tier = 5
 
 [container.wooden-table]
 name = Wooden table
@@ -474,6 +484,7 @@ scale = 0.1
 weight = 1
 weapons = 2
 equipment = 4
+max_tier = 5
 collision = false
 # The pack the body lies on holds it off the ground:
 # the tuning drops it three model voxels, and the
@@ -489,6 +500,7 @@ scale = 0.1
 weight = 1
 weapons = 2
 equipment = 4
+max_tier = 5
 collision = false
 # The pack the body lies on holds it off the ground:
 # the tuning drops it three model voxels, and the
@@ -504,6 +516,7 @@ scale = 0.1
 weight = 1
 weapons = 2
 equipment = 4
+max_tier = 5
 collision = false
 # The pack the body lies on holds it off the ground:
 # the tuning drops it three model voxels, and the

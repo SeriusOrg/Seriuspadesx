@@ -409,6 +409,12 @@ void Containers::load_tuning(const Toml& toml) {
                 k.equipment_slots = e.second.number > 16
                                         ? 16
                                         : static_cast<int>(e.second.number);
+            else if (e.first == "max_tier" && e.second.number >= 1)
+                // The highest tier this kind's shelves can draw;
+                // absent keeps every tier available.
+                k.max_tier = e.second.number > proto::kLootTierMax
+                                 ? proto::kLootTierMax
+                                 : static_cast<int>(e.second.number);
             else if (e.first == "placement") {
                 // The kind's neighbour rule: furniture places its
                 // back against a wall, a crate keeps every wall
@@ -1300,16 +1306,10 @@ void Containers::on_start(Host& h) {
             proto::kLootC4};
         std::uniform_int_distribution<size_t> weapon_pick(
             0, sizeof kWeaponPool / sizeof kWeaponPool[0] - 1);
-        std::uniform_int_distribution<int> gun_tier(
-            1, proto::kLootTierMax);
-        std::uniform_int_distribution<int> bag_tier(
-            2, proto::kLootTierMax);
         // Armor joins the goods draws: two draws past the pool's
         // five, a vest then a helmet.
         std::uniform_int_distribution<size_t> equipment_pick(
             0, sizeof kEquipmentPool / sizeof kEquipmentPool[0] + 1);
-        std::uniform_int_distribution<int> armor_tier(
-            1, proto::kLootTierMax);
         // The tuning rides ahead of the first fill: the host
         // reads the file before the server thread stands, so
         // the rows are already the file's own word here. The
@@ -1328,8 +1328,6 @@ void Containers::on_start(Host& h) {
                           static_cast<uint8_t>(t)));
             return draws;
         }();
-        std::uniform_int_distribution<size_t> armory_pick(
-            0, armoryDraws.empty() ? 0 : armoryDraws.size() - 1);
         holds.assign(standing.size(), {});
         // A breakable's hits stand with its shelves: the file's
         // count per kind, zero for the boxes nobody breaks.
@@ -1339,27 +1337,46 @@ void Containers::on_start(Host& h) {
               kinds[standing[i].kind].hits);
         for (size_t i = 0; i < standing.size(); ++i) {
             const ContainerKind& k = kinds[standing[i].kind];
+            // Each kind caps every tiered draw from its own shelves.
+            // The distributions keep their old bounds at the default
+            // cap of five, and an armory entry with no eligible tier
+            // simply leaves this kind's draw table.
+            const int maxTier = std::max(1, std::min(k.max_tier,
+              static_cast<int>(proto::kLootTierMax)));
+            std::uniform_int_distribution<int> gun_tier(1, maxTier);
+            std::uniform_int_distribution<int> bag_tier(
+                std::min(2, maxTier), maxTier);
+            std::uniform_int_distribution<int> armor_tier(1, maxTier);
+            std::vector<uint8_t> kindArmoryDraws;
+            for (const uint8_t code : armoryDraws)
+                if (proto::loot_armory_code_tier(code) <= maxTier)
+                    kindArmoryDraws.push_back(code);
+            std::uniform_int_distribution<size_t> armory_pick(
+                0, kindArmoryDraws.empty() ? 0 : kindArmoryDraws.size() - 1);
             if (k.name == "Debug Crate") {
                 // Every armory weapon at the top tier its table
-                // allows, the three class guns at theirs, and every
-                // item of the mode, the stacks at their caps.
+                // allows at or below the cap, the three class guns
+                // at the cap, and every item of the mode, the stacks
+                // at their caps. An armory weapon with no eligible
+                // tier stays out.
                 for (int wp = 0; wp < training::armory::kWeaponCount; ++wp) {
-                    int top = 1;
-                    for (int tier = 1; tier <= proto::kLootTierMax; ++tier)
+                    int top = 0;
+                    for (int tier = 1; tier <= maxTier; ++tier)
                         if (training::armory::DrawnAt(wp, tier)) top = tier;
+                    if (top == 0) continue;
                     const uint8_t id = proto::loot_armory_id(
                         static_cast<uint8_t>(wp), static_cast<uint8_t>(top));
                     holds[i].push_back({id, gun_clip(id)});
                 }
                 for (uint8_t kind = 0; kind < 3; ++kind) {
-                    const uint8_t id =
-                        proto::loot_gun_id(kind, proto::kLootTierMax);
+                    const uint8_t id = proto::loot_gun_id(
+                        kind, static_cast<uint8_t>(maxTier));
                     holds[i].push_back({id, gun_clip(id)});
                 }
                 holds[i].push_back({proto::kLootSpade, 1});
-                for (uint8_t tier = 1; tier <= proto::kLootTierMax; ++tier)
+                for (uint8_t tier = 1; tier <= maxTier; ++tier)
                     holds[i].push_back({proto::loot_backpack_id(tier), 1});
-                for (uint8_t tier = 1; tier <= proto::kLootTierMax; ++tier) {
+                for (uint8_t tier = 1; tier <= maxTier; ++tier) {
                     const uint8_t wear = static_cast<uint8_t>(
                         proto::loot_armor_durability(tier));
                     holds[i].push_back({proto::loot_vest_id(tier), wear});
@@ -1402,9 +1419,9 @@ void Containers::on_start(Host& h) {
                     id = proto::loot_gun_id(2, gun_tier(w.rng));
                     break;
                 case kShelfArmory:
-                    if (!armoryDraws.empty()) {
+                    if (!kindArmoryDraws.empty()) {
                         const uint8_t code =
-                          armoryDraws[armory_pick(w.rng)];
+                          kindArmoryDraws[armory_pick(w.rng)];
                         id = proto::loot_armory_id(
                           proto::loot_armory_code_index(code),
                           proto::loot_armory_code_tier(code));
