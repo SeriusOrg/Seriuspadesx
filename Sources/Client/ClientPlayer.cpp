@@ -29,6 +29,7 @@
 #include "Client.h"
 #include "ClientPlayer.h"
 #include <ScriptBindings/WeaponDress.h>
+#include <Training/Armory.h>
 #include "GameConstants.h"
 #include <Core/FileManager.h>
 #include <Core/VoxelModel.h>
@@ -97,6 +98,137 @@ DEFINE_SPADES_SETTING(cg_debugToolSkinAnchors, "0");
 DEFINE_SPADES_SETTING(cg_trueAimDownSight, "1");
 // On by default since 0.4.0: a shot with no flash looked broken
 DEFINE_SPADES_SETTING(cg_muzzleFire, "1");
+
+// Temporary first-person armory muzzle calibration: X right, Y forward, Z up.
+// ballista
+DEFINE_SPADES_SETTING(cg_ballistaMuzzleX, "0");
+DEFINE_SPADES_SETTING(cg_ballistaMuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_ballistaMuzzleZ, "0");
+// kar98k
+DEFINE_SPADES_SETTING(cg_kar98kMuzzleX, "0");
+DEFINE_SPADES_SETTING(cg_kar98kMuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_kar98kMuzzleZ, "0");
+// m14
+DEFINE_SPADES_SETTING(cg_m14MuzzleX, "0");
+DEFINE_SPADES_SETTING(cg_m14MuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_m14MuzzleZ, "0");
+// rpg7
+DEFINE_SPADES_SETTING(cg_rpg7MuzzleX, "0");
+DEFINE_SPADES_SETTING(cg_rpg7MuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_rpg7MuzzleZ, "0");
+// riflolver
+DEFINE_SPADES_SETTING(cg_riflolverMuzzleX, "0");
+DEFINE_SPADES_SETTING(cg_riflolverMuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_riflolverMuzzleZ, "0");
+// sv99
+DEFINE_SPADES_SETTING(cg_sv99MuzzleX, "0");
+DEFINE_SPADES_SETTING(cg_sv99MuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_sv99MuzzleZ, "0");
+// usptorque
+DEFINE_SPADES_SETTING(cg_usptorqueMuzzleX, "0");
+DEFINE_SPADES_SETTING(cg_usptorqueMuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_usptorqueMuzzleZ, "0");
+// remington870
+DEFINE_SPADES_SETTING(cg_remington870MuzzleX, "0");
+DEFINE_SPADES_SETTING(cg_remington870MuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_remington870MuzzleZ, "0");
+// spas12
+DEFINE_SPADES_SETTING(cg_spas12MuzzleX, "0");
+DEFINE_SPADES_SETTING(cg_spas12MuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_spas12MuzzleZ, "0");
+// ak47
+DEFINE_SPADES_SETTING(cg_ak47MuzzleX, "0");
+DEFINE_SPADES_SETTING(cg_ak47MuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_ak47MuzzleZ, "0");
+// aug
+DEFINE_SPADES_SETTING(cg_augMuzzleX, "0");
+DEFINE_SPADES_SETTING(cg_augMuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_augMuzzleZ, "0");
+// brengun
+DEFINE_SPADES_SETTING(cg_brengunMuzzleX, "0");
+DEFINE_SPADES_SETTING(cg_brengunMuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_brengunMuzzleZ, "0");
+// krissvector
+DEFINE_SPADES_SETTING(cg_krissvectorMuzzleX, "0");
+DEFINE_SPADES_SETTING(cg_krissvectorMuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_krissvectorMuzzleZ, "0");
+// m134minigun
+DEFINE_SPADES_SETTING(cg_m134minigunMuzzleX, "0");
+DEFINE_SPADES_SETTING(cg_m134minigunMuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_m134minigunMuzzleZ, "0");
+// m4magpul
+DEFINE_SPADES_SETTING(cg_m4magpulMuzzleX, "0");
+DEFINE_SPADES_SETTING(cg_m4magpulMuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_m4magpulMuzzleZ, "0");
+// mp5k
+DEFINE_SPADES_SETTING(cg_mp5kMuzzleX, "0");
+DEFINE_SPADES_SETTING(cg_mp5kMuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_mp5kMuzzleZ, "0");
+
+namespace {
+constexpr float kDebugSilencerScale = 0.30F / 242.0F;
+
+Vector3 ApplyArmoryMuzzleOffset(int armory, const Matrix4 &eyeMatrix,
+                                const Vector3 &position) {
+	Vector3 offset = MakeVector3(0.F, 0.F, 0.F);
+	switch (armory) {
+		case 0:
+			offset = MakeVector3(cg_ballistaMuzzleX, cg_ballistaMuzzleY, cg_ballistaMuzzleZ);
+			break;
+		case 1:
+			offset = MakeVector3(cg_kar98kMuzzleX, cg_kar98kMuzzleY, cg_kar98kMuzzleZ);
+			break;
+		case 2:
+			offset = MakeVector3(cg_m14MuzzleX, cg_m14MuzzleY, cg_m14MuzzleZ);
+			break;
+		case 3:
+			offset = MakeVector3(cg_rpg7MuzzleX, cg_rpg7MuzzleY, cg_rpg7MuzzleZ);
+			break;
+		case 4:
+			offset = MakeVector3(cg_riflolverMuzzleX, cg_riflolverMuzzleY, cg_riflolverMuzzleZ);
+			break;
+		case 5:
+			offset = MakeVector3(cg_sv99MuzzleX, cg_sv99MuzzleY, cg_sv99MuzzleZ);
+			break;
+		case 6:
+			offset = MakeVector3(cg_usptorqueMuzzleX, cg_usptorqueMuzzleY, cg_usptorqueMuzzleZ);
+			break;
+		case 7:
+			offset = MakeVector3(cg_remington870MuzzleX, cg_remington870MuzzleY, cg_remington870MuzzleZ);
+			break;
+		case 8:
+			offset = MakeVector3(cg_spas12MuzzleX, cg_spas12MuzzleY, cg_spas12MuzzleZ);
+			break;
+		case 9:
+			offset = MakeVector3(cg_ak47MuzzleX, cg_ak47MuzzleY, cg_ak47MuzzleZ);
+			break;
+		case 10:
+			offset = MakeVector3(cg_augMuzzleX, cg_augMuzzleY, cg_augMuzzleZ);
+			break;
+		case 11:
+			offset = MakeVector3(cg_brengunMuzzleX, cg_brengunMuzzleY, cg_brengunMuzzleZ);
+			break;
+		case 12:
+			offset = MakeVector3(cg_krissvectorMuzzleX, cg_krissvectorMuzzleY, cg_krissvectorMuzzleZ);
+			break;
+		case 13:
+			offset = MakeVector3(cg_m134minigunMuzzleX, cg_m134minigunMuzzleY, cg_m134minigunMuzzleZ);
+			break;
+		case 14:
+			offset = MakeVector3(cg_m4magpulMuzzleX, cg_m4magpulMuzzleY, cg_m4magpulMuzzleZ);
+			break;
+		case 15:
+			offset = MakeVector3(cg_mp5kMuzzleX, cg_mp5kMuzzleY, cg_mp5kMuzzleZ);
+			break;
+		default:
+			return position;
+	}
+	// GetEyeMatrix uses left/forward/down; expose right/forward/up instead.
+	return position - eyeMatrix.GetAxis(0) * offset.GetX() +
+	       eyeMatrix.GetAxis(1) * offset.GetY() -
+	       eyeMatrix.GetAxis(2) * offset.GetZ();
+}
+} // namespace
 
 SPADES_SETTING(cg_ejectBrassLifetime);
 SPADES_SETTING(cg_orientationSmoothing);
@@ -1425,6 +1557,23 @@ namespace spades {
 			{
 				ScriptIToolSkin interface(curSkin);
 				interface.AddToScene();
+			}
+			// Temporary debug: draw a silencer at the calibrated first-person muzzle.
+			if (p.IsLocalPlayer() && !IsVRHandsView() && currentTool == Player::ToolWeapon &&
+			    w.IsSilenced() && w.GetArmory() >= 0 &&
+			    w.GetArmory() < training::armory::kWeaponCount) {
+				Handle<IModel> silencer = renderer.RegisterModel("Armory/Supressor.kv6");
+				const Vector3 muzzle = GetMuzzlePositionInFirstPersonView();
+				const Vector3 anchor = MakeVector3(-1.5F, 460.0F, -166.5F);
+				ModelRenderParam silencerParam;
+				silencerParam.matrix =
+				  Matrix4::FromAxis(eyeMatrix.GetAxis(0), eyeMatrix.GetAxis(1),
+				                    eyeMatrix.GetAxis(2), muzzle) *
+				  Matrix4::Scale(kDebugSilencerScale) *
+				  Matrix4::Translate(anchor * -1.0F);
+				silencerParam.depthHack = true;
+				silencerParam.castShadow = false;
+				renderer.RenderModel(*silencer, silencerParam);
 			}
 			{
 				ScriptIViewToolSkin interface(curSkin);
@@ -2962,29 +3111,31 @@ namespace spades {
 			// In VR the gun in the hand is the third-person model.
 			if (IsVRHandsView())
 				return GetMuzzlePosition();
-			if (cg_trueAimDownSight && cg_pngScope && aimDownState > 0.99F)
-				return (GetEyeMatrix() * MakeVector3(0.0F, 0.5F, 0.0F)).GetXYZ();
 
-			if (cg_classicViewWeapon) {
+			const Matrix4 eyeMatrix = GetEyeMatrix();
+			Vector3 muzzle = (eyeMatrix * MakeVector3(-0.13F, 1.5F, 0.2F)).GetXYZ();
+
+			if (cg_trueAimDownSight && cg_pngScope && aimDownState > 0.99F) {
+				muzzle = (eyeMatrix * MakeVector3(0.0F, 0.5F, 0.0F)).GetXYZ();
+			} else if (cg_classicViewWeapon) {
 				const Vector3 origin = classicViewWeaponOrigin;
 
-				Vector3 muzzle = MakeVector3(0.0F, 0.0F, 0.0F);
+				Vector3 classicMuzzle = MakeVector3(0.0F, 0.0F, 0.0F);
 				switch (player.GetWeaponType()) {
-					case RIFLE_WEAPON: muzzle = MakeVector3(0.0F, 0.55F, -0.075F); break;
-					case SMG_WEAPON: muzzle = MakeVector3(0.0F, 0.25F, -0.075F); break;
-					case SHOTGUN_WEAPON: muzzle = MakeVector3(0.0F, 0.4F, -0.075F); break;
+					case RIFLE_WEAPON: classicMuzzle = MakeVector3(0.0F, 0.55F, -0.075F); break;
+					case SMG_WEAPON: classicMuzzle = MakeVector3(0.0F, 0.25F, -0.075F); break;
+					case SHOTGUN_WEAPON: classicMuzzle = MakeVector3(0.0F, 0.4F, -0.075F); break;
 				}
 
-				return (GetEyeMatrix() * (origin + muzzle)).GetXYZ();
+				muzzle = (eyeMatrix * (origin + classicMuzzle)).GetXYZ();
+			} else {
+				ScriptIWeaponSkin3 interface(weaponViewSkin);
+				if (interface.ImplementsInterface())
+					muzzle = (eyeMatrix * interface.GetMuzzlePosition()).GetXYZ();
 			}
 
-			ScriptIWeaponSkin3 interface(weaponViewSkin);
-			if (interface.ImplementsInterface())
-				return (GetEyeMatrix() * interface.GetMuzzlePosition()).GetXYZ();
-
-			return (GetEyeMatrix() * MakeVector3(-0.13F, 1.5F, 0.2F)).GetXYZ();
+			return ApplyArmoryMuzzleOffset(player.GetWeapon().GetArmory(), eyeMatrix, muzzle);
 		}
-
 		Vector3 ClientPlayer::GetCaseEjectPosition() {
 			ScriptIWeaponSkin3 interface(weaponSkin);
 			if (interface.ImplementsInterface()) {
