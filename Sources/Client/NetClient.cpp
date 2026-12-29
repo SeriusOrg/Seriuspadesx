@@ -1965,6 +1965,7 @@ namespace spades {
 					Player& p = GetPlayer(pId);
 					p.SetWeaponType(GetWeaponType(weapon));
 					p.GetWeapon().SetSilenced(false);
+					p.GetWeapon().SetCharm(0);
 					// The loot's fourth byte names the armory entry
 					// the gun stands for, the entry and its tier
 					// packed together (255: a stock gun). A word
@@ -1985,6 +1986,11 @@ namespace spades {
 					}
 					if (r.GetNumRemainingBytes() >= 1)
 						p.GetWeapon().SetSilenced(r.ReadByte() != 0);
+					// Optional sixth byte: the looted instance's cosmetic charm.
+					if (r.GetNumRemainingBytes() >= 1) {
+						const int charm = r.ReadByte();
+						p.GetWeapon().SetCharm(charm >= 0 && charm <= 6 ? charm : 0);
+					}
 					if (&p == GetLocalPlayerOrNull())
 						client->ApplyWeaponTiers();
 				} break;

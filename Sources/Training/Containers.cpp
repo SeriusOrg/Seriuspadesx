@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <random>
 
 #include "ContainerFootprint.h"
 #include "WeaponTiers.h"
@@ -12,6 +13,12 @@ namespace host {
 namespace feature {
 
 namespace {
+
+uint8_t random_charm() {
+    static std::mt19937 rng(std::random_device{}());
+    static std::uniform_int_distribution<int> pick(1, proto::kLootCharmCount);
+    return static_cast<uint8_t>(pick(rng));
+}
 
 // Clear radius around the starting zone centre: no container is
 // placed this close, so the spawning ground is never blocked.
@@ -1916,10 +1923,13 @@ void Containers::say_contents() {
     proto::write_contents(bw, word);
     ByteWriter silenced;
     proto::write_container_silenced_flags(silenced, word);
+    ByteWriter charms;
+    proto::write_container_charm_flags(charms, word);
     for (auto& o : w.players)
         if (o && o->peer && !o->loading && o->playing()) {
             w.send(*o, bw);
             w.send(*o, silenced);
+            w.send(*o, charms);
         }
 }
 
@@ -1948,6 +1958,9 @@ void Containers::say_inventory(int player) {
     ByteWriter silenced;
     proto::write_silenced_flags(silenced, pockets[player]);
     w.send(*p, silenced);
+    ByteWriter charms;
+    proto::write_charm_flags(charms, pockets[player]);
+    w.send(*p, charms);
 }
 
 void Containers::sync_worn_clip(int player) {
@@ -2273,7 +2286,8 @@ bool Containers::take(int player, int box, int index) {
             // erase from.
             // The magazine the shelf loaded the copy with rides it
             // into the pockets: a spare keeps its own.
-            const proto::LootItem entry = *it;
+            proto::LootItem entry = *it;
+            entry.flags = proto::loot_with_charm(entry.flags, random_charm());
             box_items.erase(it);
             pockets[player].push_back(entry);
             // The message says the spare found room, for the
@@ -2284,7 +2298,8 @@ bool Containers::take(int player, int box, int index) {
             say_inventory(player);
             return true;
         }
-        const proto::LootItem entry = *it;
+        proto::LootItem entry = *it;
+        entry.flags = proto::loot_with_charm(entry.flags, random_charm());
         box_items.erase(it);
         pockets[player].push_back(entry);
         worn_gun[player] = item;
@@ -2309,6 +2324,7 @@ bool Containers::take(int player, int box, int index) {
                 : training::tiers::loot_rung(proto::loot_tier(item));
         p.gun.reset();
         p.gun.silenced = (entry.flags & proto::kLootFlagSilenced) != 0;
+        p.gun.charm = proto::loot_charm(entry.flags);
         p.gun.ammo =
             std::min<int>(std::max(0, static_cast<int>(entry.count)),
                      p.gun.spec().clip);
@@ -2326,6 +2342,7 @@ bool Containers::take(int player, int box, int index) {
                           static_cast<uint8_t>(p.gun.tier))
                     : static_cast<uint8_t>(255));
             change.write_u8(p.gun.silenced ? 1 : 0);
+            change.write_u8(p.gun.charm);
             w.broadcast(change, true);
         }
         w.send_gun_state(p);
@@ -2491,6 +2508,7 @@ bool Containers::take_off(int player, int index) {
                 ? proto::loot_tier(next_gun)
                 : training::tiers::loot_rung(proto::loot_tier(next_gun));
         p.gun.silenced = (next_flags & proto::kLootFlagSilenced) != 0;
+        p.gun.charm = proto::loot_charm(next_flags);
         p.gun.ammo = std::min<int>(std::max(0, next_clip),
                                    p.gun.spec().clip);
         p.gun.stock =
@@ -2507,6 +2525,7 @@ bool Containers::take_off(int player, int index) {
                       static_cast<uint8_t>(p.gun.tier))
                 : static_cast<uint8_t>(255));
         change.write_u8(p.gun.silenced ? 1 : 0);
+        change.write_u8(p.gun.charm);
         w.broadcast(change, true);
         w.send_gun_state(p);
     }
@@ -2590,6 +2609,7 @@ bool Containers::mount(int player, int index) {
                       static_cast<uint8_t>(p.gun.tier))
                 : static_cast<uint8_t>(255));
         change.write_u8(1);
+        change.write_u8(p.gun.charm);
         w.broadcast(change, true);
     }
     say_inventory(player);
@@ -2642,6 +2662,7 @@ bool Containers::wear(int player, int index) {
             ? proto::loot_tier(item)
             : training::tiers::loot_rung(proto::loot_tier(item));
     p.gun.silenced = (gun.flags & proto::kLootFlagSilenced) != 0;
+    p.gun.charm = proto::loot_charm(gun.flags);
     p.gun.ammo =
         std::min<int>(std::max(0, static_cast<int>(gun.count)),
                  p.gun.spec().clip);
@@ -2659,6 +2680,7 @@ bool Containers::wear(int player, int index) {
                       static_cast<uint8_t>(p.gun.tier))
                 : static_cast<uint8_t>(255));
         change.write_u8(p.gun.silenced ? 1 : 0);
+        change.write_u8(p.gun.charm);
         w.broadcast(change, true);
     }
     w.send_gun_state(p);
@@ -2733,7 +2755,10 @@ bool Containers::put(int player, int box, int index) {
     // it: a stack handed back keeps the count it had, however it
     // came by it - and a gun its own magazine. The pocket slot
     // names the copy: two of a kind stand on two slots.
-    const proto::LootItem entry = pockets[player][index];
+    proto::LootItem entry = pockets[player][index];
+    // A crate takes the gun back without its cosmetic roll. The next
+    // take from any crate draws a fresh one; pocket swaps keep it.
+    entry.flags = proto::loot_with_charm(entry.flags, 0);
     if (!take_off(player, index)) return false;
     // The pools fill a box's shelves once, at the opening; what a
     // hand hands back always finds its place, however full they

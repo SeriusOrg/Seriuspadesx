@@ -210,6 +210,44 @@ namespace spades {
 			debugSilencerOffset = offset;
 		}
 
+		void SetCharm(int index) {
+			if (index < 0 or index > 6)
+				index = 0;
+			// Capture after the derived constructor has installed its own
+			// charm (RPG7 and SV99 have custom defaults).
+			if (!charmDefaultCaptured) {
+				@defaultCharmModel = charmModel;
+				charmDefaultCaptured = true;
+			}
+			if (index == charmIndex)
+				return;
+			charmIndex = index;
+			if (index == 0) {
+				@charmModel = defaultCharmModel;
+				return;
+			}
+
+			Model@ selected;
+			if (index == 1)
+				@selected = renderer.RegisterModel("Armory/Charms/Bullet.kv6");
+			else if (index == 2)
+				@selected = renderer.RegisterModel("Armory/Charms/Coin.kv6");
+			else if (index == 3)
+				@selected = renderer.RegisterModel("Armory/Charms/Creep.kv6");
+			else if (index == 4)
+				@selected = renderer.RegisterModel("Armory/Charms/Heart.kv6");
+			else if (index == 5)
+				@selected = renderer.RegisterModel("Armory/Charms/Skull.kv6");
+			else if (index == 6)
+				@selected = renderer.RegisterModel("Armory/Charms/Smiley.kv6");
+			if (selected is null) {
+				@charmModel = defaultCharmModel;
+				charmIndex = 0;
+			} else {
+				@charmModel = selected;
+			}
+		}
+
 		void DrawDebugSilencer(Matrix4 weaponMatrix, Vector3 muzzlePosition) {
 			if (!debugSilencerEnabled or AimDownSightStateSmooth > 0.99F)
 				return;
@@ -247,6 +285,9 @@ namespace spades {
 
 		protected Model@ charmModel;
 		protected Model@ charmBaseModel;
+		protected int charmIndex = 0;
+		protected Model@ defaultCharmModel;
+		protected bool charmDefaultCaptured = false;
 
 		protected Image@ sightImage;
 		protected Image@ scopeImage;

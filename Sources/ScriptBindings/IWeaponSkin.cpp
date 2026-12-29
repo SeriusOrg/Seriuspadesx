@@ -254,6 +254,18 @@ namespace spades {
 			ctx.ExecuteChecked();
 		}
 
+		void ScriptIWeaponSkin5::SetCharm(int index) {
+			SPADES_MARK_FUNCTION_DEBUG();
+			static ScriptFunction func("IWeaponSkin5", "void SetCharm(int)");
+			ScriptContextHandle ctx = func.Prepare();
+			int r;
+			r = ctx->SetObject((void*)obj);
+			ScriptManager::CheckError(r);
+			r = ctx->SetArgDWord(0, (asDWORD)index);
+			ScriptManager::CheckError(r);
+			ctx.ExecuteChecked();
+		}
+
 		class IWeaponSkinRegistrar : public ScriptObjectRegistrar {
 		public:
 			IWeaponSkinRegistrar() : ScriptObjectRegistrar("IWeaponSkin") {}
@@ -303,6 +315,8 @@ namespace spades {
 						r = eng->RegisterInterfaceMethod("IWeaponSkin4", "bool ReloadAborted(float)");
 						manager->CheckError(r);
 						r = eng->RegisterInterfaceMethod("IWeaponSkin5", "void SetDebugSilencer(bool, Vector3)");
+						manager->CheckError(r);
+						r = eng->RegisterInterfaceMethod("IWeaponSkin5", "void SetCharm(int)");
 						manager->CheckError(r);
 						break;
 					default: break;

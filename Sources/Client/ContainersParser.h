@@ -51,6 +51,8 @@ namespace spades {
 		constexpr std::uint8_t kZtalkahSubBlocks = 3;
 		constexpr std::uint8_t kZtalkahSubSilencedFlags = 4;
 		constexpr std::uint8_t kZtalkahSubContainerSilencedFlags = 5;
+		constexpr std::uint8_t kZtalkahSubCharmFlags = 6;
+		constexpr std::uint8_t kZtalkahSubContainerCharmFlags = 7;
 
 		/** Reads the body of a Containers sub packet - the bytes after
 		 *  the packet id and the sub packet byte - into `world`, and
@@ -122,7 +124,8 @@ namespace spades {
 				for (const proto::LootItem &thing : entry.items)
 					made[entry.container].push_back(
 					  LootStack{thing.id, thing.count,
-					  (thing.flags & proto::kLootFlagSilenced) != 0});
+					  (thing.flags & proto::kLootFlagSilenced) != 0,
+					  proto::loot_charm(thing.flags)});
 			}
 			held = std::move(made);
 			return true;
@@ -148,7 +151,8 @@ namespace spades {
 			items.clear();
 			for (const proto::LootItem &thing : s.items)
 				items.push_back(LootStack{thing.id, thing.count,
-					  (thing.flags & proto::kLootFlagSilenced) != 0});
+					  (thing.flags & proto::kLootFlagSilenced) != 0,
+					  proto::loot_charm(thing.flags)});
 			tier = s.tier;
 			helmet = LootStack{s.helmet.id, s.helmet.count};
 			vest = LootStack{s.vest.id, s.vest.count};
@@ -173,6 +177,26 @@ namespace spades {
 		  proto::ContainerSilencedFlagsState &state) {
 			proto::ByteReader br(data, len);
 			if (!proto::read_container_silenced_flags_body(br, state))
+				return false;
+			return !br.can_read(1);
+		}
+
+		/** Reads the pocket charm indices that follow an Inventory word. */
+		inline bool ParseCharmFlagsBody(const std::uint8_t *data,
+		                                std::size_t len,
+		                                std::vector<std::uint8_t>& charms) {
+			proto::ByteReader br(data, len);
+			if (!proto::read_charm_flags_body(br, charms))
+				return false;
+			return !br.can_read(1);
+		}
+
+		/** Reads the box charm indices that follow a Contents word. */
+		inline bool ParseContainerCharmFlagsBody(
+		  const std::uint8_t *data, std::size_t len,
+		  proto::ContainerCharmFlagsState &state) {
+			proto::ByteReader br(data, len);
+			if (!proto::read_container_charm_flags_body(br, state))
 				return false;
 			return !br.can_read(1);
 		}

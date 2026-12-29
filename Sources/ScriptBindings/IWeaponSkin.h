@@ -81,9 +81,9 @@ namespace spades {
 			bool ReloadAborted(float progress);
 		};
 
-		/** Optional STALKAH debug attachment. The offset uses the eye's
-		 * right/forward/up convention, in metres. Skins draw the model with
-		 * their own current weapon matrix, so reload and sprint stay rigid. */
+		/** Optional STALKAH view attachments. The silencer offset uses the
+		 * eye's right/forward/up convention, in metres. The charm index is
+		 * 0 for the skin's own model and 1-6 for Armory/Charms. */
 		class ScriptIWeaponSkin5 {
 			asIScriptObject* obj;
 
@@ -91,6 +91,7 @@ namespace spades {
 			ScriptIWeaponSkin5(asIScriptObject* obj);
 			bool ImplementsInterface();
 			void SetDebugSilencer(bool enabled, Vector3 offset);
+			void SetCharm(int index);
 		};
 	} // namespace client
 } // namespace spades

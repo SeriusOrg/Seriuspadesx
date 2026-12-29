@@ -70,6 +70,8 @@ namespace spades {
 			// the armory row's silenced radius instead of the
 			// tier's own.
 			bool silenced = false;
+			// 0 keeps the skin's charm; 1-6 select an Armory/Charms model.
+			int charm = 0;
 
 			// Tower Defense never runs out of rounds: the server tops the
 			// reserve back up behind every answer, so its count never
@@ -138,6 +140,8 @@ namespace spades {
 
 			void SetSilenced(bool v) { silenced = v; }
 			bool IsSilenced() const { return silenced; }
+			void SetCharm(int v) { charm = v; }
+			int GetCharm() const { return charm; }
 
 			// The radius a shot carries at full strength, in
 			// blocks: the tiers table's own, read before the

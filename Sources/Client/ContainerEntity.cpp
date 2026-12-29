@@ -570,6 +570,26 @@ namespace spades {
 				lootState.held[container][i].silenced = flags[i] != 0;
 		}
 
+		void Client::ApplyLootCharmFlags(
+		  const std::vector<std::uint8_t>& charms) {
+			if (!lootState.received || charms.size() != lootState.pockets.size())
+				return;
+			for (std::size_t i = 0; i < charms.size(); ++i)
+				lootState.pockets[i].charm = charms[i];
+			ApplyWeaponTiers();
+		}
+
+		void Client::ApplyLootContainerCharmFlags(
+		  std::uint16_t container,
+		  const std::vector<std::uint8_t>& charms) {
+			if (!lootState.contentsReceived ||
+			    container >= lootState.held.size() ||
+			    charms.size() != lootState.held[container].size())
+				return;
+			for (std::size_t i = 0; i < charms.size(); ++i)
+				lootState.held[container][i].charm = charms[i];
+		}
+
 		void Client::ApplyLootBlocks(std::uint8_t blocks) {
 			// The bricks the pouch carries, the server's own count:
 			// it stands over the hand's own measure at every rise,

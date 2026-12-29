@@ -618,6 +618,72 @@ bool read_container_silenced_flags_body(ByteReader& br,
     return true;
 }
 
+void write_charm_flags(ByteWriter& bw, const std::vector<LootItem>& items) {
+    bw.write_u8(static_cast<uint8_t>(PacketId::Ztalkah));
+    bw.write_u8(static_cast<uint8_t>(ZtalkahSub::CharmFlags));
+    const uint8_t count = static_cast<uint8_t>(
+        items.size() > 255 ? 255 : items.size());
+    bw.write_u8(count);
+    for (uint8_t k = 0; k < count; ++k)
+        bw.write_u8(loot_charm(items[k].flags));
+}
+
+bool read_charm_flags_body(ByteReader& br, std::vector<uint8_t>& charms) {
+    if (!br.can_read(1)) return false;
+    const uint8_t count = br.read_u8();
+    if (!br.can_read(count)) return false;
+    std::vector<uint8_t> made(count, 0);
+    for (uint8_t k = 0; k < count; ++k) {
+        const uint8_t charm = br.read_u8();
+        if (charm > kLootCharmCount) return false;
+        made[k] = charm;
+    }
+    if (br.can_read(1)) return false;
+    charms = std::move(made);
+    return true;
+}
+
+void write_container_charm_flags(ByteWriter& bw, const ContentsState& state) {
+    bw.write_u8(static_cast<uint8_t>(PacketId::Ztalkah));
+    bw.write_u8(static_cast<uint8_t>(ZtalkahSub::ContainerCharmFlags));
+    const uint16_t entries = static_cast<uint16_t>(
+        state.held.size() > 65535 ? 65535 : state.held.size());
+    bw.write_u16(entries);
+    for (uint16_t k = 0; k < entries; ++k) {
+        bw.write_u16(state.held[k].container);
+        const uint8_t count = static_cast<uint8_t>(
+            state.held[k].items.size() > 255 ? 255 : state.held[k].items.size());
+        bw.write_u8(count);
+        for (uint8_t j = 0; j < count; ++j)
+            bw.write_u8(loot_charm(state.held[k].items[j].flags));
+    }
+}
+
+bool read_container_charm_flags_body(ByteReader& br,
+                                     ContainerCharmFlagsState& state) {
+    if (!br.can_read(2)) return false;
+    const uint16_t entries = br.read_u16();
+    ContainerCharmFlagsState made;
+    for (uint16_t k = 0; k < entries; ++k) {
+        if (!br.can_read(3)) return false;
+        ContainerCharmFlagsState::Held h;
+        h.container = br.read_u16();
+        const uint8_t count = br.read_u8();
+        if (count < 1) return false;
+        if (!br.can_read(count)) return false;
+        h.flags.assign(count, 0);
+        for (uint8_t j = 0; j < count; ++j) {
+            const uint8_t charm = br.read_u8();
+            if (charm > kLootCharmCount) return false;
+            h.flags[j] = charm;
+        }
+        made.held.push_back(std::move(h));
+    }
+    if (br.can_read(1)) return false;
+    state = std::move(made);
+    return true;
+}
+
 void write_store(ByteWriter& bw, const StoreState& state) {
     bw.write_u8(static_cast<uint8_t>(PacketId::Smoke));
     bw.write_u8(static_cast<uint8_t>(SmokeSub::Store));

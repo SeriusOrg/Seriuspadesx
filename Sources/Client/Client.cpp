@@ -1992,12 +1992,15 @@ namespace spades {
 				p->GetWeapon().SetArmory(armory);
 				p->GetWeapon().SetTier(rung);
 				bool silenced = false;
+				int charm = 0;
 				for (const LootStack& held : lootState.pockets)
 					if (LootIsGun(held.item)) {
 						silenced = held.silenced;
+						charm = held.charm;
 						break;
 					}
 				p->GetWeapon().SetSilenced(silenced);
+				p->GetWeapon().SetCharm(charm);
 				p->GetWeapon().SetUnlimited(td);
 			}
 			if (td)

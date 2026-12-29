@@ -508,7 +508,21 @@ constexpr uint8_t kLootSilencer = kLootRocketAmmo + 1;
 // bandages four, the bombs three - and everything else is
 // one to a case.
 // Instance flags; bit 0 says a silencer is fitted to this gun.
+// Bits 1-3 carry the cosmetic charm: 0 keeps the skin's own charm,
+// 1-6 select Bullet, Coin, Creep, Heart, Skull and Smiley.
 constexpr uint8_t kLootFlagSilenced = 0x01;
+constexpr uint8_t kLootFlagCharmMask = 0x0E;
+constexpr uint8_t kLootFlagCharmShift = 1;
+constexpr uint8_t kLootCharmCount = 6;
+constexpr uint8_t loot_charm(uint8_t flags) {
+    return static_cast<uint8_t>((flags & kLootFlagCharmMask) >>
+                                kLootFlagCharmShift);
+}
+constexpr uint8_t loot_with_charm(uint8_t flags, uint8_t charm) {
+    const uint8_t value = charm <= kLootCharmCount ? charm : 0;
+    return static_cast<uint8_t>((flags & ~kLootFlagCharmMask) |
+                                (value << kLootFlagCharmShift));
+}
 
 struct LootItem {
     uint8_t id = 0;      // the item, zero means no item
@@ -640,6 +654,8 @@ enum class ZtalkahSub : uint8_t {
     Blocks = 3,      // the pouch's bricks, to that player alone
     SilencedFlags = 4, // pocket instance flags, after each Inventory
     ContainerSilencedFlags = 5, // box instance flags, after each Contents
+    CharmFlags = 6,     // pocket charm indices, after each Inventory
+    ContainerCharmFlags = 7, // box charm indices, after each Contents
 };
 
 struct ContainerState {
@@ -754,6 +770,15 @@ struct ContainerSilencedFlagsState {
 void write_container_silenced_flags(ByteWriter& bw, const ContentsState& state);
 bool read_container_silenced_flags_body(ByteReader& br,
                                         ContainerSilencedFlagsState& state);
+// Charm indices use one byte per item (0 = the skin's own charm, 1-6 =
+// one of the six Armory/Charms models). They are separate words so older
+// readers of the silenced bit packets keep their exact wire format.
+void write_charm_flags(ByteWriter& bw, const std::vector<LootItem>& items);
+bool read_charm_flags_body(ByteReader& br, std::vector<uint8_t>& charms);
+using ContainerCharmFlagsState = ContainerSilencedFlagsState;
+void write_container_charm_flags(ByteWriter& bw, const ContentsState& state);
+bool read_container_charm_flags_body(ByteReader& br,
+                                     ContainerCharmFlagsState& state);
 
 // --- Store state (Smoke sub 6) ---------------------------------------------
 // One player's view of the Tower Defense store. Sent to EACH player on its

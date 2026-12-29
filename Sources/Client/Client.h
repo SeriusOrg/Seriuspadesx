@@ -1489,6 +1489,9 @@ namespace spades {
 			                        LootStack helmet, LootStack vest,
 			                        std::uint8_t spade);
 			void ApplyLootSilencedFlags(const std::vector<std::uint8_t>& flags);
+			void ApplyLootCharmFlags(const std::vector<std::uint8_t>& charms);
+			void ApplyLootContainerCharmFlags(
+			  std::uint16_t container, const std::vector<std::uint8_t>& charms);
 			void ApplyLootContainerSilencedFlags(
 			  std::uint16_t container,
 			  const std::vector<std::uint8_t>& flags);

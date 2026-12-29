@@ -84,6 +84,8 @@ struct LootStack {
 	std::uint8_t count = 1;
 	/** Instance flag: this gun has a silencer fitted. */
 	bool silenced = false;
+	/** Cosmetic charm: 0 keeps the skin's model, 1-6 select Armory/Charms. */
+	std::uint8_t charm = 0;
 };
 
 /** Item categories for the drawing, mirroring Protocol.h's

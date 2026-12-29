@@ -421,6 +421,9 @@ struct Gun {
     int armory = -1;
     // A silencer fitted to this instance of the gun.
     bool silenced = false;
+    // Cosmetic charm index carried by the looted instance: 0 keeps the
+    // skin's own model, 1-6 select one of the six armory charms.
+    int charm = 0;
     int ammo = 10, stock = 50;
     // Rounds fired, ever, for the aim scenarios' accuracy (see fired_by).
     int fired = 0;

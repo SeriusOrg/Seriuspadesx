@@ -606,6 +606,29 @@ namespace spades {
 			}
 			for (const auto& held : state.held)
 				c->ApplyLootContainerSilencedFlags(held.container, held.flags);
+		} else if (sub == kZtalkahSubCharmFlags) {
+			const std::size_t from = r.GetPosition();
+			const std::uint8_t *body =
+			  reinterpret_cast<const std::uint8_t *>(r.GetData().data()) + from;
+			const std::size_t body_len = r.GetNumRemainingBytes();
+			std::vector<std::uint8_t> charms;
+			if (!ParseCharmFlagsBody(body, body_len, charms)) {
+				SPLog("Dropped a CharmFlags word the client could not read");
+				return;
+			}
+			c->ApplyLootCharmFlags(charms);
+		} else if (sub == kZtalkahSubContainerCharmFlags) {
+			const std::size_t from = r.GetPosition();
+			const std::uint8_t *body =
+			  reinterpret_cast<const std::uint8_t *>(r.GetData().data()) + from;
+			const std::size_t body_len = r.GetNumRemainingBytes();
+			proto::ContainerCharmFlagsState state;
+			if (!ParseContainerCharmFlagsBody(body, body_len, state)) {
+				SPLog("Dropped a ContainerCharmFlags word the client could not read");
+				return;
+			}
+			for (const auto& held : state.held)
+				c->ApplyLootContainerCharmFlags(held.container, held.flags);
 		}
 		}
 

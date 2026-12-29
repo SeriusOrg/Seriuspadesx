@@ -922,6 +922,7 @@ struct Server::Impl final : public World {
             // is loot's to give again.
             p.gun.armory = -1;
             p.gun.silenced = false;
+            p.gun.charm = 0;
             p.gun.reset();
             refill(p);
             // The trigger's word outlives the rise: no new edge
@@ -2040,6 +2041,7 @@ struct Server::Impl final : public World {
                 // is there all the same, so the word's shape is one.
                 bw.write_u8(255);
                 bw.write_u8(0);  // no silencer on a store weapon
+                bw.write_u8(0);  // no random charm on a store weapon
                 broadcast(bw, true);
                 kill(p, nullptr, kClassChangeKill);
             } break;
