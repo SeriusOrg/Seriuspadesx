@@ -104,9 +104,9 @@ DEFINE_SPADES_SETTING(cg_augMuzzleX, "0.008");
 DEFINE_SPADES_SETTING(cg_augMuzzleY, "0.1");
 DEFINE_SPADES_SETTING(cg_augMuzzleZ, "0.04");
 // Live SV99 muzzle/debug-silencer calibration: X right, Y forward, Z up.
-DEFINE_SPADES_SETTING(cg_sv99MuzzleX, "0");
+DEFINE_SPADES_SETTING(cg_sv99MuzzleX, "0.035");
 DEFINE_SPADES_SETTING(cg_sv99MuzzleY, "0.5");
-DEFINE_SPADES_SETTING(cg_sv99MuzzleZ, "-0.075");
+DEFINE_SPADES_SETTING(cg_sv99MuzzleZ, "-0.1");
 
 
 namespace {
