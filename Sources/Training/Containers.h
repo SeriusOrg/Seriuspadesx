@@ -15,6 +15,7 @@
 // defaults, and the world plays the same game.
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "Feature.h"
@@ -122,7 +123,8 @@ public:
     explicit Containers(World& w) : w(w) {}
 
     const char* name() const override { return "containers"; }
-    // The [containers] and [container.*] sections of stalkah.toml.
+    // The [containers], [container.*] and [loot_weights] sections of
+    // stalkah.toml.
     void load_tuning(const Toml& toml);
     // The models' voxel sizes, as the game read them from the kv6
     // headers (the paks; the server reads no files itself), taken
@@ -323,6 +325,11 @@ private:
     // Fits one pocket silencer to the armory gun in the named pocket
     // slot. The flag stays on that instance; the silencer is consumed.
     bool mount(int player, int index);
+    // Takes the silencer off the armory gun in the named pocket slot and
+    // puts it back in a free case (or an existing stack with room). The
+    // gun keeps its other instance flags, charms included. False when the
+    // gun has no silencer or the backpack has no room for it.
+    bool unmount(int player, int index);
     bool wear(int player, int index);
 
     // Takes the worn armor off and lands it on a box's shelves,
@@ -340,6 +347,37 @@ private:
     // the worn gun's magazine is stored into the copy that leaves.
     // False when the pockets hold no such slot.
     bool take_off(int player, int index);
+
+    // Random shelf weights from [loot_weights]. Zero disables an entry.
+    // The scalar defaults reproduce the old repeated pools: three spades,
+    // five armory draws and two backpacks on weapon shelves, and one draw
+    // each for the nine plain goods, helmet and vest on equipment shelves.
+    // Standard class guns, rockets and silencers start at zero because the
+    // old random pools never drew them. Armory weapon/tier couples default
+    // to one apiece; their explicit keys are armory.<weapon>.t<tier>.
+    struct LootWeights {
+        int spade = 3;
+        int rifle = 0;
+        int smg = 0;
+        int shotgun = 0;
+        int armory = 5;
+        int backpack = 2;
+        int bandage = 1;
+        int medkit = 1;
+        int light_ammo = 1;
+        int heavy_ammo = 1;
+        int shotgun_ammo = 1;
+        int grenade = 1;
+        int smoke_grenade = 1;
+        int mine = 1;
+        int c4 = 1;
+        int rocket_ammo = 0;
+        int silencer = 0;
+        int helmet = 1;
+        int vest = 1;
+        std::vector<std::pair<std::string, int>> armory_items;
+    };
+    LootWeights loot_weights;
 
     World& w;
     double resend_next = 0.0;  // when the standing set is sent again

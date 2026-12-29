@@ -23,6 +23,81 @@
 outside = 50
 underground = 12
 
+# Random loot weights, read when the world opens and its containers
+# fill. Zero disables an entry; a missing key keeps the default shown
+# here. If every weight in a weapon or equipment pool is zero, that
+# shelf is left empty. The Debug Crate keeps its fixed debug content.
+#
+# Weapon shelf categories. rifle/smg/shotgun are the standard class
+# guns; armory is the shared category weight for the armory couples
+# below; backpack draws a tier from 2..max_tier (or 1 at cap 1).
+[loot_weights]
+spade = 3
+rifle = 0
+smg = 0
+shotgun = 0
+armory = 5
+backpack = 2
+
+# Equipment cases. helmet and vest still draw their tier uniformly
+# within the container max_tier. rocket_ammo and silencer are opt-in;
+# an RPG also keeps its five guaranteed rockets regardless of these.
+bandage = 1
+medkit = 1
+light_ammo = 1
+heavy_ammo = 1
+shotgun_ammo = 1
+grenade = 1
+smoke_grenade = 1
+mine = 1
+c4 = 1
+rocket_ammo = 0
+silencer = 0
+helmet = 1
+vest = 1
+
+# Individual armory weapon/tier couples, weighted inside the armory
+# category after the container max_tier filter. The default 1 for every
+# eligible couple preserves the old uniform draw. Example:
+# armory.sv99.t4 = 0 disables only the SV99 tier 4, not other SV99 tiers.
+armory.ballista.t4 = 1
+armory.ballista.t5 = 1
+armory.kar98k.t1 = 1
+armory.kar98k.t2 = 1
+armory.m14.t1 = 1
+armory.m14.t2 = 1
+armory.m14.t3 = 1
+armory.rpg7.t5 = 1
+armory.riflolver.t3 = 1
+armory.riflolver.t4 = 1
+armory.sv99.t4 = 1
+armory.sv99.t5 = 1
+armory.ak47.t1 = 1
+armory.ak47.t2 = 1
+armory.ak47.t3 = 1
+armory.aug.t2 = 1
+armory.aug.t3 = 1
+armory.brengun.t2 = 1
+armory.brengun.t3 = 1
+armory.brengun.t4 = 1
+armory.krissvector.t3 = 1
+armory.krissvector.t4 = 1
+armory.krissvector.t5 = 1
+armory.m134minigun.t5 = 1
+armory.m4magpul.t4 = 1
+armory.m4magpul.t5 = 1
+armory.mp5k.t2 = 1
+armory.mp5k.t3 = 1
+armory.usptorque.t1 = 1
+armory.usptorque.t2 = 1
+armory.usptorque.t3 = 1
+armory.usptorque.t4 = 1
+armory.usptorque.t5 = 1
+armory.remington870.t2 = 1
+armory.remington870.t3 = 1
+armory.spas12.t4 = 1
+armory.spas12.t5 = 1
+
 # One kind of container a section. name: what the interface shows.
 # model: the kv6 the clients draw, a path as the paks carry it.
 # category: outside stands under open sky, inside under a cover

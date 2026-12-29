@@ -303,9 +303,19 @@ namespace spades {
 					Client* c = ui->client;
 					if (c == nullptr)
 						return;
+					const int box = c->GetLootContainerIndex();
+					if (box < 0 && IsUnmountSelection()) {
+						// The disabled button also guards its lambda: a
+						// stale click can never discard the silencer.
+						if (!CanUnmountSilencer())
+							return;
+						const int index = pendingPackIndex;
+						pendingPackIndex = -1;
+						SayUnmount(index);
+						return;
+					}
 					const int index = pendingPackIndex;
 					pendingPackIndex = -1;
-					const int box = c->GetLootContainerIndex();
 					if (box >= 0)
 						SayPut(box, index);
 					else
@@ -1049,6 +1059,35 @@ namespace spades {
 		void LootWindow::SayMount(int index) {
 			ui->GetHelper().SayGlobal("/loot mount " +
 			                          std::to_string(index));
+		}
+
+		void LootWindow::SayUnmount(int index) {
+			ui->GetHelper().SayGlobal("/loot unmount " +
+			                          std::to_string(index));
+		}
+
+		bool LootWindow::IsUnmountSelection() const {
+			if (pendingPackIndex < 0 || ui->client == nullptr)
+				return false;
+			const LootState& loot = ui->client->GetLootState();
+			if (pendingPackIndex >=
+			    static_cast<int>(loot.pockets.size()))
+				return false;
+			const LootStack& selected = loot.pockets[pendingPackIndex];
+			return LootIsArmory(selected.item) && selected.silenced;
+		}
+
+		bool LootWindow::CanUnmountSilencer() const {
+			if (!IsUnmountSelection())
+				return false;
+			const LootState& loot = ui->client->GetLootState();
+			int cases = 0;
+			for (const LootStack& held : loot.pockets)
+				if (LootIsEquipment(held.item))
+					++cases;
+			// loot_stack_max(kLootSilencer) is one on the server:
+			// no existing stack can take it, so a free case is needed.
+			return cases < static_cast<int>(LootItemSlots(loot.tier));
 		}
 
 		void LootWindow::SayUnwear(int box, bool helmet) {
@@ -2000,11 +2039,17 @@ bool LootWindow::SceneBodyPreview() {
 				DrawArmorPanel(r, loot);
 			}
 			take_button->caption = pendingBoxIndex >= 0 ? "Take" : "-";
+			const bool unmount =
+			  c != nullptr && c->GetLootContainerIndex() < 0 &&
+			  IsUnmountSelection();
+			send_button->enable = !unmount || CanUnmountSilencer();
 			send_button->caption =
 			  pendingPackIndex >= 0
-			    ? (c != nullptr && c->GetLootContainerIndex() >= 0
-			         ? "Send to container"
-			         : "Remove permanently")
+			    ? (unmount
+			         ? "Unmount silencer"
+			         : (c != nullptr && c->GetLootContainerIndex() >= 0
+			              ? "Send to container"
+			              : "Remove permanently"))
 			    : "-";
 			std::uint8_t useItem = 0;
 			for (const Row& row : packRows)
@@ -2018,6 +2063,42 @@ bool LootWindow::SceneBodyPreview() {
 			    ? "Equip"
 			    : "Use";
 			UIElement::Render();
+			// A disabled Unmount button explains itself while hovered.
+			// This is drawn by the window rather than the button so the
+			// message still appears when the disabled control ignores input.
+			if (healPhase == 0 && !dragActive && unmount &&
+			    !send_button->enable) {
+				const AABB2 buttonRect(contents.max.x - 312.0F,
+				                        contents.max.y - 44.0F, 150.0F, 30.0F);
+				if (buttonRect.Contains(GetManager().mouseCursorPosition)) {
+					auto* font = GetFont();
+					if (font != nullptr) {
+						const std::string text =
+						  "no room in the backpack for the silencer";
+						const float scale = 0.8F;
+						const float boxW = font->Measure(text).x * scale + 20.0F;
+						const float boxH = 32.0F;
+						float x = buttonRect.min.x +
+						          (buttonRect.GetWidth() - boxW) * 0.5F;
+						x = std::max(0.0F, std::min(x, sw - boxW));
+						float y = buttonRect.min.y - boxH - 10.0F;
+						if (y < 0.0F)
+							y = buttonRect.max.y + 10.0F;
+						y = std::max(0.0F, std::min(y, sh - boxH));
+						const AABB2 box(x, y, boxW, boxH);
+						SetColorNP(r, MakeVector4(0.13F, 0.13F, 0.13F, 0.95F));
+						FillRounded(r, box, kTileRadius);
+						SetColorNP(r, MakeVector4(0.7F, 0.7F, 0.7F, 0.55F));
+						for (const AABB2& part :
+						     FrameStrips(box, kTileRadius, kTileBorder))
+							r.DrawImage(nullptr, part);
+						font->DrawShadow(
+						  text, MakeVector2(x + 10.0F, y + 6.0F), scale,
+						  MakeVector4(1, 1, 1, 1),
+						  MakeVector4(0, 0, 0, 0.4F));
+					}
+				}
+			}
 			// The mend's ask stands over the whole page, grey
 			// and idle under it.
 			if (healPhase != 0)

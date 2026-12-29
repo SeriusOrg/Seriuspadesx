@@ -20,6 +20,41 @@ uint8_t random_charm() {
     return static_cast<uint8_t>(pick(rng));
 }
 
+// One weighted draw from a pool. Zero-weight entries never answer; an
+// empty pool, or one whose weights are all zero, returns -1 so the caller
+// can leave that shelf empty instead of silently drawing a disabled item.
+template <typename T, typename Rng>
+int weighted_pick(const std::vector<std::pair<T, int>>& pool, Rng& rng) {
+    int total = 0;
+    for (const auto& entry : pool)
+        if (entry.second > 0) total += entry.second;
+    if (total <= 0) return -1;
+    int roll = std::uniform_int_distribution<int>(0, total - 1)(rng);
+    for (size_t i = 0; i < pool.size(); ++i) {
+        if (pool[i].second <= 0) continue;
+        roll -= pool[i].second;
+        if (roll < 0) return static_cast<int>(i);
+    }
+    return -1;
+}
+
+// The [loot_weights] key of one armory weapon/tier couple. Toml folds
+// section and key names to lower case, so the table's display name is
+// folded here too (all current names are plain ASCII).
+std::string armory_weight_key(uint8_t code) {
+    std::string key = "armory.";
+    const char* name =
+        training::armory::kWeapons[proto::loot_armory_code_index(code)].name;
+    for (const char* p = name; *p != '\0'; ++p) {
+        char c = *p;
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+        key += c;
+    }
+    key += ".t";
+    key += static_cast<char>('0' + proto::loot_armory_code_tier(code));
+    return key;
+}
+
 // Clear radius around the starting zone centre: no container is
 // placed this close, so the spawning ground is never blocked.
 constexpr int kSpawnClear = 24;
@@ -353,6 +388,57 @@ void Containers::load_tuning(const Toml& toml) {
     if (const Toml::Value* v = toml.find("containers", "underground"))
         if (v->number >= 0 && v->number <= 1000)
             underground = static_cast<int>(v->number);
+
+    // Random shelf weights. Missing keys keep the old pools' probabilities;
+    // zero disables an item, and values are capped to keep every sum small.
+    loot_weights = LootWeights{};
+    auto weight = [&toml](const char* key, int& target) {
+        if (const Toml::Value* v = toml.find("loot_weights", key))
+            if (v->number >= 0)
+                target = v->number > 1000
+                             ? 1000
+                             : static_cast<int>(v->number);
+    };
+    weight("spade", loot_weights.spade);
+    weight("rifle", loot_weights.rifle);
+    weight("smg", loot_weights.smg);
+    weight("shotgun", loot_weights.shotgun);
+    weight("armory", loot_weights.armory);
+    weight("backpack", loot_weights.backpack);
+    weight("bandage", loot_weights.bandage);
+    weight("medkit", loot_weights.medkit);
+    weight("light_ammo", loot_weights.light_ammo);
+    weight("heavy_ammo", loot_weights.heavy_ammo);
+    weight("shotgun_ammo", loot_weights.shotgun_ammo);
+    weight("grenade", loot_weights.grenade);
+    weight("smoke_grenade", loot_weights.smoke_grenade);
+    weight("mine", loot_weights.mine);
+    weight("c4", loot_weights.c4);
+    weight("rocket_ammo", loot_weights.rocket_ammo);
+    weight("silencer", loot_weights.silencer);
+    weight("helmet", loot_weights.helmet);
+    weight("vest", loot_weights.vest);
+    // Individual armory couples use keys such as armory.sv99.t4. They
+    // default to one, which keeps the old uniform draw among eligible
+    // couples. The category-wide `armory` key above is a different entry.
+    for (const Toml::Entry& e : toml.section("loot_weights")) {
+        if (e.first.rfind("armory.", 0) != 0 ||
+            !(e.second.number >= 0))
+            continue;
+        const int value = e.second.number > 1000
+                              ? 1000
+                              : static_cast<int>(e.second.number);
+        bool found = false;
+        for (auto& item : loot_weights.armory_items) {
+            if (item.first != e.first) continue;
+            item.second = value;
+            found = true;
+            break;
+        }
+        if (!found)
+            loot_weights.armory_items.push_back({e.first, value});
+    }
+
     kinds.clear();
     for (const auto& sec : toml.sections()) {
         if (sec.first.rfind("container.", 0) != 0) continue;
@@ -1272,52 +1358,57 @@ void Containers::on_start(Host& h) {
     // world re-opened refills its boxes, and the pockets restart
     // empty with them, the starting backpack on every back.
     {
-        // The pools and their weights: the spade outnumbers the guns
-        // (a player without one digs nothing), and the backpacks
-        // ride the shelves least of all. A gun or bag drawn from
-        // the pool gets its tier from a fair die - no rung rarer
-        // than another, the bag's first tier excepted, for every
-        // player already wears that one. The armory's own weapons
-        // carry the share the three class guns held: their tiers
-        // come from the table, which says the few each draws.
+        // The weapon shelves draw categories by weight. At the defaults
+        // the total is ten, with the same 3/5/2 shares as the old repeated
+        // pool: three spades, five armory draws and two backpacks. Class
+        // guns stay at zero until the file gives them a weight. A gun or
+        // bag still gets its tier from a fair die within the container's
+        // cap; the bag's first tier is excepted when higher tiers exist.
         enum ShelfKind {
             kShelfSpade, kShelfRifle, kShelfSMG, kShelfShotgun,
             kShelfBackpack, kShelfArmory
         };
-        static constexpr uint8_t kWeaponPool[]{
-            kShelfSpade, kShelfSpade, kShelfSpade,
-            kShelfArmory, kShelfArmory, kShelfArmory,
-            kShelfArmory, kShelfArmory,
-            kShelfBackpack, kShelfBackpack};
-        // Stackable goods lie as stacks of their own count:
-        // ammo in fixed numbers (light thirty-two, heavy
-        // fifteen, shells nine), bandages one by one with a
-        // one-in-five chance each for the next, four the
-        // stack cap; the bombs one, one more a fifth of the
-        // time - two a stack on the shelves, three the
-        // pocket's own cap.
-        // The rockets draw never: the launcher's own box
-        // carries them, five slots of a rocket apiece.
-        static constexpr uint8_t kEquipmentPool[]{
-            proto::kLootBandage, proto::kLootMedkit,
-            proto::kLootLightAmmo, proto::kLootHeavyAmmo,
-            proto::kLootShotgunAmmo, proto::kLootGrenade,
-            proto::kLootSmokeGrenade, proto::kLootMine,
-            proto::kLootC4};
-        std::uniform_int_distribution<size_t> weapon_pick(
-            0, sizeof kWeaponPool / sizeof kWeaponPool[0] - 1);
-        // Armor joins the goods draws: two draws past the pool's
-        // five, a vest then a helmet.
-        std::uniform_int_distribution<size_t> equipment_pick(
-            0, sizeof kEquipmentPool / sizeof kEquipmentPool[0] + 1);
-        // The tuning rides ahead of the first fill: the host
-        // reads the file before the server thread stands, so
-        // the rows are already the file's own word here. The
-        // headless tests, with no host and no file, keep the
-        // table's own numbers.
-        // The armory's draws: one a tier each entry allows, picked
-        // by the same fair die. An empty table leaves the shelves
-        // to the classes' own guns.
+        const std::vector<std::pair<ShelfKind, int>> weaponPool{
+            {kShelfSpade, loot_weights.spade},
+            {kShelfRifle, loot_weights.rifle},
+            {kShelfSMG, loot_weights.smg},
+            {kShelfShotgun, loot_weights.shotgun},
+            {kShelfArmory, loot_weights.armory},
+            {kShelfBackpack, loot_weights.backpack}};
+
+        // Equipment uses the same weighted draw. Armor entries carry their
+        // own marker so their tier and durability still come from fair dice.
+        // The default order keeps the old eleven equal draws: nine plain
+        // goods, then helmet and vest. Rockets and silencers start at zero;
+        // the launcher's own five rockets remain a separate guaranteed drop.
+        struct EquipmentDraw {
+            uint8_t item;
+            bool armor;
+            bool helmet;
+        };
+        const std::vector<std::pair<EquipmentDraw, int>> equipmentPool{
+            {{proto::kLootBandage, false, false}, loot_weights.bandage},
+            {{proto::kLootMedkit, false, false}, loot_weights.medkit},
+            {{proto::kLootLightAmmo, false, false}, loot_weights.light_ammo},
+            {{proto::kLootHeavyAmmo, false, false}, loot_weights.heavy_ammo},
+            {{proto::kLootShotgunAmmo, false, false}, loot_weights.shotgun_ammo},
+            {{proto::kLootGrenade, false, false}, loot_weights.grenade},
+            {{proto::kLootSmokeGrenade, false, false}, loot_weights.smoke_grenade},
+            {{proto::kLootMine, false, false}, loot_weights.mine},
+            {{proto::kLootC4, false, false}, loot_weights.c4},
+            {{proto::kLootRocketAmmo, false, false}, loot_weights.rocket_ammo},
+            {{proto::kLootSilencer, false, false}, loot_weights.silencer},
+            {{proto::kLootHelmetBase, true, true}, loot_weights.helmet},
+            {{proto::kLootVestBase, true, false}, loot_weights.vest}};
+        // Stackable goods keep their own counts: light ammo thirty-two,
+        // heavy fifteen, shells nine; bandages can grow to four and bombs
+        // to two on a shelf, with the same one-in-five rolls as before.
+        // The tuning rides ahead of the first fill: the host reads the file
+        // before the server thread stands. Headless tests with no file keep
+        // these defaults.
+        // The armory's draws remain one per eligible weapon/tier couple.
+        // Each couple has its own weight, one by default, so the old uniform
+        // draw is preserved until the file names a different value.
         static const std::vector<uint8_t> armoryDraws = [] {
             std::vector<uint8_t> draws;
             for (int w = 0; w < training::armory::kWeaponCount; ++w)
@@ -1328,6 +1419,12 @@ void Containers::on_start(Host& h) {
                           static_cast<uint8_t>(t)));
             return draws;
         }();
+        const auto armoryWeight = [this](uint8_t code) {
+            const std::string key = armory_weight_key(code);
+            for (const auto& item : loot_weights.armory_items)
+                if (item.first == key) return item.second;
+            return 1;
+        };
         holds.assign(standing.size(), {});
         // A breakable's hits stand with its shelves: the file's
         // count per kind, zero for the boxes nobody breaks.
@@ -1347,12 +1444,10 @@ void Containers::on_start(Host& h) {
             std::uniform_int_distribution<int> bag_tier(
                 std::min(2, maxTier), maxTier);
             std::uniform_int_distribution<int> armor_tier(1, maxTier);
-            std::vector<uint8_t> kindArmoryDraws;
+            std::vector<std::pair<uint8_t, int>> kindArmoryDraws;
             for (const uint8_t code : armoryDraws)
                 if (proto::loot_armory_code_tier(code) <= maxTier)
-                    kindArmoryDraws.push_back(code);
-            std::uniform_int_distribution<size_t> armory_pick(
-                0, kindArmoryDraws.empty() ? 0 : kindArmoryDraws.size() - 1);
+                    kindArmoryDraws.push_back({code, armoryWeight(code)});
             if (k.name == "Debug Crate") {
                 // Every armory weapon at the top tier its table
                 // allows at or below the cap, the three class guns
@@ -1407,8 +1502,11 @@ void Containers::on_start(Host& h) {
                 continue;
             }
             for (int s = 0; s < k.weapon_slots; ++s) {
+                const int weaponDraw = weighted_pick(weaponPool, w.rng);
+                // A pool whose weights are all zero leaves this shelf empty.
+                if (weaponDraw < 0) continue;
                 uint8_t id = proto::kLootSpade;
-                switch (kWeaponPool[weapon_pick(w.rng)]) {
+                switch (weaponPool[weaponDraw].first) {
                 case kShelfRifle:
                     id = proto::loot_gun_id(0, gun_tier(w.rng));
                     break;
@@ -1420,12 +1518,19 @@ void Containers::on_start(Host& h) {
                     break;
                 case kShelfArmory:
                     if (!kindArmoryDraws.empty()) {
+                        const int armoryDraw =
+                            weighted_pick(kindArmoryDraws, w.rng);
+                        // The category can be enabled while every one of
+                        // its eligible couples is disabled: draw nothing.
+                        if (armoryDraw < 0) continue;
                         const uint8_t code =
-                          kindArmoryDraws[armory_pick(w.rng)];
+                            kindArmoryDraws[armoryDraw].first;
                         id = proto::loot_armory_id(
                           proto::loot_armory_code_index(code),
                           proto::loot_armory_code_tier(code));
                     } else {
+                        // No couple is eligible at this container's cap:
+                        // keep the old class-rifle fallback.
                         id = proto::loot_gun_id(0, gun_tier(w.rng));
                     }
                     break;
@@ -1445,20 +1550,22 @@ void Containers::on_start(Host& h) {
                 // fair die, as with guns and bags. A fresh copy
                 // carries the durability of its tier, the hits it
                 // will take in the body's place.
-                const size_t draw = equipment_pick(w.rng);
+                const int equipmentDraw =
+                    weighted_pick(equipmentPool, w.rng);
+                if (equipmentDraw < 0) continue;
+                const EquipmentDraw& draw =
+                    equipmentPool[equipmentDraw].first;
                 uint8_t drawn;
                 uint8_t count = 1;
-                if (draw >= sizeof kEquipmentPool /
-                                 sizeof kEquipmentPool[0]) {
-                    const bool helmet = draw & 1;
+                if (draw.armor) {
                     const int tier = armor_tier(w.rng);
-                    drawn = helmet
+                    drawn = draw.helmet
                                 ? proto::loot_helmet_id(tier)
                                 : proto::loot_vest_id(tier);
                     count = static_cast<uint8_t>(
                         proto::loot_armor_durability(tier));
                 } else {
-                    drawn = kEquipmentPool[draw];
+                    drawn = draw.item;
                     if (drawn == proto::kLootLightAmmo)
                         count = 32;
                     else if (drawn == proto::kLootHeavyAmmo)
@@ -1486,8 +1593,8 @@ void Containers::on_start(Host& h) {
             }
             // The launcher's own rounds: a box that holds
             // the RPG carries its rockets, five slots of
-            // one apiece - the pool draws no rocket of
-            // its own.
+            // one apiece, in addition to any random rocket draws the
+            // weights may enable.
             bool launcher = false;
             for (const proto::LootItem& held : holds[i])
                 if (proto::loot_is_armory(held.id) &&
@@ -2172,6 +2279,12 @@ bool Containers::on_chat(Host& h, int player, const std::string& text) {
         return true;
     }
 
+    if (std::strncmp(args, " unmount ", 9) == 0) {
+        const long slot = std::strtol(args + 9, nullptr, 10);
+        if (slot >= 0 && slot < 256)
+            unmount(player, static_cast<int>(slot));
+        return true;
+    }
     if (std::strncmp(args, " mount ", 7) == 0) {
         const long slot = std::strtol(args + 7, nullptr, 10);
         if (slot >= 0 && slot < 256)
@@ -2631,6 +2744,88 @@ bool Containers::mount(int player, int index) {
     }
     say_inventory(player);
     w.system_chat("Silencer mounted.", p.id);
+    return true;
+}
+
+bool Containers::unmount(int player, int index) {
+    if (player < 0 || player >= static_cast<int>(pockets.size()))
+        return false;
+    if (!w.players[player]) return false;
+    Player& p = *w.players[player];
+    if (!p.playing() || p.zombie || !p.alive) return false;
+    auto& pk = pockets[player];
+    if (index < 0 || index >= static_cast<int>(pk.size()))
+        return false;
+    const uint8_t item = pk[index].id;
+    if (!proto::loot_is_armory(item)) {
+        w.system_chat("Only an armory weapon can carry a silencer.", p.id);
+        return false;
+    }
+    if ((pk[index].flags & proto::kLootFlagSilenced) == 0) {
+        w.system_chat("That weapon has no silencer.", p.id);
+        return false;
+    }
+
+    // The server owns the capacity check too: a forged or stale click can
+    // never delete the silencer when the pockets cannot take it back. Fill
+    // an existing stack first when the item's cap allows it, otherwise a
+    // free equipment case is required. (The silencer's current cap is one.)
+    const uint8_t cap = proto::loot_stack_max(proto::kLootSilencer);
+    int cases = 0;
+    int stackRoom = 0;
+    for (const proto::LootItem& held : pk) {
+        if (proto::loot_is_equipment(held.id)) ++cases;
+        if (held.id == proto::kLootSilencer && held.count < cap)
+            stackRoom += static_cast<int>(cap - held.count);
+    }
+    if (stackRoom <= 0 &&
+        cases >= static_cast<int>(proto::loot_item_slots(tiers[player]))) {
+        w.system_chat("No room in the backpack for the silencer.", p.id);
+        return false;
+    }
+
+    bool worn = false;
+    for (size_t k = 0; k < pk.size(); ++k)
+        if (proto::loot_is_gun(pk[k].id)) {
+            worn = static_cast<int>(k) == index;
+            break;
+        }
+    // Clear only the silencer bit: the cosmetic charm and any later
+    // instance flags stay on this very gun. No reference survives a push.
+    pk[index].flags = static_cast<uint8_t>(
+        pk[index].flags & ~proto::kLootFlagSilenced);
+    bool stored = false;
+    if (stackRoom > 0) {
+        for (proto::LootItem& held : pk) {
+            if (held.id != proto::kLootSilencer || held.count >= cap)
+                continue;
+            ++held.count;
+            stored = true;
+            break;
+        }
+    }
+    if (!stored)
+        pk.push_back({proto::kLootSilencer, 1});
+
+    if (worn) {
+        p.gun.silenced = false;
+        const int type = static_cast<int>(proto::loot_gun_kind(item));
+        ByteWriter change;
+        change.write_u8(static_cast<uint8_t>(proto::PacketId::ChangeWeapon));
+        change.write_u8(static_cast<uint8_t>(p.id));
+        change.write_u8(static_cast<uint8_t>(type));
+        change.write_u8(
+            p.gun.armory >= 0
+                ? proto::loot_armory_code(
+                      static_cast<uint8_t>(p.gun.armory),
+                      static_cast<uint8_t>(p.gun.tier))
+                : static_cast<uint8_t>(255));
+        change.write_u8(0);
+        change.write_u8(p.gun.charm);
+        w.broadcast(change, true);
+    }
+    say_inventory(player);
+    w.system_chat("Silencer unmounted.", p.id);
     return true;
 }
 

@@ -263,6 +263,13 @@ namespace spades {
 			void SayUse(int index);
 			void SayWear(int index);
 			void SayMount(int index);
+			void SayUnmount(int index);
+			// Whether the picked pocket row is an armory gun with a
+			// silencer, and whether its silencer can return to the
+			// backpack. A silencer currently takes one whole case, so
+			// the latter is a free-case check mirrored by the server.
+			bool IsUnmountSelection() const;
+			bool CanUnmountSilencer() const;
 			// The command a drag from an armor slot sends: the worn
 			// copy lands on the box's shelves.
 			void SayUnwear(int box, bool helmet);
