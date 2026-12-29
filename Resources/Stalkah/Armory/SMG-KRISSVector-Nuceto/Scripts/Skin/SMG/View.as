@@ -30,6 +30,9 @@
 		private ConfigItem cg_krissPosX("cg_krissPosX", "0.0");
 		private ConfigItem cg_krissPosY("cg_krissPosY", "0.0");
 		private ConfigItem cg_krissPosZ("cg_krissPosZ", "0.0");
+		private ConfigItem cg_krissIronPosX("cg_krissIronPosX", "0.0");
+		private ConfigItem cg_krissIronPosY("cg_krissIronPosY", "0.0");
+		private ConfigItem cg_krissIronPosZ("cg_krissIronPosZ", "0.0");
 		// Live magazine seat relative to the gun body, in model voxels.
 		// Default seat: X=0, Y=50, Z=50.
 		private ConfigItem cg_krissMagX("cg_krissMagX", "0.0");
@@ -188,8 +191,12 @@
 
 		Matrix4 GetKrissViewWeaponMatrix() {
 			Matrix4 mat = AdjustToReload(GetViewWeaponMatrix());
-			mat = mat * CreateTranslateMatrix(Vector3(
-				cg_krissPosX.FloatValue, cg_krissPosY.FloatValue, cg_krissPosZ.FloatValue));
+			Vector3 offset = Vector3(
+				cg_krissPosX.FloatValue, cg_krissPosY.FloatValue, cg_krissPosZ.FloatValue);
+			offset += Vector3(
+				cg_krissIronPosX.FloatValue, cg_krissIronPosY.FloatValue,
+				cg_krissIronPosZ.FloatValue) * AimDownSightStateSmooth;
+			mat = mat * CreateTranslateMatrix(offset);
 			return mat;
 		}
 
@@ -277,28 +284,14 @@
 		}
 
 		void Draw2D() {
-			// draw a simple dot, iron sight is not supported atm
-			if (not cg_pngScope.BoolValue and AimDownSightStateSmooth > 0.99F) {
-				float sw = renderer.ScreenWidth;
-				float sh = renderer.ScreenHeight;
-
-				float size = 2.0F * (sh / 480.0F);
-				float x = (sw * 0.5F) - (size * 0.5F);
-				float y = (sh * 0.5F) - (size * 0.5F);
-
-				renderer.ColorNP = Vector4(1.0F, 0.0F, 0.0F, 1.0F);
-				renderer.DrawFilledRect(x, y, x + size, y + size);
-				return;
-			}
-			
 			BasicViewWeapon::Draw2D();
 		}
-		
+
 		// IWeaponSkin3 (override BasicViewWeapon::{get_MuzzlePosition, get_CaseEjectPosition})
 		Vector3 MuzzlePosition { get { return GetKrissGunMatrix() * muzzleAttachment; } }
 
 		void AddToScene() {
-			if (AimDownSightStateSmooth > 0.99F) {
+			if (cg_pngScope.BoolValue and AimDownSightStateSmooth > 0.99F) {
 				LeftHandPosition = Vector3(0.0F, 0.0F, 0.0F);
 				RightHandPosition = Vector3(0.0F, 0.0F, 0.0F);
 				return;
