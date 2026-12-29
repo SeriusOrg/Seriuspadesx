@@ -59,13 +59,9 @@ namespace spades {
 		}
 		Vector3 SoundOrigin { set { soundOrigin = value; } }
 
-		// Third person model scale (1.0 = stock size). The client
-		// clip-boxes third person skins to a few world units
-		// around the player and silently rejects anything bigger,
-		// so if the model does not show up in game, lower this
-		// value until it fits (e.g. 0.5). Adjustable in game via
-		// the console and persistent in the config file
-		ConfigItem cg_sv99ThirdPersonScale("cg_sv99ThirdPersonScale", "1.0");
+		// Third person model scale frozen at 0.7 (1.0 = stock size).
+		// The client clip-boxes third person skins to a few world units
+		// around the player and silently rejects anything bigger.
 
 		private Renderer@ renderer;
 		private AudioDevice@ audioDevice;
@@ -129,9 +125,9 @@ namespace spades {
 
 		void AddToScene() {
 			// stock scale + a little bigger to stop z-fighting,
-			// then multiplied by the third person scale variable
+			// then multiplied by the frozen third person scale
 			Matrix4 mat = CreateScaleMatrix((0.05F + 0.001F)
-				* cg_sv99ThirdPersonScale.FloatValue);
+				* 0.7F);
 			mat = mat * CreateScaleMatrix(-1, -1, 1);
 
 			Vector3 trans = Vector3(0.4F, -0.9F, 0.0F);

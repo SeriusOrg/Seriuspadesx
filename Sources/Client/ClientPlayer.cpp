@@ -103,6 +103,10 @@ DEFINE_SPADES_SETTING(cg_muzzleFire, "1");
 DEFINE_SPADES_SETTING(cg_augMuzzleX, "0.008");
 DEFINE_SPADES_SETTING(cg_augMuzzleY, "0.1");
 DEFINE_SPADES_SETTING(cg_augMuzzleZ, "0.04");
+// Live SV99 muzzle/debug-silencer calibration: X right, Y forward, Z up.
+DEFINE_SPADES_SETTING(cg_sv99MuzzleX, "0");
+DEFINE_SPADES_SETTING(cg_sv99MuzzleY, "0.5");
+DEFINE_SPADES_SETTING(cg_sv99MuzzleZ, "-0.075");
 
 
 namespace {
@@ -112,7 +116,8 @@ spades::Vector3 GetArmoryMuzzleOffset(int armory) {
 		case 1: return spades::MakeVector3(0.F, 0.1F, 0.F);       // Kar98k
 		case 2: return spades::MakeVector3(0.F, 0.5F, 0.F);       // M14
 		case 4: return spades::MakeVector3(-0.01F, 0.F, 0.F);     // Riflolver
-		case 5: return spades::MakeVector3(0.F, 0.5F, -0.075F);   // SV99
+		case 5: return spades::MakeVector3(static_cast<float>(cg_sv99MuzzleX),
+			static_cast<float>(cg_sv99MuzzleY), static_cast<float>(cg_sv99MuzzleZ)); // SV99
 		case 7: return spades::MakeVector3(0.006F, 0.4F, 0.015F); // Remington 870
 		case 8: return spades::MakeVector3(0.F, 0.3F, 0.F);       // SPAS-12
 		case 9: return spades::MakeVector3(0.F, 0.2F, 0.F);       // AK47
