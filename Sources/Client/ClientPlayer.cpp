@@ -42,6 +42,7 @@
 #include "IModel.h"
 #include "IRenderer.h"
 #include "Player.h"
+#include "Stalkah.h"
 #include "Weapon.h"
 #include "World.h"
 #include "NetClient.h"
@@ -1030,8 +1031,8 @@ namespace spades {
 						  w.IsSilenced() && w.GetArmory() >= 0 &&
 						  w.GetArmory() < training::armory::kWeaponCount;
 						debugSilencer.SetDebugSilencer(enabled, GetArmoryMuzzleOffset(w.GetArmory()));
-						debugSilencer.SetCharm(w.GetCharm());
 					}
+					Stalkah::SetWeaponCharm(skin, w.GetCharm());
 				} break;
 				default: SPInvalidEnum("currentTool", type);
 			}

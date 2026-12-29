@@ -76,7 +76,7 @@ namespace spades {
 		}
 	}
 
-	class BasicViewWeapon : IToolSkin, IViewToolSkin, IWeaponSkin, IWeaponSkin2, IWeaponSkin3, IWeaponSkin5 {
+	class BasicViewWeapon : IToolSkin, IViewToolSkin, IWeaponSkin, IWeaponSkin2, IWeaponSkin3, IWeaponSkin5, IStalkahWeaponSkin {
 		protected float time;
 
 		// IToolSkin

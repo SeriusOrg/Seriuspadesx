@@ -31,6 +31,8 @@
 #include "NetProtocol.h"
 #include "PieMenu.h"
 
+class asIScriptObject;
+
 namespace spades {
 	class Grenade;
 
@@ -170,6 +172,10 @@ namespace spades {
 			 * before the dress scripts load, so their own
 			 * skins join the build. */
 			static void LootArmoryScripts();
+
+			/** The charm a worn gun carries, passed only to a view
+			 * skin that opted into the mode's own interface. */
+			static void SetWeaponCharm(asIScriptObject* skin, int index);
 
 			/** The loot items' flights: the models they fly,
 			 *  the scales they draw at, the words the base

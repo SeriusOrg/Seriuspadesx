@@ -28,6 +28,7 @@
 #include <Core/Debug.h>
 #include <Core/FileManager.h>
 #include <Core/TMPUtils.h>
+#include <ScriptBindings/ScriptFunction.h>
 #include <ScriptBindings/ScriptManager.h>
 #include <Training/Armory.h>
 #include <Training/WeaponTiers.h>
@@ -93,6 +94,49 @@ namespace spades {
 					return Quaternion{1.0F, 0.0F, 0.0F, 0.0F};
 				return Quaternion{0.0F, 0.0F, 0.0F, 1.0F};
 			}
+
+			class StalkahWeaponSkinRegistrar : public ScriptObjectRegistrar {
+			public:
+				StalkahWeaponSkinRegistrar()
+				    : ScriptObjectRegistrar("StalkahWeaponSkin") {}
+				virtual void Register(ScriptManager* manager, Phase phase) {
+					asIScriptEngine* eng = manager->GetEngine();
+					eng->SetDefaultNamespace("spades");
+					int r;
+					switch (phase) {
+						case PhaseObjectType:
+							r = eng->RegisterInterface("IStalkahWeaponSkin");
+							manager->CheckError(r);
+							break;
+						case PhaseObjectMember:
+							r = eng->RegisterInterfaceMethod("IStalkahWeaponSkin",
+							                                "void SetCharm(int)");
+							manager->CheckError(r);
+							break;
+						default: break;
+					}
+				}
+			};
+			static StalkahWeaponSkinRegistrar stalkahWeaponSkinRegistrar;
+		}
+
+		void Stalkah::SetWeaponCharm(asIScriptObject* obj, int index) {
+			if (!obj || !obj->GetObjectType())
+				return;
+			asIScriptEngine* eng = obj->GetEngine();
+			eng->SetDefaultNamespace("spades");
+			asITypeInfo* type = eng->GetTypeInfoByName("IStalkahWeaponSkin");
+			if (!type || !obj->GetObjectType()->Implements(type))
+				return;
+			SPADES_MARK_FUNCTION_DEBUG();
+			static ScriptFunction func("IStalkahWeaponSkin", "void SetCharm(int)");
+			ScriptContextHandle ctx = func.Prepare();
+			int r;
+			r = ctx->SetObject((void*)obj);
+			ScriptManager::CheckError(r);
+			r = ctx->SetArgDWord(0, (asDWORD)index);
+			ScriptManager::CheckError(r);
+			ctx.ExecuteChecked();
 		}
 
 		void Stalkah::MinesFrame(Client& c) {
