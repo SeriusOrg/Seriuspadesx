@@ -30,9 +30,9 @@
 		private ConfigItem cg_krissPosX("cg_krissPosX", "0.0");
 		private ConfigItem cg_krissPosY("cg_krissPosY", "0.0");
 		private ConfigItem cg_krissPosZ("cg_krissPosZ", "0.0");
-		private ConfigItem cg_krissIronPosX("cg_krissIronPosX", "0.0");
-		private ConfigItem cg_krissIronPosY("cg_krissIronPosY", "0.0");
-		private ConfigItem cg_krissIronPosZ("cg_krissIronPosZ", "0.0");
+		private ConfigItem cg_krissIronPosX("cg_krissIronPosX", "0.0035");
+		private ConfigItem cg_krissIronPosY("cg_krissIronPosY", "-0.27");
+		private ConfigItem cg_krissIronPosZ("cg_krissIronPosZ", "-0.04");
 		// Live magazine seat relative to the gun body, in model voxels.
 		// Default seat: X=0, Y=50, Z=50.
 		private ConfigItem cg_krissMagX("cg_krissMagX", "0.0");
