@@ -191,7 +191,7 @@ namespace armory {
             "USPTorque",
             "Semi-automatic pistol.",
             "Armory/SMG-USPTorque-Nuceto/",
-            "Armory/SMG-USPTorque-Nuceto/Models/Weapons/SMG/Bottom.kv6",
+            "Armory/SMG-USPTorque-Nuceto/Models/Weapons/SMG/weapon.kv6",
             1,
             1,
             4,

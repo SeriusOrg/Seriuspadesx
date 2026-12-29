@@ -60,6 +60,7 @@ namespace spades {
 	IWeaponSkin@ ArmoryThirdSMGSkin(int tier, Renderer@ r,
 	                                AudioDevice@ dev) {
 		switch (tier) {
+		case 16: return USPTorqueThirdPersonSMGSkin(r, dev);
 		case 19: return AK47ThirdPersonSMGSkin(r, dev);
 		case 21: return BrenGunThirdPersonSMGSkin(r, dev);
 		case 22: return KRISSVectorThirdPersonSMGSkin(r, dev);
