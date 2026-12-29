@@ -307,7 +307,7 @@
 			if(!IsMuted){
 				Vector3 origin = Vector3(0.4f, -0.3f, 0.5f);
 				AudioParam param;
-				param.volume = 8.f;
+				param.volume = 3.2f;
 				if(mp5_sp.FloatValue > 0){
 					audioDevice.PlayLocal(spfireSounds[GetRandom(spfireSounds.length)], origin, param);
 				}else{

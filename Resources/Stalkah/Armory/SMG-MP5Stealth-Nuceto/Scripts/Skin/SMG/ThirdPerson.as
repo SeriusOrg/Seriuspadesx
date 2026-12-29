@@ -148,14 +148,14 @@
 			if(!muted){
 				Vector3 origin = soundOrigin;
 				AudioParam param;
-				param.volume = 2.f;
+				param.volume = 0.8f;
 				if(mp5_sp.FloatValue > 0){
 					audioDevice.Play(spfireMediumSounds[GetRandom(fireMediumSounds.length)], origin, param);
 				}else{
 					audioDevice.Play(fireMediumSounds[GetRandom(fireMediumSounds.length)], origin, param);
 				}
 
-				param.volume = .2f;
+				param.volume = 0.08f;
 				param.referenceDistance = 10.f;
 				audioDevice.Play(fireFarSound,	origin, param);
 
