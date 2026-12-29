@@ -173,7 +173,20 @@ namespace spades {
 				std::uint8_t item;
 				int index;
 			};
-			std::vector<Row> boxRows, packRows, craftRows;
+			// A craft tile either creates a plain item (sourceIndex -1)
+			// or upgrades the exact gun copy named by its source fields.
+			// The source snapshot lets the server reject a stale click.
+			struct CraftRow {
+				AABB2 rect;
+				std::uint8_t item = 0;
+				int sourceIndex = -1;
+				std::uint8_t sourceItem = 0;
+				std::uint8_t sourceCount = 0;
+				bool sourceSilenced = false;
+				std::uint8_t sourceCharm = 0;
+			};
+			std::vector<Row> boxRows, packRows;
+			std::vector<CraftRow> craftRows;
 			AABB2 boxPanel, packPanel;
 			AABB2 scrapAllRect;
 			float boxOffset = 0.0F, packOffset = 0.0F, craftOffset = 0.0F;
@@ -245,6 +258,7 @@ namespace spades {
 			                   const LootState& loot);
 			// Mirror the server's capacity and purse checks for display only.
 			bool CanCraft(std::uint8_t item, bool& room) const;
+			bool CanUpgrade(const CraftRow& row, bool& room) const;
 			std::uint32_t ScrapValue(std::uint8_t item, int count) const;
 			void DrawTextTooltip(IRenderer&, client::IFont*,
 			                     const AABB2& tile, const std::string& text);
@@ -287,6 +301,8 @@ namespace spades {
 			void SayRecycle(int index, std::uint8_t item, int count);
 			void SayScrapAll(int box);
 			void SayCraft(std::uint8_t item);
+			void SayUpgrade(int index, std::uint8_t item, int count, bool silenced,
+			                std::uint8_t charm, std::uint8_t newItem);
 			// Whether the picked pocket row is an armory gun with a
 			// silencer, and whether its silencer can return to the
 			// backpack. A silencer currently takes one whole case, so

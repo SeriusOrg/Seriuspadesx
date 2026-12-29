@@ -327,6 +327,10 @@ private:
     bool recycle(int player, int index, uint8_t item, uint8_t count);
     bool scrap_all(int player, int box);
     bool craft(int player, uint8_t item);
+    // Replaces one exact pocket gun with its next active tier, preserving its
+    // slot, instance flags and current magazine (capped to the new clip).
+    bool upgrade(int player, int index, uint8_t item, uint8_t count,
+                 bool silenced, uint8_t charm, uint8_t new_item);
     // Moves one item out of the pockets back onto a box's shelves:
     // shelves fill from the pools once at the opening, but a handed
     // back item always finds a place, however full they are. The

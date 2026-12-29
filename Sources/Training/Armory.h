@@ -26,6 +26,8 @@
 
 #include "WeaponTiers.h"
 
+#include <string>
+
 namespace training {
 namespace armory {
 
@@ -401,6 +403,11 @@ namespace armory {
     inline bool g_kind_set[kWeaponCount] = {};
     inline int g_ammo_rows[kWeaponCount] = {};
     inline bool g_ammo_set[kWeaponCount] = {};
+    // Display names are live too: the section key remains the stable
+    // technical name used by loot_weights and scrap_items, while `name`
+    // is the label the interface shows.
+    inline std::string g_name_rows[kWeaponCount];
+    inline bool g_name_set[kWeaponCount] = {};
 
     // The live draws: the table's own above are the defaults,
     // and a section that names the weapon's tiers writes its
@@ -433,6 +440,14 @@ namespace armory {
     inline int Ammo(int weapon) {
         return g_ammo_set[weapon] ? g_ammo_rows[weapon]
                                   : kWeapons[weapon].ammo;
+    }
+
+    // The interface's live display name, with the table's own name as
+    // the fallback. This does not replace the technical section key.
+    inline const char* Name(int weapon) {
+        if (weapon < 0 || weapon >= kWeaponCount) return "";
+        return g_name_set[weapon] ? g_name_rows[weapon].c_str()
+                                  : kWeapons[weapon].name;
     }
 
     // Whether a shelf may draw the weapon at the loot tier:
@@ -477,6 +492,12 @@ namespace armory {
             return;
         g_ammo_rows[weapon] = ammo;
         g_ammo_set[weapon] = true;
+    }
+
+    inline void SetName(int weapon, const std::string& name) {
+        if (weapon < 0 || weapon >= kWeaponCount || name.empty()) return;
+        g_name_rows[weapon] = name;
+        g_name_set[weapon] = true;
     }
 
     // The reader's word on where the weapon belongs: the

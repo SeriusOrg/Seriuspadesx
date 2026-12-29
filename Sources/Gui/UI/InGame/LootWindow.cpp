@@ -552,12 +552,18 @@ namespace spades {
 					return;
 				}
 				if (openBox < 0) {
-					for (const Row& row : craftRows) {
+					for (const CraftRow& row : craftRows) {
 						if (!row.rect.Contains(clientPosition))
 							continue;
 						bool room = false;
-						if (CanCraft(row.item, room))
+						if (row.sourceIndex >= 0) {
+							if (CanUpgrade(row, room))
+								SayUpgrade(row.sourceIndex, row.sourceItem,
+								           row.sourceCount, row.sourceSilenced,
+								           row.sourceCharm, row.item);
+						} else if (CanCraft(row.item, room)) {
 							SayCraft(row.item);
+						}
 						return;
 					}
 				}
@@ -1229,6 +1235,16 @@ namespace spades {
 			ui->GetHelper().SayGlobal("/loot craft " +
 			                          std::to_string(item));
 		}
+
+		void LootWindow::SayUpgrade(int index, std::uint8_t item, int count,
+		                            bool silenced, std::uint8_t charm,
+		                            std::uint8_t newItem) {
+			ui->GetHelper().SayGlobal(
+			  "/loot upgrade " + std::to_string(index) + " " +
+			  std::to_string(item) + " " + std::to_string(count) + " " +
+			  (silenced ? "1" : "0") + " " + std::to_string(charm) + " " +
+			  std::to_string(newItem));
+		}
 		
 		void LootWindow::SayUse(int index) {
 			ui->GetHelper().SayGlobal("/loot use " +
@@ -1334,6 +1350,31 @@ namespace spades {
 					room = cases < static_cast<int>(LootItemSlots(loot.tier));
 			}
 			return room && loot.scraps >= cost;
+		}
+
+		bool LootWindow::CanUpgrade(const CraftRow& row, bool& room) const {
+			room = false;
+			Client* c = ui->client;
+			if (c == nullptr || row.sourceIndex < 0 || row.item == 0 ||
+			    row.item >= kLootItemScraps)
+				return false;
+			const LootState& loot = c->GetLootState();
+			if (row.sourceIndex >= static_cast<int>(loot.pockets.size()))
+				return false;
+			const LootStack& source = loot.pockets[row.sourceIndex];
+			if (!LootIsGun(source.item) || source.item != row.sourceItem ||
+			    source.count != row.sourceCount ||
+			    source.silenced != row.sourceSilenced ||
+			    source.charm != row.sourceCharm ||
+			    LootNextGunItem(source.item) != row.item)
+				return false;
+			const std::uint32_t cost = loot.scrapItems[row.item].craft;
+			if (cost == 0)
+				return false;
+			// The old gun leaves its own pocket, so the replacement needs
+			// no additional case, including when the backpack is full.
+			room = true;
+			return loot.scraps >= cost;
 		}
 
 		void LootWindow::SayUnwear(int box, bool helmet) {
@@ -1720,10 +1761,35 @@ namespace spades {
 			                   panel.max.x, panel.max.y);
 			craftRows.clear();
 
-			std::vector<std::uint8_t> items;
-			for (int item = 1; item < kLootItemScraps; ++item)
-				if (loot.scrapItems[item].craft > 0)
-					items.push_back(static_cast<std::uint8_t>(item));
+			std::vector<CraftRow> rows;
+			// Plain crafting stays one tile per item, but guns are bought through
+			// their own upgrade tiles below rather than created from nothing.
+			for (int item = 1; item < kLootItemScraps; ++item) {
+				if (loot.scrapItems[item].craft == 0 ||
+				    LootIsGun(static_cast<std::uint8_t>(item)))
+					continue;
+				CraftRow entry{};
+				entry.item = static_cast<std::uint8_t>(item);
+				rows.push_back(entry);
+			}
+			// Every carried gun offers its next active tier. The source snapshot
+			// travels with the click so a changed pocket cannot buy the wrong gun.
+			for (std::size_t k = 0; k < loot.pockets.size(); ++k) {
+				const LootStack& held = loot.pockets[k];
+				if (!LootIsGun(held.item))
+					continue;
+				const std::uint8_t target = LootNextGunItem(held.item);
+				if (target == 0 || loot.scrapItems[target].craft == 0)
+					continue;
+				CraftRow entry{};
+				entry.item = target;
+				entry.sourceIndex = static_cast<int>(k);
+				entry.sourceItem = held.item;
+				entry.sourceCount = held.count;
+				entry.sourceSilenced = held.silenced;
+				entry.sourceCharm = held.charm;
+				rows.push_back(entry);
+			}
 			constexpr float rowH = 48.0F;
 			constexpr float gap = 6.0F;
 			constexpr float stride = rowH + gap;
@@ -1731,25 +1797,28 @@ namespace spades {
 			const float innerBottom = panel.max.y - 8.0F;
 			const float innerH = innerBottom - innerTop;
 			const float totalH =
-			  items.empty() ? 0.0F : items.size() * stride - gap;
+			  rows.empty() ? 0.0F : rows.size() * stride - gap;
 			craftOffset = std::min(
 			  std::max(0.0F, craftOffset),
 			  std::max(0.0F, totalH - innerH));
 			auto* font = GetFont();
 			float y = innerTop - craftOffset;
-			for (const std::uint8_t item : items) {
+			for (CraftRow row : rows) {
 				if (y + rowH < innerTop) {
 					y += stride;
 					continue;
 				}
 				if (y > innerBottom - rowH)
 					break;
-				const AABB2 rect(panel.min.x + 10.0F, y,
+				row.rect = AABB2(panel.min.x + 10.0F, y,
 				                 panel.GetWidth() - 20.0F, rowH);
+				const AABB2& rect = row.rect;
+				const bool upgrade = row.sourceIndex >= 0;
 				bool room = false;
-				const bool enabled = CanCraft(item, room);
-				craftRows.push_back(Row{rect, item, static_cast<int>(item)});
-				SetColorNP(r, enabled ? LootTierColor(LootItemTier(item))
+				const bool enabled = upgrade ? CanUpgrade(row, room)
+				                             : CanCraft(row.item, room);
+				craftRows.push_back(row);
+				SetColorNP(r, enabled ? LootTierColor(LootItemTier(row.item))
 				                      : MakeVector4(0.18F, 0.18F, 0.18F, 0.75F));
 				FillRounded(r, rect, kTileRadius);
 				SetColorNP(r, MakeVector4(0.7F, 0.7F, 0.7F,
@@ -1757,34 +1826,49 @@ namespace spades {
 				for (const AABB2& part :
 				     FrameStrips(rect, kTileRadius, kTileBorder))
 					r.DrawImage(nullptr, part);
-				Handle<IImage> img = ItemImage(r, item);
+				Handle<IImage> img = ItemImage(r, row.item);
 				if (img) {
 					SetColorNP(r, MakeVector4(1, 1, 1,
 					                          enabled ? 1.0F : 0.3F));
 					r.DrawImage(img, AABB2(rect.min.x + 5.0F,
 					                       rect.min.y + 6.0F, 36.0F, 36.0F));
 				}
+				const Vector4 color = enabled
+				  ? MakeVector4(1, 1, 1, 1)
+				  : MakeVector4(0.55F, 0.55F, 0.55F, 0.8F);
+				constexpr float scrapIconSize = 24.0F;
+				const float scrapIconX = rect.max.x - 5.0F - scrapIconSize;
+				const float centreY = rect.min.y + rowH * 0.5F;
+				Handle<IImage> scrapIcon = ItemImage(r, kLootItemScraps);
+				if (scrapIcon) {
+					SetColorNP(r, MakeVector4(1, 1, 1,
+					                          enabled ? 1.0F : 0.3F));
+					r.DrawImage(scrapIcon,
+					            AABB2(scrapIconX, centreY - scrapIconSize * 0.5F,
+					                  scrapIconSize, scrapIconSize));
+				}
 				if (font != nullptr) {
-					const Vector4 color = enabled
-					  ? MakeVector4(1, 1, 1, 1)
-					  : MakeVector4(0.55F, 0.55F, 0.55F, 0.8F);
-					font->DrawShadow(LootItemName(item),
+					const std::string name =
+					  upgrade ? LootGunUpgradeName(row.sourceItem, row.item)
+					          : LootItemName(row.item);
+					font->DrawShadow(name,
 					                 MakeVector2(rect.min.x + 48.0F,
 					                             rect.min.y + 4.0F),
 					                 0.85F, color,
 					                 MakeVector4(0, 0, 0, 0.4F));
 					const std::string cost =
-					  "Cost : " +
-					  std::to_string(loot.scrapItems[item].craft) + " scraps";
-					font->DrawShadow(cost,
-					                 MakeVector2(rect.min.x + 48.0F,
-					                             rect.min.y + 26.0F),
-					                 0.8F, color,
-					                 MakeVector4(0, 0, 0, 0.4F));
+					  std::to_string(loot.scrapItems[row.item].craft);
+					constexpr float costScale = 0.8F;
+					const Vector2 costSize = font->Measure(cost) * costScale;
+					font->DrawShadow(
+					  cost,
+					  MakeVector2(scrapIconX - 6.0F - costSize.x,
+					              centreY - costSize.y * 0.5F),
+					  costScale, color, MakeVector4(0, 0, 0, 0.4F));
 				}
 				y += stride;
 			}
-			if (items.empty() && font != nullptr) {
+			if (rows.empty() && font != nullptr) {
 				const std::string text = "No craftable items";
 				const Vector2 size = font->Measure(text) * 0.9F;
 				font->DrawShadow(text,
@@ -2492,14 +2576,20 @@ bool LootWindow::SceneBodyPreview() {
 				}
 			} else if (healPhase == 0 && scrapPhase == 0 && !dragActive) {
 				const Vector2 pos = GetManager().mouseCursorPosition;
-				for (const Row& row : craftRows) {
+				for (const CraftRow& row : craftRows) {
 					if (!row.rect.Contains(pos))
 						continue;
 					bool room = false;
-					if (!CanCraft(row.item, room))
+					const bool upgrade = row.sourceIndex >= 0;
+					const bool enabled = upgrade ? CanUpgrade(row, room)
+					                             : CanCraft(row.item, room);
+					if (!enabled)
 						DrawTextTooltip(r, GetFont(), row.rect,
-						                room ? "Not enough scraps"
-						                     : "No room in backpack");
+						                upgrade
+						                  ? (room ? "Not enough scraps"
+						                           : "Weapon changed; please try again")
+						                  : (room ? "Not enough scraps"
+						                           : "No room in backpack"));
 					break;
 				}
 			}

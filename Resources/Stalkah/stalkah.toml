@@ -161,6 +161,7 @@ armory.m14.t3 = 600, 60
 armory.rpg7.t5 = 0
 armory.riflolver.t3 = 0
 armory.riflolver.t4 = 1000, 100
+armory.riflolver.t5 = 2500, 350
 armory.sv99.t4 = 0
 armory.sv99.t5 = 2500, 350
 armory.ak47.t1 = 0
@@ -892,7 +893,7 @@ t5.radius = 190
 
 [armory.riflolver]
 name = Riflolver
-tiers = 3, 4
+tiers = 3, 4, 5
 description = Long-barreled heavily modified revolver.
 zoom = 3.0
 silencer = 0, 0.25

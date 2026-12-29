@@ -2365,8 +2365,9 @@ bool Containers::on_chat(Host& h, int player, const std::string& text) {
     // window, and a hand that types it works the same. The window's
     // buttons add their verbs on top: " put" hands a thing to a box,
     // " recycle" turns a pocket stack into scraps, " scrap" empties a
-    // box into the purse, " craft" buys an item, and " use" empties a
-    // case. Anything else is not this feature's command.
+    // box into the purse, " craft" buys an item, " upgrade" replaces a
+    // carried gun by its next tier, and " use" empties a case. Anything
+    // else is not this feature's command.
     if (text.rfind("/loot", 0) != 0) return false;
     const char* args = text.c_str() + 5;
     char* end = nullptr;
@@ -2415,6 +2416,23 @@ bool Containers::on_chat(Host& h, int player, const std::string& text) {
         const long item = std::strtol(args + 7, nullptr, 10);
         if (item > 0 && item < proto::kLootScraps)
             craft(player, static_cast<uint8_t>(item));
+        return true;
+    }
+    if (std::strncmp(args, " upgrade ", 9) == 0) {
+        const long slot = std::strtol(args + 9, &end, 10);
+        const long item = std::strtol(end, &end, 10);
+        const long count = std::strtol(end, &end, 10);
+        const long silenced = std::strtol(end, &end, 10);
+        const long charm = std::strtol(end, &end, 10);
+        const long new_item = std::strtol(end, nullptr, 10);
+        if (slot >= 0 && slot < 256 && item > 0 &&
+            item < proto::kLootScraps && count >= 0 && count < 256 &&
+            silenced >= 0 && silenced <= 1 && charm >= 0 && charm <= 6 &&
+            new_item > 0 && new_item < proto::kLootScraps)
+            upgrade(player, static_cast<int>(slot),
+                    static_cast<uint8_t>(item), static_cast<uint8_t>(count),
+                    silenced != 0, static_cast<uint8_t>(charm),
+                    static_cast<uint8_t>(new_item));
         return true;
     }
     if (std::strncmp(args, " unmount ", 9) == 0) {
@@ -3200,6 +3218,98 @@ bool Containers::craft(int player, uint8_t item) {
         return false;
     }
     w.system_chat("Crafted item. Spent " + std::to_string(cost) + " scraps.",
+                  p.id);
+    return true;
+}
+
+bool Containers::upgrade(int player, int index, uint8_t item, uint8_t count,
+                         bool silenced, uint8_t charm, uint8_t new_item) {
+    if (player < 0 || player >= static_cast<int>(pockets.size()) ||
+        index < 0 || index >= static_cast<int>(pockets[player].size()))
+        return false;
+    if (!w.players[player]) return false;
+    Player& p = *w.players[player];
+    if (!p.playing() || p.zombie || !p.alive) return false;
+    auto& pk = pockets[player];
+    int worn_at = -1;
+    for (size_t k = 0; k < pk.size(); ++k)
+        if (proto::loot_is_gun(pk[k].id)) {
+            worn_at = static_cast<int>(k);
+            break;
+        }
+    const bool worn = worn_at == index;
+    const proto::LootItem held = pk[index];
+    // The tile names one exact copy. A stale click must never consume a gun
+    // that moved, reloaded, gained a silencer or changed charm meanwhile.
+    if (!proto::loot_is_gun(item) || held.id != item || held.count != count ||
+        ((held.flags & proto::kLootFlagSilenced) != 0) != silenced ||
+        proto::loot_charm(held.flags) != charm) {
+        w.system_chat("Weapon changed; please try again.", p.id);
+        return false;
+    }
+    if (new_item == 0 || proto::loot_next_gun_id(item) != new_item ||
+        !scrap_craftable_tier(new_item) || new_item >= scrap_values.size() ||
+        scrap_values[new_item].craft == 0) {
+        w.system_chat("This weapon cannot be upgraded further.", p.id);
+        return false;
+    }
+    const uint32_t cost = scrap_values[new_item].craft;
+    if (player >= static_cast<int>(scraps.size()) || scraps[player] < cost) {
+        w.system_chat("Not enough scraps.", p.id);
+        return false;
+    }
+
+    // A worn gun's live magazine is newer than its last inventory packet;
+    // a spare keeps the count its own pocket copy carries. Both are capped
+    // by the target tier's clip, and the instance flags ride the same slot.
+    const int current_rounds =
+        worn ? p.gun.get_ammo(w.world_time) : static_cast<int>(held.count);
+    const int rounds = std::min(std::max(0, current_rounds),
+                                static_cast<int>(gun_clip(new_item)));
+    scraps[player] -= cost;
+    pk[index] = proto::LootItem{new_item, static_cast<uint8_t>(rounds),
+                                held.flags};
+
+    if (worn) {
+        // Replace the worn weapon in place: unlike wear(), no pocket reorder
+        // and no tool switch. The current trigger state follows the new gun.
+        worn_gun[player] = new_item;
+        const int type = static_cast<int>(proto::loot_gun_kind(new_item));
+        w.set_weapon(p, type);
+        p.gun.armory = proto::loot_is_armory(new_item)
+                           ? proto::loot_armory_index(new_item)
+                           : -1;
+        p.gun.tier =
+            proto::loot_is_armory(new_item)
+                ? proto::loot_tier(new_item)
+                : training::tiers::loot_rung(proto::loot_tier(new_item));
+        p.gun.silenced = silenced;
+        p.gun.charm = charm;
+        p.gun.ammo = std::min(rounds, p.gun.spec().clip);
+        p.gun.stock = stack_rounds(player, proto::loot_gun_ammo(new_item));
+        {
+            ByteWriter change;
+            change.write_u8(
+                static_cast<uint8_t>(proto::PacketId::ChangeWeapon));
+            change.write_u8(static_cast<uint8_t>(p.id));
+            change.write_u8(static_cast<uint8_t>(type));
+            change.write_u8(
+                p.gun.armory >= 0
+                    ? proto::loot_armory_code(
+                          static_cast<uint8_t>(p.gun.armory),
+                          static_cast<uint8_t>(p.gun.tier))
+                    : static_cast<uint8_t>(255));
+            change.write_u8(p.gun.silenced ? 1 : 0);
+            change.write_u8(p.gun.charm);
+            w.broadcast(change, true);
+        }
+        w.send_gun_state(p);
+        if (p.tool == kToolWeapon)
+            p.gun.set_shoot(p.primary, w.world_time);
+    }
+    say_inventory(player);
+    w.system_chat("Upgraded weapon. Spent " + std::to_string(cost) +
+                      " scraps.",
                   p.id);
     return true;
 }

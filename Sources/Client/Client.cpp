@@ -2119,6 +2119,8 @@ void LoadTuning() {
 			bool kindTouched = false;
 			int ammo = 0;
 			bool ammoTouched = false;
+			std::string displayName;
+			bool nameTouched = false;
 			// The tiers the section names, the weapon's own
 			// word on where it belongs: a t<tier> line of a
 			// tier the list leaves out is ignored below,
@@ -2144,6 +2146,13 @@ void LoadTuning() {
 			for (const host::feature::Toml::Entry& e :
 			     sec.second) {
 				const std::string& key = e.first;
+				if (key == "name") {
+					if (!e.second.text.empty()) {
+						displayName = e.second.text;
+						nameTouched = true;
+					}
+					continue;
+				}
 				if (key == "kind") {
 					const int value = static_cast<int>(e.second.number);
 					if (value >= 0 && value <= 2) {
@@ -2287,6 +2296,12 @@ void LoadTuning() {
 					training::armory::SetTier(
 					  w, t + 1, rows[t]);
 				}
+			if (nameTouched) {
+				SPLog("stalkah.toml: %s name: %s",
+				      training::armory::kWeapons[w].name,
+				      displayName.c_str());
+				training::armory::SetName(w, displayName);
+			}
 			if (kindTouched) {
 				SPLog("stalkah.toml: %s kind: %d (table %d)",
 				      training::armory::kWeapons[w].name, kind,

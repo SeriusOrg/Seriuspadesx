@@ -153,6 +153,33 @@ inline std::uint8_t LootItemTier(std::uint8_t item) {
 		return item - kLootItemHelmetBase + 1;
 	return 1;
 }
+// The highest tier currently offered for this weapon. Armory rows can
+// be non-contiguous in the TOML, so the next target is the next drawn
+// row rather than an unconditional numeric tier + 1.
+inline std::uint8_t LootGunMaxTier(std::uint8_t item) {
+	if (!LootIsGun(item)) return 0;
+	if (!LootIsArmory(item)) return kLootItemTierMax;
+	std::uint8_t highest = 0;
+	for (std::uint8_t tier = 1; tier <= kLootItemTierMax; ++tier)
+		if (training::armory::DrawnAt(LootArmoryIndex(item), tier))
+			highest = tier;
+	return highest;
+}
+inline std::uint8_t LootNextGunItem(std::uint8_t item) {
+	if (!LootIsGun(item)) return 0;
+	const std::uint8_t current = LootItemTier(item);
+	for (std::uint8_t tier = current + 1; tier <= kLootItemTierMax; ++tier) {
+		if (LootIsArmory(item)) {
+			const std::uint8_t index = LootArmoryIndex(item);
+			if (training::armory::DrawnAt(index, tier))
+				return kLootItemArmoryBase + index * kLootItemTierMax +
+				       tier - 1;
+		} else {
+			return item - current + tier;
+		}
+	}
+	return 0;
+}
 inline bool LootIsWeaponShelf(std::uint8_t item) {
 	return item == kLootItemSpade || LootIsGun(item) ||
 	       LootIsBackpack(item);
@@ -230,6 +257,36 @@ inline std::string LootItemDescribe(std::uint8_t item) {
 	return {};
 }
 
+/** The weapon's display name without its tier. Armory names come from
+ * the live TOML row; the technical section key stays unchanged. */
+inline std::string LootGunBaseName(std::uint8_t item) {
+	if (LootIsArmory(item))
+		return training::armory::Name(LootArmoryIndex(item));
+	if (LootIsGun(item)) {
+		static const char* const kGunNames[3] = {"Rifle", "SMG",
+		                                        "Shotgun"};
+		return kGunNames[LootGunKind(item)];
+	}
+	return {};
+}
+inline std::string LootGunTierName(std::uint8_t item) {
+	const std::uint8_t tier = LootItemTier(item);
+	const std::uint8_t highest = LootGunMaxTier(item);
+	std::string name = LootGunBaseName(item) + "  -  Tier " +
+	                   std::to_string(tier);
+	if (highest != 0 && tier >= highest) name += " (max)";
+	return name;
+}
+inline std::string LootGunUpgradeName(std::uint8_t source,
+                                      std::uint8_t target) {
+	const std::uint8_t tier = LootItemTier(target);
+	const std::uint8_t highest = LootGunMaxTier(target);
+	std::string name = LootGunBaseName(source) +
+	                   "  -  Upgrade to Tier " + std::to_string(tier);
+	if (highest != 0 && tier >= highest) name += " (max)";
+	return name;
+}
+
 /** The item's name, empty when the id is not one the client knows.
  * A gun carries its tier in its name, as the tile colour does too.
  * Hardcoded English like the pie menu's built-in rings: the loot
@@ -251,18 +308,8 @@ inline std::string LootItemName(std::uint8_t item) {
 	case kLootItemScraps: return "Scraps";
 	default: break;
 	}
-	if (LootIsArmory(item)) {
-		const training::armory::Weapon& w =
-		  training::armory::kWeapons[LootArmoryIndex(item)];
-		return std::string(w.name) + " T" +
-		       std::to_string(LootItemTier(item));
-	}
-	if (LootIsGun(item)) {
-		static const char* const kGunNames[3] = {"Rifle", "SMG",
-		                                        "Shotgun"};
-		return std::string(kGunNames[LootGunKind(item)]) + " T" +
-		       std::to_string(LootItemTier(item));
-	}
+	if (LootIsGun(item))
+		return LootGunTierName(item);
 	if (LootIsBackpack(item)) {
 		static const char* const kBagNames[kLootItemTierMax] = {
 		  "Backpack I", "Backpack II", "Backpack III",

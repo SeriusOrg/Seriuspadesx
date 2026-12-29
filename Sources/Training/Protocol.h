@@ -614,6 +614,35 @@ constexpr uint8_t loot_tier(uint8_t item) {
         return item - kLootHelmetBase + 1;
     return 1;
 }
+// The highest tier an armory entry currently draws. Standard guns keep
+// the full five-rung ladder; an existing copy of a removed armory tier
+// can still be recycled, but it has no new craft target below this row.
+inline uint8_t loot_gun_max_tier(uint8_t item) {
+    if (!loot_is_gun(item)) return 0;
+    if (!loot_is_armory(item)) return kLootTierMax;
+    uint8_t highest = 0;
+    for (uint8_t tier = 1; tier <= kLootTierMax; ++tier)
+        if (training::armory::DrawnAt(loot_armory_index(item), tier))
+            highest = tier;
+    return highest;
+}
+// The next active tier of the same weapon, or zero at its maximum.
+// Armory tiers can be non-contiguous in stalkah.toml, so skip rows the
+// current tuning does not draw instead of assuming tier + 1 exists.
+inline uint8_t loot_next_gun_id(uint8_t item) {
+    if (!loot_is_gun(item)) return 0;
+    const uint8_t current = loot_tier(item);
+    for (uint8_t tier = current + 1; tier <= kLootTierMax; ++tier) {
+        if (loot_is_armory(item)) {
+            const uint8_t index = loot_armory_index(item);
+            if (training::armory::DrawnAt(index, tier))
+                return loot_armory_id(index, tier);
+        } else {
+            return loot_gun_id(loot_gun_kind(item), tier);
+        }
+    }
+    return 0;
+}
 // The weapon slots a backpack tier carries - one gun for tiers 1-2,
 // two for 3-4, three for 5 - and the cases it gives the pockets:
 // twice the tier.
