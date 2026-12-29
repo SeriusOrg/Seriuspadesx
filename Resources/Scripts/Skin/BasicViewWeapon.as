@@ -255,9 +255,9 @@ namespace spades {
 			Vector3 axis0 = weaponMatrix.GetAxis(0);
 			Vector3 axis1 = weaponMatrix.GetAxis(1);
 			Vector3 axis2 = weaponMatrix.GetAxis(2);
-			if (axis0.GetSquaredLength() < 0.000001F or
-				axis1.GetSquaredLength() < 0.000001F or
-				axis2.GetSquaredLength() < 0.000001F)
+			if (axis0.LengthPowered < 0.000001F or
+				axis1.LengthPowered < 0.000001F or
+				axis2.LengthPowered < 0.000001F)
 				return;
 			axis0 = axis0.Normalized;
 			axis1 = axis1.Normalized;
