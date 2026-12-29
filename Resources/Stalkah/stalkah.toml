@@ -51,8 +51,8 @@ grenade = 5
 smoke_grenade = 7
 mine = 5
 c4 = 5
-rocket_ammo = 1
-silencer = 2
+rocket_ammo = 0
+silencer = 1
 helmet = 3
 vest = 3
 
@@ -60,45 +60,45 @@ vest = 3
 # category after the container max_tier filter. The default 1 for every
 # eligible couple preserves the old uniform draw. Example:
 # armory.sv99.t4 = 0 disables only the SV99 tier 4, not other SV99 tiers.
-armory.ballista.t4 = 1
+armory.ballista.t4 = 3
 armory.ballista.t5 = 1
-armory.kar98k.t1 = 1
-armory.kar98k.t2 = 1
-armory.m14.t1 = 1
-armory.m14.t2 = 1
-armory.m14.t3 = 1
+armory.kar98k.t1 = 12
+armory.kar98k.t2 = 8
+armory.m14.t1 = 10
+armory.m14.t2 = 8
+armory.m14.t3 = 6
 armory.rpg7.t5 = 1
-armory.riflolver.t3 = 1
-armory.riflolver.t4 = 1
-armory.sv99.t4 = 1
+armory.riflolver.t3 = 6
+armory.riflolver.t4 = 3
+armory.sv99.t4 = 3
 armory.sv99.t5 = 1
-armory.ak47.t1 = 1
-armory.ak47.t2 = 1
-armory.ak47.t3 = 1
-armory.aug.t3 = 1
-armory.aug.t4 = 1
+armory.ak47.t1 = 10
+armory.ak47.t2 = 8
+armory.ak47.t3 = 6
+armory.aug.t3 = 6
+armory.aug.t4 = 3
 armory.aug.t5 = 1
-armory.brengun.t1 = 1
-armory.brengun.t2 = 1
-armory.brengun.t3 = 1
-armory.krissvector.t2 = 1
-armory.krissvector.t3 = 1
-armory.krissvector.t4 = 1
+armory.brengun.t1 = 10
+armory.brengun.t2 = 8
+armory.brengun.t3 = 6
+armory.krissvector.t2 = 8
+armory.krissvector.t3 = 6
+armory.krissvector.t4 = 3
 armory.krissvector.t5 = 1
 armory.m134minigun.t5 = 1
-armory.m4magpul.t4 = 1
+armory.m4magpul.t4 = 3
 armory.m4magpul.t5 = 1
-armory.mp5k.t4 = 1
+armory.mp5k.t4 = 3
 armory.mp5k.t5 = 1
-armory.usptorque.t3 = 1
-armory.usptorque.t4 = 1
+armory.usptorque.t3 = 6
+armory.usptorque.t4 = 3
 armory.usptorque.t5 = 1
-armory.remington870.t2 = 1
-armory.remington870.t3 = 1
-armory.remington870.t4 = 1
+armory.remington870.t2 = 8
+armory.remington870.t3 = 6
+armory.remington870.t4 = 3
 armory.remington870.t5 = 1
-armory.spas12.t3 = 1
-armory.spas12.t4 = 1
+armory.spas12.t3 = 6
+armory.spas12.t4 = 3
 armory.spas12.t5 = 1
 
 
@@ -114,11 +114,11 @@ armory.spas12.t5 = 1
 # Armory crafting also follows each [armory.*] tiers list; recycling stays
 # available for copies already in the world.
 [scrap_items]
-spade = 10, 5
-bandage = 2, 1
-medkit = 8, 4
-light_ammo = 2, 1
-heavy_ammo = 4, 2
+spade = 100, 10
+bandage = 20, 2
+medkit = 80, 8
+light_ammo = 40, 4
+heavy_ammo = 40, 4
 rifle.t1 = 10, 5
 rifle.t2 = 20, 10
 rifle.t3 = 30, 15
@@ -134,68 +134,68 @@ shotgun.t2 = 20, 10
 shotgun.t3 = 30, 15
 shotgun.t4 = 40, 20
 shotgun.t5 = 50, 25
-backpack.t1 = 10, 5
-backpack.t2 = 20, 10
-backpack.t3 = 30, 15
-backpack.t4 = 40, 20
-backpack.t5 = 50, 25
-shotgun_ammo = 4, 2
-vest.t1 = 10, 5
-vest.t2 = 20, 10
-vest.t3 = 30, 15
-vest.t4 = 40, 20
-vest.t5 = 50, 25
-helmet.t1 = 10, 5
-helmet.t2 = 20, 10
-helmet.t3 = 30, 15
-helmet.t4 = 40, 20
-helmet.t5 = 50, 25
-armory.ballista.t4 = 40, 20
-armory.ballista.t5 = 50, 25
-armory.kar98k.t1 = 10, 5
-armory.kar98k.t2 = 20, 10
-armory.m14.t1 = 10, 5
-armory.m14.t2 = 20, 10
-armory.m14.t3 = 30, 15
-armory.rpg7.t5 = 50, 25
-armory.riflolver.t3 = 30, 15
-armory.riflolver.t4 = 40, 20
-armory.sv99.t4 = 40, 20
-armory.sv99.t5 = 50, 25
-armory.ak47.t1 = 10, 5
-armory.ak47.t2 = 20, 10
-armory.ak47.t3 = 30, 15
-armory.aug.t3 = 30, 15
-armory.aug.t4 = 40, 20
-armory.aug.t5 = 50, 25
-armory.brengun.t1 = 10, 5
-armory.brengun.t2 = 20, 10
-armory.brengun.t3 = 30, 15
-armory.krissvector.t2 = 20, 10
-armory.krissvector.t3 = 30, 15
-armory.krissvector.t4 = 40, 20
-armory.krissvector.t5 = 50, 25
-armory.m134minigun.t5 = 50, 25
-armory.m4magpul.t4 = 40, 20
-armory.m4magpul.t5 = 50, 25
-armory.mp5k.t4 = 40, 20
-armory.mp5k.t5 = 50, 25
-armory.usptorque.t3 = 30, 15
-armory.usptorque.t4 = 40, 20
-armory.usptorque.t5 = 50, 25
-armory.remington870.t2 = 20, 10
-armory.remington870.t3 = 30, 15
-armory.remington870.t4 = 40, 20
-armory.remington870.t5 = 50, 25
-armory.spas12.t3 = 30, 15
-armory.spas12.t4 = 40, 20
-armory.spas12.t5 = 50, 25
-grenade = 8, 4
-smoke_grenade = 6, 3
-mine = 10, 5
-c4 = 12, 6
-rocket_ammo = 8, 4
-silencer = 16, 8
+backpack.t1 = 150, 15
+backpack.t2 = 200, 20
+backpack.t3 = 400, 40
+backpack.t4 = 800, 80
+backpack.t5 = 2000, 250
+shotgun_ammo = 40, 4
+vest.t1 = 100, 10
+vest.t2 = 200, 20
+vest.t3 = 400, 40
+vest.t4 = 800, 80
+vest.t5 = 2000, 250
+helmet.t1 = 100, 10
+helmet.t2 = 200, 20
+helmet.t3 = 400, 40
+helmet.t4 = 800, 80
+helmet.t5 = 2000, 250
+armory.ballista.t4 = 0
+armory.ballista.t5 = 2500, 350
+armory.kar98k.t1 = 0
+armory.kar98k.t2 = 300, 30
+armory.m14.t1 = 0
+armory.m14.t2 = 300, 30
+armory.m14.t3 = 600, 60
+armory.rpg7.t5 = 0
+armory.riflolver.t3 = 0
+armory.riflolver.t4 = 1000, 100
+armory.sv99.t4 = 0
+armory.sv99.t5 = 2500, 350
+armory.ak47.t1 = 0
+armory.ak47.t2 = 300, 30
+armory.ak47.t3 = 600, 60
+armory.aug.t3 = 0
+armory.aug.t4 = 1000, 100
+armory.aug.t5 = 2500, 350
+armory.brengun.t1 = 0
+armory.brengun.t2 = 300, 30
+armory.brengun.t3 = 600, 60
+armory.krissvector.t2 = 0
+armory.krissvector.t3 = 600, 60
+armory.krissvector.t4 = 1000, 100
+armory.krissvector.t5 = 2500, 350
+armory.m134minigun.t5 = 0
+armory.m4magpul.t4 = 0
+armory.m4magpul.t5 = 2500, 350
+armory.mp5k.t4 = 0
+armory.mp5k.t5 = 2500, 350
+armory.usptorque.t3 = 0
+armory.usptorque.t4 = 1000, 100
+armory.usptorque.t5 = 2500, 350
+armory.remington870.t2 = 0
+armory.remington870.t3 = 600, 60
+armory.remington870.t4 = 1000, 100
+armory.remington870.t5 = 2500, 350
+armory.spas12.t3 = 0
+armory.spas12.t4 = 1000, 100
+armory.spas12.t5 = 2500, 350
+grenade = 80, 8
+smoke_grenade = 60, 6
+mine = 80, 8
+c4 = 100, 10
+rocket_ammo = 100, 10
+silencer = 2500, 350
 # scrap_min/scrap_max: random scraps in each box of this kind when the
 # world opens, inclusive bounds from 0 to 255. Every section carries
 # its own pair; the default 0/0 generates no scraps. A kind with
@@ -236,8 +236,8 @@ silencer = 16, 8
 # to 5 - guns, backpacks and armor included. Absent: 5. An
 # armory weapon with no tier at or below the cap is not drawn.
 [container.wooden-crate]
-scrap_min = 0
-scrap_max = 0
+scrap_min = 7
+scrap_max = 14
 name = Wooden crate
 model = Models/MapObjects/Containers/WoodenCrate.kv6
 category = both
@@ -247,11 +247,11 @@ weight = 3
 # The kind's shelf counts: weapon slots, then equipment slots.
 weapons = 1
 equipment = 2
-max_tier = 5
+max_tier = 4
 
 [container.trash-box]
-scrap_min = 0
-scrap_max = 0
+scrap_min = 3
+scrap_max = 19
 name = Trash box
 model = Models/MapObjects/Containers/TrashBox.kv6
 category = both
@@ -263,8 +263,8 @@ equipment = 2
 max_tier = 5
 
 [container.metal-crate]
-scrap_min = 0
-scrap_max = 0
+scrap_min = 9
+scrap_max = 19
 name = Metal crate
 model = Models/MapObjects/Containers/MetalCrate.kv6
 category = both
@@ -280,8 +280,8 @@ max_tier = 5
 # It holds every weapon at its top tier and every item of the
 # mode, for the debug phases.
 [container.debug-crate]
-scrap_min = 0
-scrap_max = 0
+scrap_min = 27589
+scrap_max = 86543
 name = Debug Crate
 model = Models/MapObjects/Containers/MetalCrate.kv6
 category = both
@@ -293,8 +293,8 @@ equipment = 25
 max_tier = 5
 
 [container.metal-cabinet]
-scrap_min = 0
-scrap_max = 0
+scrap_min = 11
+scrap_max = 21
 name = Metal cabinet
 model = Models/MapObjects/Containers/MetalCabinet.kv6
 category = inside
@@ -313,8 +313,8 @@ max_tier = 5
 # fells them, and they lend the map their cells until
 # then.
 [container.wooden-commode]
-scrap_min = 0
-scrap_max = 0
+scrap_min = 4
+scrap_max = 12
 name = Wooden commode
 model = Models/MapObjects/Containers/WoodenCommode.kv6
 category = inside
@@ -327,8 +327,8 @@ equipment = 2
 max_tier = 5
 
 [container.wooden-wardrobe]
-scrap_min = 0
-scrap_max = 0
+scrap_min = 7
+scrap_max = 17
 name = Wooden wardrobe
 model = Models/MapObjects/Containers/WoodenWardrobe.kv6
 category = inside
@@ -776,14 +776,14 @@ sink = 3.0
 # feeds on (4 light ammo, 5 heavy ammo, 26 shotgun shells).
 # t<tier>.delay: seconds between shots. t<tier>.clip: the magazine, a byte on the wire: 255 at most.
 # t<tier>.stock: the pouch the ammo item holds. t<tier>.reload:
-# seconds a reload takes. t<tier>.slow: 1 when the gun slows the
-# walk. t<tier>.damage: torso, head, arms, legs. t<tier>.recoil:
+# seconds a reload takes. t<tier>.slow: 1 when 1 single ammo gets reloaded at a time (shotguns, RPG).
+# t<tier>.damage: torso, head, arms, legs. t<tier>.recoil:
 # the kick. t<tier>.radius: how far a shot carries at full strength.
 # silencer: 0/1 whether the weapon takes a mountable silencer,
 # then the silenced shot's sound radius: over 1, a radius in
 # blocks; 1 or less, the fraction of the tier's own radius
 # (0.25: a quarter as far). A weapon whose model already wears
-# a suppressor (USP Torque, MP5K) stays at 0.
+# a suppressor (USP Stealth, MP5 Stealth) stays at 0.
 # DEBUG: all 16 temporarily compatible for first-person muzzle calibration.
 # name: the name the interface shows. description: the loot
 # tooltip's one line. Both mirror the table's own word,
@@ -1072,7 +1072,7 @@ t5.radius = 146
 [armory.m134minigun]
 name = M134Minigun
 tiers = 5
-description = Rotary minigun.
+description = Rotary minigun. Spits more lead than a bullet factory, but the recoil makes it hard to aim.
 zoom = 0.8
 silencer = 1, 0.25
 t5.delay = 0.08
