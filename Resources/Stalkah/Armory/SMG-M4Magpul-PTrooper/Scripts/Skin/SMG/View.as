@@ -506,7 +506,7 @@ namespace spades {
 			}
 
 			// hands
-			DrawDebugSilencer(eyeMatrix * mat, eyeMatrix * MuzzlePosition);
+			DrawDebugSilencer(eyeMatrix * mat, eyeMatrix * mat * (Vector3(0.0F, 0.65F, -0.085F) * (1.0F / globalScale)));
 
 			LeftHandPosition = leftHand;
 			RightHandPosition = rightHand;

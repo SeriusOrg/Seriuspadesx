@@ -690,6 +690,7 @@
 			}
 			
 				
+			DrawDebugSilencer(weapMatrix, weapMatrix * muzzleAttachment);
 	}
 		void AddToScene() {
 			if (cg_pngScope.BoolValue and AimDownSightStateSmooth > 0.99F) {
@@ -749,7 +750,8 @@
 				renderer.AddModel(sightModel2, param); // front
 				}
 
-			DrawDebugSilencer(eyeMatrix * mat, eyeMatrix * MuzzlePosition);
+			if (reloadProgress >= 1.0F)
+				DrawDebugSilencer(weapMatrix, weapMatrix * muzzleAttachment);
 
 			LeftHandPosition = leftHand;
 			RightHandPosition = rightHand;

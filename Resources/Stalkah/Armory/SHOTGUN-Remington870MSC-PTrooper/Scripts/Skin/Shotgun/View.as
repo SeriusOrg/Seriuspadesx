@@ -465,7 +465,7 @@ namespace spades {
 				DrawReflexSight3D(dotReflex ? ballImage : reflexImage, weapMatrix * sightPos, reflexSize, Vector3(0, 1, 0));
 			}
 
-			DrawDebugSilencer(eyeMatrix * mat, eyeMatrix * MuzzlePosition);
+			DrawDebugSilencer(weapMatrix, weapMatrix * (Vector3(0.0F, 0.55F, -0.075F) * (1.0F / globalScale)));
 
 			LeftHandPosition = leftHand;
 			RightHandPosition = rightHand;

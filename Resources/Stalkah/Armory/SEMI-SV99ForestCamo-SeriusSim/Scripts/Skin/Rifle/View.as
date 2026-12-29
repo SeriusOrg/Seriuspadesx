@@ -865,7 +865,18 @@ namespace spades {
 				renderer.ColorOpaque = Vector3(1.0F, 1.0F, 1.0F);
 			}
 
-			DrawDebugSilencer(weapMatrix * gunDelta, eyeMatrix * MuzzlePosition);
+			Matrix4 restGunTune = CreateScaleMatrix(0.5F)
+				* CreateTranslateMatrix(-0.5F, 0.0F, 0.0F)
+				* CreateEulerAnglesMatrix(Vector3(0, rad(3), 0))
+				* CreateTranslateMatrix(Vector3(-2.0F, -8.0F, 3.0F))
+				* CreateScaleMatrix(0.45F);
+			Matrix4 restGunDelta = restGunTune
+				* CreateTranslateMatrix(0.5F, 0.0F, 0.0F)
+				* CreateScaleMatrix(2.0F);
+			Vector3 muzzleLocal = restGunDelta.Inverted
+				* (Vector3(0.0F, 0.55F, -0.175F) * (1.0F / globalScale));
+			DrawDebugSilencer(weapMatrix * gunDelta,
+				weapMatrix * gunDelta * muzzleLocal);
 
 			LeftHandPosition = leftHand;
 			RightHandPosition = rightHand;

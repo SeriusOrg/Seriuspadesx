@@ -1033,7 +1033,7 @@
 				renderer.AddModel(bulletcyl, param);
 			}
 	
-			DrawDebugSilencer(eyeMatrix * mat, eyeMatrix * MuzzlePosition);
+			DrawDebugSilencer(eyeMatrix * mat, eyeMatrix * mat * muzzleAttachment);
 
 			LeftHandPosition = leftHand;
 			RightHandPosition = rightHand;

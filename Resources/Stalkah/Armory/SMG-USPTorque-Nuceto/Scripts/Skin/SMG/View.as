@@ -505,7 +505,7 @@ namespace spades {
 				renderer.AddModel(charmModel, param);
 			}
 
-			DrawDebugSilencer(eyeMatrix * mat, eyeMatrix * MuzzlePosition);
+			DrawDebugSilencer(eyeMatrix * mat, eyeMatrix * mat * (Vector3(0.0F, usp_spr.BoolValue ? 0.55F : 0.25F, -0.1F) * (1.0F / globalScale)));
 
 			LeftHandPosition = leftHand;
 			RightHandPosition = rightHand;

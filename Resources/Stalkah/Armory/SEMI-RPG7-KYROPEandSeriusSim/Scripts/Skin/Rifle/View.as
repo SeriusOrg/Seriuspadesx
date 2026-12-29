@@ -1033,7 +1033,7 @@ namespace spades {
 				}
 			}
 
-			DrawDebugSilencer(weapMatrix, eyeMatrix * MuzzlePosition);
+			DrawDebugSilencer(weapMatrix, weapMatrix * (rocketSeat + Vector3(0.0F, -weaponBackOffset, -weaponRaiseOffset)));
 
 			LeftHandPosition = leftHand;
 			RightHandPosition = rightHand;

@@ -570,7 +570,7 @@
 				DrawReflexSight3D(dotReflex ? ballImage : reflexImage, weapMatrix * sightPos, reflexSize);
 			}
 
-			DrawDebugSilencer(eyeMatrix * mat, eyeMatrix * MuzzlePosition);
+			DrawDebugSilencer(eyeMatrix * mat, eyeMatrix * mat * (Vector3(-0.02F,  mp5_sp.BoolValue ? 0.45F : 0.3F, -0.085F) * (1.0F / globalScale)));
 
 			LeftHandPosition = leftHand;
 			RightHandPosition = rightHand;
