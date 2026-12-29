@@ -106,39 +106,39 @@ DEFINE_SPADES_SETTING(cg_ballistaMuzzleY, "0");
 DEFINE_SPADES_SETTING(cg_ballistaMuzzleZ, "0");
 // kar98k
 DEFINE_SPADES_SETTING(cg_kar98kMuzzleX, "0");
-DEFINE_SPADES_SETTING(cg_kar98kMuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_kar98kMuzzleY, "0.1");
 DEFINE_SPADES_SETTING(cg_kar98kMuzzleZ, "0");
 // m14
 DEFINE_SPADES_SETTING(cg_m14MuzzleX, "0");
-DEFINE_SPADES_SETTING(cg_m14MuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_m14MuzzleY, "0.5");
 DEFINE_SPADES_SETTING(cg_m14MuzzleZ, "0");
 // rpg7
 DEFINE_SPADES_SETTING(cg_rpg7MuzzleX, "0");
 DEFINE_SPADES_SETTING(cg_rpg7MuzzleY, "0");
 DEFINE_SPADES_SETTING(cg_rpg7MuzzleZ, "0");
 // riflolver
-DEFINE_SPADES_SETTING(cg_riflolverMuzzleX, "0");
+DEFINE_SPADES_SETTING(cg_riflolverMuzzleX, "-0.01");
 DEFINE_SPADES_SETTING(cg_riflolverMuzzleY, "0");
 DEFINE_SPADES_SETTING(cg_riflolverMuzzleZ, "0");
 // sv99
 DEFINE_SPADES_SETTING(cg_sv99MuzzleX, "0");
-DEFINE_SPADES_SETTING(cg_sv99MuzzleY, "0");
-DEFINE_SPADES_SETTING(cg_sv99MuzzleZ, "0");
+DEFINE_SPADES_SETTING(cg_sv99MuzzleY, "0.5");
+DEFINE_SPADES_SETTING(cg_sv99MuzzleZ, "-0.075");
 // usptorque
 DEFINE_SPADES_SETTING(cg_usptorqueMuzzleX, "0");
 DEFINE_SPADES_SETTING(cg_usptorqueMuzzleY, "0");
 DEFINE_SPADES_SETTING(cg_usptorqueMuzzleZ, "0");
 // remington870
-DEFINE_SPADES_SETTING(cg_remington870MuzzleX, "0");
-DEFINE_SPADES_SETTING(cg_remington870MuzzleY, "0");
-DEFINE_SPADES_SETTING(cg_remington870MuzzleZ, "0");
+DEFINE_SPADES_SETTING(cg_remington870MuzzleX, "0.006");
+DEFINE_SPADES_SETTING(cg_remington870MuzzleY, "0.4");
+DEFINE_SPADES_SETTING(cg_remington870MuzzleZ, "0.015");
 // spas12
 DEFINE_SPADES_SETTING(cg_spas12MuzzleX, "0");
-DEFINE_SPADES_SETTING(cg_spas12MuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_spas12MuzzleY, "0.3");
 DEFINE_SPADES_SETTING(cg_spas12MuzzleZ, "0");
 // ak47
 DEFINE_SPADES_SETTING(cg_ak47MuzzleX, "0");
-DEFINE_SPADES_SETTING(cg_ak47MuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_ak47MuzzleY, "0.2");
 DEFINE_SPADES_SETTING(cg_ak47MuzzleZ, "0");
 // aug
 DEFINE_SPADES_SETTING(cg_augMuzzleX, "0");
@@ -146,27 +146,27 @@ DEFINE_SPADES_SETTING(cg_augMuzzleY, "0");
 DEFINE_SPADES_SETTING(cg_augMuzzleZ, "0");
 // brengun
 DEFINE_SPADES_SETTING(cg_brengunMuzzleX, "0");
-DEFINE_SPADES_SETTING(cg_brengunMuzzleY, "0");
-DEFINE_SPADES_SETTING(cg_brengunMuzzleZ, "0");
+DEFINE_SPADES_SETTING(cg_brengunMuzzleY, "0.25");
+DEFINE_SPADES_SETTING(cg_brengunMuzzleZ, "-0.01");
 // krissvector
 DEFINE_SPADES_SETTING(cg_krissvectorMuzzleX, "0");
-DEFINE_SPADES_SETTING(cg_krissvectorMuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_krissvectorMuzzleY, "0.3");
 DEFINE_SPADES_SETTING(cg_krissvectorMuzzleZ, "0");
 // m134minigun
 DEFINE_SPADES_SETTING(cg_m134minigunMuzzleX, "0");
-DEFINE_SPADES_SETTING(cg_m134minigunMuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_m134minigunMuzzleY, "1");
 DEFINE_SPADES_SETTING(cg_m134minigunMuzzleZ, "0");
 // m4magpul
 DEFINE_SPADES_SETTING(cg_m4magpulMuzzleX, "0");
-DEFINE_SPADES_SETTING(cg_m4magpulMuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_m4magpulMuzzleY, "0.2");
 DEFINE_SPADES_SETTING(cg_m4magpulMuzzleZ, "0");
 // mp5k
 DEFINE_SPADES_SETTING(cg_mp5kMuzzleX, "0");
-DEFINE_SPADES_SETTING(cg_mp5kMuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_mp5kMuzzleY, "0.1");
 DEFINE_SPADES_SETTING(cg_mp5kMuzzleZ, "0");
 
 namespace {
-constexpr float kDebugSilencerScale = 0.30F / 242.0F;
+constexpr float kDebugSilencerScale = 0.39F / 242.0F; // 0.30 m + 30%
 
 spades::Vector3 ApplyArmoryMuzzleOffset(int armory, const spades::Matrix4 &eyeMatrix,
                                        const spades::Vector3 &position) {
@@ -1586,21 +1586,51 @@ namespace spades {
 				interface.SetEyeMatrix(eyeMatrix);
 				interface.SetSwing(viewWeaponSway);
 			}
+			std::vector<std::pair<std::string, Matrix4>> debugSilencerDrawn;
+			const bool drawDebugSilencer =
+			  p.IsLocalPlayer() && !IsVRHandsView() && currentTool == Player::ToolWeapon &&
+			  aimDownState <= 0.99F && w.IsSilenced() && w.GetArmory() >= 0 &&
+			  w.GetArmory() < training::armory::kWeaponCount;
+			if (drawDebugSilencer)
+				sandboxedRenderer->SetModelCapture(&debugSilencerDrawn);
 			{
 				ScriptIToolSkin interface(curSkin);
 				interface.AddToScene();
 			}
-			// Temporary debug: draw a silencer at the calibrated first-person muzzle.
-			if (p.IsLocalPlayer() && !IsVRHandsView() && currentTool == Player::ToolWeapon &&
-			    w.IsSilenced() && w.GetArmory() >= 0 &&
-			    w.GetArmory() < training::armory::kWeaponCount) {
-				Handle<IModel> silencer = renderer.RegisterModel("Armory/Supressor.kv6");
+			if (drawDebugSilencer)
+				sandboxedRenderer->SetModelCapture(nullptr);
+			// Temporary debug: rigidly follow the drawn weapon, without extra sway smoothing.
+			if (drawDebugSilencer) {
+				Matrix4 weaponMatrix = eyeMatrix;
+				float bestScore = 0.F;
+				for (const auto& drawn : debugSilencerDrawn) {
+					Handle<IModel> model = renderer.RegisterModel(drawn.first.c_str());
+					if (!model)
+						continue;
+					const AABB3 bounds = model->GetBoundingBox();
+					const Vector3 extents = bounds.max - bounds.min;
+					const Matrix4& matrix = drawn.second;
+					const float score =
+					  extents.x * extents.x * matrix.GetAxis(0).GetSquaredLength() +
+					  extents.y * extents.y * matrix.GetAxis(1).GetSquaredLength() +
+					  extents.z * extents.z * matrix.GetAxis(2).GetSquaredLength();
+					if (score > bestScore) {
+						bestScore = score;
+						weaponMatrix = matrix;
+					}
+				}
+				Vector3 axis0 = weaponMatrix.GetAxis(0);
+				Vector3 axis1 = weaponMatrix.GetAxis(1);
+				Vector3 axis2 = weaponMatrix.GetAxis(2);
+				if (axis0.GetSquaredLength() > 1.0E-12F) axis0 = axis0.Normalize();
+				if (axis1.GetSquaredLength() > 1.0E-12F) axis1 = axis1.Normalize();
+				if (axis2.GetSquaredLength() > 1.0E-12F) axis2 = axis2.Normalize();
 				const Vector3 muzzle = GetMuzzlePositionInFirstPersonView();
 				const Vector3 anchor = MakeVector3(-1.5F, 460.0F, -166.5F);
+				Handle<IModel> silencer = renderer.RegisterModel("Armory/Supressor.kv6");
 				ModelRenderParam silencerParam;
 				silencerParam.matrix =
-				  Matrix4::FromAxis(eyeMatrix.GetAxis(0), eyeMatrix.GetAxis(1),
-				                    eyeMatrix.GetAxis(2), muzzle) *
+				  Matrix4::FromAxis(axis0, axis1, axis2, muzzle) *
 				  Matrix4::Scale(kDebugSilencerScale) *
 				  Matrix4::Translate(anchor * -1.0F);
 				silencerParam.depthHack = true;
