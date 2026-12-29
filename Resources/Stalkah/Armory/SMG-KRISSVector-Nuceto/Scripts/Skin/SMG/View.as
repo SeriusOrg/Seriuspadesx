@@ -284,8 +284,8 @@
 		}
 
 		void Draw2D() {
-			// Draw the red dot only for model-visible iron sights.
-			if (not cg_pngScope.BoolValue and AimDownSightStateSmooth > 0.99F) {
+			// Always use model-visible iron sights and never draw the PNG scope.
+			if (AimDownSightStateSmooth > 0.99F) {
 				float sw = renderer.ScreenWidth;
 				float sh = renderer.ScreenHeight;
 
@@ -305,12 +305,6 @@
 		Vector3 MuzzlePosition { get { return GetKrissGunMatrix() * muzzleAttachment; } }
 
 		void AddToScene() {
-			if (cg_pngScope.BoolValue and AimDownSightStateSmooth > 0.99F) {
-				LeftHandPosition = Vector3(0.0F, 0.0F, 0.0F);
-				RightHandPosition = Vector3(0.0F, 0.0F, 0.0F);
-				return;
-			}
-			
 			Matrix4 gunMatrix = GetKrissGunMatrix();
 			Matrix4 weapMatrix = eyeMatrix * gunMatrix;
 
