@@ -751,7 +751,7 @@
 				renderer.AddModel(charmModel, charmParam);
 			}
 
-			DrawDebugSilencer(eyeMatrix * mat, eyeMatrix * MuzzlePosition);
+			DrawDebugSilencer(weapMatrix, weapMatrix * muzzleAttachment);
 
 			LeftHandPosition = leftHand;
 			RightHandPosition = rightHand;

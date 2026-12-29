@@ -28,7 +28,7 @@
 		// Live iron-sight offset, applied progressively during ADS.
 		private ConfigItem cg_krissIronPosX("cg_krissIronPosX", "0.0035");
 		private ConfigItem cg_krissIronPosY("cg_krissIronPosY", "-0.27");
-		private ConfigItem cg_krissIronPosZ("cg_krissIronPosZ", "-0.04");
+		private ConfigItem cg_krissIronPosZ("cg_krissIronPosZ", "0");
 		// Live magazine seat relative to the gun body, in model voxels.
 		// Default seat: X=0, Y=50, Z=50.
 		private Vector3 muzzleAttachment = Vector3(0.0F, 125.75758F, -60.30303F);

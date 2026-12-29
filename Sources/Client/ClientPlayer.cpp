@@ -100,9 +100,9 @@ DEFINE_SPADES_SETTING(cg_trueAimDownSight, "1");
 // On by default since 0.4.0: a shot with no flash looked broken
 DEFINE_SPADES_SETTING(cg_muzzleFire, "1");
 // Live AUG muzzle/debug-silencer calibration: X right, Y forward, Z up.
-DEFINE_SPADES_SETTING(cg_augMuzzleX, "0");
-DEFINE_SPADES_SETTING(cg_augMuzzleY, "0");
-DEFINE_SPADES_SETTING(cg_augMuzzleZ, "0");
+DEFINE_SPADES_SETTING(cg_augMuzzleX, "0.008");
+DEFINE_SPADES_SETTING(cg_augMuzzleY, "0.1");
+DEFINE_SPADES_SETTING(cg_augMuzzleZ, "0.04");
 
 
 namespace {
