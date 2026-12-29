@@ -276,6 +276,8 @@
 			param.matrix = eyeMatrix * magazineMatrix;
 			renderer.AddModel(magazineModel, param);
 			
+			DrawDebugSilencer(eyeMatrix * mat, eyeMatrix * MuzzlePosition);
+
 			LeftHandPosition = leftHand;
 			RightHandPosition = rightHand;
 		}

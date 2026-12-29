@@ -230,6 +230,30 @@ namespace spades {
 			return ctx->GetReturnByte() != 0;
 		}
 
+		ScriptIWeaponSkin5::ScriptIWeaponSkin5(asIScriptObject* obj) : obj(obj) {
+			SPAssert(obj);
+			SPAssert(obj->GetObjectType());
+		}
+
+		bool ScriptIWeaponSkin5::ImplementsInterface() {
+			return obj->GetObjectType()->Implements(
+			  obj->GetEngine()->GetTypeInfoByName("IWeaponSkin5"));
+		}
+
+		void ScriptIWeaponSkin5::SetDebugSilencer(bool enabled, Vector3 offset) {
+			SPADES_MARK_FUNCTION_DEBUG();
+			static ScriptFunction func("IWeaponSkin5", "void SetDebugSilencer(bool, Vector3)");
+			ScriptContextHandle ctx = func.Prepare();
+			int r;
+			r = ctx->SetObject((void*)obj);
+			ScriptManager::CheckError(r);
+			r = ctx->SetArgByte(0, enabled ? 1 : 0);
+			ScriptManager::CheckError(r);
+			r = ctx->SetArgObject(1, &offset);
+			ScriptManager::CheckError(r);
+			ctx.ExecuteChecked();
+		}
+
 		class IWeaponSkinRegistrar : public ScriptObjectRegistrar {
 		public:
 			IWeaponSkinRegistrar() : ScriptObjectRegistrar("IWeaponSkin") {}
@@ -246,6 +270,8 @@ namespace spades {
 						r = eng->RegisterInterface("IWeaponSkin3");
 						manager->CheckError(r);
 						r = eng->RegisterInterface("IWeaponSkin4");
+						manager->CheckError(r);
+						r = eng->RegisterInterface("IWeaponSkin5");
 						manager->CheckError(r);
 						break;
 					case PhaseObjectMember:
@@ -275,6 +301,8 @@ namespace spades {
 						r = eng->RegisterInterfaceMethod("IWeaponSkin3", "Vector3 get_CaseEjectPosition()");
 						manager->CheckError(r);
 						r = eng->RegisterInterfaceMethod("IWeaponSkin4", "bool ReloadAborted(float)");
+						manager->CheckError(r);
+						r = eng->RegisterInterfaceMethod("IWeaponSkin5", "void SetDebugSilencer(bool, Vector3)");
 						manager->CheckError(r);
 						break;
 					default: break;

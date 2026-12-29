@@ -1033,6 +1033,8 @@ namespace spades {
 				}
 			}
 
+			DrawDebugSilencer(weapMatrix, eyeMatrix * MuzzlePosition);
+
 			LeftHandPosition = leftHand;
 			RightHandPosition = rightHand;
 		}

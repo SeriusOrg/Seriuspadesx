@@ -1022,6 +1022,8 @@ namespace spades {
 				renderer.AddModel(charmModel, param);
 			}
 
+			DrawDebugSilencer(weapMatrix, eyeMatrix * MuzzlePosition);
+
 			LeftHandPosition = leftHand;
 			RightHandPosition = rightHand;
 		}

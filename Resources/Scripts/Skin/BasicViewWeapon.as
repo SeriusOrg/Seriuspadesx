@@ -76,7 +76,7 @@ namespace spades {
 		}
 	}
 
-	class BasicViewWeapon : IToolSkin, IViewToolSkin, IWeaponSkin, IWeaponSkin2, IWeaponSkin3 {
+	class BasicViewWeapon : IToolSkin, IViewToolSkin, IWeaponSkin, IWeaponSkin2, IWeaponSkin3, IWeaponSkin5 {
 		protected float time;
 
 		// IToolSkin
@@ -198,6 +198,50 @@ namespace spades {
 		// IWeaponSkin3
 		Vector3 MuzzlePosition { get { return GetViewWeaponMatrix() * Vector3(0.0F, 0.35F, -0.05F); } }
 		Vector3 CaseEjectPosition { get { return GetViewWeaponMatrix() * Vector3(0.0F, -0.1F, -0.05F); } }
+
+		// IWeaponSkin5: temporary STALKAH debug silencer. Both arguments are in
+		// world space; weaponMatrix is the very matrix drawing the gun body.
+		protected bool debugSilencerEnabled = false;
+		protected Vector3 debugSilencerOffset = Vector3(0.0F, 0.0F, 0.0F);
+		protected Model@ debugSilencerModel;
+
+		void SetDebugSilencer(bool enabled, Vector3 offset) {
+			debugSilencerEnabled = enabled;
+			debugSilencerOffset = offset;
+		}
+
+		void DrawDebugSilencer(Matrix4 weaponMatrix, Vector3 muzzlePosition) {
+			if (!debugSilencerEnabled or AimDownSightStateSmooth > 0.99F)
+				return;
+
+			Vector3 axis0 = weaponMatrix.GetAxis(0);
+			Vector3 axis1 = weaponMatrix.GetAxis(1);
+			Vector3 axis2 = weaponMatrix.GetAxis(2);
+			if (axis0.GetSquaredLength() < 0.000001F or
+				axis1.GetSquaredLength() < 0.000001F or
+				axis2.GetSquaredLength() < 0.000001F)
+				return;
+			axis0 = axis0.Normalized;
+			axis1 = axis1.Normalized;
+			axis2 = axis2.Normalized;
+
+			// The calibrated offset is right/forward/up; weapon axes are left/forward/down.
+			Vector3 offset = Vector3(-debugSilencerOffset.x,
+				debugSilencerOffset.y, -debugSilencerOffset.z);
+			Vector3 muzzle = muzzlePosition + axis0 * offset.x +
+				axis1 * offset.y + axis2 * offset.z;
+
+			if (debugSilencerModel is null)
+				@debugSilencerModel = renderer.RegisterModel("Armory/Supressor.kv6");
+
+			ModelRenderParam param;
+			param.matrix = CreateMatrixFromAxes(axis0, axis1, axis2, muzzle)
+				* CreateScaleMatrix(0.39F / 242.0F) // 0.30 m + 30%
+				* CreateTranslateMatrix(Vector3(1.5F, -460.0F, 166.5F));
+			param.depthHack = true;
+			param.castShadow = false;
+			renderer.AddModel(debugSilencerModel, param);
+		}
 
 		protected Renderer@ renderer;
 

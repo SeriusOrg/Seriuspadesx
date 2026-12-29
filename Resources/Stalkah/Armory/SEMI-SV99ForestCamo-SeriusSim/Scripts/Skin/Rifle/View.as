@@ -865,6 +865,8 @@ namespace spades {
 				renderer.ColorOpaque = Vector3(1.0F, 1.0F, 1.0F);
 			}
 
+			DrawDebugSilencer(weapMatrix * gunDelta, eyeMatrix * MuzzlePosition);
+
 			LeftHandPosition = leftHand;
 			RightHandPosition = rightHand;
 		}

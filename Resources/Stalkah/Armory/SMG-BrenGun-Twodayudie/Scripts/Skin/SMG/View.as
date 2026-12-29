@@ -749,6 +749,8 @@
 				renderer.AddModel(sightModel2, param); // front
 				}
 
+			DrawDebugSilencer(eyeMatrix * mat, eyeMatrix * MuzzlePosition);
+
 			LeftHandPosition = leftHand;
 			RightHandPosition = rightHand;
 			

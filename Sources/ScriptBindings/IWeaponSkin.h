@@ -80,5 +80,17 @@ namespace spades {
 			bool ImplementsInterface();
 			bool ReloadAborted(float progress);
 		};
+
+		/** Optional STALKAH debug attachment. The offset uses the eye's
+		 * right/forward/up convention, in metres. Skins draw the model with
+		 * their own current weapon matrix, so reload and sprint stay rigid. */
+		class ScriptIWeaponSkin5 {
+			asIScriptObject* obj;
+
+		public:
+			ScriptIWeaponSkin5(asIScriptObject* obj);
+			bool ImplementsInterface();
+			void SetDebugSilencer(bool enabled, Vector3 offset);
+		};
 	} // namespace client
 } // namespace spades

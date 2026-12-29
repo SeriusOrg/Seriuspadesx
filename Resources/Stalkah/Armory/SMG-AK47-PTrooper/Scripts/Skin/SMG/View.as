@@ -522,6 +522,8 @@
 				DrawReflexSight3D(ballImage, weapMatrix * sightPos, reflexSize);
 			}
 
+			DrawDebugSilencer(eyeMatrix * mat, eyeMatrix * MuzzlePosition);
+
 			LeftHandPosition = leftHand;
 			RightHandPosition = rightHand;
 		}
