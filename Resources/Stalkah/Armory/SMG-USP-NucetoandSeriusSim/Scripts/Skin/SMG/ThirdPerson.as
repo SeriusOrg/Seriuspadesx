@@ -211,7 +211,7 @@ namespace spades {
 				return;
 			}
 
-			Matrix4 mat = CreateScaleMatrix(0.05F + 0.001F); // make model a little bigger to stop z-fighting
+			Matrix4 mat = CreateScaleMatrix((0.05F + 0.001F) * 0.5F); // the USP KV6 is authored at twice the stock resolution
 			mat = mat * CreateScaleMatrix(-1, -1, 1);
 
 			Vector3 trans = Vector3(0.4F, -0.9F, 0.0F);

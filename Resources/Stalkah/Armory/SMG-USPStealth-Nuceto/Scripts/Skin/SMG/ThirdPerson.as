@@ -85,7 +85,7 @@ namespace spades {
 		USPStealthThirdPersonSMGSkin(Renderer@ r, AudioDevice@ dev) {
 			@renderer = r;
 			@audioDevice = dev;
-			@model = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/weapon.kv6"));
+			@model = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Weapon.kv6"));
 			@vrGunModel = renderer.RegisterModel("Models/Weapons/SMG/WeaponNoMagazine.kv6");
 			@vrPartModel = renderer.RegisterModel("Models/Weapons/SMG/Magazine.kv6");
 			@vrRearSightModel = renderer.RegisterModel("Models/Weapons/SMG/SightRear.kv6");
@@ -211,7 +211,7 @@ namespace spades {
 				return;
 			}
 
-			Matrix4 mat = CreateScaleMatrix(0.05F + 0.001F); // make model a little bigger to stop z-fighting
+			Matrix4 mat = CreateScaleMatrix((0.05F + 0.001F) * 0.5F); // the USP KV6 is authored at twice the stock resolution
 			mat = mat * CreateScaleMatrix(-1, -1, 1);
 
 			Vector3 trans = Vector3(0.4F, -0.9F, 0.0F);
