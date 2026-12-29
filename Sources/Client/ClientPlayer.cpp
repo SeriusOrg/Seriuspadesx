@@ -256,9 +256,9 @@ spades::Vector3 ApplyArmoryMuzzleOffset(int armory, const spades::Matrix4 &eyeMa
 			return position;
 	}
 	// GetEyeMatrix uses left/forward/down; expose right/forward/up instead.
-	return position - eyeMatrix.GetAxis(0) * offset.GetX() +
-	       eyeMatrix.GetAxis(1) * offset.GetY() -
-	       eyeMatrix.GetAxis(2) * offset.GetZ();
+	return position - eyeMatrix.GetAxis(0) * offset.x +
+	       eyeMatrix.GetAxis(1) * offset.y -
+	       eyeMatrix.GetAxis(2) * offset.z;
 }
 } // namespace
 
