@@ -64,8 +64,8 @@ struct ContainerKind {
     int weapon_slots = 1;
     int equipment_slots = 2;
     // Random scraps left in each box of this kind when the world opens.
-    // Zero/zero, the default, leaves no scraps. The wire stack is one byte,
-    // so both bounds are capped to 255.
+    // Zero/zero, the default, leaves no scraps. Scrap stacks use a 32-bit
+    // wire count, capped here to one million; other item stacks are unchanged.
     int scrap_min = 0;
     int scrap_max = 0;
     // The highest loot tier this kind can draw, 1..5: guns,
@@ -322,14 +322,20 @@ private:
     // Scrap economy commands. Every value and capacity is checked again on
     // the server; the client only displays the last table it received.
     void add_scraps(int player, uint32_t amount);
-    uint32_t scrap_stack_value(uint8_t item, uint8_t count) const;
+    uint32_t scrap_stack_value(uint8_t item, uint32_t count) const;
     bool can_craft(int player, uint8_t item) const;
-    bool recycle(int player, int index, uint8_t item, uint8_t count);
+    bool recycle(int player, int index, uint8_t item, uint32_t count);
     bool scrap_all(int player, int box);
     bool craft(int player, uint8_t item);
-    // Replaces one exact pocket gun with its next active tier, preserving its
-    // slot, instance flags and current magazine (capped to the new clip).
-    bool upgrade(int player, int index, uint8_t item, uint8_t count,
+    // Negative slots name the carried backpack, worn vest and worn helmet.
+    // Nonnegative slots name an exact pocket gun, as before.
+    static constexpr int kUpgradeBackpack = -2;
+    static constexpr int kUpgradeVest = -3;
+    static constexpr int kUpgradeHelmet = -4;
+    // Replaces one exact carried gun or equipment copy with its immediately
+    // following tier. Guns keep their slot, flags and capped magazine; armor
+    // keeps its remaining durability, capped to the new tier's maximum.
+    bool upgrade(int player, int index, uint8_t item, uint32_t count,
                  bool silenced, uint8_t charm, uint8_t new_item);
     // Moves one item out of the pockets back onto a box's shelves:
     // shelves fill from the pools once at the opening, but a handed

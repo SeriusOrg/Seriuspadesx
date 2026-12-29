@@ -173,15 +173,19 @@ namespace spades {
 				std::uint8_t item;
 				int index;
 			};
-			// A craft tile either creates a plain item (sourceIndex -1)
-			// or upgrades the exact gun copy named by its source fields.
+			// Negative source slots name carried equipment rather than a pocket.
+			static constexpr int kSourceBackpack = -2;
+			static constexpr int kSourceVest = -3;
+			static constexpr int kSourceHelmet = -4;
+			// A craft tile either creates a consumable (sourceItem 0), or
+			// upgrades the exact gun/equipment copy named by its source fields.
 			// The source snapshot lets the server reject a stale click.
 			struct CraftRow {
 				AABB2 rect;
 				std::uint8_t item = 0;
 				int sourceIndex = -1;
 				std::uint8_t sourceItem = 0;
-				std::uint8_t sourceCount = 0;
+				std::uint32_t sourceCount = 0;
 				bool sourceSilenced = false;
 				std::uint8_t sourceCharm = 0;
 			};
@@ -301,8 +305,9 @@ namespace spades {
 			void SayRecycle(int index, std::uint8_t item, int count);
 			void SayScrapAll(int box);
 			void SayCraft(std::uint8_t item);
-			void SayUpgrade(int index, std::uint8_t item, int count, bool silenced,
-			                std::uint8_t charm, std::uint8_t newItem);
+			void SayUpgrade(int index, std::uint8_t item, std::uint32_t count,
+			                bool silenced, std::uint8_t charm,
+			                std::uint8_t newItem);
 			// Whether the picked pocket row is an armory gun with a
 			// silencer, and whether its silencer can return to the
 			// backpack. A silencer currently takes one whole case, so

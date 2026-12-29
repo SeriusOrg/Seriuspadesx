@@ -104,7 +104,7 @@ std::string scrap_key(uint8_t item) {
 
 uint32_t scrap_number(double value) {
     if (!(value > 0.0)) return 0;
-    const double cap = 1000000.0;
+    const double cap = static_cast<double>(proto::kLootScrapStackMax);
     return static_cast<uint32_t>(value > cap ? cap : value);
 }
 
@@ -573,12 +573,12 @@ void Containers::load_tuning(const Toml& toml) {
                                         ? 16
                                         : static_cast<int>(e.second.number);
             else if (e.first == "scrap_min" && e.second.number >= 0)
-                k.scrap_min = e.second.number > 255
-                                  ? 255
+                k.scrap_min = e.second.number > proto::kLootScrapStackMax
+                                  ? static_cast<int>(proto::kLootScrapStackMax)
                                   : static_cast<int>(e.second.number);
             else if (e.first == "scrap_max" && e.second.number >= 0)
-                k.scrap_max = e.second.number > 255
-                                  ? 255
+                k.scrap_max = e.second.number > proto::kLootScrapStackMax
+                                  ? static_cast<int>(proto::kLootScrapStackMax)
                                   : static_cast<int>(e.second.number);
             else if (e.first == "max_tier" && e.second.number >= 1)
                 // The highest tier this kind's shelves can draw;
@@ -1542,7 +1542,7 @@ void Containers::on_start(Host& h) {
                     k.scrap_min, k.scrap_max)(w.rng);
                 if (amount > 0)
                     holds[i].push_back({proto::kLootScraps,
-                                        static_cast<uint8_t>(amount)});
+                                        static_cast<uint32_t>(amount)});
             }
             if (k.name == "Debug Crate") {
                 // Every armory weapon at the top tier its table
@@ -2365,9 +2365,9 @@ bool Containers::on_chat(Host& h, int player, const std::string& text) {
     // window, and a hand that types it works the same. The window's
     // buttons add their verbs on top: " put" hands a thing to a box,
     // " recycle" turns a pocket stack into scraps, " scrap" empties a
-    // box into the purse, " craft" buys an item, " upgrade" replaces a
-    // carried gun by its next tier, and " use" empties a case. Anything
-    // else is not this feature's command.
+    // box into the purse, " craft" buys a consumable, " upgrade" replaces a
+    // carried gun or equipment copy by its next tier, and " use" empties a
+    // case. Anything else is not this feature's command.
     if (text.rfind("/loot", 0) != 0) return false;
     const char* args = text.c_str() + 5;
     char* end = nullptr;
@@ -2403,7 +2403,7 @@ bool Containers::on_chat(Host& h, int player, const std::string& text) {
         if (slot >= 0 && slot < 256 && item > 0 &&
             item < proto::kLootScraps && count >= 0 && count < 256)
             recycle(player, static_cast<int>(slot),
-                    static_cast<uint8_t>(item), static_cast<uint8_t>(count));
+                    static_cast<uint8_t>(item), static_cast<uint32_t>(count));
         return true;
     }
     if (std::strncmp(args, " scrap ", 7) == 0) {
@@ -2425,12 +2425,15 @@ bool Containers::on_chat(Host& h, int player, const std::string& text) {
         const long silenced = std::strtol(end, &end, 10);
         const long charm = std::strtol(end, &end, 10);
         const long new_item = std::strtol(end, nullptr, 10);
-        if (slot >= 0 && slot < 256 && item > 0 &&
+        const bool equipment_slot = slot == kUpgradeBackpack ||
+                                    slot == kUpgradeVest ||
+                                    slot == kUpgradeHelmet;
+        if (((slot >= 0 && slot < 256) || equipment_slot) && item > 0 &&
             item < proto::kLootScraps && count >= 0 && count < 256 &&
             silenced >= 0 && silenced <= 1 && charm >= 0 && charm <= 6 &&
             new_item > 0 && new_item < proto::kLootScraps)
             upgrade(player, static_cast<int>(slot),
-                    static_cast<uint8_t>(item), static_cast<uint8_t>(count),
+                    static_cast<uint8_t>(item), static_cast<uint32_t>(count),
                     silenced != 0, static_cast<uint8_t>(charm),
                     static_cast<uint8_t>(new_item));
         return true;
@@ -2694,7 +2697,7 @@ bool Containers::take_from(std::vector<proto::LootItem>& box_items,
         // does not pile (the medkit, a case of its own) takes a
         // case each; the pockets the backpack has say how many
         // cases fit.
-        const uint8_t cap = proto::loot_stack_max(item);
+        const uint32_t cap = proto::loot_stack_max(item);
         int cases = 0;
         for (const proto::LootItem& held : pockets[player])
             if (proto::loot_is_equipment(held.id)) ++cases;
@@ -2939,7 +2942,7 @@ bool Containers::unmount(int player, int index) {
     // never delete the silencer when the pockets cannot take it back. Fill
     // an existing stack first when the item's cap allows it, otherwise a
     // free equipment case is required. (The silencer's current cap is one.)
-    const uint8_t cap = proto::loot_stack_max(proto::kLootSilencer);
+    const uint32_t cap = proto::loot_stack_max(proto::kLootSilencer);
     int cases = 0;
     int stackRoom = 0;
     for (const proto::LootItem& held : pk) {
@@ -3131,7 +3134,7 @@ void Containers::add_scraps(int player, uint32_t amount) {
         std::min<uint64_t>(total, std::numeric_limits<uint32_t>::max()));
 }
 
-uint32_t Containers::scrap_stack_value(uint8_t item, uint8_t count) const {
+uint32_t Containers::scrap_stack_value(uint8_t item, uint32_t count) const {
     if (item == proto::kLootScraps) return count;
     if (item == 0 || item >= scrap_values.size()) return 0;
     const uint32_t unit = scrap_values[item].recycle;
@@ -3155,27 +3158,11 @@ bool Containers::can_craft(int player, uint8_t item) const {
         !scrap_craftable_tier(item) || item >= scrap_values.size() ||
         scrap_values[item].craft == 0)
         return false;
-    if (item == proto::kLootSpade)
-        return player < static_cast<int>(worn_spade.size()) &&
-               worn_spade[player] == 0;
-    if (proto::loot_is_gun(item)) {
-        int guns = 0;
-        for (const proto::LootItem& held : pockets[player])
-            if (proto::loot_is_gun(held.id)) ++guns;
-        return guns < static_cast<int>(proto::loot_weapon_slots(tiers[player]));
-    }
-    if (proto::loot_is_backpack(item))
-        return proto::loot_tier(item) > tiers[player];
-    if (proto::loot_is_armor(item)) {
-        const std::vector<proto::LootItem>& worn =
-            proto::loot_is_helmet(item) ? worn_helmet : worn_vest;
-        // Crafting never destroys or silently replaces a worn copy. A real
-        // container remains the way to swap armor through take_from.
-        return player < static_cast<int>(worn.size()) &&
-               worn[player].id == 0;
-    }
-    if (!proto::loot_is_equipment(item)) return false;
-    const uint8_t cap = proto::loot_stack_max(item);
+    // Direct crafting creates consumables only. Guns, backpacks and armor
+    // are available exclusively through their sourced next-tier upgrade.
+    if (!proto::loot_is_equipment(item) || proto::loot_is_armor(item))
+        return false;
+    const uint32_t cap = proto::loot_stack_max(item);
     int cases = 0;
     for (const proto::LootItem& held : pockets[player]) {
         if (proto::loot_is_equipment(held.id)) ++cases;
@@ -3199,16 +3186,7 @@ bool Containers::craft(int player, uint8_t item) {
         w.system_chat("Not enough scraps.", p.id);
         return false;
     }
-    uint8_t count = 1;
-    if (proto::loot_is_gun(item))
-        count = gun_clip(item);
-    else if (proto::loot_is_armor(item))
-        count = static_cast<uint8_t>(proto::loot_armor_durability(
-            proto::loot_tier(item)));
-    proto::LootItem entry{item, count, 0};
-    if (proto::loot_is_gun(item))
-        entry.flags = proto::loot_with_charm(entry.flags, random_charm());
-    std::vector<proto::LootItem> output(1, entry);
+    std::vector<proto::LootItem> output(1, proto::LootItem{item, 1, 0});
     // Deduct before take_from so its inventory answer already carries the
     // new purse. Any unexpected rejection rolls the charge back.
     scraps[player] -= cost;
@@ -3222,14 +3200,66 @@ bool Containers::craft(int player, uint8_t item) {
     return true;
 }
 
-bool Containers::upgrade(int player, int index, uint8_t item, uint8_t count,
+bool Containers::upgrade(int player, int index, uint8_t item, uint32_t count,
                          bool silenced, uint8_t charm, uint8_t new_item) {
     if (player < 0 || player >= static_cast<int>(pockets.size()) ||
-        index < 0 || index >= static_cast<int>(pockets[player].size()))
+        index >= static_cast<int>(pockets[player].size()))
         return false;
     if (!w.players[player]) return false;
     Player& p = *w.players[player];
     if (!p.playing() || p.zombie || !p.alive) return false;
+
+    if (index == kUpgradeBackpack || index == kUpgradeVest ||
+        index == kUpgradeHelmet) {
+        const bool backpack = index == kUpgradeBackpack;
+        const bool category =
+            backpack ? proto::loot_is_backpack(item)
+                     : (index == kUpgradeVest ? proto::loot_is_vest(item)
+                                              : proto::loot_is_helmet(item));
+        std::vector<proto::LootItem>& worn =
+            index == kUpgradeHelmet ? worn_helmet : worn_vest;
+        if (!category || (!backpack && player >= static_cast<int>(worn.size())))
+            return false;
+        const proto::LootItem held =
+            backpack
+                ? proto::LootItem{proto::loot_backpack_id(tiers[player]), 1, 0}
+                : worn[player];
+        if (held.id != item || held.count != count ||
+            ((held.flags & proto::kLootFlagSilenced) != 0) != silenced ||
+            proto::loot_charm(held.flags) != charm) {
+            w.system_chat("Equipment changed; please try again.", p.id);
+            return false;
+        }
+        const uint8_t target = proto::loot_next_equipment_id(item);
+        if (target == 0 || target != new_item ||
+            !scrap_craftable_tier(new_item) || new_item >= scrap_values.size() ||
+            scrap_values[new_item].craft == 0) {
+            w.system_chat("This equipment cannot be upgraded further.", p.id);
+            return false;
+        }
+        const uint32_t cost = scrap_values[new_item].craft;
+        if (player >= static_cast<int>(scraps.size()) || scraps[player] < cost) {
+            w.system_chat("Not enough scraps.", p.id);
+            return false;
+        }
+        scraps[player] -= cost;
+        if (backpack) {
+            tiers[player] = proto::loot_tier(new_item);
+        } else {
+            const uint32_t durability = std::min<uint32_t>(
+                held.count,
+                static_cast<uint32_t>(proto::loot_armor_durability(
+                    proto::loot_tier(new_item))));
+            worn[player] = proto::LootItem{new_item, durability, held.flags};
+        }
+        say_inventory(player);
+        w.system_chat("Upgraded equipment. Spent " + std::to_string(cost) +
+                          " scraps.",
+                      p.id);
+        return true;
+    }
+    if (index < 0) return false;
+
     auto& pk = pockets[player];
     int worn_at = -1;
     for (size_t k = 0; k < pk.size(); ++k)
@@ -3314,7 +3344,7 @@ bool Containers::upgrade(int player, int index, uint8_t item, uint8_t count,
     return true;
 }
 
-bool Containers::recycle(int player, int index, uint8_t item, uint8_t count) {
+bool Containers::recycle(int player, int index, uint8_t item, uint32_t count) {
     if (player < 0 || player >= static_cast<int>(pockets.size()) ||
         index < 0 || index >= static_cast<int>(pockets[player].size()))
         return false;

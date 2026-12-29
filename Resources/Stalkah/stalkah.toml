@@ -205,7 +205,7 @@ c4 = 100, 10
 rocket_ammo = 100, 10
 silencer = 2500, 350
 # scrap_min/scrap_max: random scraps in each box of this kind when the
-# world opens, inclusive bounds from 0 to 255. Every section carries
+# world opens, inclusive bounds from 0 to 1000000. Every section carries
 # its own pair; the default 0/0 generates no scraps. A kind with
 # scrap_max above zero remains lootable even without item shelves.
 # One kind of container a section. name: what the interface shows.

@@ -75,6 +75,8 @@ constexpr std::uint8_t kLootItemSilencer =
 // Scraps feed the counter directly when taken; they never occupy a case.
 constexpr std::uint8_t kLootItemScraps =
   kLootItemSilencer + 1;
+// Only scrap stacks use a 32-bit count on the wire; other items keep one byte.
+constexpr std::uint32_t kLootItemScrapStackMax = 1000000;
 // The last id the table knows: every client array indexed by id is sized
 // past it.
 constexpr std::uint8_t kLootItemIdMax = kLootItemScraps;
@@ -85,7 +87,7 @@ constexpr std::uint8_t kLootItemIdMax = kLootItemScraps;
  * the stack limits on the server side. */
 struct LootStack {
 	std::uint8_t item = 0;
-	std::uint8_t count = 1;
+	std::uint32_t count = 1;
 	/** Instance flag: this gun has a silencer fitted. */
 	bool silenced = false;
 	/** Cosmetic charm: 0 keeps the skin's model, 1-6 select Armory/Charms. */
@@ -180,6 +182,13 @@ inline std::uint8_t LootNextGunItem(std::uint8_t item) {
 	}
 	return 0;
 }
+// The next tier of a carried backpack or worn vest/helmet, or zero at tier 5.
+inline std::uint8_t LootNextEquipmentItem(std::uint8_t item) {
+	if (!LootIsBackpack(item) && !LootIsArmor(item)) return 0;
+	const std::uint8_t current = LootItemTier(item);
+	if (current == 0 || current >= kLootItemTierMax) return 0;
+	return static_cast<std::uint8_t>(item + 1);
+}
 inline bool LootIsWeaponShelf(std::uint8_t item) {
 	return item == kLootItemSpade || LootIsGun(item) ||
 	       LootIsBackpack(item);
@@ -194,8 +203,8 @@ inline bool LootIsEquipment(std::uint8_t item) {
 	       LootIsArmor(item);
 }
 /** Pocket stack limits, mirrored from proto::loot_stack_max. */
-inline std::uint8_t LootStackMax(std::uint8_t item) {
-	if (item == kLootItemScraps) return 255;
+inline std::uint32_t LootStackMax(std::uint8_t item) {
+	if (item == kLootItemScraps) return kLootItemScrapStackMax;
 	if (item == kLootItemLightAmmo) return 128;
 	if (item == kLootItemHeavyAmmo) return 60;
 	if (item == kLootItemShotgunAmmo) return 36;
@@ -285,6 +294,15 @@ inline std::string LootGunUpgradeName(std::uint8_t source,
 	                   "  -  Upgrade to Tier " + std::to_string(tier);
 	if (highest != 0 && tier >= highest) name += " (max)";
 	return name;
+}
+inline std::string LootEquipmentUpgradeName(std::uint8_t source,
+                                             std::uint8_t target) {
+	const std::string base = LootIsBackpack(source)
+	                           ? "Backpack"
+	                           : (LootIsHelmet(source) ? "Combat Helmet"
+	                                                   : "Combat Vest");
+	return base + "  -  Upgrade to Tier " +
+	       std::to_string(LootItemTier(target));
 }
 
 /** The item's name, empty when the id is not one the client knows.
@@ -538,7 +556,7 @@ struct LootState {
 		int sum = 0;
 		for (const LootStack& held : pockets)
 			if (held.item == item)
-				sum += held.count;
+				sum += static_cast<int>(held.count);
 		return static_cast<std::uint8_t>(sum > 255 ? 255 : sum);
 	}
 };

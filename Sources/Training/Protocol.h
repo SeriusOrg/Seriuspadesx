@@ -503,6 +503,9 @@ constexpr uint8_t kLootSilencer = kLootRocketAmmo + 1;
 // Scraps are a special shelf stack: taking one feeds the player's scrap
 // counter directly instead of occupying a backpack case.
 constexpr uint8_t kLootScraps = kLootSilencer + 1;
+// A scrap stack uses a 32-bit count on the wire. Other items keep their
+// original one-byte count and their existing stack limits.
+constexpr uint32_t kLootScrapStackMax = 1000000;
 
 // One item on a shelf or in a pocket, and the stack it sits in: hand
 // items count one, stackable goods count their own number. The
@@ -531,12 +534,13 @@ struct LootItem {
     uint8_t id = 0;      // the item, zero means no item
     // The stack count - a gun's magazine, the rounds its copy
     // keeps, an armor's durability, the hits its copy takes in
-    // the body's place.
-    uint8_t count = 1;
+    // the body's place. It is 32-bit so one scrap stack can exceed 255;
+    // every other item remains capped to its original one-byte limit.
+    uint32_t count = 1;
     uint8_t flags = 0;   // instance flags, kLootFlag*
 };
-constexpr uint8_t loot_stack_max(uint8_t item) {
-    if (item == kLootScraps) return 255;
+constexpr uint32_t loot_stack_max(uint8_t item) {
+    if (item == kLootScraps) return kLootScrapStackMax;
     if (item == kLootLightAmmo) return 128;
     if (item == kLootHeavyAmmo) return 60;
     if (item == kLootShotgunAmmo) return 36;
@@ -642,6 +646,15 @@ inline uint8_t loot_next_gun_id(uint8_t item) {
         }
     }
     return 0;
+}
+// The immediately following tier of a carried backpack or worn armor.
+// Zero means that the item is not equipment or is already at tier 5.
+// Tier 1 has no source-less craft path: it must be looted.
+inline uint8_t loot_next_equipment_id(uint8_t item) {
+    if (!loot_is_backpack(item) && !loot_is_armor(item)) return 0;
+    const uint8_t current = loot_tier(item);
+    if (current == 0 || current >= kLootTierMax) return 0;
+    return static_cast<uint8_t>(item + 1);
 }
 // The weapon slots a backpack tier carries - one gun for tiers 1-2,
 // two for 3-4, three for 5 - and the cases it gives the pockets:
@@ -750,9 +763,10 @@ void write_containers(ByteWriter& bw, const ContainerState& state);
 bool read_containers_body(ByteReader& br, ContainerState& state);
 
 // --- Ztalkah contents and inventory (subs 1 and 2) --------------------------
-// What the boxes hold and what one player carries. The contents packet
-// is sent to everyone the same way as the standing set, with it every
-// five seconds; the inventory packet is each player's alone, for nobody
+// What the boxes hold and what one player carries. Item ids and counts
+// use one byte each, except that a scrap stack carries a four-byte count.
+// The contents packet is sent to everyone the same way as the standing set,
+// with it every five seconds; the inventory packet is each player's alone, for nobody
 // else's pockets are theirs to read. An entry is a box that holds
 // something: a box the packet does not name holds nothing, and zero is
 // no item.
@@ -792,8 +806,9 @@ bool read_inventory_body(ByteReader& br, InventoryState& state);
 // keeps its exact length, so older readers never see trailing bytes.
 void write_silenced_flags(ByteWriter& bw, const std::vector<LootItem>& items);
 bool read_silenced_flags_body(ByteReader& br, std::vector<uint8_t>& flags);
-// Box instance flags follow Contents in their own word, so the original
-// Contents body keeps its exact length and older readers remain compatible.
+// Box instance flags follow Contents in their own word. A scrap stack's
+// four-byte count changes the Contents wire layout, so updated clients and
+// servers must be used together; every other item keeps its one-byte count.
 struct ContainerSilencedFlagsState {
     struct Held {
         uint16_t container = 0;

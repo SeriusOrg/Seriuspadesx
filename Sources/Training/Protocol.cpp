@@ -422,6 +422,28 @@ bool read_containers_body(ByteReader& br, ContainerState& state) {
     state = std::move(made);
     return true;
 }
+namespace {
+
+void write_loot_count(ByteWriter& bw, const LootItem& item) {
+    if (item.id == kLootScraps)
+        bw.write_u32(item.count);
+    else
+        bw.write_u8(static_cast<uint8_t>(item.count));
+}
+
+bool read_loot_count(ByteReader& br, LootItem& item) {
+    if (item.id == kLootScraps) {
+        if (!br.can_read(4)) return false;
+        item.count = br.read_u32();
+    } else {
+        if (!br.can_read(1)) return false;
+        item.count = br.read_u8();
+    }
+    return true;
+}
+
+} // namespace
+
 void write_contents(ByteWriter& bw, const ContentsState& state) {
     bw.write_u8(static_cast<uint8_t>(PacketId::Ztalkah));
     bw.write_u8(static_cast<uint8_t>(ZtalkahSub::Contents));
@@ -435,7 +457,7 @@ void write_contents(ByteWriter& bw, const ContentsState& state) {
         bw.write_u8(items);
         for (uint8_t j = 0; j < items; ++j) {
             bw.write_u8(state.held[k].items[j].id);
-            bw.write_u8(state.held[k].items[j].count);
+            write_loot_count(bw, state.held[k].items[j]);
         }
     }
 }
@@ -452,11 +474,11 @@ bool read_contents_body(ByteReader& br, ContentsState& state) {
         // An entry is a box that holds something: an empty one is not
         // sent at all, and zero is no item.
         if (items < 1) return false;
-        if (!br.can_read(static_cast<size_t>(items) * 2)) return false;
         for (uint8_t j = 0; j < items; ++j) {
             LootItem item;
+            if (!br.can_read(1)) return false;
             item.id = br.read_u8();
-            item.count = br.read_u8();
+            if (!read_loot_count(br, item)) return false;
             // A zero id is no item. A zero count is valid: it is
             // a gun's empty magazine, and dropping the whole word
             // for it would leave the box contents out of date.
@@ -480,14 +502,14 @@ void write_inventory(ByteWriter& bw, const InventoryState& state) {
     bw.write_u8(count);
     for (uint8_t k = 0; k < count; ++k) {
         bw.write_u8(state.items[k].id);
-        bw.write_u8(state.items[k].count);
+        write_loot_count(bw, state.items[k]);
     }
     // The armor the body wears rides behind the pockets: the helmet,
     // then the vest, each an id and the durability it still stands.
     bw.write_u8(state.helmet.id);
-    bw.write_u8(state.helmet.count);
+    bw.write_u8(static_cast<uint8_t>(state.helmet.count));
     bw.write_u8(state.vest.id);
-    bw.write_u8(state.vest.count);
+    bw.write_u8(static_cast<uint8_t>(state.vest.count));
     // The looted spade the hands wear rides last: no pocket keeps
     // one, so the flag says what the pockets cannot.
     bw.write_u8(state.spade ? 1 : 0);
@@ -501,11 +523,11 @@ bool read_inventory_body(ByteReader& br, InventoryState& state) {
     if (made.tier < 1 || made.tier > 5) return false;
     const uint8_t count = br.read_u8();
     // Pockets may hold nothing at all: a player starts bare-handed.
-    if (!br.can_read(static_cast<size_t>(count) * 2)) return false;
     for (uint8_t k = 0; k < count; ++k) {
         LootItem item;
+        if (!br.can_read(1)) return false;
         item.id = br.read_u8();
-        item.count = br.read_u8();
+        if (!read_loot_count(br, item)) return false;
         // A zero id is no item. A zero count is valid: it is a
         // gun's empty magazine, and dropping the whole word for it
         // would leave the pockets out of date.

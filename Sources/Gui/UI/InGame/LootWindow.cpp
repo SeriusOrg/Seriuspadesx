@@ -212,10 +212,8 @@ namespace spades {
 			SetBounds(manager->GetRootElement().GetBounds());
 			isMouseInteractive = true;
 
-			const float w =
-			  std::min(manager->screenWidth - 32.0F, 1340.0F);
-			const float h =
-			  std::min(manager->screenHeight - 48.0F, 610.0F);
+			const float w = manager->screenWidth * 0.9F;
+			const float h = manager->screenHeight * 0.9F;
 			const AABB2 contents((manager->screenWidth - w) * 0.5F,
 			                     (manager->screenHeight - h) * 0.5F, w, h);
 			// Three panels of one size: the box, the backpack and
@@ -556,7 +554,7 @@ namespace spades {
 						if (!row.rect.Contains(clientPosition))
 							continue;
 						bool room = false;
-						if (row.sourceIndex >= 0) {
+						if (row.sourceItem != 0) {
 							if (CanUpgrade(row, room))
 								SayUpgrade(row.sourceIndex, row.sourceItem,
 								           row.sourceCount, row.sourceSilenced,
@@ -1239,9 +1237,9 @@ namespace spades {
 			                          std::to_string(item));
 		}
 
-		void LootWindow::SayUpgrade(int index, std::uint8_t item, int count,
-		                            bool silenced, std::uint8_t charm,
-		                            std::uint8_t newItem) {
+		void LootWindow::SayUpgrade(int index, std::uint8_t item,
+		                            std::uint32_t count, bool silenced,
+		                            std::uint8_t charm, std::uint8_t newItem) {
 			ui->GetHelper().SayGlobal(
 			  "/loot upgrade " + std::to_string(index) + " " +
 			  std::to_string(item) + " " + std::to_string(count) + " " +
@@ -1322,60 +1320,70 @@ namespace spades {
 				return false;
 			const LootState& loot = c->GetLootState();
 			const std::uint32_t cost = loot.scrapItems[item].craft;
-			if (cost == 0)
+			// Direct crafting is limited to ammo, healing, explosives and
+			// silencers. Tiered equipment uses sourced upgrade rows instead.
+			if (cost == 0 || !LootIsEquipment(item) || LootIsArmor(item))
 				return false;
-			if (item == kLootItemSpade) {
-				room = !loot.spadeWorn;
-			} else if (LootIsGun(item)) {
-				int guns = 0;
-				for (const LootStack& held : loot.pockets)
-					if (LootIsGun(held.item))
-						++guns;
-				room = guns < static_cast<int>(LootWeaponSlots(loot.tier));
-			} else if (LootIsBackpack(item)) {
-				room = LootItemTier(item) > loot.tier;
-			} else if (LootIsArmor(item)) {
-				room = LootIsHelmet(item) ? loot.helmet.item == 0
-				                          : loot.vest.item == 0;
-			} else if (LootIsEquipment(item)) {
-				const std::uint8_t cap = LootStackMax(item);
-				int cases = 0;
-				for (const LootStack& held : loot.pockets) {
-					if (LootIsEquipment(held.item))
-						++cases;
-					if (cap > 1 && held.item == item &&
-					    held.count < cap) {
-						room = true;
-						break;
-					}
+			const std::uint32_t cap = LootStackMax(item);
+			int cases = 0;
+			for (const LootStack& held : loot.pockets) {
+				if (LootIsEquipment(held.item))
+					++cases;
+				if (cap > 1 && held.item == item && held.count < cap) {
+					room = true;
+					break;
 				}
-				if (!room)
-					room = cases < static_cast<int>(LootItemSlots(loot.tier));
 			}
+			if (!room)
+				room = cases < static_cast<int>(LootItemSlots(loot.tier));
 			return room && loot.scraps >= cost;
 		}
 
 		bool LootWindow::CanUpgrade(const CraftRow& row, bool& room) const {
 			room = false;
 			Client* c = ui->client;
-			if (c == nullptr || row.sourceIndex < 0 || row.item == 0 ||
+			if (c == nullptr || row.sourceItem == 0 || row.item == 0 ||
 			    row.item >= kLootItemScraps)
 				return false;
 			const LootState& loot = c->GetLootState();
-			if (row.sourceIndex >= static_cast<int>(loot.pockets.size()))
-				return false;
-			const LootStack& source = loot.pockets[row.sourceIndex];
-			if (!LootIsGun(source.item) || source.item != row.sourceItem ||
-			    source.count != row.sourceCount ||
-			    source.silenced != row.sourceSilenced ||
-			    source.charm != row.sourceCharm ||
-			    LootNextGunItem(source.item) != row.item)
-				return false;
 			const std::uint32_t cost = loot.scrapItems[row.item].craft;
 			if (cost == 0)
 				return false;
-			// The old gun leaves its own pocket, so the replacement needs
-			// no additional case, including when the backpack is full.
+			if (row.sourceIndex >= 0) {
+				if (row.sourceIndex >=
+				    static_cast<int>(loot.pockets.size()))
+					return false;
+				const LootStack& source = loot.pockets[row.sourceIndex];
+				if (!LootIsGun(source.item) || source.item != row.sourceItem ||
+				    source.count != row.sourceCount ||
+				    source.silenced != row.sourceSilenced ||
+				    source.charm != row.sourceCharm ||
+				    LootNextGunItem(source.item) != row.item)
+					return false;
+			} else {
+				const LootStack* source = nullptr;
+				LootStack bag;
+				if (row.sourceIndex == kSourceBackpack) {
+					if (loot.tier < 1 || loot.tier > kLootItemTierMax)
+						return false;
+					bag.item = static_cast<std::uint8_t>(
+					  kLootItemBackpackBase + loot.tier - 1);
+					source = &bag;
+				} else if (row.sourceIndex == kSourceVest) {
+					source = &loot.vest;
+				} else if (row.sourceIndex == kSourceHelmet) {
+					source = &loot.helmet;
+				} else {
+					return false;
+				}
+				if (source->item != row.sourceItem ||
+				    source->count != row.sourceCount ||
+				    source->silenced != row.sourceSilenced ||
+				    source->charm != row.sourceCharm ||
+				    LootNextEquipmentItem(source->item) != row.item)
+					return false;
+			}
+			// Every upgrade replaces its source in place and needs no free case.
 			room = true;
 			return loot.scraps >= cost;
 		}
@@ -1765,18 +1773,48 @@ namespace spades {
 			craftRows.clear();
 
 			std::vector<CraftRow> rows;
-			// Plain crafting stays one tile per item, but guns are bought through
-			// their own upgrade tiles below rather than created from nothing.
+			auto addUpgrade = [&rows](int sourceIndex, const LootStack& source,
+			                          std::uint8_t target) {
+				CraftRow entry{};
+				entry.item = target;
+				entry.sourceIndex = sourceIndex;
+				entry.sourceItem = source.item;
+				entry.sourceCount = source.count;
+				entry.sourceSilenced = source.silenced;
+				entry.sourceCharm = source.charm;
+				rows.push_back(entry);
+			};
+			// Plain crafting is restricted to consumable goods. Guns and tiered
+			// equipment never appear as source-less crafts.
 			for (int item = 1; item < kLootItemScraps; ++item) {
+				const std::uint8_t id = static_cast<std::uint8_t>(item);
 				if (loot.scrapItems[item].craft == 0 ||
-				    LootIsGun(static_cast<std::uint8_t>(item)))
+				    !LootIsEquipment(id) || LootIsArmor(id))
 					continue;
 				CraftRow entry{};
-				entry.item = static_cast<std::uint8_t>(item);
+				entry.item = id;
 				rows.push_back(entry);
 			}
-			// Every carried gun offers its next active tier. The source snapshot
-			// travels with the click so a changed pocket cannot buy the wrong gun.
+			auto addEquipmentUpgrade = [&](int sourceIndex,
+			                               const LootStack& held) {
+				const std::uint8_t target = LootNextEquipmentItem(held.item);
+				if (target == 0 || loot.scrapItems[target].craft == 0)
+					return;
+				addUpgrade(sourceIndex, held, target);
+			};
+			// The carried backpack always has a current tier. Vest and helmet
+			// produce no row while absent, and none of the three appears at tier 5.
+			if (loot.tier >= 1 && loot.tier <= kLootItemTierMax) {
+				LootStack bag;
+				bag.item = static_cast<std::uint8_t>(
+				  kLootItemBackpackBase + loot.tier - 1);
+				addEquipmentUpgrade(kSourceBackpack, bag);
+			}
+			addEquipmentUpgrade(kSourceVest, loot.vest);
+			addEquipmentUpgrade(kSourceHelmet, loot.helmet);
+			// Every carried gun offers only its next active tier. The source
+			// snapshot travels with the click so a changed pocket cannot buy
+			// the wrong gun.
 			for (std::size_t k = 0; k < loot.pockets.size(); ++k) {
 				const LootStack& held = loot.pockets[k];
 				if (!LootIsGun(held.item))
@@ -1784,14 +1822,7 @@ namespace spades {
 				const std::uint8_t target = LootNextGunItem(held.item);
 				if (target == 0 || loot.scrapItems[target].craft == 0)
 					continue;
-				CraftRow entry{};
-				entry.item = target;
-				entry.sourceIndex = static_cast<int>(k);
-				entry.sourceItem = held.item;
-				entry.sourceCount = held.count;
-				entry.sourceSilenced = held.silenced;
-				entry.sourceCharm = held.charm;
-				rows.push_back(entry);
+				addUpgrade(static_cast<int>(k), held, target);
 			}
 			constexpr float rowH = 48.0F;
 			constexpr float gap = 6.0F;
@@ -1816,7 +1847,7 @@ namespace spades {
 				row.rect = AABB2(panel.min.x + 10.0F, y,
 				                 panel.GetWidth() - 20.0F, rowH);
 				const AABB2& rect = row.rect;
-				const bool upgrade = row.sourceIndex >= 0;
+				const bool upgrade = row.sourceItem != 0;
 				bool room = false;
 				const bool enabled = upgrade ? CanUpgrade(row, room)
 				                             : CanCraft(row.item, room);
@@ -1852,8 +1883,11 @@ namespace spades {
 				}
 				if (font != nullptr) {
 					const std::string name =
-					  upgrade ? LootGunUpgradeName(row.sourceItem, row.item)
-					          : LootItemName(row.item);
+					  !upgrade
+					    ? LootItemName(row.item)
+					    : (LootIsGun(row.sourceItem)
+					         ? LootGunUpgradeName(row.sourceItem, row.item)
+					         : LootEquipmentUpgradeName(row.sourceItem, row.item));
 					font->DrawShadow(name,
 					                 MakeVector2(rect.min.x + 48.0F,
 					                             rect.min.y + 4.0F),
@@ -2380,8 +2414,8 @@ bool LootWindow::SceneBodyPreview() {
 			SetColorNP(r, MakeVector4(0, 0, 0,
 			                           sceneBody ? 0.3F : 0.55F));
 			r.DrawImage(nullptr, AABB2(0, 0, sw, sh));
-			const float w = std::min(sw - 32.0F, 1340.0F);
-			const float h = std::min(sh - 48.0F, 610.0F);
+			const float w = sw * 0.9F;
+			const float h = sh * 0.9F;
 			const AABB2 contents((sw - w) * 0.5F, (sh - h) * 0.5F, w, h);
 			// Dark grey, not black: the page stands out over the
 			// backdrop, and the panels a shade under it.
@@ -2583,14 +2617,14 @@ bool LootWindow::SceneBodyPreview() {
 					if (!row.rect.Contains(pos))
 						continue;
 					bool room = false;
-					const bool upgrade = row.sourceIndex >= 0;
+					const bool upgrade = row.sourceItem != 0;
 					const bool enabled = upgrade ? CanUpgrade(row, room)
 					                             : CanCraft(row.item, room);
 					if (!enabled)
 						DrawTextTooltip(r, GetFont(), row.rect,
 						                upgrade
 						                  ? (room ? "Not enough scraps"
-						                           : "Weapon changed; please try again")
+						                           : "Item changed; please try again")
 						                  : (room ? "Not enough scraps"
 						                           : "No room in backpack"));
 					break;
