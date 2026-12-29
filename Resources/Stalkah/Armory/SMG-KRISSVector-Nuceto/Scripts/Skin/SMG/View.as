@@ -284,6 +284,20 @@
 		}
 
 		void Draw2D() {
+			// Draw the red dot only for model-visible iron sights.
+			if (not cg_pngScope.BoolValue and AimDownSightStateSmooth > 0.99F) {
+				float sw = renderer.ScreenWidth;
+				float sh = renderer.ScreenHeight;
+
+				float size = 2.0F * (sh / 480.0F);
+				float x = (sw * 0.5F) - (size * 0.5F);
+				float y = (sh * 0.5F) - (size * 0.5F);
+
+				renderer.ColorNP = Vector4(1.0F, 0.0F, 0.0F, 1.0F);
+				renderer.DrawFilledRect(x, y, x + size, y + size);
+				return;
+			}
+			
 			BasicViewWeapon::Draw2D();
 		}
 
