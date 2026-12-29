@@ -25,7 +25,10 @@
 		private Model@ gunModel2;
 		private Model@ magazineModel;
 
-		// Live first-person transform. Scale is the final gun-model scale.
+		// Live iron-sight offset, applied progressively during ADS.
+		private ConfigItem cg_krissIronPosX("cg_krissIronPosX", "0.0035");
+		private ConfigItem cg_krissIronPosY("cg_krissIronPosY", "-0.27");
+		private ConfigItem cg_krissIronPosZ("cg_krissIronPosZ", "-0.04");
 		// Live magazine seat relative to the gun body, in model voxels.
 		// Default seat: X=0, Y=50, Z=50.
 		private Vector3 muzzleAttachment = Vector3(0.0F, 125.75758F, -60.30303F);
@@ -184,8 +187,8 @@
 			Vector3 offset = Vector3(
 				0.0F, 0.0F, 0.0F);
 			offset += Vector3(
-				0.0035F, -0.27F,
-				-0.04F) * AimDownSightStateSmooth;
+				cg_krissIronPosX.FloatValue, cg_krissIronPosY.FloatValue,
+				cg_krissIronPosZ.FloatValue) * AimDownSightStateSmooth;
 			mat = mat * CreateTranslateMatrix(offset);
 			return mat;
 		}

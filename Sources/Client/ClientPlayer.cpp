@@ -99,6 +99,10 @@ DEFINE_SPADES_SETTING(cg_debugToolSkinAnchors, "0");
 DEFINE_SPADES_SETTING(cg_trueAimDownSight, "1");
 // On by default since 0.4.0: a shot with no flash looked broken
 DEFINE_SPADES_SETTING(cg_muzzleFire, "1");
+// Live AUG muzzle/debug-silencer calibration: X right, Y forward, Z up.
+DEFINE_SPADES_SETTING(cg_augMuzzleX, "0");
+DEFINE_SPADES_SETTING(cg_augMuzzleY, "0");
+DEFINE_SPADES_SETTING(cg_augMuzzleZ, "0");
 
 
 namespace {
@@ -112,6 +116,8 @@ spades::Vector3 GetArmoryMuzzleOffset(int armory) {
 		case 7: return spades::MakeVector3(0.006F, 0.4F, 0.015F); // Remington 870
 		case 8: return spades::MakeVector3(0.F, 0.3F, 0.F);       // SPAS-12
 		case 9: return spades::MakeVector3(0.F, 0.2F, 0.F);       // AK47
+		case 10: return spades::MakeVector3(static_cast<float>(cg_augMuzzleX),
+			static_cast<float>(cg_augMuzzleY), static_cast<float>(cg_augMuzzleZ)); // AUG
 		case 11: return spades::MakeVector3(0.F, 0.25F, -0.01F);  // Bren Gun
 		case 12: return spades::MakeVector3(0.F, 0.3F, 0.F);      // KRISS Vector
 		case 13: return spades::MakeVector3(0.F, 1.F, 0.F);       // M134 Minigun
