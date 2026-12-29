@@ -99,54 +99,6 @@ DEFINE_SPADES_SETTING(cg_trueAimDownSight, "1");
 // On by default since 0.4.0: a shot with no flash looked broken
 DEFINE_SPADES_SETTING(cg_muzzleFire, "1");
 
-// Temporary first-person armory muzzle calibration: X right, Y forward, Z up.
-// ballista
-DEFINE_SPADES_SETTING(cg_ballistaMuzzleX, "0");
-DEFINE_SPADES_SETTING(cg_ballistaMuzzleY, "0");
-DEFINE_SPADES_SETTING(cg_ballistaMuzzleZ, "0");
-// kar98k
-DEFINE_SPADES_SETTING(cg_kar98kMuzzleX, "0");
-DEFINE_SPADES_SETTING(cg_kar98kMuzzleZ, "0");
-// m14
-DEFINE_SPADES_SETTING(cg_m14MuzzleX, "0");
-DEFINE_SPADES_SETTING(cg_m14MuzzleZ, "0");
-// rpg7
-DEFINE_SPADES_SETTING(cg_rpg7MuzzleX, "0");
-DEFINE_SPADES_SETTING(cg_rpg7MuzzleY, "0");
-DEFINE_SPADES_SETTING(cg_rpg7MuzzleZ, "0");
-// riflolver
-DEFINE_SPADES_SETTING(cg_riflolverMuzzleY, "0");
-DEFINE_SPADES_SETTING(cg_riflolverMuzzleZ, "0");
-// sv99
-DEFINE_SPADES_SETTING(cg_sv99MuzzleX, "0");
-// usptorque
-DEFINE_SPADES_SETTING(cg_usptorqueMuzzleX, "0");
-DEFINE_SPADES_SETTING(cg_usptorqueMuzzleY, "0");
-DEFINE_SPADES_SETTING(cg_usptorqueMuzzleZ, "0");
-// spas12
-DEFINE_SPADES_SETTING(cg_spas12MuzzleX, "0");
-DEFINE_SPADES_SETTING(cg_spas12MuzzleZ, "0");
-// ak47
-DEFINE_SPADES_SETTING(cg_ak47MuzzleX, "0");
-DEFINE_SPADES_SETTING(cg_ak47MuzzleZ, "0");
-// aug
-DEFINE_SPADES_SETTING(cg_augMuzzleX, "0");
-DEFINE_SPADES_SETTING(cg_augMuzzleY, "0");
-DEFINE_SPADES_SETTING(cg_augMuzzleZ, "0");
-// brengun
-DEFINE_SPADES_SETTING(cg_brengunMuzzleX, "0");
-// krissvector
-DEFINE_SPADES_SETTING(cg_krissvectorMuzzleX, "0");
-DEFINE_SPADES_SETTING(cg_krissvectorMuzzleZ, "0");
-// m134minigun
-DEFINE_SPADES_SETTING(cg_m134minigunMuzzleX, "0");
-DEFINE_SPADES_SETTING(cg_m134minigunMuzzleZ, "0");
-// m4magpul
-DEFINE_SPADES_SETTING(cg_m4magpulMuzzleX, "0");
-DEFINE_SPADES_SETTING(cg_m4magpulMuzzleZ, "0");
-// mp5k
-DEFINE_SPADES_SETTING(cg_mp5kMuzzleX, "0");
-DEFINE_SPADES_SETTING(cg_mp5kMuzzleZ, "0");
 
 namespace {
 constexpr float kDebugSilencerScale = 0.39F / 242.0F; // 0.30 m + 30%
@@ -156,39 +108,39 @@ spades::Vector3 ApplyArmoryMuzzleOffset(int armory, const spades::Matrix4 &eyeMa
 	spades::Vector3 offset = spades::MakeVector3(0.F, 0.F, 0.F);
 	switch (armory) {
 		case 0:
-			offset = spades::MakeVector3(static_cast<float>(cg_ballistaMuzzleX),
-			                           static_cast<float>(cg_ballistaMuzzleY),
-			                           static_cast<float>(cg_ballistaMuzzleZ));
+			offset = spades::MakeVector3(0.F,
+			                           0.F,
+			                           0.F);
 			break;
 		case 1:
-			offset = spades::MakeVector3(static_cast<float>(cg_kar98kMuzzleX),
+			offset = spades::MakeVector3(0.F,
 			                           0.1F,
-			                           static_cast<float>(cg_kar98kMuzzleZ));
+			                           0.F);
 			break;
 		case 2:
-			offset = spades::MakeVector3(static_cast<float>(cg_m14MuzzleX),
+			offset = spades::MakeVector3(0.F,
 			                           0.5F,
-			                           static_cast<float>(cg_m14MuzzleZ));
+			                           0.F);
 			break;
 		case 3:
-			offset = spades::MakeVector3(static_cast<float>(cg_rpg7MuzzleX),
-			                           static_cast<float>(cg_rpg7MuzzleY),
-			                           static_cast<float>(cg_rpg7MuzzleZ));
+			offset = spades::MakeVector3(0.F,
+			                           0.F,
+			                           0.F);
 			break;
 		case 4:
 			offset = spades::MakeVector3(-0.01F,
-			                           static_cast<float>(cg_riflolverMuzzleY),
-			                           static_cast<float>(cg_riflolverMuzzleZ));
+			                           0.F,
+			                           0.F);
 			break;
 		case 5:
-			offset = spades::MakeVector3(static_cast<float>(cg_sv99MuzzleX),
+			offset = spades::MakeVector3(0.F,
 			                           0.5F,
 			                           -0.075F);
 			break;
 		case 6:
-			offset = spades::MakeVector3(static_cast<float>(cg_usptorqueMuzzleX),
-			                           static_cast<float>(cg_usptorqueMuzzleY),
-			                           static_cast<float>(cg_usptorqueMuzzleZ));
+			offset = spades::MakeVector3(0.F,
+			                           0.F,
+			                           0.F);
 			break;
 		case 7:
 			offset = spades::MakeVector3(0.006F,
@@ -196,44 +148,44 @@ spades::Vector3 ApplyArmoryMuzzleOffset(int armory, const spades::Matrix4 &eyeMa
 			                           0.015F);
 			break;
 		case 8:
-			offset = spades::MakeVector3(static_cast<float>(cg_spas12MuzzleX),
+			offset = spades::MakeVector3(0.F,
 			                           0.3F,
-			                           static_cast<float>(cg_spas12MuzzleZ));
+			                           0.F);
 			break;
 		case 9:
-			offset = spades::MakeVector3(static_cast<float>(cg_ak47MuzzleX),
+			offset = spades::MakeVector3(0.F,
 			                           0.2F,
-			                           static_cast<float>(cg_ak47MuzzleZ));
+			                           0.F);
 			break;
 		case 10:
-			offset = spades::MakeVector3(static_cast<float>(cg_augMuzzleX),
-			                           static_cast<float>(cg_augMuzzleY),
-			                           static_cast<float>(cg_augMuzzleZ));
+			offset = spades::MakeVector3(0.F,
+			                           0.F,
+			                           0.F);
 			break;
 		case 11:
-			offset = spades::MakeVector3(static_cast<float>(cg_brengunMuzzleX),
+			offset = spades::MakeVector3(0.F,
 			                           0.25F,
 			                           -0.01F);
 			break;
 		case 12:
-			offset = spades::MakeVector3(static_cast<float>(cg_krissvectorMuzzleX),
+			offset = spades::MakeVector3(0.F,
 			                           0.3F,
-			                           static_cast<float>(cg_krissvectorMuzzleZ));
+			                           0.F);
 			break;
 		case 13:
-			offset = spades::MakeVector3(static_cast<float>(cg_m134minigunMuzzleX),
+			offset = spades::MakeVector3(0.F,
 			                           1.0F,
-			                           static_cast<float>(cg_m134minigunMuzzleZ));
+			                           0.F);
 			break;
 		case 14:
-			offset = spades::MakeVector3(static_cast<float>(cg_m4magpulMuzzleX),
+			offset = spades::MakeVector3(0.F,
 			                           0.2F,
-			                           static_cast<float>(cg_m4magpulMuzzleZ));
+			                           0.F);
 			break;
 		case 15:
-			offset = spades::MakeVector3(static_cast<float>(cg_mp5kMuzzleX),
+			offset = spades::MakeVector3(0.F,
 			                           0.1F,
-			                           static_cast<float>(cg_mp5kMuzzleZ));
+			                           0.F);
 			break;
 		default:
 			return position;

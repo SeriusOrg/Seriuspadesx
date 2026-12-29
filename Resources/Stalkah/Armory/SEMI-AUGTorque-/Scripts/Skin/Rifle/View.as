@@ -28,19 +28,6 @@
 		private Model@ magazineModel;
 
 		// Live scale and offsets; defaults match the validated AUG setup.
-		private ConfigItem cg_augScale("cg_augScale", "0.009");
-		private ConfigItem cg_augMagX("cg_augMagX", "0.0");
-		private ConfigItem cg_augMagY("cg_augMagY", "14.0");
-		private ConfigItem cg_augMagZ("cg_augMagZ", "1.35");
-		private ConfigItem cg_augPosX("cg_augPosX", "0.0");
-		private ConfigItem cg_augPosY("cg_augPosY", "-0.34");
-		private ConfigItem cg_augPosZ("cg_augPosZ", "0.045");
-		private ConfigItem cg_augRightHandX("cg_augRightHandX", "-10.0");
-		private ConfigItem cg_augRightHandY("cg_augRightHandY", "-25.0");
-		private ConfigItem cg_augRightHandZ("cg_augRightHandZ", "35.0");
-		private ConfigItem cg_augRightHandReloadX("cg_augRightHandReloadX", "-15.0");
-		private ConfigItem cg_augRightHandReloadY("cg_augRightHandReloadY", "-15.0");
-		private ConfigItem cg_augRightHandReloadZ("cg_augRightHandReloadZ", "-15.0");
 		// Random target roll and smooth blend for the current reload.
 		private bool reloadTiltActive = false;
 		private float reloadTiltAngle = 65.0F;
@@ -50,7 +37,7 @@
 		private AudioChunk@ fireSound;
 		private AudioChunk@ reloadSound;
 
-		// attachment points, in model voxels, scaled by cg_augScale
+		// attachment points, in model voxels, scaled by 0.009
 		private Vector3 muzzleAttachment = Vector3(-1.0F, 111.5F, -5.83F);
 		private Vector3 caseEjectAttachment = Vector3(2.5F, -35.0F, -5.0F);
 		private Vector3 charmAttachment = Vector3(2.9F, 7.5F, -1.5F);
@@ -122,7 +109,7 @@
 		}
 
 		Vector3 GetWeaponPositionOffset() {
-			return Vector3(cg_augPosX.FloatValue, cg_augPosY.FloatValue, cg_augPosZ.FloatValue);
+			return Vector3(0.0F, -0.34F, 0.045F);
 		}
 
 		float GetReloadPositionWeight() {
@@ -131,7 +118,7 @@
 		}
 
 		Vector3 GetReloadPositionOffset() {
-			return Vector3(0.0F, -cg_augPosY.FloatValue * GetReloadPositionWeight() * 0.75F, 0.0F);
+			return Vector3(0.0F, 0.34F * GetReloadPositionWeight() * 0.75F, 0.0F);
 		}
 
 		Matrix4 GetAUGViewWeaponMatrix() {
@@ -139,8 +126,8 @@
 		}
 
 		// IWeaponSkin3 (override BasicViewWeapon::{get_MuzzlePosition, get_CaseEjectPosition})
-		Vector3 MuzzlePosition { get { return GetAUGViewWeaponMatrix() * (muzzleAttachment * cg_augScale.FloatValue); } }
-		Vector3 CaseEjectPosition { get { return GetAUGViewWeaponMatrix() * (caseEjectAttachment * cg_augScale.FloatValue); } }
+		Vector3 MuzzlePosition { get { return GetAUGViewWeaponMatrix() * (muzzleAttachment * 0.009F); } }
+		Vector3 CaseEjectPosition { get { return GetAUGViewWeaponMatrix() * (caseEjectAttachment * 0.009F); } }
 		
 		float GetZPos() {
 			// the scope's axis (z = -20 voxels, drawn at 0.010) is on the eye line when aiming
@@ -176,10 +163,10 @@
 				return;
 			}
 			
-			Matrix4 mat = CreateScaleMatrix(cg_augScale.FloatValue);
+			Matrix4 mat = CreateScaleMatrix(0.009F);
 			mat = GetAUGViewWeaponMatrix() * mat;
-			Matrix4 handMat = CreateScaleMatrix(cg_augScale.FloatValue);
-			Matrix4 rightHandMat = CreateScaleMatrix(cg_augScale.FloatValue);
+			Matrix4 handMat = CreateScaleMatrix(0.009F);
+			Matrix4 rightHandMat = CreateScaleMatrix(0.009F);
 			// Keep the idle hand frame and follow only the reload delta.
 			handMat = GetViewWeaponMatrix() * CreateTranslateMatrix(GetReloadPositionOffset()) * handMat;
 			// Follow the full reload translation with the right hand.
@@ -194,12 +181,12 @@
 			rightHandMat *= reloadTiltMatrix;
 			Vector3 leftHand = handMat * reloadLeftHandRest;
 			Vector3 rightHandReloadOffset = Vector3(
-				cg_augRightHandReloadX.FloatValue,
-				cg_augRightHandReloadY.FloatValue,
-				cg_augRightHandReloadZ.FloatValue) * GetReloadPositionWeight();
+				-15.0F,
+				-15.0F,
+				-15.0F) * GetReloadPositionWeight();
 			Vector3 rightHandGrip = Vector3(
-				cg_augRightHandX.FloatValue, cg_augRightHandY.FloatValue,
-				cg_augRightHandZ.FloatValue) + rightHandReloadOffset;
+				-10.0F, -25.0F,
+				35.0F) + rightHandReloadOffset;
 			Vector3 rightHand = rightHandMat * rightHandGrip;
 			
 			ModelRenderParam param;
@@ -236,7 +223,7 @@
 				// draw base, scaled to the stock charm size (0.1 at 0.033)
 				charmParam.matrix = eyeMatrix * mat
 					* CreateTranslateMatrix(charmAttachment)
-					* CreateScaleMatrix(0.0033F / cg_augScale.FloatValue);
+					* CreateScaleMatrix(0.0033F / 0.009F);
 				renderer.AddModel(charmBaseModel, charmParam);
 
 				charmParam.matrix = charmParam.matrix
@@ -248,8 +235,8 @@
 			
 			// Bullpup magazine/reload action: the left hand works the rear magazine.
 			Vector3 magazineOffset = Vector3(
-				cg_augMagX.FloatValue, cg_augMagY.FloatValue,
-				cg_augMagZ.FloatValue);
+				0.0F, 14.0F,
+				1.35F);
 			Matrix4 magazineMatrix = mat * CreateTranslateMatrix(magazineOffset);
 			float p = Clamp(ReloadProgress, 0.0F, 1.0F);
 			float magazineDrop = 0.0F;

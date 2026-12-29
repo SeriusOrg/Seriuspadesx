@@ -26,18 +26,8 @@
 		private Model@ magazineModel;
 
 		// Live first-person transform. Scale is the final gun-model scale.
-		private ConfigItem cg_krissScale("cg_krissScale", "0.0033");
-		private ConfigItem cg_krissPosX("cg_krissPosX", "0.0");
-		private ConfigItem cg_krissPosY("cg_krissPosY", "0.0");
-		private ConfigItem cg_krissPosZ("cg_krissPosZ", "0.0");
-		private ConfigItem cg_krissIronPosX("cg_krissIronPosX", "0.0035");
-		private ConfigItem cg_krissIronPosY("cg_krissIronPosY", "-0.27");
-		private ConfigItem cg_krissIronPosZ("cg_krissIronPosZ", "-0.04");
 		// Live magazine seat relative to the gun body, in model voxels.
 		// Default seat: X=0, Y=50, Z=50.
-		private ConfigItem cg_krissMagX("cg_krissMagX", "0.0");
-		private ConfigItem cg_krissMagY("cg_krissMagY", "50.0");
-		private ConfigItem cg_krissMagZ("cg_krissMagZ", "50.0");
 		private Vector3 muzzleAttachment = Vector3(0.0F, 125.75758F, -60.30303F);
 		// MP5K-style reload springs and events.
 		private ViewWeaponSpring reloadPitchSpring = ViewWeaponSpring(150, 12, 0);
@@ -192,10 +182,10 @@
 		Matrix4 GetKrissViewWeaponMatrix() {
 			Matrix4 mat = AdjustToReload(GetViewWeaponMatrix());
 			Vector3 offset = Vector3(
-				cg_krissPosX.FloatValue, cg_krissPosY.FloatValue, cg_krissPosZ.FloatValue);
+				0.0F, 0.0F, 0.0F);
 			offset += Vector3(
-				cg_krissIronPosX.FloatValue, cg_krissIronPosY.FloatValue,
-				cg_krissIronPosZ.FloatValue) * AimDownSightStateSmooth;
+				0.0035F, -0.27F,
+				-0.04F) * AimDownSightStateSmooth;
 			mat = mat * CreateTranslateMatrix(offset);
 			return mat;
 		}
@@ -203,11 +193,11 @@
 		Matrix4 GetKrissGunMatrix() {
 			return GetKrissViewWeaponMatrix()
 				* CreateTranslateMatrix(0.f, -0.165f, 0.099f)
-				* CreateScaleMatrix(cg_krissScale.FloatValue);
+				* CreateScaleMatrix(0.0033F);
 		}
 
 		Vector3 GetMagazineBaseOffset() {
-			return Vector3(cg_krissMagX.FloatValue, cg_krissMagY.FloatValue, cg_krissMagZ.FloatValue);
+			return Vector3(0.0F, 50.0F, 50.0F);
 		}
 
 		Vector3 GetMagazineOffset() {
