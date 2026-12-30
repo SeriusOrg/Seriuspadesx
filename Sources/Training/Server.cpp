@@ -1872,7 +1872,7 @@ struct Server::Impl final : public World {
                 return;
         }
         if (!feature::Helicopters::accept_packet(
-                *this, p, static_cast<PacketId>(data[0])))
+                *this, p.id, static_cast<PacketId>(data[0])))
             return;
         switch (static_cast<PacketId>(data[0])) {
             case PacketId::ExistingPlayer: on_join(p, br); break;
