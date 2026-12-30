@@ -71,6 +71,9 @@ namespace spades {
 		private Renderer@ renderer;
 		private AudioDevice@ audioDevice;
 		private Model@ model;
+		private Model@ rearSightModel;
+		private Vector3 rearSightAttachment = Vector3(0.4375F, -6.0F, -7.5625F);
+		private float rearSightScale = 0.125F;
 		// A VR player's physical reload has the magazine out (reload progress
 		// below zero, which the game itself never gives).
 		private Model@ modelNoMagazine;
@@ -86,6 +89,7 @@ namespace spades {
 			@renderer = r;
 			@audioDevice = dev;
 			@model = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Weapon.kv6"));
+			@rearSightModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/RearSight.kv6"));
 			@vrGunModel = renderer.RegisterModel("Models/Weapons/SMG/WeaponNoMagazine.kv6");
 			@vrPartModel = renderer.RegisterModel("Models/Weapons/SMG/Magazine.kv6");
 			@vrRearSightModel = renderer.RegisterModel("Models/Weapons/SMG/SightRear.kv6");
@@ -150,8 +154,8 @@ namespace spades {
 		void ReloadedWeapon() {}
 
 		// IWeaponSkin3
-		Vector3 MuzzlePosition { get { return originMatrix * (Vector3(0.4F, -0.9F, 0.0F) - Vector3(0.0F, 0.4F, 0.125F)); } }
-		Vector3 CaseEjectPosition { get { return originMatrix * (Vector3(0.4F, -0.9F, 0.0F) - Vector3(0.0F, -0.25F, 0.125F)); } }
+		Vector3 MuzzlePosition { get { return originMatrix * (Vector3(0.4F, -1.104F, -0.051F) - Vector3(0.0F, 0.4F, 0.125F)); } }
+		Vector3 CaseEjectPosition { get { return originMatrix * (Vector3(0.4F, -1.104F, -0.051F) - Vector3(0.0F, -0.25F, 0.125F)); } }
 
 		// IVRWeaponSkin
 		bool VRHand { set { vrHand = value; } }
@@ -214,13 +218,21 @@ namespace spades {
 			Matrix4 mat = CreateScaleMatrix((0.05F + 0.001F) * 0.5F); // the USP KV6 is authored at twice the stock resolution
 			mat = mat * CreateScaleMatrix(-1, -1, 1);
 
-			Vector3 trans = Vector3(0.4F, -0.9F, 0.0F);
+			Vector3 trans = Vector3(0.4F, -1.104F, -0.051F);
 			mat = CreateTranslateMatrix(trans) * mat;
 
 			ModelRenderParam param;
 			param.matrix = originMatrix * mat;
 			param.customColor = teamColor;
 			renderer.AddModel((reloading && reloadProgress < 0.0F) ? modelNoMagazine : model, param);
+
+			// Draw the custom reflex sight by default in the low-resolution KV6 frame.
+			ModelRenderParam sightParam;
+			sightParam.matrix = originMatrix * mat
+				* CreateTranslateMatrix(rearSightAttachment)
+				* CreateScaleMatrix(rearSightScale)
+				* CreateEulerAnglesMatrix(Vector3(0.0F, 0.0F, rad(180.0F)));
+			renderer.AddModel(rearSightModel, sightParam);
 		}
 	}
 

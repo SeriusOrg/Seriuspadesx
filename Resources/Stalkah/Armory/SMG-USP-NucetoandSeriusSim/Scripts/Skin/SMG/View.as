@@ -69,8 +69,8 @@ namespace spades {
 		private double lastRaiseState = 0;
 
 		// Live ADS position offsets, in meters.
-		private ConfigItem cg_uspIronPosX("cg_uspIronPosX", "0");
-		private ConfigItem cg_uspIronPosY("cg_uspIronPosY", "0");
+		private ConfigItem cg_uspIronPosX("cg_uspIronPosX", "0.0005");
+		private ConfigItem cg_uspIronPosY("cg_uspIronPosY", "-0.28");
 		private ConfigItem cg_uspIronPosZ("cg_uspIronPosZ", "0");
 
 		Matrix4 AdjustToReload(Matrix4 mat) {
@@ -405,23 +405,6 @@ namespace spades {
 		// IWeaponSkin3 (override BasicViewWeapon::{get_MuzzlePosition, get_CaseEjectPosition})
 		Vector3 MuzzlePosition { get { return GetViewWeaponMatrix() * Vector3(0.0F, 0.25F, -0.1F); } }
 		Vector3 CaseEjectPosition { get { return GetViewWeaponMatrix() * Vector3(0.0F, 0.25F, -0.05F); } }
-
-		void Draw2D() {
-			// keep the red dot while the weapon model stays visible
-			if (AimDownSightStateSmooth > 0.99F) {
-				float sw = renderer.ScreenWidth;
-				float sh = renderer.ScreenHeight;
-
-				float size = 2.0F * (sh / 480.0F);
-				float x = (sw * 0.5F) - (size * 0.5F);
-				float y = (sh * 0.5F) - (size * 0.5F);
-
-				renderer.ColorNP = Vector4(1.0F, 0.0F, 0.0F, 1.0F);
-				renderer.DrawFilledRect(x, y, x + size, y + size);
-				return;
-			}
-			BasicViewWeapon::Draw2D();
-		}
 
 		void AddToScene() {
 			Matrix4 mat = GetViewWeaponMatrix()

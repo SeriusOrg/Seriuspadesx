@@ -150,8 +150,8 @@ namespace spades {
 		void ReloadedWeapon() {}
 
 		// IWeaponSkin3
-		Vector3 MuzzlePosition { get { return originMatrix * (Vector3(0.4F, -0.9F, 0.0F) - Vector3(0.0F, 0.4F, 0.125F)); } }
-		Vector3 CaseEjectPosition { get { return originMatrix * (Vector3(0.4F, -0.9F, 0.0F) - Vector3(0.0F, -0.25F, 0.125F)); } }
+		Vector3 MuzzlePosition { get { return originMatrix * (Vector3(0.4F, -1.104F, -0.051F) - Vector3(0.0F, 0.4F, 0.125F)); } }
+		Vector3 CaseEjectPosition { get { return originMatrix * (Vector3(0.4F, -1.104F, -0.051F) - Vector3(0.0F, -0.25F, 0.125F)); } }
 
 		// IVRWeaponSkin
 		bool VRHand { set { vrHand = value; } }
@@ -214,7 +214,7 @@ namespace spades {
 			Matrix4 mat = CreateScaleMatrix((0.05F + 0.001F) * 0.5F); // the USP KV6 is authored at twice the stock resolution
 			mat = mat * CreateScaleMatrix(-1, -1, 1);
 
-			Vector3 trans = Vector3(0.4F, -0.9F, 0.0F);
+			Vector3 trans = Vector3(0.4F, -1.104F, -0.051F);
 			mat = CreateTranslateMatrix(trans) * mat;
 
 			ModelRenderParam param;
