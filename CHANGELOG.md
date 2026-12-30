@@ -12,6 +12,12 @@ prompt; newer ones show them and a See all changes button for the rest.
 
 ## 0.5.2
 
+- New: STALKAH loot containers, backpack, equipment and weapon upgrades
+- New: scraps, recycling and timed crafting with server-authoritative actions
+- New: MP5, MP5 Stealth, USP and USP Stealth variants with custom models
+- New: weapon charms, silencers and tiered gear with per-container limits
+- Improved: third-person loot preview, forced crouch and obstacle-aware camera
+- Fixed: server-authoritative loot timers, cancellation and inventory scrolling
 - New: Tower Defense, hold the core against waves of zombies (Singleplayer)
 - New: buy and place sentry guns and turrets with your kills and wave pay
 - New: five kinds of brutes, each with its own look and way to hurt you
