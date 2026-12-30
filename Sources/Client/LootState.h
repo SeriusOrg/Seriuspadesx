@@ -513,6 +513,14 @@ struct LootState {
 	std::uint32_t scraps = 0;
 	std::array<ScrapItemState, 256> scrapItems{};
 
+	/** The server's current timed action. The client draws this state but
+	 *  never applies the effect, pays the cost or decides the completion. */
+	bool actionActive = false;
+	std::uint32_t actionSerial = 0;
+	std::uint8_t actionKind = 0; // 1 craft, 2 upgrade, 3 heal, 4 recycle, 5 scrap all
+	std::uint8_t actionItem = 0;
+	float actionDuration = 0.0F;
+
 	/** What every box holds, by the box's index in the standing set.
 	 * A box the packet does not name holds nothing. */
 	std::vector<std::vector<LootStack>> held;

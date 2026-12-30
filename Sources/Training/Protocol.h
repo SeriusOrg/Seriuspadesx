@@ -703,6 +703,7 @@ enum class ZtalkahSub : uint8_t {
     CharmFlags = 6,     // pocket charm indices, after each Inventory
     ContainerCharmFlags = 7, // box charm indices, after each Contents
     ScrapState = 8,     // scrap counter and server-owned craft/recycle values
+    ActionState = 9,    // server-owned craft/heal/recycle timer, to one player
 };
 
 struct ContainerState {
@@ -843,6 +844,21 @@ struct ScrapState {
 };
 void write_scrap_state(ByteWriter& bw, const ScrapState& state);
 bool read_scrap_state_body(ByteReader& br, ScrapState& state);
+
+// --- Timed actions (sub 9) --------------------------------------------------
+// The server alone starts, cancels and finishes these actions. The client
+// draws the duration it is told, but never applies the effect itself.
+// Kinds: 1 craft, 2 upgrade, 3 heal, 4 recycle, 5 recycle a whole container.
+// Duration is centiseconds.
+struct ActionState {
+    bool active = false;
+    uint32_t serial = 0;
+    uint8_t kind = 0;
+    uint8_t item = 0;
+    uint16_t duration_cs = 0;
+};
+void write_action_state(ByteWriter& bw, const ActionState& state);
+bool read_action_state_body(ByteReader& br, ActionState& state);
 
 // --- Store state (Smoke sub 6) ---------------------------------------------
 // One player's view of the Tower Defense store. Sent to EACH player on its

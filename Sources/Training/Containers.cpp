@@ -1,6 +1,7 @@
 #include "Containers.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <limits>
@@ -1722,6 +1723,7 @@ void Containers::on_start(Host& h) {
     worn_helmet.assign(kSlots, {});
     worn_vest.assign(kSlots, {});
     scraps.assign(kSlots, 0);
+    actions.assign(kSlots, {});
     // The note names the breakable too: a file that leaves
     // the props no hits at all says so here, loud and plain.
     int breakable = 0;
@@ -2380,6 +2382,21 @@ bool Containers::on_chat(Host& h, int player, const std::string& text) {
     // case. Anything else is not this feature's command.
     if (text.rfind("/loot", 0) != 0) return false;
     const char* args = text.c_str() + 5;
+    if (std::strcmp(args, " cancel") == 0) {
+        cancel_action(player);
+        return true;
+    }
+    // Every other loot verb waits its turn. In particular, repeating a craft,
+    // use, upgrade or recycle command can never finish or replace the action
+    // already running on the server.
+    if (action_active(player)) {
+        if (w.players[player]) {
+            w.system_chat("Action in progress; use /loot cancel or right click.",
+                          w.players[player]->id);
+            say_action(player);
+        }
+        return true;
+    }
     char* end = nullptr;
     // The pocket and shelf verbs name the slot a copy sits in - two
     // of a kind are two copies, each its own - so the numbers
@@ -2501,6 +2518,12 @@ void Containers::on_join(Host&, int player) {
 
 void Containers::reset_player(int player) {
     if (player < 0 || player >= static_cast<int>(pockets.size())) return;
+    if (action_slot(player)) {
+        const uint32_t serial = actions[player].serial + 1;
+        actions[player] = TimedAction{};
+        actions[player].serial = serial;
+        say_action(player);
+    }
     // Death costs everything the loot gave: the pockets empty,
     // the tier back at the first backpack, the spade and the armor
     // gone. The packet says so when it can reach them, and the
@@ -3189,6 +3212,19 @@ bool Containers::can_craft(int player, uint8_t item) const {
 }
 
 bool Containers::craft(int player, uint8_t item) {
+    if (!action_slot(player)) return false;
+    if (!craft_impl(player, item, true)) {
+        cancel_action(player);
+        return false;
+    }
+    const double seconds =
+        std::max(1.0, static_cast<double>(scrap_values[item].craft) / 200.0);
+    if (!begin_action(player, 1, item, seconds)) return false;
+    say_action(player);
+    return true;
+}
+
+bool Containers::craft_impl(int player, uint8_t item, bool validate_only) {
     if (player < 0 || player >= static_cast<int>(pockets.size()))
         return false;
     if (!w.players[player]) return false;
@@ -3203,6 +3239,7 @@ bool Containers::craft(int player, uint8_t item) {
         w.system_chat("Not enough scraps.", p.id);
         return false;
     }
+    if (validate_only) return true;
     const uint32_t amount = craft_output_count(item);
     std::vector<proto::LootItem> output(
         1, proto::LootItem{item, static_cast<uint8_t>(amount), 0});
@@ -3221,6 +3258,29 @@ bool Containers::craft(int player, uint8_t item) {
 
 bool Containers::upgrade(int player, int index, uint8_t item, uint32_t count,
                          bool silenced, uint8_t charm, uint8_t new_item) {
+    if (!action_slot(player)) return false;
+    if (!upgrade_impl(player, index, item, count, silenced, charm, new_item,
+                      true)) {
+        cancel_action(player);
+        return false;
+    }
+    const double seconds =
+        std::max(1.0, static_cast<double>(scrap_values[new_item].craft) / 200.0);
+    if (!begin_action(player, 2, new_item, seconds)) return false;
+    TimedAction& action = actions[player];
+    action.index = index;
+    action.item = item;
+    action.count = count;
+    action.silenced = silenced;
+    action.charm = charm;
+    action.new_item = new_item;
+    say_action(player);
+    return true;
+}
+
+bool Containers::upgrade_impl(int player, int index, uint8_t item, uint32_t count,
+                              bool silenced, uint8_t charm, uint8_t new_item,
+                              bool validate_only) {
     if (player < 0 || player >= static_cast<int>(pockets.size()) ||
         index >= static_cast<int>(pockets[player].size()))
         return false;
@@ -3261,6 +3321,7 @@ bool Containers::upgrade(int player, int index, uint8_t item, uint32_t count,
             w.system_chat("Not enough scraps.", p.id);
             return false;
         }
+        if (validate_only) return true;
         scraps[player] -= cost;
         if (backpack) {
             tiers[player] = proto::loot_tier(new_item);
@@ -3308,6 +3369,7 @@ bool Containers::upgrade(int player, int index, uint8_t item, uint32_t count,
         return false;
     }
 
+    if (validate_only) return true;
     // A worn gun's live magazine is newer than its last inventory packet;
     // a spare keeps the count its own pocket copy carries. Both are capped
     // by the target tier's clip, and the instance flags ride the same slot.
@@ -3364,6 +3426,22 @@ bool Containers::upgrade(int player, int index, uint8_t item, uint32_t count,
 }
 
 bool Containers::recycle(int player, int index, uint8_t item, uint32_t count) {
+    if (!action_slot(player)) return false;
+    if (!recycle_impl(player, index, item, count, true)) {
+        cancel_action(player);
+        return false;
+    }
+    const uint32_t gain = scrap_stack_value(item, count);
+    const double seconds = 1.0 + std::min(9.0, static_cast<double>(gain) * 0.1);
+    if (!begin_action(player, 4, item, seconds)) return false;
+    actions[player].index = index;
+    actions[player].count = count;
+    say_action(player);
+    return true;
+}
+
+bool Containers::recycle_impl(int player, int index, uint8_t item, uint32_t count,
+                              bool validate_only) {
     if (player < 0 || player >= static_cast<int>(pockets.size()) ||
         index < 0 || index >= static_cast<int>(pockets[player].size()))
         return false;
@@ -3383,6 +3461,7 @@ bool Containers::recycle(int player, int index, uint8_t item, uint32_t count) {
             w.system_chat("This item has no scrap value.", w.players[player]->id);
         return false;
     }
+    if (validate_only) return true;
     if (!take_off(player, index)) return false;
     add_scraps(player, gain);
     say_inventory(player);
@@ -3394,21 +3473,68 @@ bool Containers::recycle(int player, int index, uint8_t item, uint32_t count) {
 
 bool Containers::scrap_all(int player, int box) {
     if (player < 0 || player >= static_cast<int>(pockets.size()) ||
-        box < 0 || box >= static_cast<int>(holds.size()))
+        box < 0 || box >= static_cast<int>(holds.size())) {
+        cancel_action(player);
         return false;
-    if (!w.players[player]) return false;
+    }
+    if (!w.players[player]) {
+        cancel_action(player);
+        return false;
+    }
     Player& p = *w.players[player];
-    if (!p.playing() || p.zombie || !p.alive) return false;
+    if (!p.playing() || p.zombie || !p.alive) {
+        cancel_action(player);
+        return false;
+    }
     uint64_t total = 0;
     for (const proto::LootItem& held : holds[box])
         total += scrap_stack_value(held.id, held.count);
     if (total == 0) {
         w.system_chat("This container has no scrap value.", p.id);
+        cancel_action(player);
         return false;
     }
-    holds[box].clear();
+    const double seconds =
+        1.0 + std::min(9.0, static_cast<double>(total) * 0.1);
+    if (!begin_action(player, 5, proto::kLootScraps, seconds)) return false;
+    TimedAction& action = actions[player];
+    action.box = box;
+    action.box_items = holds[box];
+    action.count = static_cast<uint32_t>(
+        std::min<uint64_t>(total, std::numeric_limits<uint32_t>::max()));
+    say_action(player);
+    return true;
+}
+
+bool Containers::scrap_all_impl(
+    int player, int box, const std::vector<proto::LootItem>& expected,
+    uint32_t expected_gain, bool validate_only) {
+    if (player < 0 || player >= static_cast<int>(pockets.size()) || box < 0 ||
+        box >= static_cast<int>(holds.size()) || !w.players[player])
+        return false;
+    Player& p = *w.players[player];
+    if (!p.playing() || p.zombie || !p.alive) return false;
+    const std::vector<proto::LootItem>& current = holds[box];
+    bool same = current.size() == expected.size();
+    for (size_t i = 0; same && i < current.size(); ++i) {
+        same = current[i].id == expected[i].id &&
+               current[i].count == expected[i].count &&
+               current[i].flags == expected[i].flags;
+    }
+    uint64_t total = 0;
+    for (const proto::LootItem& held : current)
+        total += scrap_stack_value(held.id, held.count);
     const uint32_t gained = static_cast<uint32_t>(
         std::min<uint64_t>(total, std::numeric_limits<uint32_t>::max()));
+    // Another player can share a container. Its exact contents and value are
+    // therefore part of the snapshot too, not just the initiating player's.
+    if (!same || gained != expected_gain || total == 0) {
+        w.system_chat("Container changed; please confirm recycling again.",
+                      p.id);
+        return false;
+    }
+    if (validate_only) return true;
+    holds[box].clear();
     add_scraps(player, gained);
     say_contents();
     say_inventory(player);
@@ -3453,6 +3579,26 @@ bool Containers::drop(int player, int index) {
 }
 
 bool Containers::use(int player, int index) {
+    if (!action_slot(player) || index < 0 ||
+        index >= static_cast<int>(pockets[player].size()))
+        return false;
+    const uint8_t item = pockets[player][index].id;
+    if (item != proto::kLootBandage && item != proto::kLootMedkit)
+        return use_impl(player, index, false);
+    if (!use_impl(player, index, true)) {
+        cancel_action(player);
+        return false;
+    }
+    if (!begin_action(player, 3, item,
+                      item == proto::kLootMedkit ? 10.0 : 3.0))
+        return false;
+    actions[player].index = index;
+    actions[player].count = pockets[player][index].count;
+    say_action(player);
+    return true;
+}
+
+bool Containers::use_impl(int player, int index, bool validate_only) {
     // Only pocket goods are used: a gun is worn, not used. The
     // goods' effects are a later milestone; this one empties the
     // case. The pocket slot names the stack.
@@ -3499,6 +3645,7 @@ bool Containers::use(int player, int index) {
             w.system_chat("HP already full.", body->id);
             return false;
         }
+        if (validate_only) return true;
         if (!take_off(player, index)) return false;
         if (body && body->alive)
             w.set_hp(*body,
@@ -3510,18 +3657,168 @@ bool Containers::use(int player, int index) {
         say_inventory(player);
         return true;
     }
+    if (validate_only) return true;
     if (!take_off(player, index)) return false;
     say_inventory(player);
     return true;
 }
 
+bool Containers::action_active(int player) const {
+    return action_slot(player) && actions[player].active;
+}
+
+bool Containers::begin_action(int player, uint8_t kind, uint8_t item,
+                              double seconds) {
+    if (!action_slot(player) || actions[player].active || seconds <= 0.0)
+        return false;
+    if (!w.players[player]) return false;
+    Player& p = *w.players[player];
+    if (!p.playing() || p.zombie || !p.alive) return false;
+    p.input = physics::Input{};
+    p.body.vel.x = 0.0f;
+    p.body.vel.y = 0.0f;
+    p.primary = false;
+    p.secondary = false;
+    if (p.tool == kToolWeapon) p.gun.set_shoot(false, w.world_time);
+    p.gun.reloading = false;
+    TimedAction& action = actions[player];
+    const uint32_t serial = action.serial + 1;
+    action = TimedAction{};
+    action.active = true;
+    action.kind = kind;
+    action.item = item;
+    action.ends_at = w.world_time + seconds;
+    action.serial = serial;
+    action.await_position = true;
+    return true;
+}
+
+void Containers::cancel_action(int player, bool say) {
+    if (!action_slot(player)) return;
+    TimedAction& action = actions[player];
+    action.active = false;
+    action.ends_at = 0.0;
+    ++action.serial;
+    if (say) say_action(player);
+}
+
+void Containers::finish_action(int player) {
+    if (!action_active(player)) return;
+    const TimedAction done = actions[player];
+    TimedAction& action = actions[player];
+    action.active = false;
+    action.ends_at = 0.0;
+    ++action.serial;
+    // The implementation revalidates the exact snapshot and the purse before
+    // any mutation. Only this server tick applies the effect and the payment.
+    switch (done.kind) {
+        case 1:
+            craft_impl(player, done.item, false);
+            break;
+        case 2:
+            upgrade_impl(player, done.index, done.item, done.count,
+                         done.silenced, done.charm, done.new_item, false);
+            break;
+        case 3:
+            if (done.index >= 0 &&
+                done.index < static_cast<int>(pockets[player].size()) &&
+                pockets[player][done.index].id == done.item &&
+                pockets[player][done.index].count == done.count) {
+                use_impl(player, done.index, false);
+            } else if (w.players[player]) {
+                w.system_chat("Item changed; healing cancelled.",
+                              w.players[player]->id);
+            }
+            break;
+        case 4:
+            recycle_impl(player, done.index, done.item, done.count, false);
+            break;
+        case 5:
+            scrap_all_impl(player, done.box, done.box_items, done.count, false);
+            break;
+        default:
+            break;
+    }
+    say_action(player);
+}
+
+void Containers::say_action(int player) const {
+    if (!action_slot(player) || !w.players[player] || !w.players[player]->peer)
+        return;
+    const TimedAction& action = actions[player];
+    proto::ActionState state;
+    state.active = action.active;
+    state.serial = action.serial;
+    state.kind = action.kind;
+    state.item = action.kind == 2 ? action.new_item : action.item;
+    const double left = action.active
+                            ? std::max(0.0, action.ends_at - w.world_time)
+                            : 0.0;
+    state.duration_cs = static_cast<uint16_t>(std::min(
+        65535.0, std::ceil(left * 100.0)));
+    ByteWriter bw;
+    proto::write_action_state(bw, state);
+    w.send(*w.players[player], bw);
+}
+
+bool Containers::accept_position(int player, const Vec3& v) {
+    if (!action_slot(player)) return true;
+    TimedAction& action = actions[player];
+    if (action.active) return false;
+    if (!action.await_position) return true;
+    if (!w.players[player]) return false;
+    const Vec3& at = w.players[player]->body.pos;
+    const double dx = static_cast<double>(v.x) - at.x;
+    const double dy = static_cast<double>(v.y) - at.y;
+    const double dz = static_cast<double>(v.z) - at.z;
+    // Two blocks tolerate ordinary prediction and gravity differences. A
+    // false position accumulated during the action stays refused.
+    if (dx * dx + dy * dy + dz * dz > 4.0) return false;
+    action.await_position = false;
+    return true;
+}
+
+void Containers::on_steer(Host&, Player& p) {
+    if (!action_active(p.id)) return;
+    p.input = physics::Input{};
+    // Zeroing the keys alone leaves the previous sprint's momentum intact.
+    // Gravity still acts on Z; horizontal motion is held for the whole action.
+    p.body.vel.x = 0.0f;
+    p.body.vel.y = 0.0f;
+    p.primary = false;
+    p.secondary = false;
+    if (p.tool == kToolWeapon) p.gun.set_shoot(false, w.world_time);
+    p.gun.reloading = false;
+}
+
 void Containers::on_tick(Host&) {
+    // Action clocks run every physics tick, before the five-second resend's
+    // early return. Death, disconnect and slot reuse cancel without payment.
+    for (size_t i = 0; i < actions.size(); ++i) {
+        if (!actions[i].active) continue;
+        const int player = static_cast<int>(i);
+        if (!w.players[i]) {
+            cancel_action(player, false);
+            actions[i].await_position = false;
+            continue;
+        }
+        Player& p = *w.players[i];
+        if (!p.playing() || p.zombie || !p.alive) {
+            cancel_action(player);
+            actions[i].await_position = false;
+            continue;
+        }
+        if (w.world_time >= actions[i].ends_at) finish_action(player);
+    }
     if (w.world_time < resend_next) return;
     resend_next = w.world_time + kResend;
     say();
     say_contents();
     for (auto& o : w.players)
-        if (o && o->peer) say_inventory(o->id);
+        if (o && o->peer) {
+            say_inventory(o->id);
+            say_action(o->id);
+        }
 }
 
 

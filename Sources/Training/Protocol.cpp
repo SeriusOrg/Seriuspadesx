@@ -739,6 +739,33 @@ bool read_scrap_state_body(ByteReader& br, ScrapState& state) {
     return true;
 }
 
+void write_action_state(ByteWriter& bw, const ActionState& state) {
+    bw.write_u8(static_cast<uint8_t>(PacketId::Ztalkah));
+    bw.write_u8(static_cast<uint8_t>(ZtalkahSub::ActionState));
+    bw.write_u8(state.active ? 1 : 0);
+    bw.write_u32(state.serial);
+    bw.write_u8(state.kind);
+    bw.write_u8(state.item);
+    bw.write_u16(state.duration_cs);
+}
+
+bool read_action_state_body(ByteReader& br, ActionState& state) {
+    if (!br.can_read(9)) return false;
+    ActionState made;
+    const uint8_t active = br.read_u8();
+    if (active > 1) return false;
+    made.active = active != 0;
+    made.serial = br.read_u32();
+    made.kind = br.read_u8();
+    made.item = br.read_u8();
+    made.duration_cs = br.read_u16();
+    if (made.kind > 5 || made.item > kLootScraps) return false;
+    if (made.active && (made.kind == 0 || made.duration_cs == 0)) return false;
+    if (br.can_read(1)) return false;
+    state = std::move(made);
+    return true;
+}
+
 void write_store(ByteWriter& bw, const StoreState& state) {
     bw.write_u8(static_cast<uint8_t>(PacketId::Smoke));
     bw.write_u8(static_cast<uint8_t>(SmokeSub::Store));

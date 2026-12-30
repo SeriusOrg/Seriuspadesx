@@ -228,6 +228,8 @@ namespace spades {
 		}
 
 		void Client::SetSelectedTool(Player::ToolType type, bool quiet) {
+			if (lootState.actionActive)
+				return;
 			// Ztalkah's bare hands stay the kit's floor: a tool joins
 			// them when the body can spend it, which the keys and the
 			// scroll ask on their own.
@@ -670,6 +672,22 @@ namespace spades {
 			WeaponInput winp = weapInput;
 			if ((int)cg_debugHoldFire)
 				winp.primary = true;
+
+			// The server owns timed loot actions. Freeze the local prediction
+			// too, so an honest client stays near the server's body and no
+			// action is predicted while the server refuses its input packets.
+			if (lootState.actionActive) {
+				inp = PlayerInput();
+				winp = WeaponInput();
+				Vector3 velocity = player.GetVelocity();
+				velocity.x = 0.0F;
+				velocity.y = 0.0F;
+				player.SetVelocity(velocity);
+				weapon.AbortReload();
+				aimingDownSight = false;
+				reloadKeyPressed = false;
+				player.SetBlockCursorDragging(false);
+			}
 
 			bool isToolWeapon = player.IsToolWeapon();
 			bool isWeaponShotgun = weapon.IsReloadSlow();

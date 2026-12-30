@@ -115,28 +115,28 @@ namespace spades {
 			int lastClickPanel = -1;
 			float lastClickTime = -10.0F;
 
-			// The mend's own ask: the heal a double click on a
-			// bandage or a medkit opens. Phase one stands the two
-			// buttons over a greyed page, phase two fills the bar,
-			// and when it has filled the case is spent with the
-			// use word. Phase zero: none. The clock remembers when
-			// the bar began, and the rects are relaid every frame,
-			// so the mouse reads what the last frame drew.
+			// The mend's own ask: phase one stands the two buttons over
+			// a greyed page, phase three waits for the server's answer,
+			// and phase two draws its serial-numbered timer. Only the
+			// server spends the case when its own clock completes.
 			int healPhase = 0;
 			int healIndex = -1;
 			std::uint8_t healItem = 0;
 			float healSince = 0.0F;
+			std::uint32_t healActionSerial = 0;
 			AABB2 healRect, healUseRect, healCancelRect;
 
-			// Recycling asks first, then fills a bar whose duration grows
-			// with the scraps obtained. Phase zero: no popup; one: confirmation;
-			// two: progress. The server remains the final authority on the value.
+			// Recycling asks first, then follows a server timer whose duration
+			// grows with the scraps obtained. One: confirmation; three: waiting
+			// for the start answer; two: progress. Zero: no popup.
 			int scrapPhase = 0;
 			int scrapIndex = -1;
+			int scrapContainer = -1; // nonnegative: whole-box recycle, kind 5
 			std::uint8_t scrapItem = 0;
 			int scrapCount = 0;
 			std::uint32_t scrapGain = 0;
 			float scrapSince = 0.0F;
+			std::uint32_t scrapActionSerial = 0;
 			AABB2 scrapRect, scrapUseRect, scrapCancelRect;
 
 			// The drag: a tile grabbed with the left button. The armed
@@ -197,6 +197,7 @@ namespace spades {
 			CraftRow craftSelection{};
 			std::uint32_t craftCost = 0;
 			float craftSince = 0.0F;
+			std::uint32_t craftActionSerial = 0;
 			AABB2 craftRect, craftUseRect, craftCancelRect;
 			AABB2 boxPanel, packPanel;
 			AABB2 scrapAllRect;
@@ -313,6 +314,11 @@ namespace spades {
 			void SayRecycle(int index, std::uint8_t item, int count);
 			void SayScrapAll(int box);
 			void SayCraft(std::uint8_t item);
+			void SayCancel();
+			// Tracks one popup against the server's serial-numbered action.
+			// Phase 3 waits for the start answer; phase 2 draws the timer.
+			bool SyncServerAction(int kind, std::uint8_t item, int& phase,
+			                      float& since, std::uint32_t& observed);
 			void SayUpgrade(int index, std::uint8_t item, std::uint32_t count,
 			                bool silenced, std::uint8_t charm,
 			                std::uint8_t newItem);

@@ -331,6 +331,7 @@ namespace spades {
 						return;
 					scrapPhase = 1;
 					scrapIndex = index;
+					scrapContainer = -1;
 					scrapItem = selected.item;
 					scrapCount = selected.count;
 					scrapGain = gain;
@@ -399,6 +400,7 @@ namespace spades {
 			Handle<LootWindow> keepAlive(this);
 			scrapPhase = 0;
 			scrapIndex = -1;
+			scrapContainer = -1;
 			scrapItem = 0;
 			scrapCount = 0;
 			scrapGain = 0;
@@ -442,13 +444,13 @@ namespace spades {
 				Client* c = ui->client;
 				if (c != nullptr && c->GetLootContainerIndex() < 0)
 					craftOffset =
-					  std::max(0.0F, craftOffset + delta * 48.0F);
+					  std::max(0.0F, craftOffset - delta * 48.0F);
 				else
 					boxOffset =
-					  std::max(0.0F, boxOffset + delta * 48.0F);
+					  std::max(0.0F, boxOffset - delta * 48.0F);
 			} else if (x < armorPanel.min.x) {
 				packOffset =
-				  std::max(0.0F, packOffset + delta * 48.0F);
+				  std::max(0.0F, packOffset - delta * 48.0F);
 			} else {
 				UpdateHover(GetManager().mouseCursorPosition);
 				return;
@@ -506,8 +508,9 @@ namespace spades {
 		                           Vector2 clientPosition) {
 			// Crafting owns the page until NO, completion or a progress cancel.
 			if (craftPhase != 0) {
-				if (craftPhase == 2 &&
+				if (craftPhase >= 2 &&
 				    button == gui::ui::MouseButton::Right) {
+					SayCancel();
 					craftPhase = 0;
 					craftSelection = CraftRow{};
 					craftCost = 0;
@@ -516,7 +519,18 @@ namespace spades {
 				if (craftPhase == 1 &&
 				    button == gui::ui::MouseButton::Left) {
 					if (craftUseRect.Contains(clientPosition)) {
-						craftPhase = 2;
+						if (craftSelection.sourceItem != 0) {
+							SayUpgrade(craftSelection.sourceIndex,
+							           craftSelection.sourceItem,
+							           craftSelection.sourceCount,
+							           craftSelection.sourceSilenced,
+							           craftSelection.sourceCharm,
+							           craftSelection.item);
+						} else {
+							SayCraft(craftSelection.item);
+						}
+						craftActionSerial = ui->client->GetLootState().actionSerial;
+						craftPhase = 3;
 						craftSince = GetManager().time;
 					} else if (craftCancelRect.Contains(clientPosition)) {
 						craftPhase = 0;
@@ -528,10 +542,12 @@ namespace spades {
 			}
 			// Recycling owns the page just as the mend's ask does.
 			if (scrapPhase != 0) {
-				if (scrapPhase == 2 &&
+				if (scrapPhase >= 2 &&
 				    button == gui::ui::MouseButton::Right) {
+					SayCancel();
 					scrapPhase = 0;
 					scrapIndex = -1;
+					scrapContainer = -1;
 					scrapItem = 0;
 					scrapCount = 0;
 					scrapGain = 0;
@@ -540,11 +556,17 @@ namespace spades {
 				if (scrapPhase == 1 &&
 				    button == gui::ui::MouseButton::Left) {
 					if (scrapUseRect.Contains(clientPosition)) {
-						scrapPhase = 2;
+						if (scrapContainer >= 0)
+							SayScrapAll(scrapContainer);
+						else
+							SayRecycle(scrapIndex, scrapItem, scrapCount);
+						scrapActionSerial = ui->client->GetLootState().actionSerial;
+						scrapPhase = 3;
 						scrapSince = GetManager().time;
 					} else if (scrapCancelRect.Contains(clientPosition)) {
 						scrapPhase = 0;
 						scrapIndex = -1;
+						scrapContainer = -1;
 						scrapItem = 0;
 						scrapCount = 0;
 						scrapGain = 0;
@@ -556,8 +578,9 @@ namespace spades {
 			// page under it is grey and answers nothing, and only
 			// the popup's own two buttons speak.
 			if (healPhase != 0) {
-				if (healPhase == 2 &&
+				if (healPhase >= 2 &&
 				    button == gui::ui::MouseButton::Right) {
+					SayCancel();
 					healPhase = 0;
 					healIndex = -1;
 					healItem = 0;
@@ -566,7 +589,9 @@ namespace spades {
 				if (healPhase == 1 &&
 				    button == gui::ui::MouseButton::Left) {
 					if (healUseRect.Contains(clientPosition)) {
-						healPhase = 2;
+						SayUse(healIndex);
+						healActionSerial = ui->client->GetLootState().actionSerial;
+						healPhase = 3;
 						healSince = GetManager().time;
 					} else if (healCancelRect.Contains(
 					             clientPosition)) {
@@ -586,8 +611,21 @@ namespace spades {
 				const int openBox =
 				  client != nullptr ? client->GetLootContainerIndex() : -1;
 				if (openBox >= 0 && scrapAllRect.Contains(clientPosition)) {
-					if (scrapAllEnabled)
-						SayScrapAll(openBox);
+					if (scrapAllEnabled) {
+						std::uint64_t total = 0;
+						for (const SlottedStack& thing : boxItems)
+							total += ScrapValue(thing.stack.item,
+							                    thing.stack.count);
+						scrapPhase = 1;
+						scrapIndex = -1;
+						scrapContainer = openBox;
+						scrapItem = kLootItemScraps;
+						scrapCount = static_cast<int>(boxItems.size());
+						scrapGain = static_cast<std::uint32_t>(
+						  std::min<std::uint64_t>(total, 0xFFFFFFFFull));
+						pendingBoxIndex = -1;
+						pendingPackIndex = -1;
+					}
 					return;
 				}
 				if (openBox < 0) {
@@ -972,6 +1010,9 @@ namespace spades {
 				drawAsk(healCancelRect, "Cancel");
 				return;
 			}
+			if (!SyncServerAction(3, healItem, healPhase, healSince,
+			                      healActionSerial))
+				return;
 			// The bar: the fill lights its cells one at a time, the
 			// way the pixel age drew it. The mend's own case says
 			// how long the fill takes.
@@ -1012,13 +1053,6 @@ namespace spades {
 				  scale, MakeVector4(1, 1, 1, 1),
 				  MakeVector4(0, 0, 0, 0.4F));
 			}
-			// The full bar spends the case and gives the page back.
-			if (frac >= 1.0F) {
-				const int spent = healIndex;
-				healPhase = 0;
-				healIndex = -1;
-				SayUse(spent);
-			}
 		}
 
 		void LootWindow::DrawScrapPopup(IRenderer& r,
@@ -1036,7 +1070,9 @@ namespace spades {
 			     FrameStrips(scrapRect, kTileRadius, kTileBorder))
 				r.DrawImage(nullptr, part);
 
-			const std::string name = LootItemName(scrapItem);
+			const bool wholeContainer = scrapContainer >= 0;
+			const std::string name =
+			  wholeContainer ? "container content" : LootItemName(scrapItem);
 			const std::string gain =
 			  "+" + std::to_string(scrapGain) + " scraps";
 			auto drawCentered = [&](const std::string& text, float y,
@@ -1059,8 +1095,10 @@ namespace spades {
 			  LootIsArmor(scrapItem) || LootIsBackpack(scrapItem) ||
 			  scrapItem == kLootItemSpade;
 			const std::string quantity =
-			  "Quantity : " + std::to_string(singleItem ? 1 : scrapCount) +
-			  "   ";
+			  wholeContainer
+			    ? "Stacks : " + std::to_string(scrapCount) + "   "
+			    : "Quantity : " + std::to_string(singleItem ? 1 : scrapCount) +
+			        "   ";
 			drawCentered((scrapPhase == 1 ? quantity : "") + gain,
 			             scrapRect.min.y + 52.0F, 0.85F);
 
@@ -1094,6 +1132,9 @@ namespace spades {
 				return;
 			}
 
+			if (!SyncServerAction(wholeContainer ? 5 : 4, scrapItem,
+			                      scrapPhase, scrapSince, scrapActionSerial))
+				return;
 			// One tenth of a second per scrap, from 1.1 to 10 seconds.
 			const float duration =
 			  1.0F + std::min(9.0F, static_cast<float>(scrapGain) * 0.1F);
@@ -1121,17 +1162,6 @@ namespace spades {
 			}
 			drawCentered("Right clic to cancel", scrapRect.max.y - 24.0F,
 			             0.75F);
-			if (frac >= 1.0F) {
-				const int spent = scrapIndex;
-				const std::uint8_t spentItem = scrapItem;
-				const int spentCount = scrapCount;
-				scrapPhase = 0;
-				scrapIndex = -1;
-				scrapItem = 0;
-				scrapCount = 0;
-				scrapGain = 0;
-				SayRecycle(spent, spentItem, spentCount);
-			}
 		}
 
 		void LootWindow::DrawCraftPopup(IRenderer& r,
@@ -1215,6 +1245,10 @@ namespace spades {
 				return;
 			}
 
+			const int craftKind = craftSelection.sourceItem != 0 ? 2 : 1;
+			if (!SyncServerAction(craftKind, craftSelection.item, craftPhase,
+			                      craftSince, craftActionSerial))
+				return;
 			const float frac =
 			  (GetManager().time - craftSince) / duration;
 			const AABB2 track(craftRect.min.x + 30.0F,
@@ -1239,19 +1273,6 @@ namespace spades {
 			}
 			drawCentered("Right clic to cancel", craftRect.max.y - 24.0F,
 			             0.75F);
-			if (frac >= 1.0F) {
-				const CraftRow completed = craftSelection;
-				craftPhase = 0;
-				craftSelection = CraftRow{};
-				craftCost = 0;
-				if (completed.sourceItem != 0) {
-					SayUpgrade(completed.sourceIndex, completed.sourceItem,
-					           completed.sourceCount, completed.sourceSilenced,
-					           completed.sourceCharm, completed.item);
-				} else {
-					SayCraft(completed.item);
-				}
-			}
 		}
 
 		Handle<IImage> LootWindow::ItemImage(IRenderer& r,
@@ -1411,6 +1432,53 @@ namespace spades {
 		void LootWindow::SayCraft(std::uint8_t item) {
 			ui->GetHelper().SayGlobal("/loot craft " +
 			                          std::to_string(item));
+		}
+
+		void LootWindow::SayCancel() {
+			ui->GetHelper().SayGlobal("/loot cancel");
+		}
+
+		bool LootWindow::SyncServerAction(int kind, std::uint8_t item, int& phase,
+		                                  float& since,
+		                                  std::uint32_t& observed) {
+			Client* client = ui->client;
+			if (client == nullptr) {
+				phase = 0;
+				return false;
+			}
+			const LootState& loot = client->GetLootState();
+			if (observed != loot.actionSerial) {
+				observed = loot.actionSerial;
+				if (!loot.actionActive || loot.actionKind != kind ||
+				    loot.actionItem != item) {
+					phase = 0;
+					return false;
+				}
+				phase = 2;
+				since = GetManager().time;
+				return true;
+			}
+			// Phase 3 is the short wait for the server's answer to YES. The
+			// serial changes on both acceptance and rejection.
+			if (phase == 3) {
+				// An active action with the SAME serial predates this YES:
+				// the server rejected the second command as busy. Do not wait
+				// forever or attach this popup to an earlier command.
+				if (loot.actionActive) {
+					phase = 0;
+					return false;
+				}
+				// Waiting for the server's answer is not progress. Keep the
+				// bar empty rather than letting a slow reply fill it locally.
+				since = GetManager().time;
+				return true;
+			}
+			if (!loot.actionActive || loot.actionKind != kind ||
+			    loot.actionItem != item) {
+				phase = 0;
+				return false;
+			}
+			return true;
 		}
 
 		std::string LootWindow::CraftName(const CraftRow& row) const {

@@ -1850,6 +1850,15 @@ struct Server::Impl final : public World {
         if (len < 1) return;
         ByteReader br(data + 1, len - 1);
         const double now = world_time;
+        // Chat remains available for "/loot cancel"; orientation and the
+        // checked position packet remain available too. Everything else is
+        // refused before even the handshake/team/weapon switch below.
+        if (ztalkah_mode() && containers && containers->action_active(p.id)) {
+            const PacketId id = static_cast<PacketId>(data[0]);
+            if (id != PacketId::ChatMessage &&
+                id != PacketId::OrientationData && id != PacketId::PositionData)
+                return;
+        }
         switch (static_cast<PacketId>(data[0])) {
             case PacketId::ExistingPlayer: on_join(p, br); break;
             case PacketId::VersionHandshakeResponse: {
@@ -2065,13 +2074,18 @@ struct Server::Impl final : public World {
         }
         if (!p.alive) return;
 
+        // Position is checked by accept_position below while the timed action
+        // owns the body; all other action/input packets were refused above.
         switch (static_cast<PacketId>(data[0])) {
             case PacketId::PositionData: {
                 if (!br.can_read(12)) break;
                 const Vec3 v = br.read_vec();
                 if (!finite3(v)) break;
+                if (ztalkah_mode() && containers &&
+                    !containers->accept_position(p.id, v))
+                    break;
                 // Taken as sent, at any rate: there is no internet between the
-                // client and here.
+                // client and here, except while a timed action owns the body.
                 p.body.pos = v;
                 p.body.eye = v;
             } break;
@@ -2858,6 +2872,11 @@ struct Server::Impl final : public World {
             text.push_back(ch == '\r' || ch == '\n' ? ' ' : ch);
         }
         if (text.size() > 108) text.resize(108);
+        if (!text.empty() && text[0] == '/' && ztalkah_mode() && containers &&
+            containers->action_active(p.id) && text.rfind("/loot", 0) != 0) {
+            system_chat("Action in progress; use /loot cancel or right click.", p.id);
+            return;
+        }
         if (!text.empty() && text[0] == '/') {
             if (features.chat(*this, p.id, text)) {
                 // a feature answered it (Feature.h)

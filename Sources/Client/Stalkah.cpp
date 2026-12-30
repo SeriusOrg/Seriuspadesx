@@ -688,6 +688,22 @@ namespace spades {
 			for (const auto& value : state.values)
 				c->lootState.scrapItems[value.item] =
 				  ScrapItemState{value.craft, value.recycle};
+		} else if (sub == kZtalkahSubActionState) {
+			const std::size_t from = r.GetPosition();
+			const std::uint8_t *body =
+			  reinterpret_cast<const std::uint8_t *>(r.GetData().data()) + from;
+			const std::size_t body_len = r.GetNumRemainingBytes();
+			proto::ActionState state;
+			if (!ParseActionStateBody(body, body_len, state)) {
+				SPLog("Dropped an ActionState word the client could not read");
+				return;
+			}
+			c->lootState.actionActive = state.active;
+			c->lootState.actionSerial = state.serial;
+			c->lootState.actionKind = state.kind;
+			c->lootState.actionItem = state.item;
+			c->lootState.actionDuration =
+			  static_cast<float>(state.duration_cs) / 100.0F;
 		}
 		}
 

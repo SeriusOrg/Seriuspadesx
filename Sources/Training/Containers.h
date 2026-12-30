@@ -151,6 +151,17 @@ public:
     // A chat line; /loot <box> <item> is this feature's command, sent
     // by both the pie menu tile and the loot window.
     bool on_chat(Host& h, int player, const std::string& text) override;
+    // A timed action owns the player's inputs until the server finishes or
+    // cancels it. The server still applies gravity, but no walk, jump, shot,
+    // tool, block or grenade input gets through.
+    void on_steer(Host& h, Player& p) override;
+
+    // Whether this player is in a server-owned timed action.
+    bool action_active(int player) const;
+    // Position packets are refused throughout the action and afterwards until
+    // the client is back near the server's own body. A modified client thus
+    // cannot move while busy and teleport to that false position on completion.
+    bool accept_position(int player, const Vec3& v);
 
     // The ground a box rests on can be dug from under it: the box
     // falls a block at a time until the map takes it again - the
@@ -325,8 +336,14 @@ private:
     uint32_t scrap_stack_value(uint8_t item, uint32_t count) const;
     bool can_craft(int player, uint8_t item) const;
     bool recycle(int player, int index, uint8_t item, uint32_t count);
+    bool recycle_impl(int player, int index, uint8_t item, uint32_t count,
+                      bool validate_only);
     bool scrap_all(int player, int box);
+    bool scrap_all_impl(int player, int box,
+                        const std::vector<proto::LootItem>& expected,
+                        uint32_t expected_gain, bool validate_only);
     bool craft(int player, uint8_t item);
+    bool craft_impl(int player, uint8_t item, bool validate_only);
     // Negative slots name the carried backpack, worn vest and worn helmet.
     // Nonnegative slots name an exact pocket gun, as before.
     static constexpr int kUpgradeBackpack = -2;
@@ -337,6 +354,9 @@ private:
     // keeps its remaining durability, capped to the new tier's maximum.
     bool upgrade(int player, int index, uint8_t item, uint32_t count,
                  bool silenced, uint8_t charm, uint8_t new_item);
+    bool upgrade_impl(int player, int index, uint8_t item, uint32_t count,
+                      bool silenced, uint8_t charm, uint8_t new_item,
+                      bool validate_only);
     // Moves one item out of the pockets back onto a box's shelves:
     // shelves fill from the pools once at the opening, but a handed
     // back item always finds a place, however full they are. The
@@ -354,6 +374,7 @@ private:
     // worn, not used - its job is absorbing hits. False when the
     // named pocket slot holds no equipment.
     bool use(int player, int index);
+    bool use_impl(int player, int index, bool validate_only);
     // Wears one gun kept in the pockets: broadcast to everyone, and
     // moved first among the pockets' guns. The pocket slot names
     // the copy - two of a kind are two guns, each with its own
@@ -415,6 +436,35 @@ private:
         std::vector<std::pair<std::string, int>> armory_items;
     };
     LootWeights loot_weights;
+
+    // One server-owned timed action per player slot. The snapshot is checked
+    // again on completion, so a changed stack, purse or worn gun is never
+    // consumed under an old confirmation.
+    struct TimedAction {
+        bool active = false;
+        uint8_t kind = 0;  // 1 craft, 2 upgrade, 3 heal, 4 recycle, 5 scrap all
+        uint8_t item = 0;
+        int index = -1;
+        int box = -1;
+        uint32_t count = 0;
+        std::vector<proto::LootItem> box_items;
+        bool silenced = false;
+        uint8_t charm = 0;
+        uint8_t new_item = 0;
+        double ends_at = 0.0;
+        uint32_t serial = 0;
+        // Remains set after the action until a truthful position packet
+        // arrives near the server's body.
+        bool await_position = false;
+    };
+    std::vector<TimedAction> actions;
+    bool begin_action(int player, uint8_t kind, uint8_t item, double seconds);
+    void cancel_action(int player, bool say = true);
+    void finish_action(int player);
+    void say_action(int player) const;
+    bool action_slot(int player) const {
+        return player >= 0 && player < static_cast<int>(actions.size());
+    }
 
     World& w;
     double resend_next = 0.0;  // when the standing set is sent again

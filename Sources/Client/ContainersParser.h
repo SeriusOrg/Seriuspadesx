@@ -54,6 +54,7 @@ namespace spades {
 		constexpr std::uint8_t kZtalkahSubCharmFlags = 6;
 		constexpr std::uint8_t kZtalkahSubContainerCharmFlags = 7;
 		constexpr std::uint8_t kZtalkahSubScrapState = 8;
+		constexpr std::uint8_t kZtalkahSubActionState = 9;
 
 		/** Reads the body of a Containers sub packet - the bytes after
 		 *  the packet id and the sub packet byte - into `world`, and
@@ -198,6 +199,16 @@ namespace spades {
 		                                proto::ScrapState &state) {
 			proto::ByteReader br(data, len);
 			if (!proto::read_scrap_state_body(br, state))
+				return false;
+			return !br.can_read(1);
+		}
+
+		/** Reads the server-owned timed action state. */
+		inline bool ParseActionStateBody(const std::uint8_t *data,
+		                                std::size_t len,
+		                                proto::ActionState &state) {
+			proto::ByteReader br(data, len);
+			if (!proto::read_action_state_body(br, state))
 				return false;
 			return !br.can_read(1);
 		}
