@@ -37,6 +37,11 @@
 		private ConfigItem mp5_disablephys("mp5_disablephys", "0");
 		private ConfigItem mp5stealth_sight("mp5stealth_sight", "1");
 
+		// Live ADS position offsets, in meters.
+		private ConfigItem cg_mp5StealthIronPosX("cg_mp5StealthIronPosX", "0");
+		private ConfigItem cg_mp5StealthIronPosY("cg_mp5StealthIronPosY", "0");
+		private ConfigItem cg_mp5StealthIronPosZ("cg_mp5StealthIronPosZ", "0");
+
 		private AudioChunk@[] fireSounds(4);
 		private AudioChunk@[] spfireSounds(4);
 		private AudioChunk@ fireFarSound;
@@ -392,7 +397,7 @@
 			Vector3 offset = reflexScope ? Vector3(sightAttachment.x, 0.0F, -53.0F) : Vector3(sightAttachment.x, 0.0F, -56.75F);
 			Vector3 sightPos = (sightAttachment - offset) * (globalScale * 0.13F);
 
-			if (cg_trueAimDownSight.BoolValue and cg_pngScope.BoolValue)
+			if (not mp5stealth_sight.BoolValue and cg_trueAimDownSight.BoolValue and cg_pngScope.BoolValue)
 				trans += Vector3(Mix(-0.26F, -0.13F, sp), 0.3F * sp, Mix(0.3F, 0.2F, sp));
 			else
 				trans += Vector3(-0.13F * sp, Mix(0.2F, 0.3F, sp), GetZPos(-sightPos.z));
@@ -414,11 +419,20 @@
 			swingRot.x -= 2.0F * verticalSwingSpring.position;
 			mat = mat * CreateEulerAnglesMatrix(swingRot * sp);
 
-			if ((cg_trueAimDownSight.BoolValue and not cg_pngScope.BoolValue) and AimDownSightStateSmooth > 0.0F)
+			if (cg_trueAimDownSight.BoolValue
+				and (mp5stealth_sight.BoolValue or not cg_pngScope.BoolValue)
+				and AimDownSightStateSmooth > 0.0F)
 				mat = AdjustToAlignSight(mat, sightPos, AimDownSightStateSmooth);
 
 			// reload animation
 			mat = AdjustToReload(mat);
+
+			// live ADS adjustment, applied after alignment and reload
+			Vector3 adsOffset = Vector3(
+				cg_mp5StealthIronPosX.FloatValue,
+				cg_mp5StealthIronPosY.FloatValue,
+				cg_mp5StealthIronPosZ.FloatValue) * AimDownSightStateSmooth;
+			mat = CreateTranslateMatrix(adsOffset) * mat;
 
 			// mirror geometry when left-handed
 			if (leftHanded)
@@ -432,20 +446,24 @@
 		Vector3 CaseEjectPosition { get { return GetViewWeaponMatrix() * Vector3(-0.025F, 0.085F, -0.1F); } }
 
 		void Draw2D() {
-			// draw reflex sight (2D image)
-			if (mp5stealth_sight.BoolValue
-				and cg_reflexScope.IntValue >= 3
-				and not cg_pngScope.BoolValue
-				and AimDownSightStateSmooth > 0.8F) {
-				DrawReflexSight2D(GetViewWeaponMatrix(), 0.0075F);
+			// keep the red dot while the DotSight model stays visible
+			if (mp5stealth_sight.BoolValue and AimDownSightStateSmooth > 0.99F) {
+				float sw = renderer.ScreenWidth;
+				float sh = renderer.ScreenHeight;
+
+				float size = 2.0F * (sh / 480.0F);
+				float x = (sw * 0.5F) - (size * 0.5F);
+				float y = (sh * 0.5F) - (size * 0.5F);
+
+				renderer.ColorNP = Vector4(1.0F, 0.0F, 0.0F, 1.0F);
+				renderer.DrawFilledRect(x, y, x + size, y + size);
 				return;
 			}
-
 			BasicViewWeapon::Draw2D();
 		}
 
 		void AddToScene() {
-			if (cg_pngScope.BoolValue and AimDownSightStateSmooth > 0.99F) {
+			if (not mp5stealth_sight.BoolValue and cg_pngScope.BoolValue and AimDownSightStateSmooth > 0.99F) {
 				LeftHandPosition = Vector3(0.0F, 0.0F, 0.0F);
 				RightHandPosition = Vector3(0.0F, 0.0F, 0.0F);
 				return;
@@ -562,16 +580,6 @@
 					* CreateEulerAnglesMatrix(charmRot)
 					* CreateEulerAnglesMatrix(Vector3(rad(90.0F), 0, rad(-90.0F)));
 				renderer.AddModel(charmModel, param);
-			}
-
-			// draw reflex sight (3D sprite)
-			int reflexMode = mp5stealth_sight.BoolValue ? cg_reflexScope.IntValue : 0;
-			if ((reflexMode >= 1 and reflexMode < 3) and not cg_pngScope.BoolValue and AimDownSightStateSmooth > 0.8F) {
-				bool dotReflex = reflexMode == 1;
-				float reflexSize = 1.0F / (dotReflex ? 50.0F : 8.0F);
-				Vector3 offset = Vector3(reflexSightAttachment.x + 10.0F, 0.0F, -53.0F);
-				Vector3 sightPos = (reflexSightAttachment - offset);
-				DrawReflexSight3D(dotReflex ? ballImage : reflexImage, weapMatrix * sightPos, reflexSize);
 			}
 
 			DrawDebugSilencer(eyeMatrix * mat, eyeMatrix * mat * (Vector3(-0.02F,  mp5_sp.BoolValue ? 0.45F : 0.3F, -0.085F) * (1.0F / globalScale)));
