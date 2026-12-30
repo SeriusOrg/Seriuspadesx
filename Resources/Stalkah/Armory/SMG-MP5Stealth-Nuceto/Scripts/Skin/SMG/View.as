@@ -37,11 +37,6 @@
 		private ConfigItem mp5_disablephys("mp5_disablephys", "0");
 		private ConfigItem mp5stealth_sight("mp5stealth_sight", "1");
 
-		// Live ADS position offsets, in meters.
-		private ConfigItem cg_mp5StealthIronPosX("cg_mp5StealthIronPosX", "0");
-		private ConfigItem cg_mp5StealthIronPosY("cg_mp5StealthIronPosY", "0");
-		private ConfigItem cg_mp5StealthIronPosZ("cg_mp5StealthIronPosZ", "0");
-
 		private AudioChunk@[] fireSounds(4);
 		private AudioChunk@[] spfireSounds(4);
 		private AudioChunk@ fireFarSound;
@@ -426,13 +421,6 @@
 
 			// reload animation
 			mat = AdjustToReload(mat);
-
-			// live ADS adjustment, applied after alignment and reload
-			Vector3 adsOffset = Vector3(
-				cg_mp5StealthIronPosX.FloatValue,
-				cg_mp5StealthIronPosY.FloatValue,
-				cg_mp5StealthIronPosZ.FloatValue) * AimDownSightStateSmooth;
-			mat = CreateTranslateMatrix(adsOffset) * mat;
 
 			// mirror geometry when left-handed
 			if (leftHanded)

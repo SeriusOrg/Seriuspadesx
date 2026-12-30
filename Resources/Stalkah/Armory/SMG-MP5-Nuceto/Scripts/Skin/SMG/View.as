@@ -35,6 +35,13 @@
 		private ConfigItem mp5_sight("mp5_sight", "0");
 		private ConfigItem mp5_disablephys("mp5_disablephys", "0");
 
+		// Live calibration for the STALKAH basic MP5 mountable suppressor.
+		// Same names and model units as the legacy MP5K script; zero preserves
+		// the original placement.
+		private ConfigItem cg_mp5SuppressorPosX("cg_mp5SuppressorPosX", "0");
+		private ConfigItem cg_mp5SuppressorPosY("cg_mp5SuppressorPosY", "0");
+		private ConfigItem cg_mp5SuppressorPosZ("cg_mp5SuppressorPosZ", "0");
+
 		private AudioChunk@[] fireSounds(4);
 		private AudioChunk@ fireFarSound;
 		private AudioChunk@ reloadSound;
@@ -554,7 +561,11 @@
 				DrawReflexSight3D(dotReflex ? ballImage : reflexImage, weapMatrix * sightPos, reflexSize);
 			}
 
-			DrawDebugSilencer(eyeMatrix * mat, eyeMatrix * mat * (Vector3(-0.02F,  0.3F, -0.085F) * (1.0F / globalScale)));
+			Vector3 suppressorOffset = Vector3(
+				cg_mp5SuppressorPosX.FloatValue,
+				cg_mp5SuppressorPosY.FloatValue,
+				cg_mp5SuppressorPosZ.FloatValue) * (globalScale * 0.13F);
+			DrawDebugSilencer(eyeMatrix * mat, eyeMatrix * mat * ((Vector3(-0.02F,  0.3F, -0.085F) + suppressorOffset) * (1.0F / globalScale)));
 
 			LeftHandPosition = leftHand;
 			RightHandPosition = rightHand;

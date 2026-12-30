@@ -24,6 +24,7 @@ namespace spades {
 		private Model@ gunBottomModel;
 		private Model@ gunMidModel;
 		private Model@ gunTopModel;
+		private Model@ supressorModel;
 		private Model@ magazineModel;
 		private Model@ chargingHandleModel;
 
@@ -236,6 +237,8 @@ namespace spades {
 			@gunBottomModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Bottom.kv6"));
 			@gunMidModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Mid.kv6"));
 			@gunTopModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Top.kv6"));
+			// Use the exact USP Stealth suppressor and attachment coordinates.
+			@supressorModel = renderer.RegisterModel("Armory/SMG-USPStealth-Nuceto/Models/Weapons/SMG/Supressor.kv6");
 			@magazineModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Magazine.kv6"));
 			@chargingHandleModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/ChargingHandle.kv6"));
 
@@ -427,6 +430,13 @@ namespace spades {
 			renderer.AddModel(gunMidModel, param);
 			renderer.AddModel(gunTopModel, param);
 
+			// Match the USP Stealth suppressor transform exactly. The shared
+			// debugSilencerEnabled state preserves the existing visibility rules.
+			if (debugSilencerEnabled and AimDownSightStateSmooth <= 0.99F) {
+				param.matrix = weapMatrix;
+				renderer.AddModel(supressorModel, param);
+			}
+
 			// draw charging handle
 			param.matrix = weapMatrix
 				* CreateTranslateMatrix(GetChargingHandleOffset());
@@ -474,8 +484,6 @@ namespace spades {
 					* CreateEulerAnglesMatrix(Vector3(rad(90.0F), 0, rad(-90.0F)));
 				renderer.AddModel(charmModel, param);
 			}
-
-			DrawDebugSilencer(eyeMatrix * mat, eyeMatrix * mat * (Vector3(0.0F, 0.25F, -0.1F) * (1.0F / globalScale)));
 
 			LeftHandPosition = leftHand;
 			RightHandPosition = rightHand;
