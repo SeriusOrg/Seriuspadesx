@@ -24,6 +24,7 @@ namespace spades {
 		private Model@ gunBottomModel;
 		private Model@ gunMidModel;
 		private Model@ gunTopModel;
+		private Model@ rearSightModel;
 		private Model@ supressorModel;
 		private Model@ magazineModel;
 		private Model@ chargingHandleModel;
@@ -41,6 +42,7 @@ namespace spades {
 		// Attachment Points
 		private Vector3 magazineAttachment = Vector3(0, 0, 4);
 		private Vector3 chargingHandleAttachment = Vector3(1.5F, 38.5F, 1.5F);
+		private Vector3 rearSightAttachment = Vector3(0.0F, -11.0F, -143.0F);
 
 		// Scales
 		private float globalScale = 0.0165F;
@@ -75,6 +77,11 @@ namespace spades {
 		private ConfigItem cg_uspStealthIronPosX("cg_uspStealthIronPosX", "0");
 		private ConfigItem cg_uspStealthIronPosY("cg_uspStealthIronPosY", "0");
 		private ConfigItem cg_uspStealthIronPosZ("cg_uspStealthIronPosZ", "0");
+
+		// Live rear sight offset from rearSightAttachment, in shared model voxels.
+		private ConfigItem cg_uspStealthRearSightPosX("cg_uspStealthRearSightPosX", "0");
+		private ConfigItem cg_uspStealthRearSightPosY("cg_uspStealthRearSightPosY", "0");
+		private ConfigItem cg_uspStealthRearSightPosZ("cg_uspStealthRearSightPosZ", "0");
 
 		private ConfigItem usp_spr("usp_spr", "1");
 
@@ -241,6 +248,7 @@ namespace spades {
 			@gunBottomModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Bottom.kv6"));
 			@gunMidModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Mid.kv6"));
 			@gunTopModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Top.kv6"));
+			@rearSightModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/RearSight.kv6"));
 			@supressorModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Supressor.kv6"));
 			@magazineModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/Magazine.kv6"));
 			@chargingHandleModel = renderer.RegisterModel(WeaponDressPath(1, "Models/Weapons/SMG/ChargingHandle.kv6"));
@@ -460,6 +468,15 @@ namespace spades {
 			// draw supressor
 			if (usp_spr.BoolValue)
 			   renderer.AddModel(supressorModel, param);
+
+			// draw rear reflex sight, rotated so its lens faces the muzzle (+Y)
+			param.matrix = weapMatrix
+				* CreateTranslateMatrix(rearSightAttachment + Vector3(
+					cg_uspStealthRearSightPosX.FloatValue,
+					cg_uspStealthRearSightPosY.FloatValue,
+					cg_uspStealthRearSightPosZ.FloatValue))
+				* CreateEulerAnglesMatrix(Vector3(0.0F, 0.0F, rad(180.0F)));
+			renderer.AddModel(rearSightModel, param);
 
 			// draw charging handle
 			param.matrix = weapMatrix
