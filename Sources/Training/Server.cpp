@@ -1020,9 +1020,12 @@ struct Server::Impl final : public World {
             }
             place_aim_bot(p, true);
         }
+        const bool loot_death = ztalkah_mode() && containers && !p.zombie;
         p.alive = false;
         p.hp = 0;
-        p.gun.reset();
+        // A loot body captures the worn gun's magazine before the reset.
+        // Other modes keep the original reset-before-broadcast order.
+        if (!loot_death) p.gun.reset();
         p.lamp = false; // every client puts it out on the Kill Action
         float delay = respawn_seconds(p);
         if (p.zombie) delay = 2.0f;   // its slot is freed, not a respawn
@@ -1033,6 +1036,12 @@ struct Server::Impl final : public World {
         bw.write_u8(static_cast<uint8_t>(kill_type));
         bw.write_u8(static_cast<uint8_t>(std::min(255, static_cast<int>(delay) + 1)));
         broadcast(bw, true);
+        if (loot_death) {
+            // Kill Action is ordered first, so the client has a ragdoll when
+            // the body binding arrives. The following spawn resets the inventory.
+            containers->on_death(p.id, p.body.pos);
+            p.gun.reset();
+        }
         if (by && by != &p) by->kills += 1;
         // A boomer dies as it lived: loudly. Any road out of the
         // world ends in the burst, the shot as much as the wick.
@@ -1913,7 +1922,7 @@ struct Server::Impl final : public World {
                 }
                 if (ztalkah_mode()) {
                     bw.write_u8(static_cast<uint8_t>(proto::Extension::Ztalkah));
-                    bw.write_u8(1);   // the loot mode's gate, claimed to pass it
+                    bw.write_u8(2);   // v2 binds player-body containers to ragdolls
                 }
                 send(p, bw);
             } break;
@@ -1927,6 +1936,7 @@ struct Server::Impl final : public World {
                     enet_peer_disconnect(p.peer, kErrorWrongVersion);
                     break;
                 }
+                p.ext_ztalkah = m.version_of(proto::Extension::Ztalkah);
                 const bool tp = m.offers(proto::Extension::Teamplay);
                 if (tp && !p.ext_teamplay) {
                     ByteWriter bw;

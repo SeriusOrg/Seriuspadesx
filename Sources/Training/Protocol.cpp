@@ -422,6 +422,37 @@ bool read_containers_body(ByteReader& br, ContainerState& state) {
     state = std::move(made);
     return true;
 }
+
+void write_corpse_bindings(ByteWriter& bw, const CorpseBindingsState& state) {
+    bw.write_u8(static_cast<uint8_t>(PacketId::Ztalkah));
+    bw.write_u8(static_cast<uint8_t>(ZtalkahSub::CorpseBindings));
+    const uint16_t count = static_cast<uint16_t>(
+        state.bindings.size() > 65535 ? 65535 : state.bindings.size());
+    bw.write_u16(count);
+    for (uint16_t i = 0; i < count; ++i) {
+        bw.write_u16(state.bindings[i].container);
+        bw.write_u32(state.bindings[i].corpse);
+        bw.write_u8(state.bindings[i].player);
+    }
+}
+
+bool read_corpse_bindings_body(ByteReader& br, CorpseBindingsState& state) {
+    if (!br.can_read(2)) return false;
+    const uint16_t count = br.read_u16();
+    if (!br.can_read(static_cast<size_t>(count) * 7)) return false;
+    CorpseBindingsState made;
+    for (uint16_t i = 0; i < count; ++i) {
+        CorpseBindingsState::Binding b;
+        b.container = br.read_u16();
+        b.corpse = br.read_u32();
+        b.player = br.read_u8();
+        if (b.corpse == 0 || b.player == kInvalidPlayerId) return false;
+        made.bindings.push_back(b);
+    }
+    if (br.can_read(1)) return false;
+    state = std::move(made);
+    return true;
+}
 namespace {
 
 void write_loot_count(ByteWriter& bw, const LootItem& item) {

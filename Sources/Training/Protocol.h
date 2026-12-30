@@ -704,6 +704,7 @@ enum class ZtalkahSub : uint8_t {
     ContainerCharmFlags = 7, // box charm indices, after each Contents
     ScrapState = 8,     // scrap counter and server-owned craft/recycle values
     ActionState = 9,    // server-owned craft/heal/recycle timer, to one player
+    CorpseBindings = 10, // dynamic player-body containers and their ragdoll ids
 };
 
 struct ContainerState {
@@ -762,6 +763,22 @@ void write_containers(ByteWriter& bw, const ContainerState& state);
 // The body past the packet id and the sub byte. False when the bytes are
 // not a sub packet this reader knows; `state` is untouched then.
 bool read_containers_body(ByteReader& br, ContainerState& state);
+
+// --- Ztalkah player bodies (sub 10) ------------------------------------------
+// Version 2 binds a dynamic body container to the death that created it.
+// The container index is the standing-set index; the corpse id stays unique
+// across respawns and player-slot reuse. The player id only selects the
+// appearance of a ragdoll that is already on the client.
+struct CorpseBindingsState {
+    struct Binding {
+        uint16_t container = 0;
+        uint32_t corpse = 0;
+        uint8_t player = 0;
+    };
+    std::vector<Binding> bindings;
+};
+void write_corpse_bindings(ByteWriter& bw, const CorpseBindingsState& state);
+bool read_corpse_bindings_body(ByteReader& br, CorpseBindingsState& state);
 
 // --- Ztalkah contents and inventory (subs 1 and 2) --------------------------
 // What the boxes hold and what one player carries. Item ids and counts

@@ -726,6 +726,18 @@ void Containers::on_start(Host& h) {
         cabinet.place = kPlaceFurniture;
         kinds.push_back(std::move(cabinet));
     }
+    // One shared dynamic kind for player deaths. It never enters the random
+    // placement pools: on_death appends its standing entries explicitly.
+    if (body_kind < 0 || body_kind >= static_cast<int>(kinds.size())) {
+        ContainerKind body;
+        body.name = "Fallen player";
+        body.model = "Models/Player/Rifle/Dead.kv6";
+        body.stand = kStandOutside;
+        body.weight = 0;
+        body.collide = false;
+        body_kind = static_cast<int>(kinds.size());
+        kinds.push_back(std::move(body));
+    }
     // The game read each model's kv6 header; a kind whose model was
     // found keeps the voxel sizes it reported. A kind whose model
     // was not found gets no collision cells: the server gives no
@@ -1526,6 +1538,9 @@ void Containers::on_start(Host& h) {
             return 1;
         };
         holds.assign(standing.size(), {});
+        corpse_ids.assign(standing.size(), 0);
+        corpse_players.assign(standing.size(), 255);
+        next_corpse_id = 1;
         // A breakable's hits stand with its shelves: the file's
         // count per kind, zero for the boxes nobody breaks.
         hits_left.assign(standing.size(), 0);
@@ -2143,11 +2158,49 @@ void Containers::say() {
         word.standing.push_back({s.kind, s.x, s.y, s.z, s.face});
     ByteWriter bw;
     proto::write_containers(bw, word);
+    proto::CorpseBindingsState bindings;
+    for (size_t i = 0; i < standing.size() && i < corpse_ids.size(); ++i)
+        if (corpse_ids[i] != 0)
+            bindings.bindings.push_back({static_cast<uint16_t>(i), corpse_ids[i],
+                                         corpse_players[i]});
+    ByteWriter body_word;
+    proto::write_corpse_bindings(body_word, bindings);
     for (auto& o : w.players)
-        if (o && o->peer && !o->loading && o->playing()) w.send(*o, bw);
+        if (o && o->peer && !o->loading && o->playing()) {
+            w.send(*o, bw);
+            if (o->ext_ztalkah >= 2) w.send(*o, body_word);
+        }
+}
+
+bool Containers::remove_empty_bodies() {
+    bool removed = false;
+    for (int box = static_cast<int>(standing.size()) - 1; box >= 0; --box) {
+        if (!is_body(box) || box >= static_cast<int>(holds.size()) ||
+            !holds[box].empty())
+            continue;
+        erase_container(box);
+        removed = true;
+    }
+    return removed;
+}
+
+void Containers::erase_container(int box) {
+    if (box < 0 || box >= static_cast<int>(standing.size())) return;
+    standing.erase(standing.begin() + box);
+    if (box < static_cast<int>(holds.size()))
+        holds.erase(holds.begin() + box);
+    if (box < static_cast<int>(hits_left.size()))
+        hits_left.erase(hits_left.begin() + box);
+    if (box < static_cast<int>(box_cells.size()))
+        box_cells.erase(box_cells.begin() + box);
+    if (box < static_cast<int>(corpse_ids.size()))
+        corpse_ids.erase(corpse_ids.begin() + box);
+    if (box < static_cast<int>(corpse_players.size()))
+        corpse_players.erase(corpse_players.begin() + box);
 }
 
 void Containers::say_contents() {
+    if (remove_empty_bodies()) say();
     proto::ContentsState word;
     for (size_t i = 0; i < holds.size() && i < standing.size(); ++i)
         if (!holds[i].empty())
@@ -2514,6 +2567,47 @@ bool Containers::on_chat(Host& h, int player, const std::string& text) {
 void Containers::on_join(Host&, int player) {
     // The slot's new occupant starts bare, like a risen body.
     reset_player(player);
+}
+
+void Containers::on_death(int player, const Vec3& pos) {
+    if (player < 0 || player >= static_cast<int>(pockets.size()) ||
+        body_kind < 0 || !w.players[player])
+        return;
+    // The worn gun lives in the pockets; store its current magazine before
+    // Server::kill resets the server-side gun.
+    sync_worn_clip(player);
+    std::vector<proto::LootItem> items = pockets[player];
+    items.push_back({proto::loot_backpack_id(tiers[player]), 1, 0});
+    if (worn_spade[player])
+        items.push_back({proto::kLootSpade, 1, 0});
+    if (worn_helmet[player].id != 0) items.push_back(worn_helmet[player]);
+    if (worn_vest[player].id != 0) items.push_back(worn_vest[player]);
+    if (player < static_cast<int>(scraps.size()) && scraps[player] != 0)
+        items.push_back({proto::kLootScraps, scraps[player], 0});
+
+    int x = static_cast<int>(std::floor(pos.x));
+    int y = static_cast<int>(std::floor(pos.y));
+    x = std::max(0, std::min(VoxelMap::SX - 1, x));
+    y = std::max(0, std::min(VoxelMap::SY - 1, y));
+    int z = static_cast<int>(std::floor(pos.z + 1.0F));
+    z = std::max(0, std::min(VoxelMap::SZ - 1, z));
+    while (z < VoxelMap::SZ - 1 && !w.map.solid(x, y, z)) ++z;
+
+    StandingContainer body;
+    body.kind = static_cast<uint8_t>(body_kind);
+    body.x = static_cast<uint16_t>(x);
+    body.y = static_cast<uint16_t>(y);
+    body.z = static_cast<uint8_t>(z);
+    body.face = 0;
+    standing.push_back(body);
+    holds.push_back(std::move(items));
+    hits_left.push_back(0);
+    box_cells.push_back({});
+    corpse_ids.push_back(next_corpse_id++);
+    corpse_players.push_back(static_cast<uint8_t>(player));
+    if (next_corpse_id == 0) next_corpse_id = 1;
+    say();
+    say_contents();
 }
 
 void Containers::reset_player(int player) {
@@ -3903,17 +3997,12 @@ void Containers::settle() {
     bool gone = false;
     for (int box = static_cast<int>(standing.size()) - 1;
          box >= 0; --box) {
+        if (is_body(box)) continue;
         if (!kinds[standing[box].kind].decoration) continue;
         if (w.map.solid(standing[box].x, standing[box].y,
                         standing[box].z))
             continue;
-        standing.erase(standing.begin() + box);
-        if (box < static_cast<int>(holds.size()))
-            holds.erase(holds.begin() + box);
-        if (box < static_cast<int>(hits_left.size()))
-            hits_left.erase(hits_left.begin() + box);
-        if (box < static_cast<int>(box_cells.size()))
-            box_cells.erase(box_cells.begin() + box);
+        erase_container(box);
         gone = true;
     }
     if (gone) {
@@ -3928,6 +4017,7 @@ void Containers::settle() {
         box_cells.resize(standing.size());
     for (int box = static_cast<int>(standing.size()) - 1;
          box >= 0; --box) {
+        if (is_body(box)) continue;
         if (box >= static_cast<int>(hits_left.size()) ||
             hits_left[box] <= 0)
             continue;
@@ -3953,6 +4043,7 @@ void Containers::settle() {
     while (moved_any) {
         moved_any = false;
         for (size_t bi = 0; bi < standing.size(); ++bi) {
+            if (is_body(static_cast<int>(bi))) continue;
             StandingContainer& s = standing[bi];
             const ContainerKind& k = kinds[s.kind];
             // A decoration falls nowhere: it rides its block down
@@ -4022,20 +4113,15 @@ void Containers::settle() {
 }
 
 void Containers::break_box(int box) {
-    if (box < 0 || box >= static_cast<int>(standing.size())) return;
+    if (box < 0 || box >= static_cast<int>(standing.size()) || is_body(box))
+        return;
     // The box leaves the standing list before its blocks go:
     // the settle its blocks will call reads the list, and a
     // box halfway down it is no box to fell twice.
-    standing.erase(standing.begin() + box);
-    if (box < static_cast<int>(holds.size()))
-        holds.erase(holds.begin() + box);
-    if (box < static_cast<int>(hits_left.size()))
-        hits_left.erase(hits_left.begin() + box);
     std::vector<Cell> mine;
-    if (box < static_cast<int>(box_cells.size())) {
+    if (box < static_cast<int>(box_cells.size()))
         mine = std::move(box_cells[box]);
-        box_cells.erase(box_cells.begin() + box);
-    }
+    erase_container(box);
     // The blocks the box lent the map go with it, whole and
     // at once: the wire says every one that still stands -
     // topmost first, the way a destroy that holds nothing up
@@ -4080,6 +4166,7 @@ void Containers::break_in_blast(float x, float y, float z,
     int off_hits = 0, off_size = 0;
     for (int box = static_cast<int>(standing.size()) - 1;
          box >= 0; --box) {
+        if (is_body(box)) continue;
         const StandingContainer& s = standing[box];
         const ContainerKind& k = kinds[s.kind];
         const bool breakable =

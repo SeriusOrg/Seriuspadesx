@@ -202,6 +202,10 @@ public:
     // pillars speak. A box that lends the map no cell keeps an
     // empty list.
     std::vector<std::vector<Cell>> box_cells;
+    // Dynamic player bodies, aligned with `standing`. Zero means an ordinary
+    // container; 255 in corpse_players means no player appearance binding.
+    std::vector<uint32_t> corpse_ids;
+    std::vector<uint8_t> corpse_players;
     // Each player's pockets, by slot (kSlots of them): what they
     // looted and have not spent. A slot's new occupant starts
     // empty, like the Shop account, and so does a risen body -
@@ -251,6 +255,9 @@ public:
     // reach the player. Called on every loot-mode respawn; a slot's
     // new occupant starts the same way.
     void reset_player(int player);
+    // Captures everything the dead player carried into a dynamic body
+    // container. Called after Kill Action and before the server gun reset.
+    void on_death(int player, const Vec3& pos);
     // Absorbs one hit through the armor the player wears: the
     // vest covers the body's zones (melee swings included), the
     // helmet the head's. One copy of each is worn and none is kept
@@ -300,6 +307,14 @@ private:
     // Fells one box for good: its cells return to the map, its
     // shelves go with it, and the standing set is sent.
     void break_box(int box);
+    // Erases one standing entry and every aligned metadata vector together.
+    void erase_container(int box);
+    bool is_body(int box) const {
+        return box >= 0 && box < static_cast<int>(corpse_ids.size()) &&
+               corpse_ids[box] != 0;
+    }
+    // Player bodies leave only when their last item has been taken or scrapped.
+    bool remove_empty_bodies();
     // The blocks a box lent the map follow it down: the cells
     // of its old stand go back, the ones its new stand takes
     // are built, and the wire says both.
@@ -467,6 +482,8 @@ private:
     }
 
     World& w;
+    int body_kind = -1;
+    uint32_t next_corpse_id = 1;
     double resend_next = 0.0;  // when the standing set is sent again
     // settle() re-enters through touched() as it moves the
     // blocks: the pass already running owns the work.

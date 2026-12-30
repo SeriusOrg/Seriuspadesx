@@ -639,6 +639,7 @@ struct Player {
     bool ext_trail = false;       // claimed Smoke v2: the ways in as paths, not beds
     bool ext_turrets = false;     // claimed Smoke v3: the sentry guns, drawn over their blocks
     bool ext_piemenu = false;    // claimed Pie Menu (0x31): the wheel served whole
+    uint8_t ext_ztalkah = 0;     // claimed Ztalkah version; 2 carries body bindings
     // The walk and jump flags the zombies' clients were last told, and the
     // bite whose swing packet has yet to be closed. Real players tell the
     // clients these things themselves; the horde is told for them.
