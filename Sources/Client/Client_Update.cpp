@@ -1736,7 +1736,7 @@ namespace spades {
 				bodyBurstFrameTime = time;
 				bodyBurstsThisFrame = 0;
 			}
-			const bool bodyBurst = kt == KillTypeGrenade &&
+			const bool bodyBurst = !HasLootCorpseContainers() && kt == KillTypeGrenade &&
 			                       GetStoreState().received && (bool)cg_gore &&
 			                       (bool)cg_bodyBurstGore &&
 			                       bodyBurstsThisFrame < kBodyBurstsPerFrame;
@@ -1756,11 +1756,11 @@ namespace spades {
 			}
 
 			// the victim's gun drops from the hand (cg_throwWeapon)
-			if (cg_throwWeapon && victim.IsToolWeapon())
+			if (cg_throwWeapon && victim.IsToolWeapon() && !HasLootCorpseContainers())
 				SpawnGunProp(victim);
 
 		// create ragdoll corpse
-			if (cg_ragdoll && !bodyBurst) {
+			if (cg_ragdoll && !bodyBurst && !suppressNextCorpse) {
 				auto corp = stmp::make_unique<Corpse>(*renderer, *map, victim, isChristmasOn, &playerOutfits);
 
 				// skull burst: hide the ragdoll's head

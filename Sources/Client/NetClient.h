@@ -127,8 +127,8 @@ namespace spades {
 			  // 3 the Turrets and Turret Shot sub packets, version 2
 			  // the paths, version 1 the beds.
 			  {ExtensionTypeSmoke, 4},
-			  // The loot mode's gate, so its servers take this client.
-			  {ExtensionTypeZtalkah, 1},
+			  // Version 2 binds dynamic player-body containers to ragdolls.
+			  {ExtensionTypeZtalkah, 2},
 			  {ExtensionTypePlayerLimit, 1},
 			  {ExtensionTypeMessageTypes, 1},
 			  {ExtensionTypeKickReason, 1}};
@@ -324,6 +324,13 @@ namespace spades {
 			 * the wire's own word that this is a loot server, true for a
 			 * second client over the LAN where no training host runs. */
 			bool IsZtalkahServer() const { return HasExtension(ExtensionTypeZtalkah); }
+			uint8_t GetExtensionVersion(NetExtensionType type) const {
+				auto it = extensions.find(static_cast<uint8_t>(type));
+				return it == extensions.end() ? 0 : it->second;
+			}
+			bool HasLootCorpseContainers() const {
+				return GetExtensionVersion(ExtensionTypeZtalkah) >= 2;
+			}
 
 			stmp::optional<TimeOfDay> GetTimeOfDay() override { return timeOfDay; }
 

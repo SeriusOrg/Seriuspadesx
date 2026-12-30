@@ -20,6 +20,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 #include <Core/Math.h>
 
 namespace spades {
@@ -75,6 +77,8 @@ namespace spades {
 			bool isZombiePlayer;
 			bool isChristmasOn;
 			bool headless = false; // head blown off: skip head model render
+			std::uint32_t lootCorpseId = 0;
+			int lootContainer = -1;
 
 			Node nodes[NodeCount];
 			Edge edges[8];
@@ -108,6 +112,13 @@ namespace spades {
 			void Update(float dt);
 
 			int GetPlayerId() { return playerId; }
+
+			std::uint32_t GetLootCorpseId() const { return lootCorpseId; }
+			int GetLootContainer() const { return lootContainer; }
+			void SetLootCorpseBinding(std::uint32_t id, int container) {
+				lootCorpseId = id;
+				lootContainer = container;
+			}
 
 			void AddToScene();
 

@@ -28,6 +28,7 @@
 #include <set>
 
 #include "Client.h"
+#include "Corpse.h"
 #include "GameConstants.h"
 #include "GameMap.h"
 #include "IModel.h"
@@ -198,10 +199,24 @@ namespace spades {
 				live.erase(it);
 		}
 
+		Corpse *ContainerEntity::LootCorpse() const {
+			if (corpseId == 0)
+				return nullptr;
+			for (const auto &corpse : client.corpses)
+				if (corpse->GetLootCorpseId() == corpseId)
+					return corpse.get();
+			return nullptr;
+		}
+
 		bool ContainerEntity::Update(float dt) { clock += dt; return !dead; }
 
 		void ContainerEntity::Render3D() {
 			SPADES_MARK_FUNCTION();
+
+			// A bound ragdoll draws itself. The static Dead.kv6 is only the
+			// fallback for a client that joined after the death.
+			if (LootCorpse())
+				return;
 
 			if (!model)
 				return;
@@ -449,6 +464,56 @@ namespace spades {
 			      static_cast<int>(word.models.size()), breakable);
 		}
 
+		void ContainerEntity::ApplyCorpseBindings(
+		  Client &cli, const std::vector<ServerCorpseBinding> &bindings) {
+			std::set<std::uint32_t> liveIds;
+			for (const ServerCorpseBinding &b : bindings)
+				liveIds.insert(b.corpse);
+
+			// The standing word is authoritative: an id it no longer carries
+			// belonged to a body whose last item was taken or scrapped.
+			for (auto it = cli.corpses.begin(); it != cli.corpses.end();) {
+				const std::uint32_t id = (*it)->GetLootCorpseId();
+				if (id == 0 || liveIds.count(id) != 0) {
+					++it;
+					continue;
+				}
+				if (it->get() == cli.lastLocalCorpse)
+					cli.lastLocalCorpse = nullptr;
+				it = cli.corpses.erase(it);
+			}
+
+			for (ContainerEntity *entity : Registry())
+				if (!entity->dead) {
+					entity->corpseId = 0;
+					entity->corpsePlayer = -1;
+				}
+
+			for (const ServerCorpseBinding &b : bindings) {
+				Corpse *bound = nullptr;
+				for (auto &corpse : cli.corpses)
+					if (corpse->GetLootCorpseId() == b.corpse) {
+						bound = corpse.get();
+						break;
+					}
+				if (!bound)
+					for (auto it = cli.corpses.rbegin(); it != cli.corpses.rend(); ++it)
+						if ((*it)->GetLootCorpseId() == 0 &&
+						    (*it)->GetPlayerId() == static_cast<int>(b.player)) {
+							bound = it->get();
+							break;
+						}
+				if (bound)
+					bound->SetLootCorpseBinding(b.corpse, b.container);
+				for (ContainerEntity *entity : Registry())
+					if (!entity->dead && entity->index == static_cast<int>(b.container)) {
+						entity->corpseId = b.corpse;
+						entity->corpsePlayer = b.player;
+						break;
+					}
+			}
+		}
+
 		void Client::ApplyContainers(ServerContainerWorld word) {
 			ContainerEntity::ApplyServerContainers(*this, word);
 		}
@@ -465,10 +530,12 @@ namespace spades {
 			for (const ContainerEntity *e : Registry()) {
 				if (e->dead || e->decoration)
 					continue;
-				// The box's centre point, one block above the plane it
-				// rests on.
-				const Vector3 to =
-				  e->position + MakeVector3(0.0F, 0.0F, -1.0F) - eye;
+				// A bound body is aimed at its simulated ragdoll, not at the
+				// static fallback anchor used by late joiners.
+				Vector3 centre = e->position + MakeVector3(0.0F, 0.0F, -1.0F);
+				if (Corpse *corpse = e->LootCorpse())
+					centre = corpse->GetCenter();
+				const Vector3 to = centre - eye;
 				const float along = Vector3::Dot(to, front);
 				if (along <= 0.5F || along > reach)
 					continue;

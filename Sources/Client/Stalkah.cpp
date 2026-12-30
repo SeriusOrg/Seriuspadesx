@@ -51,6 +51,8 @@ namespace spades {
 	namespace client {
 
 		namespace {
+			constexpr int kZtalkahSubCorpseBindings = 10;
+
 			// The mines' two ledgers, keyed by each plate's own
 			// pointer: the fuse each read the frame before, the
 			// block each was sat on. A fresh placement overwrites
@@ -704,6 +706,36 @@ namespace spades {
 			c->lootState.actionItem = state.item;
 			c->lootState.actionDuration =
 			  static_cast<float>(state.duration_cs) / 100.0F;
+		} else if (sub == kZtalkahSubCorpseBindings) {
+			const std::size_t from = r.GetPosition();
+			const std::uint8_t *body =
+			  reinterpret_cast<const std::uint8_t *>(r.GetData().data()) + from;
+			const std::size_t len = r.GetNumRemainingBytes();
+			if (len < 2)
+				return;
+			const std::size_t count = static_cast<std::size_t>(body[0]) |
+			  (static_cast<std::size_t>(body[1]) << 8);
+			if (len != 2 + count * 7)
+				return;
+			std::vector<ServerCorpseBinding> bindings;
+			bindings.reserve(count);
+			for (std::size_t i = 0; i < count; ++i) {
+				const std::size_t at = 2 + i * 7;
+				ServerCorpseBinding b;
+				b.container = static_cast<std::uint16_t>(body[at]) |
+				  (static_cast<std::uint16_t>(body[at + 1]) << 8);
+				b.corpse = static_cast<std::uint32_t>(body[at + 2]) |
+				  (static_cast<std::uint32_t>(body[at + 3]) << 8) |
+				  (static_cast<std::uint32_t>(body[at + 4]) << 16) |
+				  (static_cast<std::uint32_t>(body[at + 5]) << 24);
+				b.player = body[at + 6];
+				if (b.corpse == 0 || b.player == 255) {
+					SPLog("Dropped a CorpseBindings word with an invalid entry");
+					return;
+				}
+				bindings.push_back(b);
+			}
+			ContainerEntity::ApplyCorpseBindings(*c, bindings);
 		}
 		}
 

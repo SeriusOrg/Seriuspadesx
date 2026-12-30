@@ -2577,7 +2577,9 @@ void Containers::on_death(int player, const Vec3& pos) {
     // Server::kill resets the server-side gun.
     sync_worn_clip(player);
     std::vector<proto::LootItem> items = pockets[player];
-    items.push_back({proto::loot_backpack_id(tiers[player]), 1, 0});
+    // Tier 1 is the bare respawn kit, not a looted backpack.
+    if (tiers[player] > 1)
+        items.push_back({proto::loot_backpack_id(tiers[player]), 1, 0});
     if (worn_spade[player])
         items.push_back({proto::kLootSpade, 1, 0});
     if (worn_helmet[player].id != 0) items.push_back(worn_helmet[player]);

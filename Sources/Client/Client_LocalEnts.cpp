@@ -73,8 +73,16 @@ namespace spades {
 
 #pragma mark - Local Entities / Effects
 
+		bool Client::HasLootCorpseContainers() const {
+			return net && net->HasLootCorpseContainers();
+		}
+
 		void Client::RemoveCorpses() {
 			SPADES_MARK_FUNCTION();
+
+			// The server removes a loot body only after its container is empty.
+			if (HasLootCorpseContainers())
+				return;
 
 			int numCorpses = static_cast<int>(corpses.size());
 			if (numCorpses > (int)cg_corpseHardLimit) {
@@ -88,6 +96,8 @@ namespace spades {
 
 		void Client::RemoveInvisibleCorpses() {
 			SPADES_MARK_FUNCTION();
+			if (HasLootCorpseContainers())
+				return;
 
 			int numCorpses = static_cast<int>(corpses.size());
 			int cnt = numCorpses - (int)cg_corpseSoftLimit;
@@ -113,6 +123,9 @@ namespace spades {
 		}
 
 		void Client::RemoveCorpseForPlayer(int playerId) {
+			// Respawn and disconnect do not delete a STALKAH loot body.
+			if (HasLootCorpseContainers())
+				return;
 			for (auto it = corpses.begin(); it != corpses.end();) {
 				auto cur = it;
 				++it;

@@ -866,7 +866,8 @@ namespace spades {
 					      (int)ext.version);
 				} else {
 					SPLog("Client supports extension %d v%d", (int)ext.id, (int)ext.version);
-					extensions.emplace(got->first, got->second);
+					// Negotiate the lower of the two versions, not merely the client's own.
+					extensions.emplace(got->first, got->second < ext.version ? got->second : ext.version);
 				}
 			}
 
@@ -1716,7 +1717,15 @@ namespace spades {
 					// Kill Action ends the victim's light, already dead or not.
 					victim.SetFlashlightOn(false);
 					Player& killer = GetPlayer(killerId);
+					// A zero-delay Kill Action is the server's late-join snapshot of an
+					// already dead player, not a new death. Its loot body arrives in the
+					// container word; do not create a second ragdoll at the snapshot origin.
+					const bool snapshotDeath = respawnTime == 0 &&
+					  client->HasLootCorpseContainers() && victim.IsAlive();
+					if (snapshotDeath)
+						client->SuppressNextCorpse();
 					victim.KilledBy(type, killer, respawnTime);
+					client->ClearNextCorpseSuppressed();
 					if (killerId != victimId)
 						GetWorld()->GetPlayerPersistent(killerId).score++;
 				} break;

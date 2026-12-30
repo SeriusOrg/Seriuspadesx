@@ -31,6 +31,7 @@ namespace spades {
 
 	namespace client {
 		class Client;
+		class Corpse;
 		class IModel;
 
 		/** One container standing in the world, as carried by the
@@ -46,6 +47,12 @@ namespace spades {
 			// The quarter turn the box stands at: the cardinal its
 			// model's +x side faces.
 			std::uint8_t face = 0;
+		};
+
+		struct ServerCorpseBinding {
+			std::uint16_t container = 0;
+			std::uint32_t corpse = 0;
+			std::uint8_t player = 0;
 		};
 
 		/** The whole packet: the model table first (the name the
@@ -104,6 +111,9 @@ namespace spades {
 			bool decoration = false;  // the seen-only kind: walked through, shot over
 			float sink = 0.0F;  // the draw's drop of the mesh, in voxels
 			float clock = 0.0F;      // the entity's own seconds
+			std::uint32_t corpseId = 0;
+			int corpsePlayer = -1;
+			Corpse *LootCorpse() const;
 
 		public:
 			ContainerEntity(Client &client, Handle<IModel> model,
@@ -120,6 +130,10 @@ namespace spades {
 			 *  name is not standing. */
 			static void ApplyServerContainers(Client &client,
 			                                   const ServerContainerWorld &word);
+			/** Applies the complete v2 body-binding set. Ragdolls whose ids are
+			 *  no longer present belong to emptied bodies and are removed. */
+			static void ApplyCorpseBindings(Client &client,
+			  const std::vector<ServerCorpseBinding> &bindings);
 
 			/** Returns the container the eye looks at within `reach`
 			 * blocks, measured against the standing registry: the

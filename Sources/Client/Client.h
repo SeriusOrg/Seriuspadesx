@@ -475,6 +475,7 @@ namespace spades {
 			// The loot mode's own word lives in Stalkah.*:
 			// this line is its whole base-side link.
 			friend struct Stalkah;
+			friend class ContainerEntity;
 
 			CoherentNoiseSampler1D coherentNoiseSamplers[3];
 			void KickCamera(float strength);
@@ -621,6 +622,10 @@ namespace spades {
 			 * their own, not behind the player-sounds setting
 			 * (only the loot mode feeds the wave list at all). */
 			bool IsZtalkahMode();
+			/** Whether the negotiated loot protocol owns player-body containers. */
+			bool HasLootCorpseContainers() const;
+			void SuppressNextCorpse() { suppressNextCorpse = true; }
+			void ClearNextCorpseSuppressed() { suppressNextCorpse = false; }
 
 		private:
 
@@ -664,6 +669,7 @@ namespace spades {
 			// revealed player to open it.
 			int worldXRayRequests = 0;
 			std::list<std::unique_ptr<Corpse>> corpses;
+			bool suppressNextCorpse = false;
 			Corpse* lastLocalCorpse;
 			// Body bursts begun this frame (PlayerKilledPlayer), and the frame
 			// they were counted in: a blast through a crowd bursts the first
