@@ -68,6 +68,11 @@ namespace spades {
 		private double lastSprintState = 0;
 		private double lastRaiseState = 0;
 
+		// Live ADS position offsets, in meters.
+		private ConfigItem cg_uspIronPosX("cg_uspIronPosX", "0");
+		private ConfigItem cg_uspIronPosY("cg_uspIronPosY", "0");
+		private ConfigItem cg_uspIronPosZ("cg_uspIronPosZ", "0");
+
 		Matrix4 AdjustToReload(Matrix4 mat) {
 			if (reloadProgress < 0.6) {
 				reloadPitchSpring.desired = 0.6;
@@ -370,6 +375,11 @@ namespace spades {
 			trans.x += cg_viewWeaponX.FloatValue * sp;
 			trans.y += cg_viewWeaponY.FloatValue * sp;
 			trans.z += cg_viewWeaponZ.FloatValue * sp;
+
+			// live ADS adjustment
+			trans.x += cg_uspIronPosX.FloatValue * AimDownSightStateSmooth;
+			trans.y += cg_uspIronPosY.FloatValue * AimDownSightStateSmooth;
+			trans.z += cg_uspIronPosZ.FloatValue * AimDownSightStateSmooth;
 			trans.x *= abs(weapSide);
 
 			// add weapon sway
@@ -397,8 +407,8 @@ namespace spades {
 		Vector3 CaseEjectPosition { get { return GetViewWeaponMatrix() * Vector3(0.0F, 0.25F, -0.05F); } }
 
 		void Draw2D() {
-			// draw a simple dot, iron sight is not supported atm
-			if (not cg_pngScope.BoolValue and AimDownSightStateSmooth > 0.99F) {
+			// keep the red dot while the weapon model stays visible
+			if (AimDownSightStateSmooth > 0.99F) {
 				float sw = renderer.ScreenWidth;
 				float sh = renderer.ScreenHeight;
 
@@ -414,12 +424,6 @@ namespace spades {
 		}
 
 		void AddToScene() {
-			if (AimDownSightStateSmooth > 0.99F) {
-				LeftHandPosition = Vector3(0.0F, 0.0F, 0.0F);
-				RightHandPosition = Vector3(0.0F, 0.0F, 0.0F);
-				return;
-			}
-
 			Matrix4 mat = GetViewWeaponMatrix()
 				* CreateScaleMatrix(globalScale);
 
