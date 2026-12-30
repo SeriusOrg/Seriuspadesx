@@ -41,6 +41,12 @@
 		private ConfigItem mp5_sp("mp5_sp", "1");
 		private ConfigItem mp5_disablephys("mp5_disablephys", "0");
 
+		// Live calibration for the basic MP5 suppressor, in model units.
+		// Zero on every axis preserves the original attachment.
+		private ConfigItem cg_mp5SuppressorPosX("cg_mp5SuppressorPosX", "0");
+		private ConfigItem cg_mp5SuppressorPosY("cg_mp5SuppressorPosY", "0");
+		private ConfigItem cg_mp5SuppressorPosZ("cg_mp5SuppressorPosZ", "0");
+
 		private AudioChunk@[] fireSounds(4);
 		private AudioChunk@[] spfireSounds(4);
 		private AudioChunk@ fireFarSound;
@@ -54,6 +60,7 @@
 		private Vector3 rearSightAttachment = Vector3(-19.5F, -35.0F, -120.5f);
 		private Vector3 frontSightAttachment = Vector3(-19.5F, 248.5F, -133.0F);
 		private Vector3 reflexSightAttachment = Vector3(-18.5F, 40.0F, -145.0F);
+		private Vector3 suppressorAttachment = Vector3(-10.0F, 130.0F, -44.0F);
 
 		// Scale
 		// Weapon and global scale multiplier.
@@ -492,8 +499,12 @@
 
 			// draw suppressor
 			if (mp5_sp.BoolValue) {
+				Vector3 suppressorOffset = Vector3(
+					cg_mp5SuppressorPosX.FloatValue,
+					cg_mp5SuppressorPosY.FloatValue,
+					cg_mp5SuppressorPosZ.FloatValue);
 				param.matrix = weapMatrix
-					* CreateTranslateMatrix(-10.f, 130.f, -44.f);
+					* CreateTranslateMatrix(suppressorAttachment + suppressorOffset);
 				renderer.AddModel(Suppressor, param);
 			}
 
