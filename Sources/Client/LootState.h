@@ -215,6 +215,16 @@ inline std::uint32_t LootStackMax(std::uint8_t item) {
 		return 3;
 	return 1;
 }
+/** Units produced by one direct craft. Ordinary container ammo stacks
+ *  contain 32 light, 15 heavy and 9 shells; bandages are crafted in pairs.
+ *  Other direct crafts still produce one item. */
+inline std::uint32_t LootCraftAmount(std::uint8_t item) {
+	if (item == kLootItemLightAmmo) return 32;
+	if (item == kLootItemHeavyAmmo) return 15;
+	if (item == kLootItemShotgunAmmo) return 9;
+	if (item == kLootItemBandage) return 2;
+	return 1;
+}
 /** The ammo item a gun feeds on: light ammo the SMG, shells the
  *  shotgun, heavy ammo the rifle, the armory entry's own for an
  *  armory weapon. */

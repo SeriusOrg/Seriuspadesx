@@ -277,7 +277,7 @@ namespace spades {
 				button->SetBounds(AABB2(contents.min.x + 20.0F,
 				                        contents.max.y - 44.0F, 110.0F, 30.0F));
 				button->activated = [this](UIElement&) {
-					if (healPhase != 0 || scrapPhase != 0 ||
+					if (healPhase != 0 || scrapPhase != 0 || craftPhase != 0 ||
 					    pendingBoxIndex < 0)
 						return;
 					const int index = pendingBoxIndex;
@@ -298,7 +298,7 @@ namespace spades {
 				// constructor's ui, not the member, which is only
 				// assigned later.
 				button->activated = [this, ui](UIElement&) {
-					if (healPhase != 0 || scrapPhase != 0 ||
+					if (healPhase != 0 || scrapPhase != 0 || craftPhase != 0 ||
 					    pendingPackIndex < 0)
 						return;
 					Client* c = ui->client;
@@ -351,7 +351,7 @@ namespace spades {
 						  (manager->screenWidth - 150.0F) * 0.5F,
 						  contents.max.y - 44.0F, 150.0F, 30.0F));
 						button->activated = [this, ui](UIElement&) {
-							if (healPhase != 0 || scrapPhase != 0 ||
+							if (healPhase != 0 || scrapPhase != 0 || craftPhase != 0 ||
 							    pendingPackIndex < 0)
 								return;
 							Client* c = ui->client;
@@ -380,7 +380,7 @@ namespace spades {
 				button->SetBounds(AABB2(contents.max.x - 150,
 				                        contents.max.y - 44, 130, 30));
 				button->activated = [this](UIElement&) {
-					if (healPhase != 0 || scrapPhase != 0)
+					if (healPhase != 0 || scrapPhase != 0 || craftPhase != 0)
 						return;
 					Close();
 				};
@@ -402,6 +402,9 @@ namespace spades {
 			scrapItem = 0;
 			scrapCount = 0;
 			scrapGain = 0;
+			craftPhase = 0;
+			craftSelection = CraftRow{};
+			craftCost = 0;
 			// The body's scene goes with the page: the camera
 			// returns to the player's own eye at once.
 			ui->ClearLootBodyScene();
@@ -411,7 +414,7 @@ namespace spades {
 		void LootWindow::HotKey(const std::string& key) {
 			// A popup holds the page: no key leaves it, only its own
 			// Cancel button closes the ask.
-			if (healPhase != 0 || scrapPhase != 0)
+			if (healPhase != 0 || scrapPhase != 0 || craftPhase != 0)
 				return;
 			if (IsEnabled() && key == "Escape") {
 				// The picked rows are cleared first; only a bare Escape
@@ -429,7 +432,7 @@ namespace spades {
 
 		void LootWindow::MouseWheel(float delta) {
 			// A popup swallows the wheel with the page.
-			if (healPhase != 0 || scrapPhase != 0)
+			if (healPhase != 0 || scrapPhase != 0 || craftPhase != 0)
 				return;
 			// The wheel scrolls the panel the cursor is over; the two
 			// shelves scroll independently, and the loadout panel
@@ -439,13 +442,13 @@ namespace spades {
 				Client* c = ui->client;
 				if (c != nullptr && c->GetLootContainerIndex() < 0)
 					craftOffset =
-					  std::max(0.0F, craftOffset - delta * 48.0F);
+					  std::max(0.0F, craftOffset + delta * 48.0F);
 				else
 					boxOffset =
-					  std::max(0.0F, boxOffset - delta * 48.0F);
+					  std::max(0.0F, boxOffset + delta * 48.0F);
 			} else if (x < armorPanel.min.x) {
 				packOffset =
-				  std::max(0.0F, packOffset - delta * 48.0F);
+				  std::max(0.0F, packOffset + delta * 48.0F);
 			} else {
 				UpdateHover(GetManager().mouseCursorPosition);
 				return;
@@ -501,8 +504,39 @@ namespace spades {
 
 		void LootWindow::MouseDown(gui::ui::MouseButton button,
 		                           Vector2 clientPosition) {
+			// Crafting owns the page until NO, completion or a progress cancel.
+			if (craftPhase != 0) {
+				if (craftPhase == 2 &&
+				    button == gui::ui::MouseButton::Right) {
+					craftPhase = 0;
+					craftSelection = CraftRow{};
+					craftCost = 0;
+					return;
+				}
+				if (craftPhase == 1 &&
+				    button == gui::ui::MouseButton::Left) {
+					if (craftUseRect.Contains(clientPosition)) {
+						craftPhase = 2;
+						craftSince = GetManager().time;
+					} else if (craftCancelRect.Contains(clientPosition)) {
+						craftPhase = 0;
+						craftSelection = CraftRow{};
+						craftCost = 0;
+					}
+				}
+				return;
+			}
 			// Recycling owns the page just as the mend's ask does.
 			if (scrapPhase != 0) {
+				if (scrapPhase == 2 &&
+				    button == gui::ui::MouseButton::Right) {
+					scrapPhase = 0;
+					scrapIndex = -1;
+					scrapItem = 0;
+					scrapCount = 0;
+					scrapGain = 0;
+					return;
+				}
 				if (scrapPhase == 1 &&
 				    button == gui::ui::MouseButton::Left) {
 					if (scrapUseRect.Contains(clientPosition)) {
@@ -522,6 +556,13 @@ namespace spades {
 			// page under it is grey and answers nothing, and only
 			// the popup's own two buttons speak.
 			if (healPhase != 0) {
+				if (healPhase == 2 &&
+				    button == gui::ui::MouseButton::Right) {
+					healPhase = 0;
+					healIndex = -1;
+					healItem = 0;
+					return;
+				}
 				if (healPhase == 1 &&
 				    button == gui::ui::MouseButton::Left) {
 					if (healUseRect.Contains(clientPosition)) {
@@ -554,13 +595,15 @@ namespace spades {
 						if (!row.rect.Contains(clientPosition))
 							continue;
 						bool room = false;
-						if (row.sourceItem != 0) {
-							if (CanUpgrade(row, room))
-								SayUpgrade(row.sourceIndex, row.sourceItem,
-								           row.sourceCount, row.sourceSilenced,
-								           row.sourceCharm, row.item);
-						} else if (CanCraft(row.item, room)) {
-							SayCraft(row.item);
+						const bool upgrade = row.sourceItem != 0;
+						const bool enabled = upgrade ? CanUpgrade(row, room)
+						                             : CanCraft(row.item, room);
+						if (enabled) {
+							craftSelection = row;
+							craftCost = client->GetLootState().scrapItems[row.item].craft;
+							craftPhase = 1;
+							pendingBoxIndex = -1;
+							pendingPackIndex = -1;
 						}
 						return;
 					}
@@ -645,7 +688,7 @@ namespace spades {
 
 		void LootWindow::MouseMove(Vector2 clientPosition) {
 			// A popup holds the cursor's page: no hover moves under it.
-			if (healPhase != 0 || scrapPhase != 0)
+			if (healPhase != 0 || scrapPhase != 0 || craftPhase != 0)
 				return;
 			// The preview's drag turns the body with the cursor, one
 			// turn of the yaw for every fifty pixels travelled.
@@ -673,7 +716,7 @@ namespace spades {
 		void LootWindow::MouseUp(gui::ui::MouseButton button,
 		                         Vector2 clientPosition) {
 			// A popup swallows the release with the page.
-			if (healPhase != 0 || scrapPhase != 0)
+			if (healPhase != 0 || scrapPhase != 0 || craftPhase != 0)
 				return;
 			if (button == gui::ui::MouseButton::Left && previewTurn) {
 				// The turn ends where the button comes up: the
@@ -958,6 +1001,17 @@ namespace spades {
 				       : MakeVector4(0.4F, 0.4F, 0.4F, 0.5F));
 				r.DrawImage(nullptr, cell);
 			}
+			if (font != nullptr) {
+				const std::string cancel = "Right clic to cancel";
+				constexpr float scale = 0.75F;
+				const Vector2 size = font->Measure(cancel) * scale;
+				font->DrawShadow(
+				  cancel,
+				  MakeVector2((healRect.min.x + healRect.max.x - size.x) * 0.5F,
+				              healRect.max.y - 24.0F),
+				  scale, MakeVector4(1, 1, 1, 1),
+				  MakeVector4(0, 0, 0, 0.4F));
+			}
 			// The full bar spends the case and gives the page back.
 			if (frac >= 1.0F) {
 				const int spent = healIndex;
@@ -1065,6 +1119,8 @@ namespace spades {
 				                    : MakeVector4(0.4F, 0.4F, 0.4F, 0.5F));
 				r.DrawImage(nullptr, cell);
 			}
+			drawCentered("Right clic to cancel", scrapRect.max.y - 24.0F,
+			             0.75F);
 			if (frac >= 1.0F) {
 				const int spent = scrapIndex;
 				const std::uint8_t spentItem = scrapItem;
@@ -1075,6 +1131,126 @@ namespace spades {
 				scrapCount = 0;
 				scrapGain = 0;
 				SayRecycle(spent, spentItem, spentCount);
+			}
+		}
+
+		void LootWindow::DrawCraftPopup(IRenderer& r,
+		                                client::IFont* font) {
+			const float sw = GetManager().screenWidth;
+			const float sh = GetManager().screenHeight;
+			SetColorNP(r, MakeVector4(0, 0, 0, 0.6F));
+			r.DrawImage(nullptr, AABB2(0, 0, sw, sh));
+			craftRect = AABB2((sw - 400.0F) * 0.5F,
+			                  (sh - 220.0F) * 0.5F, 400.0F, 220.0F);
+			SetColorNP(r, MakeVector4(0.13F, 0.13F, 0.13F, 0.95F));
+			FillRounded(r, craftRect, kTileRadius);
+			SetColorNP(r, MakeVector4(0.7F, 0.7F, 0.7F, 0.55F));
+			for (const AABB2& part :
+			     FrameStrips(craftRect, kTileRadius, kTileBorder))
+				r.DrawImage(nullptr, part);
+
+			auto drawCentered = [&](const std::string& text, float y,
+			                        float scale) {
+				if (font == nullptr)
+					return;
+				const Vector2 size = font->Measure(text) * scale;
+				font->DrawShadow(
+				  text,
+				  MakeVector2((craftRect.min.x + craftRect.max.x - size.x) *
+				                0.5F,
+				              y),
+				  scale, MakeVector4(1, 1, 1, 1),
+				  MakeVector4(0, 0, 0, 0.4F));
+			};
+			const std::string name = CraftName(craftSelection);
+			const std::string title =
+			  (craftPhase == 1 ? "Craft " : "Crafting ") + name +
+			  (craftPhase == 1 ? " ?" : "");
+			float titleScale = 0.95F;
+			if (font != nullptr) {
+				const float width = font->Measure(title).x;
+				if (width > 0.0F)
+					titleScale = std::min(titleScale, 380.0F / width);
+			}
+			drawCentered(title, craftRect.min.y + 22.0F, titleScale);
+			drawCentered("Cost : " + std::to_string(craftCost) + " scraps",
+			             craftRect.min.y + 52.0F, 0.85F);
+			const float duration =
+			  std::max(1.0F, static_cast<float>(craftCost) / 200.0F);
+			char seconds[32];
+			if (duration == std::floor(duration))
+				std::snprintf(seconds, sizeof(seconds), "%.0f", duration);
+			else
+				std::snprintf(seconds, sizeof(seconds), "%.1f", duration);
+			drawCentered("Time : " + std::string(seconds) + " seconds",
+			             craftRect.min.y + 80.0F, 0.85F);
+
+			if (craftPhase == 1) {
+				craftUseRect = AABB2(craftRect.min.x + 30.0F,
+				                     craftRect.max.y - 66.0F, 160.0F, 36.0F);
+				craftCancelRect = AABB2(craftRect.max.x - 190.0F,
+				                        craftRect.max.y - 66.0F,
+				                        160.0F, 36.0F);
+				auto drawButton = [&](const AABB2& rect,
+				                      const std::string& text) {
+					SetColorNP(r, MakeVector4(0.32F, 0.32F, 0.32F, 0.95F));
+					FillRounded(r, rect, kTileRadius);
+					SetColorNP(r, MakeVector4(0.7F, 0.7F, 0.7F, 0.55F));
+					for (const AABB2& part :
+					     FrameStrips(rect, kTileRadius, kTileBorder))
+						r.DrawImage(nullptr, part);
+					if (font != nullptr) {
+						constexpr float scale = 0.9F;
+						const Vector2 size = font->Measure(text) * scale;
+						font->DrawShadow(
+						  text,
+						  MakeVector2((rect.min.x + rect.max.x - size.x) * 0.5F,
+						              (rect.min.y + rect.max.y - size.y) * 0.5F),
+						  scale, MakeVector4(1, 1, 1, 1),
+						  MakeVector4(0, 0, 0, 0.4F));
+					}
+				};
+				drawButton(craftUseRect, "YES");
+				drawButton(craftCancelRect, "NO");
+				return;
+			}
+
+			const float frac =
+			  (GetManager().time - craftSince) / duration;
+			const AABB2 track(craftRect.min.x + 30.0F,
+			                  craftRect.max.y - 66.0F,
+			                  craftRect.GetWidth() - 60.0F, 36.0F);
+			SetColorNP(r, MakeVector4(0.25F, 0.25F, 0.25F, 0.9F));
+			FillRounded(r, track, kTileRadius);
+			constexpr int cells = 24;
+			constexpr float gap = 2.0F;
+			const float cellW =
+			  (track.GetWidth() - gap * (cells + 1)) / cells;
+			const int lit = std::min(
+			  cells, std::max(0, static_cast<int>(frac * cells)));
+			for (int i = 0; i < cells; ++i) {
+				const AABB2 cell(track.min.x + gap + i * (cellW + gap),
+				                 track.min.y + 4.0F, cellW,
+				                 track.GetHeight() - 8.0F);
+				SetColorNP(r, i < lit
+				                    ? MakeVector4(0.4F, 0.85F, 0.45F, 0.95F)
+				                    : MakeVector4(0.4F, 0.4F, 0.4F, 0.5F));
+				r.DrawImage(nullptr, cell);
+			}
+			drawCentered("Right clic to cancel", craftRect.max.y - 24.0F,
+			             0.75F);
+			if (frac >= 1.0F) {
+				const CraftRow completed = craftSelection;
+				craftPhase = 0;
+				craftSelection = CraftRow{};
+				craftCost = 0;
+				if (completed.sourceItem != 0) {
+					SayUpgrade(completed.sourceIndex, completed.sourceItem,
+					           completed.sourceCount, completed.sourceSilenced,
+					           completed.sourceCharm, completed.item);
+				} else {
+					SayCraft(completed.item);
+				}
 			}
 		}
 
@@ -1237,6 +1413,18 @@ namespace spades {
 			                          std::to_string(item));
 		}
 
+		std::string LootWindow::CraftName(const CraftRow& row) const {
+			if (row.sourceItem != 0)
+				return LootIsGun(row.sourceItem)
+				         ? LootGunUpgradeName(row.sourceItem, row.item)
+				         : LootEquipmentUpgradeName(row.sourceItem, row.item);
+			const std::uint32_t amount = LootCraftAmount(row.item);
+			const std::string name = LootItemName(row.item);
+			return amount > 1
+			         ? "x" + std::to_string(amount) + " " + name
+			         : name;
+		}
+
 		void LootWindow::SayUpgrade(int index, std::uint8_t item,
 		                            std::uint32_t count, bool silenced,
 		                            std::uint8_t charm, std::uint8_t newItem) {
@@ -1325,17 +1513,18 @@ namespace spades {
 			if (cost == 0 || !LootIsEquipment(item) || LootIsArmor(item))
 				return false;
 			const std::uint32_t cap = LootStackMax(item);
+			const std::uint32_t amount = LootCraftAmount(item);
+			std::uint64_t available = 0;
 			int cases = 0;
 			for (const LootStack& held : loot.pockets) {
 				if (LootIsEquipment(held.item))
 					++cases;
-				if (cap > 1 && held.item == item && held.count < cap) {
-					room = true;
-					break;
-				}
+				if (cap > 1 && held.item == item && held.count < cap)
+					available += cap - held.count;
 			}
-			if (!room)
-				room = cases < static_cast<int>(LootItemSlots(loot.tier));
+			if (cases < static_cast<int>(LootItemSlots(loot.tier)))
+				available += cap;
+			room = available >= amount;
 			return room && loot.scraps >= cost;
 		}
 
@@ -1882,12 +2071,7 @@ namespace spades {
 					                  scrapIconSize, scrapIconSize));
 				}
 				if (font != nullptr) {
-					const std::string name =
-					  !upgrade
-					    ? LootItemName(row.item)
-					    : (LootIsGun(row.sourceItem)
-					         ? LootGunUpgradeName(row.sourceItem, row.item)
-					         : LootEquipmentUpgradeName(row.sourceItem, row.item));
+					const std::string name = CraftName(row);
 					font->DrawShadow(name,
 					                 MakeVector2(rect.min.x + 48.0F,
 					                             rect.min.y + 4.0F),
@@ -2611,7 +2795,7 @@ bool LootWindow::SceneBodyPreview() {
 					                  : MakeVector4(0.55F, 0.55F, 0.55F, 0.8F),
 					  MakeVector4(0, 0, 0, 0.4F));
 				}
-			} else if (healPhase == 0 && scrapPhase == 0 && !dragActive) {
+			} else if (healPhase == 0 && scrapPhase == 0 && craftPhase == 0 && !dragActive) {
 				const Vector2 pos = GetManager().mouseCursorPosition;
 				for (const CraftRow& row : craftRows) {
 					if (!row.rect.Contains(pos))
@@ -2633,7 +2817,7 @@ bool LootWindow::SceneBodyPreview() {
 			// A disabled Unmount button explains itself while hovered.
 			// This is drawn by the window rather than the button so the
 			// message still appears when the disabled control ignores input.
-			if (healPhase == 0 && scrapPhase == 0 && !dragActive && unmount &&
+			if (healPhase == 0 && scrapPhase == 0 && craftPhase == 0 && !dragActive && unmount &&
 			    !send_button->enable) {
 				const AABB2 buttonRect(contents.max.x - 312.0F,
 				                        contents.max.y - 44.0F, 150.0F, 30.0F);
@@ -2672,7 +2856,9 @@ bool LootWindow::SceneBodyPreview() {
 				DrawHealPopup(r, GetFont());
 			if (scrapPhase != 0)
 				DrawScrapPopup(r, GetFont());
-			if (healPhase == 0 && scrapPhase == 0 && dragActive &&
+			if (craftPhase != 0)
+				DrawCraftPopup(r, GetFont());
+			if (healPhase == 0 && scrapPhase == 0 && craftPhase == 0 && dragActive &&
 			    dragItem != 0) {
 				// The thing in the hand rides the cursor above
 				// everything, and the panel it would land in is lit.
@@ -2729,7 +2915,7 @@ bool LootWindow::SceneBodyPreview() {
 			// worn gun - the first gun in the pockets - is the
 			// weapon object's own word; every other tile speaks by
 			// its copy.
-			if (healPhase == 0 && scrapPhase == 0 && !dragActive &&
+			if (healPhase == 0 && scrapPhase == 0 && craftPhase == 0 && !dragActive &&
 			    hoverPanel >= 0 && GetManager().time - hoverSince >= 0.6F &&
 			    c != nullptr) {
 				const std::vector<Row>& rows =

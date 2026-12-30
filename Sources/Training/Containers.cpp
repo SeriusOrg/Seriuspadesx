@@ -117,6 +117,18 @@ bool scrap_craftable_tier(uint8_t item) {
                                      proto::loot_tier(item));
 }
 
+// Direct crafts use the same ammo counts as ordinary container stacks.
+// Bandages are the explicit exception: two for the unchanged craft cost.
+uint32_t craft_output_count(uint8_t item) {
+    switch (item) {
+    case proto::kLootLightAmmo: return 32;
+    case proto::kLootHeavyAmmo: return 15;
+    case proto::kLootShotgunAmmo: return 9;
+    case proto::kLootBandage: return 2;
+    default: return 1;
+    }
+}
+
 // Clear radius around the starting zone centre: no container is
 // placed this close, so the spawning ground is never blocked.
 constexpr int kSpawnClear = 24;
@@ -1662,12 +1674,10 @@ void Containers::on_start(Host& h) {
                         proto::loot_armor_durability(tier));
                 } else {
                     drawn = draw.item;
-                    if (drawn == proto::kLootLightAmmo)
-                        count = 32;
-                    else if (drawn == proto::kLootHeavyAmmo)
-                        count = 15;
-                    else if (drawn == proto::kLootShotgunAmmo)
-                        count = 9;
+                    if (drawn == proto::kLootLightAmmo ||
+                        drawn == proto::kLootHeavyAmmo ||
+                        drawn == proto::kLootShotgunAmmo)
+                        count = static_cast<uint8_t>(craft_output_count(drawn));
                     else if (drawn == proto::kLootGrenade ||
                              drawn == proto::kLootSmokeGrenade ||
                              drawn == proto::kLootMine ||
@@ -3163,12 +3173,19 @@ bool Containers::can_craft(int player, uint8_t item) const {
     if (!proto::loot_is_equipment(item) || proto::loot_is_armor(item))
         return false;
     const uint32_t cap = proto::loot_stack_max(item);
+    const uint32_t amount = craft_output_count(item);
+    uint64_t available = 0;
     int cases = 0;
     for (const proto::LootItem& held : pockets[player]) {
         if (proto::loot_is_equipment(held.id)) ++cases;
-        if (cap > 1 && held.id == item && held.count < cap) return true;
+        if (cap > 1 && held.id == item && held.count < cap)
+            available += cap - held.count;
     }
-    return cases < static_cast<int>(proto::loot_item_slots(tiers[player]));
+    // One free case is sufficient because every direct craft is no larger
+    // than one stack; existing partial stacks contribute their free room.
+    if (cases < static_cast<int>(proto::loot_item_slots(tiers[player])))
+        available += cap;
+    return available >= amount;
 }
 
 bool Containers::craft(int player, uint8_t item) {
@@ -3186,7 +3203,9 @@ bool Containers::craft(int player, uint8_t item) {
         w.system_chat("Not enough scraps.", p.id);
         return false;
     }
-    std::vector<proto::LootItem> output(1, proto::LootItem{item, 1, 0});
+    const uint32_t amount = craft_output_count(item);
+    std::vector<proto::LootItem> output(
+        1, proto::LootItem{item, static_cast<uint8_t>(amount), 0});
     // Deduct before take_from so its inventory answer already carries the
     // new purse. Any unexpected rejection rolls the charge back.
     scraps[player] -= cost;

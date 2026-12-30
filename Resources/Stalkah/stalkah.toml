@@ -111,13 +111,15 @@ armory.spas12.t5 = 1
 
 # Scrap economy. Each item line is:
 #   key = craft_cost, recycle_per_unit
-# Crafting creates one unit (one gun with a full magazine, or one armor
-# with full durability). Recycling removes the whole stack; plain
-# stackable goods pay per unit, while guns, armor, backpacks and the
-# spade pay once regardless of magazine/durability. Craft cost 0 hides
-# the item from the crafting list; recycle value 0 disables recycling.
-# The defaults below make crafting cost twice the recycle value so the
-# loop cannot mint scraps. All values are adjustable per item.
+# Direct ammo crafts create one ordinary container stack (32 light,
+# 15 heavy or 9 shells) for the listed total cost; bandages create two.
+# Upgrades create one gun/equipment item with full magazine/durability.
+# Recycling removes the whole stack; plain stackable goods pay per unit,
+# while guns, armor, backpacks and the spade pay once regardless of
+# magazine/durability. Craft cost 0 hides the item from the crafting list;
+# recycle value 0 disables recycling. All values are adjustable per item.
+# Stack crafts can cost less than their full recycle value; adjust both
+# sides together to tune the economy.
 # Armory crafting also follows each [armory.*] tiers list; recycling stays
 # available for copies already in the world.
 [scrap_items]

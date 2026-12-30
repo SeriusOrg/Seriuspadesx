@@ -191,6 +191,13 @@ namespace spades {
 			};
 			std::vector<Row> boxRows, packRows;
 			std::vector<CraftRow> craftRows;
+			// Crafting asks first, then fills a bar. The selected row keeps
+			// the exact source snapshot until the server command is sent.
+			int craftPhase = 0;
+			CraftRow craftSelection{};
+			std::uint32_t craftCost = 0;
+			float craftSince = 0.0F;
+			AABB2 craftRect, craftUseRect, craftCancelRect;
 			AABB2 boxPanel, packPanel;
 			AABB2 scrapAllRect;
 			float boxOffset = 0.0F, packOffset = 0.0F, craftOffset = 0.0F;
@@ -263,6 +270,7 @@ namespace spades {
 			// Mirror the server's capacity and purse checks for display only.
 			bool CanCraft(std::uint8_t item, bool& room) const;
 			bool CanUpgrade(const CraftRow& row, bool& room) const;
+			std::string CraftName(const CraftRow& row) const;
 			std::uint32_t ScrapValue(std::uint8_t item, int count) const;
 			void DrawTextTooltip(IRenderer&, client::IFont*,
 			                     const AABB2& tile, const std::string& text);
@@ -327,6 +335,7 @@ namespace spades {
 			// drawn over everything else the window drew.
 			void DrawHealPopup(IRenderer&, client::IFont*);
 			void DrawScrapPopup(IRenderer&, client::IFont*);
+			void DrawCraftPopup(IRenderer&, client::IFont*);
 			// The tooltip's own bookkeeping: which row the cursor
 			// stands on and how long it has stood still on it.
 			void UpdateHover(Vector2 clientPosition);
