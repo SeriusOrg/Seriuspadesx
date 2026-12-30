@@ -612,15 +612,21 @@ namespace spades {
 				  client != nullptr ? client->GetLootContainerIndex() : -1;
 				if (openBox >= 0 && scrapAllRect.Contains(clientPosition)) {
 					if (scrapAllEnabled) {
+						const LootState& loot = client->GetLootState();
+						if (!loot.contentsReceived ||
+						    openBox >= static_cast<int>(loot.held.size()))
+							return;
+						const std::vector<LootStack>& held = loot.held[openBox];
 						std::uint64_t total = 0;
-						for (const SlottedStack& thing : boxItems)
-							total += ScrapValue(thing.stack.item,
-							                    thing.stack.count);
+						for (const LootStack& thing : held)
+							total += ScrapValue(thing.item, thing.count);
+						if (total == 0)
+							return;
 						scrapPhase = 1;
 						scrapIndex = -1;
 						scrapContainer = openBox;
 						scrapItem = kLootItemScraps;
-						scrapCount = static_cast<int>(boxItems.size());
+						scrapCount = static_cast<int>(held.size());
 						scrapGain = static_cast<std::uint32_t>(
 						  std::min<std::uint64_t>(total, 0xFFFFFFFFull));
 						pendingBoxIndex = -1;
