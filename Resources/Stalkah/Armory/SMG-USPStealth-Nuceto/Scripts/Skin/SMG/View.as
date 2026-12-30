@@ -387,10 +387,9 @@ namespace spades {
 			// add weapon offset
 			Vector3 trans(0, 0, 0);
 
-			if (cg_trueAimDownSight.BoolValue and cg_pngScope.BoolValue)
-				trans += Vector3(Mix(-0.26F, -0.13F, sp), 0.5F * sp, Mix(0.3F, 0.2F, sp));
-			else
-				trans += Vector3(-0.13F * sp, 0.5F, GetZPos());
+			// The Stealth always aims through its visible reflex sight. Do not
+			// lower the weapon behind the eye when a 2D scope is enabled.
+			trans += Vector3(-0.13F * sp, 0.5F, GetZPos());
 
 			// manual adjustment
 			trans.x += cg_viewWeaponX.FloatValue * sp;
