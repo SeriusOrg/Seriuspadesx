@@ -22,6 +22,7 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 
 #include <Core/TdTiming.h>
 
@@ -140,6 +141,13 @@ spades::Vector3 ApplyArmoryMuzzleOffset(int armory, const spades::Matrix4 &eyeMa
 	return position - eyeMatrix.GetAxis(0) * offset.x +
 	       eyeMatrix.GetAxis(1) * offset.y -
 	       eyeMatrix.GetAxis(2) * offset.z;
+}
+bool HasIntegratedSilencer(int armory) {
+	if (armory < 0 || armory >= training::armory::kWeaponCount)
+		return false;
+	const char* name = training::armory::kWeapons[armory].name;
+	return std::strcmp(name, "USPStealth") == 0 ||
+	       std::strcmp(name, "MP5Stealth") == 0;
 }
 } // namespace
 
@@ -3191,10 +3199,11 @@ namespace spades {
 
 			bool isThirdPerson = ShouldRenderInThirdPersonView();
 			const bool silenced = p.GetWeapon().IsSilenced();
+			const bool hasIntegratedSilencer = HasIntegratedSilencer(p.GetWeapon().GetArmory());
 
 			// make dlight
 			int muzzleMode = cg_muzzleFire;
-			if (!silenced &&
+			if (!silenced && !hasIntegratedSilencer &&
 			    (muzzleMode == 1 || (muzzleMode == 2 && isThirdPerson))) {
 				Vector3 muzzle = isThirdPerson
 					? GetMuzzlePosition()
