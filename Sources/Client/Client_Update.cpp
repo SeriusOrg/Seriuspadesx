@@ -678,6 +678,9 @@ namespace spades {
 			// action is predicted while the server refuses its input packets.
 			if (lootState.actionActive) {
 				inp = PlayerInput();
+				// The server refuses new input packets during the action. Keep
+				// its current stance too, including if the page closes early.
+				inp.crouch = player.GetInput().crouch;
 				winp = WeaponInput();
 				Vector3 velocity = player.GetVelocity();
 				velocity.x = 0.0F;
@@ -688,6 +691,14 @@ namespace spades {
 				reloadKeyPressed = false;
 				player.SetBlockCursorDragging(false);
 			}
+
+			// Loot, backpack, craft and container views are one page. Outside
+			// a timed action, hold the crouch in both prediction and the input
+			// sent to the server for exactly as long as that page is active.
+			// During an action the block above keeps the stance the server has.
+			if (!lootState.actionActive && scriptedUI &&
+			    scriptedUI->IsLootWindowOpen())
+				inp.crouch = true;
 
 			bool isToolWeapon = player.IsToolWeapon();
 			bool isWeaponShotgun = weapon.IsReloadSlow();

@@ -159,6 +159,9 @@ namespace spades {
 			void EnterChatPeek();
 			void ExitChatPeek();
 
+			/** True while the shared loot, backpack, craft or container page is active. */
+			bool IsLootWindowOpen() const;
+
 			/** The loot page's body scene: written by the page
 			 *  every frame it draws its body panel, read by the
 			 *  client to stand the third-person camera in it. */

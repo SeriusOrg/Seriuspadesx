@@ -470,21 +470,21 @@ namespace spades {
 							  -Vector3::Cross(up, front).Normalize();
 							const Vector3 upAxis =
 							  -Vector3::Cross(front, right);
-							// The distance that fills the panel's
-							// height with the body: the panel's share
-							// of the screen against the view's own
-							// angle, a standing body's height
-							// against that share. A standing body is
-							// about 1.8 blocks; the frame takes a
-							// little more, so the body almost fills
-							// the panel without touching its edges.
+							// A standing body is about 1.8 blocks. Frame that
+							// reference height at 40 percent of the panel, rather
+							// than filling the panel with it. The crouched pose uses
+							// this same nominal framing. No upper distance clamp may
+							// silently change the ratio on small screens or narrow FOVs.
 							const float halfTanY = tanf(def.fovY * 0.5F);
 							const float halfTanX = tanf(def.fovX * 0.5F);
 							const float panelTan =
 							  std::max(0.02F, lootRect.GetHeight() / sh) *
 							  halfTanY;
-							float distance = (2.1F * 0.5F) / panelTan;
-							distance = Clamp(distance, 1.0F, 6.0F);
+							const float standingHeight = 1.8F;
+							const float standingFraction = 0.40F;
+							float distance =
+							  (standingHeight * 0.5F) / (standingFraction * panelTan);
+							distance = std::max(1.0F, distance);
 							// The panel's centre is not the screen's
 							// own: the camera keeps its aim and moves
 							// sideways and up, putting the body
@@ -503,12 +503,12 @@ namespace spades {
 							// own way.
 							const Vector3 dir = eye - center;
 							const Vector3 normDir = dir.Normalize();
-							GameMap::RayCastResult res =
-							  map->CastRay2(center, normDir, 16);
+							const float curDist = dir.GetLength();
+							GameMap::RayCastResult res = map->CastRay2(
+							  center, normDir, std::max(16.0F, curDist + 0.3F));
 							if (res.hit && !res.startSolid) {
 								float dist =
 								  (res.hitPos - center).GetLength();
-								float curDist = dir.GetLength();
 								dist -= 0.3F; // near clip plane
 								if (curDist > dist) {
 									float diff = curDist - dist;

@@ -306,6 +306,10 @@ namespace spades {
 			window->Run();
 		}
 
+		bool ClientUI::IsLootWindowOpen() const {
+			return dynamic_cast<LootWindow*>(activeUI.GetPointerOrNull()) != nullptr;
+		}
+
 		void ClientUI::RefreshLootBodyScene(const AABB2& rect,
 		                                  float yaw) {
 			lootBodyRect = rect;
