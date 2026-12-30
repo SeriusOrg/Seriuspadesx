@@ -2620,10 +2620,9 @@ void Containers::reset_player(int player) {
         actions[player].serial = serial;
         say_action(player);
     }
-    // Death costs everything the loot gave: the pockets empty,
-    // the tier back at the first backpack, the spade and the armor
-    // gone. The packet says so when it can reach them, and the
-    // five-seconds resend would besides.
+    // on_death has already captured the dead player's loot in a body
+    // container. The respawn itself starts with empty pockets, the first
+    // backpack tier, bare hands and no armor or scraps.
     pockets[player].clear();
     tiers[player] = 1;
     worn_gun[player] = 0;

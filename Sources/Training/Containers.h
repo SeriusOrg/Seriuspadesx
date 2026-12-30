@@ -203,13 +203,13 @@ public:
     // empty list.
     std::vector<std::vector<Cell>> box_cells;
     // Dynamic player bodies, aligned with `standing`. Zero means an ordinary
-    // container; 255 in corpse_players means no player appearance binding.
+    // container; corpse_players selects the dead player's appearance.
     std::vector<uint32_t> corpse_ids;
     std::vector<uint8_t> corpse_players;
     // Each player's pockets, by slot (kSlots of them): what they
     // looted and have not spent. A slot's new occupant starts
-    // empty, like the Shop account, and so does a risen body -
-    // death empties the pockets; a stack takes one pocket slot,
+    // empty, like the Shop account, and so does a risen body. Death moves
+    // the pockets into a body container before the reset; a stack takes one slot,
     // however high it is.
     std::vector<std::vector<proto::LootItem>> pockets;
     // Each player's backpack tier, 1 by default: it sets the weapon
@@ -221,7 +221,7 @@ public:
     std::vector<uint8_t> worn_gun;
     // Each player's looted spade: the hands' own upgrade, worn the
     // moment it is looted. No pocket keeps one and no box takes one
-    // back, and it dies with the body: a risen one stands bare,
+    // back. Death moves it into the body container: a risen one stands bare,
     // until a box fills their hands again.
     std::vector<uint8_t> worn_spade;
     // Each player's worn armor, one helmet and one vest, each an id
@@ -229,10 +229,10 @@ public:
     // none. Armor never touches the pockets: one copy is worn, no
     // copy is kept spare, and a copy taken from a box swaps with
     // the one worn, the old one landing on the box's shelves. A
-    // risen body wears none: death takes the armor with the rest.
+    // risen body wears none: death moves the armor into the body container.
     std::vector<proto::LootItem> worn_helmet;
     std::vector<proto::LootItem> worn_vest;
-    // Scrap purse, reset with the rest of the loot on death or player change.
+    // Scrap purse: death moves it into the body container; reset clears it.
     std::vector<uint32_t> scraps;
     // Server-owned [scrap_items] table, indexed by item id. Each value is a
     // craft cost and a per-unit recycle value; guns and armor count as one.
@@ -249,10 +249,9 @@ public:
     // Whether the pockets keep a grenade of either kind, frag or
     // smoke tin: the grenade tool's gate, asked by the server.
     bool holds_bombs(int player) const;
-    // A body rises bare: the pockets empty, the tier back at the
-    // first backpack, the spade and the armor gone - death costs
-    // everything the loot gave. The packet says so when it can
-    // reach the player. Called on every loot-mode respawn; a slot's
+    // A body rises with the bare respawn kit. on_death has already moved
+    // the dead player's loot into a body container; this clears only the
+    // living player's state. Called on every loot-mode respawn; a slot's
     // new occupant starts the same way.
     void reset_player(int player);
     // Captures everything the dead player carried into a dynamic body

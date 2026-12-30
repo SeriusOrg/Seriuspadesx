@@ -80,15 +80,21 @@ namespace spades {
 		void Client::RemoveCorpses() {
 			SPADES_MARK_FUNCTION();
 
-			// The server removes a loot body only after its container is empty.
-			if (HasLootCorpseContainers())
-				return;
-
-			int numCorpses = static_cast<int>(corpses.size());
+			// Only ordinary ragdolls count towards the corpse limits. A bound loot
+			// body stays until the server says its container has been emptied.
+			int numCorpses = 0;
+			for (const auto& c : corpses)
+				if (c->GetLootCorpseId() == 0)
+					++numCorpses;
 			if (numCorpses > (int)cg_corpseHardLimit) {
-				if (corpses.front().get() == lastLocalCorpse)
-					lastLocalCorpse = nullptr;
-				corpses.pop_front();
+				for (auto it = corpses.begin(); it != corpses.end(); ++it) {
+					if ((*it)->GetLootCorpseId() != 0)
+						continue;
+					if (it->get() == lastLocalCorpse)
+						lastLocalCorpse = nullptr;
+					corpses.erase(it);
+					break;
+				}
 			} else if (numCorpses > (int)cg_corpseSoftLimit) {
 				RemoveInvisibleCorpses();
 			}
@@ -96,10 +102,11 @@ namespace spades {
 
 		void Client::RemoveInvisibleCorpses() {
 			SPADES_MARK_FUNCTION();
-			if (HasLootCorpseContainers())
-				return;
 
-			int numCorpses = static_cast<int>(corpses.size());
+			int numCorpses = 0;
+			for (const auto& c : corpses)
+				if (c->GetLootCorpseId() == 0)
+					++numCorpses;
 			int cnt = numCorpses - (int)cg_corpseSoftLimit;
 
 			decltype(corpses)::iterator it;
@@ -109,7 +116,8 @@ namespace spades {
 					break;
 
 				auto& c = *it;
-				if (c->IsVisibleFrom(lastSceneDef.viewOrigin))
+				if (c->GetLootCorpseId() != 0 ||
+				    c->IsVisibleFrom(lastSceneDef.viewOrigin))
 					continue;
 
 				if (c.get() == lastLocalCorpse)
@@ -123,15 +131,14 @@ namespace spades {
 		}
 
 		void Client::RemoveCorpseForPlayer(int playerId) {
-			// Respawn and disconnect do not delete a STALKAH loot body.
-			if (HasLootCorpseContainers())
-				return;
+			// Respawn and disconnect do not delete a bound STALKAH loot body.
+			// Unbound ragdolls, including zombie deaths, keep the normal cleanup.
 			for (auto it = corpses.begin(); it != corpses.end();) {
 				auto cur = it;
 				++it;
 
 				auto& c = *cur;
-				if (c->GetPlayerId() != playerId)
+				if (c->GetPlayerId() != playerId || c->GetLootCorpseId() != 0)
 					continue;
 
 				if (c.get() == lastLocalCorpse)
