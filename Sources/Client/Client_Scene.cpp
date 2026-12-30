@@ -1097,8 +1097,11 @@ namespace spades {
 					tdtiming::Scope playersTimed(tdtiming::kPlayers);
 					long drawnPlayers = 0;
 					for (size_t i = 0; i < world->GetNumPlayerSlots(); i++) {
-						// A player whose view could not be made is not drawn.
-						if (world->GetPlayer(static_cast<unsigned int>(i)) &&
+						// A player whose view could not be made is not drawn. Seated
+						// bodies are placed by the aircraft, not drawn through its cockpit.
+						auto scenePlayer = world->GetPlayer(static_cast<unsigned int>(i));
+						if (scenePlayer &&
+						    !Stalkah::HelicopterMounted(*this, scenePlayer.value().GetId()) &&
 						    i < clientPlayers.size() && clientPlayers[i]) {
 							++drawnPlayers;
 							clientPlayers[i]->AddToScene();

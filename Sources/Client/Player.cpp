@@ -472,6 +472,10 @@ namespace spades {
 		void Player::Update(float dt) {
 			SPADES_MARK_FUNCTION();
 
+			// A seated body follows the aircraft entity, not normal physics/tools.
+			if (Stalkah::HelicopterMounted(world, playerId))
+				return;
+
 			bool isLocal = this->IsLocalPlayer();
 
 			const float primaryDelay = GetToolPrimaryDelay(tool);

@@ -127,7 +127,7 @@ namespace spades {
 			if (!world)
 				return false;
 			stmp::optional<Player&> p = world->GetLocalPlayer();
-			if (!p || !p->IsAlive())
+			if (!p || !p->IsAlive() || Stalkah::HelicopterMounted(*this, p->GetId()))
 				return false;
 
 			stmp::optional<ClientPlayer&> clientPlayer = GetLocalClientPlayer();
@@ -665,6 +665,10 @@ namespace spades {
 
 			Player& player = world->GetLocalPlayer().value();
 			Weapon& weapon = player.GetWeapon();
+
+			// The mode owns the mounted input and orientation path.
+			if (Stalkah::HelicopterLocalUpdate(*this, player))
+				return;
 
 			// raw client input; restrictions are applied before
 			// sending to the server and passing to the player object.
