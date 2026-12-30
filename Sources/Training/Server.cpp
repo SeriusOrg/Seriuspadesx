@@ -5,6 +5,7 @@
 #include "Bosses.h"
 #include "Economy.h"
 #include "Grenade.h"
+#include "Helicopters.h"
 #include "Horde.h"
 #include "MapGen.h"
 #include "ObjectiveZone.h"
@@ -1346,6 +1347,7 @@ struct Server::Impl final : public World {
     // its file manager and the world only carries the text; with no
     // file at all the placeholders stand on their own defaults.
     void add_ztalkah_features() {
+        features.add<feature::Helicopters>(*this);
         containers = &features.add<feature::Containers>(*this);
         // The models' voxel sizes come the same way: the game read
         // the kv6 headers, and the server places the boxes on its
@@ -1634,6 +1636,7 @@ struct Server::Impl final : public World {
             if (p.aim_bot) steer_aim_bot(p);
             features.steer(*this, p);
             keep_stocked(p);
+            if (feature::Helicopters::mounted(*this, p.id)) continue;
             features.before_step(*this, p);
             p.input.holding_gun = p.tool == kToolWeapon;
             p.input.secondary_fire = p.secondary;
@@ -1868,6 +1871,9 @@ struct Server::Impl final : public World {
                 id != PacketId::OrientationData && id != PacketId::PositionData)
                 return;
         }
+        if (!feature::Helicopters::accept_packet(
+                *this, p.id, static_cast<PacketId>(data[0])))
+            return;
         switch (static_cast<PacketId>(data[0])) {
             case PacketId::ExistingPlayer: on_join(p, br); break;
             case PacketId::VersionHandshakeResponse: {
@@ -2094,6 +2100,7 @@ struct Server::Impl final : public World {
                 if (ztalkah_mode() && containers &&
                     !containers->accept_position(p.id, v))
                     break;
+                if (!feature::Helicopters::accept_position(*this, p.id)) break;
                 // Taken as sent, at any rate: there is no internet between the
                 // client and here, except while a timed action owns the body.
                 p.body.pos = v;
@@ -2114,12 +2121,16 @@ struct Server::Impl final : public World {
                 p.input.mb = (f >> 1) & 1;
                 p.input.ml = (f >> 2) & 1;
                 p.input.mr = (f >> 3) & 1;
+                const bool inHelicopter = feature::Helicopters::mounted(*this, p.id);
                 bool jump = (f >> 4) & 1;
-                if (jump && !(p.body.vel.z >= 0 && p.body.vel.z < 0.017f)) jump = false;
+                if (!inHelicopter && jump &&
+                    !(p.body.vel.z >= 0 && p.body.vel.z < 0.017f)) jump = false;
                 p.input.jump = jump;
                 const bool crouch = (f >> 5) & 1;
-                if (crouch != p.body.crouching) physics::set_crouch(phys_map, p.body, crouch);
+                if (!inHelicopter && crouch != p.body.crouching)
+                    physics::set_crouch(phys_map, p.body, crouch);
                 p.input.crouch = crouch;
+                if (inHelicopter) p.body.crouching = false;
                 p.input.sneak = (f >> 6) & 1;
                 p.input.sprint = (f >> 7) & 1;
                 if (!jump) f &= static_cast<uint8_t>(~0x10u);

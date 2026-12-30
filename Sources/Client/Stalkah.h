@@ -115,6 +115,11 @@ namespace spades {
 			 *  base client only hands over. */
 			static void ZtalkahWord(Client*, NetPacketReader&,
 				bool hasExtension);
+			// The aircraft's small base-client links. Its seat registry, mounted
+			// input path and rendering otherwise live in the mode's own files.
+			static bool HelicopterMounted(Client&, int playerId);
+			static bool HelicopterMounted(World&, int playerId);
+			static bool HelicopterLocalUpdate(Client&, Player&);
 
 			/** The mode's own word on this client: the host's, or
 			 *  the wire's for a second client over the LAN. */

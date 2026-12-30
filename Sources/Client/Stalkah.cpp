@@ -38,12 +38,14 @@
 #include "ContainerEntity.h"
 #include "ContainersParser.h"
 #include "Grenade.h"
+#include "HelicopterEntity.h"
 #include "IAudioChunk.h"
 #include "IAudioDevice.h"
 #include "IRenderer.h"
 #include "NetClient.h"
 #include "Player.h"
 #include "SmokeSpriteEntity.h"
+#include "Weapon.h"
 #include "World.h"
 
 
@@ -52,6 +54,7 @@ namespace spades {
 
 		namespace {
 			constexpr int kZtalkahSubCorpseBindings = 10;
+			constexpr int kZtalkahSubHelicopterState = 11;
 
 			// The mines' two ledgers, keyed by each plate's own
 			// pointer: the fuse each read the frame before, the
@@ -706,6 +709,16 @@ namespace spades {
 			c->lootState.actionItem = state.item;
 			c->lootState.actionDuration =
 			  static_cast<float>(state.duration_cs) / 100.0F;
+		} else if (sub == kZtalkahSubHelicopterState) {
+			const std::size_t from = r.GetPosition();
+			const std::uint8_t *body =
+			  reinterpret_cast<const std::uint8_t *>(r.GetData().data()) + from;
+			ServerHelicopterState state;
+			if (!HelicopterEntity::ParseSnapshotBody(body, r.GetNumRemainingBytes(), state)) {
+				SPLog("Dropped a malformed HelicopterState word");
+				return;
+			}
+			HelicopterEntity::ApplySnapshot(*c, state);
 		} else if (sub == kZtalkahSubCorpseBindings) {
 			const std::size_t from = r.GetPosition();
 			const std::uint8_t *body =
@@ -771,6 +784,44 @@ namespace spades {
 				if ((g->GetPosition() - pos).GetSquaredLength() < 1.0F)
 					g->fuse = 0.0F;
 			}
+		}
+
+		bool Stalkah::HelicopterMounted(Client& c, int playerId) {
+			return HelicopterEntity::Mounted(c, playerId);
+		}
+
+		bool Stalkah::HelicopterMounted(World& world, int playerId) {
+			return HelicopterEntity::Mounted(world, playerId);
+		}
+
+		bool Stalkah::HelicopterLocalUpdate(Client& c, Player& player) {
+			if (!HelicopterEntity::LocalPlayerMounted(c))
+				return false;
+
+			// The server owns the aircraft and the seated body. Send only the
+			// collective/cyclic input and the pilot's facing; never PositionData.
+			Weapon& weapon = player.GetWeapon();
+			PlayerInput inp = c.playerInput;
+			inp.sprint = false;
+			inp.sneak = false;
+			player.SetInput(inp);
+			player.SetWeaponInput(WeaponInput());
+			player.SetTool(Player::ToolFists);
+			weapon.AbortReload();
+			c.aimingDownSight = false;
+			c.reloadKeyPressed = false;
+			player.SetBlockCursorDragging(false);
+			if (c.activeNet)
+				c.activeNet->SendPlayerInput(inp);
+
+			Vector3 front = player.GetFront();
+			if (c.activeNet && front != c.lastFrontSent &&
+			    c.time - c.lastOriSentTime > 1.0F / 120.0F) {
+				c.lastOriSentTime = c.time;
+				c.lastFrontSent = front;
+				c.activeNet->SendOrientation(front);
+			}
+			return true;
 		}
 
 		bool Stalkah::IsMode(Client& c) {
@@ -969,18 +1020,37 @@ namespace spades {
 			pies = std::move(kept);
 			Pie loot;
 			loot.contexts = context;
-			loot.theme = "Loot";
-			// The top tile names the box under the eye, when one is.
-			const int aimed = ContainerEntity::AimedContainer(
-			  c.pieMenuAim.origin, c.pieMenuAim.direction,
-			  ContainerEntity::kLootReach);
-			SPLog("Ztalkah: pie page, aimed=%d", aimed);
-			if (aimed >= 0) {
-				std::string name = ContainerEntity::ContainerName(aimed);
-				if (name.empty())
-					name = "container";
-				loot.slices[0].text = "/loot";
-				loot.slices[0].label = "Loot " + name;
+
+			// The aircraft borrows the container's top tile, but only when its
+			// oriented body is actually under the aim ray and the player is near.
+			// A mounted player gets Leave instead, without having to aim at the
+			// cockpit from inside it. Left side offers pilot, right side passenger.
+			const bool mounted = HelicopterEntity::LocalPlayerMounted(c);
+			const int heliSeat = mounted ? -1 : HelicopterEntity::AimedSeat(
+			  c, c.pieMenuAim.origin, c.pieMenuAim.direction);
+			if (mounted) {
+				loot.theme = "Helicopter";
+				loot.slices[0].text = "/heli leave";
+				loot.slices[0].label = "Leave helicopter";
+			} else if (heliSeat >= 0) {
+				loot.theme = "Helicopter";
+				loot.slices[0].text = heliSeat == 0 ? "/heli pilot" : "/heli passenger";
+				loot.slices[0].label = heliSeat == 0 ? "Board : pilot seat"
+				                                                   : "Board : passenger seat";
+			} else {
+				loot.theme = "Loot";
+				// The top tile names the box under the eye, when one is.
+				const int aimed = ContainerEntity::AimedContainer(
+				  c.pieMenuAim.origin, c.pieMenuAim.direction,
+				  ContainerEntity::kLootReach);
+				SPLog("Ztalkah: pie page, aimed=%d", aimed);
+				if (aimed >= 0) {
+					std::string name = ContainerEntity::ContainerName(aimed);
+					if (name.empty())
+						name = "container";
+					loot.slices[0].text = "/loot";
+					loot.slices[0].label = "Loot " + name;
+				}
 			}
 			// The bottom tile opens the backpack whatever the eye
 			// is on.
