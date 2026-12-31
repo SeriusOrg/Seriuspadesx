@@ -98,7 +98,10 @@ namespace spades {
 		 *  Models/MapObjects/Containers (the Stalkah pak layout,
 		 *  mounted without the folder name); every model registration
 		 *  is guarded, so a missing file only leaves that container
-		 *  undrawn, never crashes the game. */
+		 *  undrawn, never crashes the game.
+		 *  Each packet carries the whole standing set, but the apply
+		 *  keeps the entities whose key (name#x,y,z,face) the new set
+		 *  still names, so a map of tufts is not rebuilt per packet. */
 		class ContainerEntity : public ILocalEntity {
 			Client &client;
 			Handle<IModel> model;  // may be null when the file is absent
@@ -113,13 +116,17 @@ namespace spades {
 			float clock = 0.0F;      // the entity's own seconds
 			std::uint32_t corpseId = 0;
 			int corpsePlayer = -1;
+			// The packet's own identity of the spot: name#x,y,z,face.
+			// Two packets naming the same key reuse this entity.
+			std::string key;
 			Corpse *LootCorpse() const;
 
 		public:
 			ContainerEntity(Client &client, Handle<IModel> model,
 			                 Vector3 position, float scale, int face,
 			                 int index, const std::string &name,
-			                 bool decoration, float sink);
+			                 bool decoration, float sink,
+			                 const std::string &key);
 			~ContainerEntity();
 
 			bool Update(float dt) override;

@@ -2122,8 +2122,33 @@ bool Containers::place_at(size_t kind_index, int x, int y,
     return true;
 }
 
+void Containers::mark_settle() {
+    settle_pending = true;
+}
+
+void Containers::begin_say_batch() {
+    ++say_batch;
+}
+
+void Containers::end_say_batch() {
+    if (say_batch > 0) --say_batch;
+    if (say_batch != 0) return;
+    if (!say_pending && !contents_pending) return;
+    // A dig that takes a tuft a tick cannot afford a whole standing
+    // set per tick: the batched changes ride at most four packets a
+    // second, and the five-second resend is the backstop that sends
+    // whatever still waits.
+    if (w.world_time < next_change_say) return;
+    next_change_say = w.world_time + 0.25;
+    if (say_pending) say();
+    if (contents_pending) say_contents();
+}
+
 void Containers::say() {
     if (kinds.empty()) return;
+    // Inside a batch the change is only noted; the batch's end sends.
+    if (say_batch > 0) { say_pending = true; return; }
+    say_pending = false;
     proto::ContainerState word;
     for (const ContainerKind& k : kinds) {
         // The wire speaks tenths of a block for the cell cap,
@@ -2200,7 +2225,15 @@ void Containers::erase_container(int box) {
 }
 
 void Containers::say_contents() {
-    if (remove_empty_bodies()) say();
+    const bool bodies_removed = remove_empty_bodies();
+    // Inside a batch the change is only noted; the batch's end sends.
+    if (say_batch > 0) {
+        if (bodies_removed) say_pending = true;
+        contents_pending = true;
+        return;
+    }
+    contents_pending = false;
+    if (bodies_removed) say();
     proto::ContentsState word;
     for (size_t i = 0; i < holds.size() && i < standing.size(); ++i)
         if (!holds[i].empty())
@@ -3905,6 +3938,14 @@ void Containers::on_tick(Host&) {
         }
         if (w.world_time >= actions[i].ends_at) finish_action(player);
     }
+    // The settle a map edit asked for runs here, once a tick at
+    // most, not once per edited block: a minigun chews one block a
+    // tick, and each of those used to re-walk (and re-send) the
+    // whole standing set on its own.
+    if (settle_pending) {
+        settle_pending = false;
+        settle();
+    }
     if (w.world_time < resend_next) return;
     resend_next = w.world_time + kResend;
     say();
@@ -3981,6 +4022,9 @@ void Containers::settle() {
     // they would start finds its own author standing here.
     if (settling) return;
     settling = true;
+    // Every fall this pass brings is one batch: the set goes out
+    // once at the end, not once per box that fell.
+    begin_say_batch();
     // A box stands while any cell of its ground plane holds; dug from
     // under, it falls a block at a time until something takes it again
     // - the bottom of a shaft, another box's roof, whatever the map
@@ -4110,6 +4154,7 @@ void Containers::settle() {
     for (int d = static_cast<int>(doomed.size()) - 1; d >= 0; --d)
         break_box(doomed[d]);
     if (fell) say();
+    end_say_batch();
     settling = false;
 }
 
@@ -4156,6 +4201,9 @@ void Containers::break_in_blast(float x, float y, float z,
     // back to front, so the fallen never shift under the
     // loop.
     if (reach <= 0.0F) return;
+    // One blast is one batch: however many boxes the circle fells,
+    // the set goes out once at the end, not once per fall.
+    begin_say_batch();
     // The book this blast writes: the boxes its circle found,
     // the hits they took, the falls it brought.
     int found = 0, taken = 0, fell = 0;
@@ -4219,6 +4267,7 @@ void Containers::break_in_blast(float x, float y, float z,
         ++taken;
         ++fell;
     }
+    end_say_batch();
     // The blast's own book, said aloud for the eye that tests
     // the props: the boxes the circle found and the falls it
     // brought whole, and the count the world still stands

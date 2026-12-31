@@ -554,8 +554,10 @@ struct Server::Impl final : public World {
         ++map_rev;
         if (horde) horde->on_map_edited();   // the field follows every edit
         // Loot boxes follow their own ground: dug from under, a box
-        // falls to whatever the map keeps below it.
-        if (containers) containers->settle();
+        // falls to whatever the map keeps below it. Marked, not run:
+        // on_tick settles once a tick at most, and a fast dig edits
+        // one block a tick.
+        if (containers) containers->mark_settle();
     }
 
     // pyspades get_random_location: a land column in the box, on its top.

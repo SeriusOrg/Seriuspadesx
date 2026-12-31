@@ -25,6 +25,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <set>
 
 #include "Client.h"
@@ -184,11 +185,12 @@ namespace spades {
 		                                  int index,
 		                                  const std::string &name,
 		                                  bool decoration,
-		                                  float sink)
+		                                  float sink,
+		                                  const std::string &key)
 		    : client(client), model(std::move(model)),
 		      position(position), scale(scale), face(face),
 		      index(index), name(name),
-		      decoration(decoration), sink(sink) {
+		      decoration(decoration), sink(sink), key(key) {
 			Registry().push_back(this);
 		}
 
@@ -307,11 +309,27 @@ namespace spades {
 					map->SetHidden(c.x, c.y, c.z, false);
 			hidden_cells.clear();
 
-			// What the packet does not name is not standing: every live
-			// container comes down, and the packet's own stand in its
-			// place.
-			for (ContainerEntity *ent : Registry())
-				ent->dead = true;
+			// What the packet does not name is not standing: the live
+			// containers whose key the new set no longer carries come
+			// down. The ones the new set still names stay exactly where
+			// the last packet put them - rebuilding the whole stand per
+			// packet is what made a map of tufts hitch on every edit.
+			std::set<std::string> new_keys;
+			for (const ServerContainer &c : word.containers)
+				if (c.model < word.models.size())
+					new_keys.insert(
+					  word.models[c.model].name + "#" +
+					  std::to_string(c.x) + "," + std::to_string(c.y) +
+					  "," + std::to_string(c.z) + "," +
+					  std::to_string(c.face));
+			std::map<std::string, ContainerEntity *> live;
+			for (ContainerEntity *ent : Registry()) {
+				if (ent->dead) continue;
+				if (new_keys.count(ent->key) == 0)
+					ent->dead = true;
+				else
+					live[ent->key] = ent;
+			}
 
 			for (std::size_t i = 0; i < word.containers.size(); ++i) {
 				const ServerContainer &c = word.containers[i];
@@ -400,6 +418,14 @@ namespace spades {
 				  -dims.z * word_model.scale * 0.5F);
 				stood.half = MakeVector3(hx, hy, hz);
 				now_stood.push_back(stood);
+				auto kept = live.find(stood.key);
+				if (kept != live.end()) {
+					// Still standing where the last packet put it:
+					// the same key is the same spot, model and turn,
+					// so the entity stays, only its index moved.
+					kept->second->index = static_cast<int>(i);
+					continue;
+				}
 				cli.AddLocalEntity(stmp::make_unique<ContainerEntity>(
 					cli, std::move(model), pos,
 					word_model.scale,
@@ -407,7 +433,8 @@ namespace spades {
 					static_cast<int>(i), word_model.name,
 					word_model.decoration != 0,
 					static_cast<float>(word_model.sink) *
-					  0.1F));
+					  0.1F,
+					stood.key));
 			}
 			// The falls, read out of the two sets: every breakable,
 			// drawn box the last packet stood and this one no

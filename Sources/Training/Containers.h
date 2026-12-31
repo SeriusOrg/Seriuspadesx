@@ -166,8 +166,14 @@ public:
     // The ground a box rests on can be dug from under it: the box
     // falls a block at a time until the map takes it again - the
     // bottom of a shaft, another box's roof - and the standing set
-    // is sent anew. The server calls this after every map edit.
+    // is sent anew. The server marks this after every map edit;
+    // on_tick runs the pass once a tick at most, so a fast dig does
+    // not re-walk the whole standing set per edited block.
     void settle();
+    // Marks the settle pass for the next on_tick. Map edits arrive
+    // per block - a minigun chews one a tick - and each of those
+    // used to run the whole pass (and send the whole set) alone.
+    void mark_settle();
 
     // A blast reaches the boxes' cells: every breakable box
     // the circle touches takes a hit, the fallen ones freed
@@ -303,6 +309,12 @@ private:
     // The whole contents packet (sub 1), to every player the mode
     // can reach.
     void say_contents();
+    // A burst of edits (a settle pass, a blast) batches its says:
+    // while a batch is open, say() and say_contents() only note the
+    // change, and the batch's end sends each at most once, throttled
+    // so a long dig cannot flood the wire either.
+    void begin_say_batch();
+    void end_say_batch();
     // Fells one box for good: its cells return to the map, its
     // shelves go with it, and the standing set is sent.
     void break_box(int box);
@@ -487,6 +499,11 @@ private:
     // settle() re-enters through touched() as it moves the
     // blocks: the pass already running owns the work.
     bool settling = false;
+    bool settle_pending = false;  // a map edit asked for a settle
+    int say_batch = 0;  // open say batches
+    bool say_pending = false;  // the standing set changed, unsent
+    bool contents_pending = false;  // the shelves changed, unsent
+    double next_change_say = 0.0;  // throttle for batched change says
     std::vector<host::ModelSize> model_sizes;  // voxel sizes as read by the game
 };
 
