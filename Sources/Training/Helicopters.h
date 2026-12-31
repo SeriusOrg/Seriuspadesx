@@ -67,6 +67,8 @@ private:
     int minigun_reserve = 0;
     double next_shot = 0.0;
     double reload_at = -1.0;
+    double next_rocket = 0.0;
+    int rocket_side = 0;
     int last_attacker = -1;
 
     bool find_pad();
@@ -93,6 +95,8 @@ private:
     void queue_explosion();
     void update_minigun(Player& pilot);
     void fire_minigun(Player& pilot, const Vec3& origin, const Vec3& dir);
+    void update_rockets(Player& pilot);
+    void fire_rocket(Player& pilot, int side);
     void broadcast_shot(const Vec3& origin, const Vec3& end, float soundRadius);
     void broadcast_contact(const Vec3& pos);
 };

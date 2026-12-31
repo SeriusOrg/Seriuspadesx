@@ -1,11 +1,14 @@
 #include "Helicopters.h"
 
+#include "Bosses.h"
 #include "Containers.h"
+#include "Grenade.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <vector>
 
 namespace host {
 namespace feature {
@@ -153,6 +156,8 @@ void Helicopters::reset_aircraft() {
     respawn_at = -1.0;
     next_shot = 0.0;
     reload_at = -1.0;
+    next_rocket = 0.0;
+    rocket_side = 0;
     if (minigun_weapon >= 0) {
         const auto& spec = training::armory::Spec(minigun_weapon, 5);
         minigun_ammo = spec.clip;
@@ -613,8 +618,11 @@ void Helicopters::update_minigun(Player& pilot) {
     const auto& spec = training::armory::Spec(minigun_weapon, 5);
     const double now = w.world_time;
     // The aircraft's minigun is belt-fed for the whole sortie: no reload,
-    // no count-down, the snapshot keeps reporting a full belt.
-    if (!pilot.primary || now < next_shot)
+    // no count-down, the snapshot keeps reporting a full belt. The gun
+    // answers the left click only inside the sighted camera (right mouse
+    // held, the aim camera); outside it the same click fires the wing
+    // rockets instead.
+    if (!pilot.primary || !pilot.secondary || now < next_shot)
         return;
 
     const float fx = std::cos(state.yaw), fy = std::sin(state.yaw);
@@ -628,6 +636,57 @@ void Helicopters::update_minigun(Player& pilot) {
                       state.z + heli::kMinigunMountZ};
     fire_minigun(pilot, origin, dir);
     next_shot = now + spec.delay;
+}
+
+void Helicopters::update_rockets(Player& pilot) {
+    if (!present) return;
+    const double now = w.world_time;
+    // The left click outside the sighted camera (no right mouse held)
+    // fires the wing pods, alternating sides, one rocket every 0.8 s.
+    // Inside the sighted camera the same click feeds the nose minigun.
+    if (!pilot.primary || pilot.secondary || now < next_rocket)
+        return;
+    fire_rocket(pilot, rocket_side);
+    rocket_side ^= 1;
+    next_rocket = now + heli::kRocketIntervalSeconds;
+}
+
+void Helicopters::fire_rocket(Player& pilot, int side) {
+    // The pod under the outer wing: body-frame offset from the mast foot
+    // rotated by the hull's yaw. The rocket leaves along the hull's own
+    // forward, not toward the pilot's aim.
+    const float fx = std::cos(state.yaw), fy = std::sin(state.yaw);
+    float fwd, sideOff, up;
+    heli::RocketPodOffset(side, fwd, sideOff, up);
+    const Vec3 origin{state.x + fx * fwd - fy * sideOff,
+                      state.y + fy * fwd + fx * sideOff,
+                      state.z - up};
+    const Vec3 dir{fx, fy, 0.0F};
+    // Book the burst now, exactly where the wire's rocket will land: the
+    // same flight every client draws (rocket_impact, a block a tick).
+    std::vector<nade::Ball> balls;
+    const std::vector<nade::Ball>* ballList = nullptr;
+    if (w.bosses) {
+        balls = w.bosses->balls();
+        ballList = &balls;
+    }
+    const nade::RocketImpact at = nade::rocket_impact(&w.phys_map, origin, dir, ballList);
+    Grenade g{};
+    g.owner = pilot.id;
+    g.team = pilot.team;
+    g.pos = at.pos;
+    g.explode_at = w.world_time + at.t;
+    g.rocket = true;
+    w.grenades.push_back(g);
+    // The whole room, the pilot included, sees the same rocket fly: a
+    // grenade word with a negative fuse is the wire's own rocket.
+    ByteWriter bw;
+    bw.write_u8(static_cast<uint8_t>(PacketId::GrenadePacket));
+    bw.write_u8(static_cast<uint8_t>(pilot.id));
+    bw.write_f32(-1.0F);
+    bw.write_vec(origin);
+    bw.write_vec(dir);
+    w.broadcast(bw, false);
 }
 
 void Helicopters::send_position(Player& p, const Vec3& at) {
@@ -690,7 +749,7 @@ void Helicopters::use(Player& p, int requestedSeat) {
     const bool pilotOccupied = seats[0] != heli::kNoPlayer;
     w.system_chat(seat == 1 && pilotOccupied
                       ? "Passenger seat: use the pie menu to leave."
-                      : "Pilot: WASD, Space/Ctrl, Shift for sprint, left click for the M134, right click to aim. Use the pie menu to leave.",
+                      : "Pilot: WASD, Space/Ctrl, Shift for sprint, right click to aim (left click fires the M134), left click out of aim fires the wing rockets. Use the pie menu to leave.",
                   p.id);
 }
 
@@ -855,6 +914,7 @@ void Helicopters::on_tick(Host&) {
             g.explode_at = w.world_time;
     state.clearance = ground_clearance();
     if (pilot && present) update_minigun(*pilot);
+    if (pilot && present) update_rockets(*pilot);
 
     for (size_t i = 0; i < seats.size(); ++i) {
         const int id = seats[i];

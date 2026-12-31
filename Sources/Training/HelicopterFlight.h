@@ -94,6 +94,31 @@ constexpr float kMinigunBarrelPivot[3] = {-0.5F, 0.0F, -0.5F};
 constexpr float kRotorForwardVoxels = -2.5F;
 constexpr float kRotorLiftVoxels = 6.0F;
 
+// Nose minigun barrel spin while the belt fires: 200% of the original
+// 90 rad/s.
+constexpr float kMinigunSpinSpeed = 180.0F;
+
+// B-8V20 rocket pods under the outer wings, in body voxels before
+// kModelScale. Read off Mi24V-Body.kv6 (V7) itself, not guessed: the two
+// pod clusters sit at file y 8..16 and 80..88 (centres 12 and 84), their
+// tube faces at file x=74 spanning z 49..57 (centre 53); the canvas
+// pivot is (100,48,63), the nose is file x=0. The muzzle sits one voxel
+// ahead of the tube face: 27 voxels forward of the mast foot, 36 voxels
+// out to the pod's side, 10 voxels up (world Z grows down).
+constexpr float kRocketPodForwardVoxels = 27.0F;
+constexpr float kRocketPodSideVoxels = 36.0F;
+constexpr float kRocketPodUpVoxels = 10.0F;
+// One rocket every 0.8 s, alternating pods.
+constexpr float kRocketIntervalSeconds = 0.8F;
+
+// The wing pod's muzzle in the hull frame, in world blocks: forward
+// along the nose, side out to the pod, up against the sinking Z.
+inline void RocketPodOffset(int side, float& forward, float& sideOut, float& up) {
+	forward = kRocketPodForwardVoxels * kModelScale;
+	sideOut = (side == 0 ? kRocketPodSideVoxels : -kRocketPodSideVoxels) * kModelScale;
+	up = kRocketPodUpVoxels * kModelScale;
+}
+
 inline float LocalSide(float x, float y, float centerX, float centerY, float yaw) {
 	const float fx = std::cos(yaw), fy = std::sin(yaw);
 	const float dx = x - (centerX + fx * kCollisionOffset);

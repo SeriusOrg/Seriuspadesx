@@ -89,9 +89,9 @@ HelicopterEntity::HelicopterEntity(Client& client) : client(client) {
 	}
 	// The nose-mounted minigun is the armory's own M134 pak model. The pak
 	// ships the body without its rotary cluster (WeaponNoMagazine.kv6) plus
-	// a separate WeaponBarrels.kv6 that spins while firing; when only the
-	// merged static Weapon.kv6 is present, that one is used alone and the
-	// barrels simply do not spin. The barrels are loaded only on top of the
+	// a separate Barrels.kv6 that spins while firing; when only the merged
+	// static Weapon.kv6 is present, that one is used alone and the barrels
+	// simply do not spin. The barrels are loaded only on top of the
 	// NoMagazine body, so the cluster is never drawn twice.
 	bool splitBarrels = false;
 	try {
@@ -261,13 +261,14 @@ bool HelicopterEntity::Update(float dt) {
 			wobble = wobbleTarget;
 	}
 
-	// The nose minigun's barrels spin while the pilot holds the trigger.
+	// The nose minigun's barrels spin while the pilot holds the trigger
+	// inside the sighted camera (the server only fires there, too).
 	minigunFireTimer = std::max(0.0F, minigunFireTimer - dt);
 	if (lp && seats[0] == static_cast<int>(lp->GetId()) && lp->IsAlive() &&
-	    lp->GetWeaponInput().primary)
+	    lp->GetWeaponInput().primary && lp->GetWeaponInput().secondary)
 		minigunFireTimer = 0.30F;
 	if (minigunFireTimer > 0.0F)
-		minigunSpin = heli::WrapAngle(minigunSpin + dt * 90.0F);
+		minigunSpin = heli::WrapAngle(minigunSpin + dt * heli::kMinigunSpinSpeed);
 
 	ApplyOccupants();
 	UpdateEffects(dt);
@@ -720,17 +721,27 @@ void HelicopterEntity::NoteMinigunShot(const Vector3& muzzle) {
 	Client& client = self->client;
 	// The barrels spin while the belt is firing.
 	self->minigunFireTimer = 0.30F;
-	// Muzzle flash at the barrel tip: a warm additive sprite plus a short
-	// point light, the same family the TD sentries use.
+	// Muzzle flash at the barrel tip: a wide warm additive burst plus a
+	// small white-hot core, and a short point light - the same family the
+	// TD sentries use, sized to stay readable at the gun's 2.2-block scale.
 	auto flash = stmp::make_unique<SmokeSpriteEntity>(client,
-	  MakeVector4(1.0F, 0.85F, 0.45F, 0.95F), 60.0F,
+	  MakeVector4(1.0F, 0.88F, 0.5F, 1.0F), 60.0F,
 	  SmokeSpriteEntity::Type::Explosion);
 	flash->SetAdditive(true);
 	flash->SetTrajectory(muzzle, MakeVector3(0.0F, 0.0F, 0.0F), 1.0F, 0.0F);
-	flash->SetRadius(0.35F, 1.2F, 0.6F);
-	flash->SetLifeTime(0.06F, 0.0F, 0.04F);
+	flash->SetRadius(0.55F, 2.4F, 0.5F);
+	flash->SetLifeTime(0.10F, 0.0F, 0.06F);
 	flash->SetBlockHitAction(BlockHitAction::Ignore);
 	client.AddLocalEntity(std::move(flash));
+	auto core = stmp::make_unique<SmokeSpriteEntity>(client,
+	  MakeVector4(1.0F, 1.0F, 0.85F, 1.0F), 60.0F,
+	  SmokeSpriteEntity::Type::Explosion);
+	core->SetAdditive(true);
+	core->SetTrajectory(muzzle, MakeVector3(0.0F, 0.0F, 0.0F), 1.0F, 0.0F);
+	core->SetRadius(0.25F, 0.9F, 0.5F);
+	core->SetLifeTime(0.06F, 0.0F, 0.04F);
+	core->SetBlockHitAction(BlockHitAction::Ignore);
+	client.AddLocalEntity(std::move(core));
 	DynamicLightParam light;
 	light.type = DynamicLightTypePoint;
 	light.origin = muzzle;
