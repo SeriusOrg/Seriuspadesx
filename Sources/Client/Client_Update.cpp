@@ -170,8 +170,8 @@ namespace spades {
 				return false; // clip already full
 			if (weapon.GetStock() == 0)
 				return false; // no stock ammo
-			if (weapon.IsShooting() && weapon.GetAmmo() > 0)
-				return false; // can't reload while firing
+			if (!weapon.IsRocket() && weapon.IsShooting() && weapon.GetAmmo() > 0)
+				return false; // can't reload while firing (a rocket has no trigger drain)
 
 			// Player is unable to reload while switching to another tool
 			if (GetLocalClientPlayer()->IsChangingTool())

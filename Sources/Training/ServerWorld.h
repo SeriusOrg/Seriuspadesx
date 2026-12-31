@@ -459,11 +459,19 @@ struct Gun {
     void restock() { stock = spec().stock; }
     int get_ammo(double now, bool no_max = false) const {
         int a = ammo;
-        if (shoot) a = ammo - std::max(0, static_cast<int>(std::ceil((now - shoot_time) / spec().delay)));
+        if (shoot && !is_rocket())
+            a = ammo - std::max(0, static_cast<int>(std::ceil((now - shoot_time) / spec().delay)));
         return no_max ? a : std::max(0, a);
     }
     bool is_empty(double now) const { return get_ammo(now, true) < -kClipTolerance || !shoot; }
     void set_shoot(bool v, double now) {
+        // A rocket launcher has no trigger simulation at all: on_grenade
+        // spends its round. Every caller can therefore keep its ordinary
+        // set_shoot call without draining ammo or cancelling a reload.
+        if (is_rocket()) {
+            shoot = false;
+            return;
+        }
         if (v == shoot) return;
         if (v) {
             // The release banks the drain rounded up, so a raw zero
@@ -499,14 +507,14 @@ struct Gun {
     }
     // Rounds fired by `now`, those of a trigger still held included.
     int fired_by(double now) const {
-        if (!shoot) return fired;
+        if (!shoot || is_rocket()) return fired;
         return fired + std::min(std::max(0, ammo), std::max(0, ammo - get_ammo(now, true)));
     }
     void reload(double now) {
         if (reloading) return;
         const int a = get_ammo(now);
         if (!stock || a >= spec().clip) return;
-        if (spec().slow && shoot && a) return;
+        if (!is_rocket() && spec().slow && shoot && a) return;
         set_shoot(false, now);
         reloading = true;
         ammo = a;

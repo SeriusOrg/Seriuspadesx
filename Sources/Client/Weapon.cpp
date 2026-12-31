@@ -89,7 +89,12 @@ namespace spades {
 			nextShotTime = 0.0F;
 		}
 
-		void Weapon::SetShooting(bool b) { shooting = b; }
+		bool Weapon::IsRocket() const {
+			return armory >= 0 && armory < training::armory::kWeaponCount &&
+			       training::armory::kWeapons[armory].rocket;
+		}
+
+		void Weapon::SetShooting(bool b) { shooting = b && !IsRocket(); }
 		void Weapon::SetUnejectedBrass(bool b) { unejectedBrass = b; }
 
 		bool Weapon::IsClipFull() { return ammo >= GetClipSize(); }
@@ -123,7 +128,7 @@ namespace spades {
 			bool fired = false;
 			bool dryFire = false;
 
-			if (shooting && (!reloading || IsReloadSlow())) {
+			if (shooting && !IsRocket() && (!reloading || IsReloadSlow())) {
 				// A shot interrupts a slow reload, as on the servers.
 				if (reloading)
 					AbortReload();
@@ -257,7 +262,8 @@ namespace spades {
 				return;
 			}
 
-			if (IsReloadSlow() && owner.IsToolWeapon() && NeedsAnotherShell()) {
+			if (IsReloadSlow() && (owner.IsToolWeapon() || IsRocket()) &&
+			    NeedsAnotherShell()) {
 				unconfirmedShells++;
 				StartReloadAnimation();
 				return;
@@ -305,7 +311,7 @@ namespace spades {
 					return;
 				if (stock == 0)
 					return;
-				if (IsReloadSlow() && shooting && ammo > 0)
+				if (!IsRocket() && IsReloadSlow() && shooting && ammo > 0)
 					return;
 			}
 

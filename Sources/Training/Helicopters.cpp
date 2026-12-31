@@ -294,6 +294,18 @@ bool Helicopters::move_collided(float oldX, float oldY, float oldZ) {
     axis(0, newX);
     axis(1, newY);
     axis(2, newZ);
+    // A hull already embedded in a wall never gets a moving axis contact:
+    // every step starts blocked and is reverted to the same blocked point.
+    // Keep the proximity alarm and apply crash damage even at zero speed.
+    if (blocked(state.x, state.y, state.z, state.yaw)) {
+        scraped = true;
+        contact_pos = Vec3{state.x, state.y,
+                           state.z - heli::kHeight * 0.5F};
+        contact_valid = true;
+        state.vx = 0.0F;
+        state.vy = 0.0F;
+        state.vz = 0.0F;
+    }
     return scraped;
 }
 
@@ -708,6 +720,10 @@ void Helicopters::update_rockets(Player& pilot) {
     // Inside the sighted camera the same click feeds the nose minigun.
     if (!pilot.primary || pilot.secondary || now < next_rocket)
         return;
+    // Wing pods need ten clear blocks below the hull. This gate is only
+    // for the helicopter's own rockets, never for a player's RPG.
+    if (state.clearance < heli::kAimGroundClearance)
+        return;
     fire_rocket(pilot, rocket_side);
     rocket_side ^= 1;
     next_rocket = now + heli::kRocketIntervalSeconds;
@@ -753,12 +769,13 @@ void Helicopters::fire_rocket(Player& pilot, int side) {
     }
     g.rocket = true;
     w.grenades.push_back(g);
-    // The whole room, the pilot included, sees the same rocket fly: a
-    // grenade word with a negative fuse is the wire's own rocket.
+    // Fuse -2 identifies a wing-pod launch on the wire. Clients use it
+    // to disarm only this rocket's own-hull collision until it exits.
+    // Player/RPG launches keep fuse -1 and always collide with hulls.
     ByteWriter bw;
     bw.write_u8(static_cast<uint8_t>(PacketId::GrenadePacket));
     bw.write_u8(static_cast<uint8_t>(pilot.id));
-    bw.write_f32(-1.0F);
+    bw.write_f32(-2.0F);
     bw.write_vec(origin);
     bw.write_vec(dir);
     w.broadcast(bw, false);
@@ -829,47 +846,52 @@ void Helicopters::use(Player& p, int requestedSeat) {
 }
 
 bool Helicopters::dismount(Player& p, int seat) {
-    const float horizontal = std::sqrt(state.vx * state.vx + state.vy * state.vy);
-    if (horizontal > 3.0F || std::abs(state.vz) > 3.0F) {
-        w.system_chat("Slow down before leaving the helicopter.", p.id);
-        return false;
-    }
-
+    // No speed or altitude gate: a pilot may leave in flight or while the
+    // hull is pinned against a wall. Every candidate is outside the rotor,
+    // above it, or below the hull, and the whole player body must fit.
     const float fx = std::cos(state.yaw), fy = std::sin(state.yaw);
     const float rx = -fy, ry = fx;
     const float seatForward = seat == 0 ? heli::kPilotForward : heli::kPassengerForward;
-    const float offsets[5][2] = {
-        {seatForward, 6.5F}, {seatForward, -6.5F},
-        {seatForward + 2.0F, 6.5F}, {seatForward + 2.0F, -6.5F},
-        {-10.5F, 0.0F}
+    const float seatUp = seat == 0 ? -heli::kPilotEyeAboveMast
+                                   : -heli::kPassengerEyeAboveMast;
+    const float outside = heli::kRotorRadius + 2.0F;
+    struct ExitCandidate { float forward, side, up; };
+    const ExitCandidate candidates[] = {
+        {seatForward, outside, seatUp}, {seatForward, -outside, seatUp},
+        {seatForward, outside, 0.0F},   {seatForward, -outside, 0.0F},
+        {seatForward, outside, 2.0F},   {seatForward, -outside, 2.0F},
+        {outside, 0.0F, seatUp},        {-outside, 0.0F, seatUp},
+        {outside, 0.0F, 0.0F},          {-outside, 0.0F, 0.0F},
+        {outside, 0.0F, 2.0F},          {-outside, 0.0F, 2.0F},
+        {seatForward, 0.0F, -heli::kRotorHeight - 4.0F},
+        {seatForward, 0.0F, heli::kHeight + 2.0F}
     };
+    const float corners[2] = {-0.45F, 0.45F};
+    const float probes[5] = {-1.35F, -0.45F, 0.45F, 1.35F, 2.25F};
 
-    for (const auto& offset : offsets) {
-        const float x = state.x + fx * offset[0] + rx * offset[1];
-        const float y = state.y + fy * offset[0] + ry * offset[1];
-        const int ix = static_cast<int>(std::floor(x));
-        const int iy = static_cast<int>(std::floor(y));
-        if (ix < 0 || iy < 0 || ix >= VoxelMap::SX || iy >= VoxelMap::SY) continue;
-        const int ground = w.map.get_z(ix, iy);
-        if (ground <= 0 || ground >= 62) continue;
-        const float drop = static_cast<float>(ground) - state.z;
-        if (drop < -1.0F || drop > 3.0F) continue;
+    for (const auto& candidate : candidates) {
+        const float x = state.x + fx * candidate.forward + rx * candidate.side;
+        const float y = state.y + fy * candidate.forward + ry * candidate.side;
+        const float z = state.z + candidate.up;
+        if (z - 1.35F < 0.0F || z + 2.25F >= 64.0F) continue;
 
         bool clear = true;
-        for (int ox = -1; ox <= 1 && clear; ++ox) {
-            for (int oy = -1; oy <= 1 && clear; ++oy) {
-                const float px = static_cast<float>(ix + ox) + 0.5F;
-                const float py = static_cast<float>(iy + oy) + 0.5F;
-                if (physics::clip_box(w.phys_map, px, py, ground - 1.35F) ||
-                    physics::clip_box(w.phys_map, px, py, ground - 0.45F) ||
-                    physics::clip_box(w.phys_map, px, py, ground - 0.05F))
-                    clear = false;
+        for (const float ox : corners) {
+            for (const float oy : corners) {
+                for (const float oz : probes) {
+                    if (physics::clip_box(w.phys_map, x + ox, y + oy, z + oz)) {
+                        clear = false;
+                        break;
+                    }
+                }
+                if (!clear) break;
             }
+            if (!clear) break;
         }
         if (!clear) continue;
 
         seats[seat] = heli::kNoPlayer;
-        p.body.pos = Vec3{x, y, static_cast<float>(ground)};
+        p.body.pos = Vec3{x, y, z};
         p.body.eye = p.body.pos;
         p.body.vel = Vec3{};
         p.body.airborne = true;
@@ -877,12 +899,13 @@ bool Helicopters::dismount(Player& p, int seat) {
         p.input = physics::Input{};
         p.primary = false;
         p.secondary = false;
+        p.gun.set_shoot(false, w.world_time);
         send_position(p, p.body.pos);
         broadcast_state(true);
         return true;
     }
 
-    w.system_chat("Land beside a clear surface before leaving.", p.id);
+    w.system_chat("No clear exit around the helicopter; move away from the wall.", p.id);
     return false;
 }
 
@@ -993,11 +1016,9 @@ void Helicopters::on_tick(Host&) {
         contact_valid = false;
     }
     collide_players();
-    // Rockets and grenades burst on the hull: a round flying through the
-    // airframe detonates against it instead of passing through.
-    for (auto& g : w.grenades)
-        if (w.world_time < g.explode_at && grenade_hits(g.pos))
-            g.explode_at = w.world_time;
+    // Rocket hull crossings are booked when the round is launched. Do not
+    // test g.pos here: it is the future impact point, not the rocket's
+    // current position, and testing it would detonate the round immediately.
     state.clearance = ground_clearance();
     if (pilot && present) update_minigun(*pilot);
     if (pilot && present) update_rockets(*pilot);

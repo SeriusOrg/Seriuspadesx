@@ -36,8 +36,9 @@ namespace client {
 namespace {
 namespace heli = ::training::helicopter;
 constexpr float kPi = 3.14159265358979323846F;
-// Visual bank limit: 35% of a right angle, applied around the body CG.
-constexpr float kMaxTilt = 0.35F * (kPi * 0.5F);
+// Visual bank limit: 52.5% of a right angle (47.25 degrees), 50% more
+// than the original 35%, applied around the body CG.
+constexpr float kMaxTilt = 0.525F * (kPi * 0.5F);
 constexpr float kTiltResponse = kMaxTilt * 2.5F;
 constexpr float kWobbleXY = 0.035F;
 constexpr float kWobbleZ = 0.020F;

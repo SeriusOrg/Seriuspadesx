@@ -419,7 +419,8 @@ constexpr uint8_t kLootHeavyAmmo = 5;   // red: the heavy ammo
 // Shotgun shells, a plain good whose id sits after the tiered runs.
 constexpr uint8_t kLootShotgunAmmo = 26;  // orange: the shells
 // The tier ladder has five rungs: grey, green, blue, purple, gold.
-constexpr uint8_t kLootTierMax = 5;
+constexpr uint8_t kLootTierMax =
+  static_cast<uint8_t>(training::armory::kTierCount);
 // Gun ids: three kinds, five tiers each, kind first - rifle, SMG,
 // shotgun, the Gun enum's order.
 constexpr uint8_t kLootGunBase = 6;
@@ -451,7 +452,8 @@ constexpr uint8_t loot_helmet_id(uint8_t tier) {
 // the table's order (Armory.h). A tier an entry does not draw has
 // its id all the same, only no shelf puts it out. The run ends the
 // table: every client array indexed by id is sized past it.
-constexpr uint8_t kLootArmoryBase = 37;
+constexpr uint8_t kLootArmoryBase =
+  static_cast<uint8_t>(training::armory::kItemIdBase);
 constexpr uint8_t kLootArmoryCount =
   static_cast<uint8_t>(training::armory::kWeaponCount);
 constexpr uint8_t loot_armory_id(uint8_t index, uint8_t tier) {
@@ -496,6 +498,8 @@ constexpr uint8_t kLootC4 = kLootMine + 1;
 // The RPG's rockets, the launcher's own rounds: the clip
 // loads one a shot from the stacks, the pocket's case three.
 constexpr uint8_t kLootRocketAmmo = kLootC4 + 1;
+static_assert(kLootRocketAmmo == training::armory::kRocketAmmoItemId,
+              "the armory and protocol rocket ammo ids must stay identical");
 // The silencer: a mountable suppressor for the armory weapons
 // whose [armory.<name>] silencer line allows one. Once mounted
 // it stays on that gun.

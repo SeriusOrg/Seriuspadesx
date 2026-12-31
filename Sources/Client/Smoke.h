@@ -155,6 +155,10 @@ namespace spades {
 			float wooshTimer = 0.f;          // re-trigger countdown (s)
 
 			Handle<GameMap> map; // for block collision
+			// Only wing-pod rockets start inside their own helicopter.
+			// Player/RPG rockets keep hull collision armed from the first step.
+			bool podRocket;
+			bool hullCollisionArmed;
 
 			// ---- Tunables (keep in sync with the server's
 			// Sources/Training/Grenade.cpp, rocket_impact) ---------
@@ -190,7 +194,8 @@ namespace spades {
 		public:
 			RocketEntity(Client &client, IAudioDevice *audioDevice,
 			              Handle<IAudioChunk> wooshChunk,
-			              Vector3 muzzlePos, Vector3 dir);
+			              Vector3 muzzlePos, Vector3 dir,
+			              bool podRocket = false);
 			~RocketEntity();
 
 			/** @return false when the entity should be removed. */

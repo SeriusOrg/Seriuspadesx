@@ -1154,52 +1154,57 @@ constexpr int kZtalkahSubHelicopterContact = 14;
 			return false;
 		}
 
-std::string Stalkah::LootDressFor(const Client& c,
-		                                  int gun) {			// The loot's own dress: the gun the hands
-			// wear - the first gun the pockets keep -
-			// dresses the class it fights as, and only
-			// the class: a gun held out of hand, and a
-			// stock gun worn, dress nothing.
-			if (c.lootState.received) {
-				for (const LootStack& held :
-				     c.lootState.pockets) {
-					if (!LootIsGun(held.item))
-						continue;
-					if (LootIsArmory(held.item)) {
-							const int index = LootArmoryIndex(held.item);
-							const auto& w = training::armory::kWeapons[index];
-							return training::armory::Kind(index) == gun
-							         ? w.dress
-							         : "";
-						}
-						return "";
-					}
-			}
-			return "";
+namespace {
+// The pockets can hold several guns. ChangeWeapon carries the worn
+// entry and tier, so dress only that exact stack; the first-gun fallback
+// is only for older words that predate the armory byte.
+const LootStack* WornLootGun(const Client& c) {
+	int armory = -1;
+	int tier = 0;
+	if (World* world = c.GetWorld()) {
+		stmp::optional<Player&> local = world->GetLocalPlayer();
+		if (local) {
+			armory = local->GetWeapon().GetArmory();
+			tier = local->GetWeapon().GetTier();
 		}
+	}
+	for (const LootStack& held : c.lootState.pockets) {
+		if (!LootIsGun(held.item))
+			continue;
+		if (armory < 0)
+			return &held;
+		if (LootIsArmory(held.item) &&
+		    LootArmoryIndex(held.item) == armory &&
+		    LootItemTier(held.item) == tier)
+			return &held;
+	}
+	return nullptr;
+}
+} // namespace
 
-int Stalkah::LootDressTierFor(const Client& c,
-		                           int gun) {			// The armory gun's own dress tier: ten plus
-			// its row in the table, a run the store's
-			// carvings never reach, so the skin pickers
-			// tell the armory's own paks from the
-			// store's own.
-			if (c.lootState.received) {
-				for (const LootStack& held :
-				     c.lootState.pockets) {
-					if (!LootIsGun(held.item))
-						continue;
-					if (LootIsArmory(held.item)) {
-							const int index = LootArmoryIndex(held.item);
-							return training::armory::Kind(index) == gun
-							         ? 10 + index
-							         : 0;
-						}
-						return 0;
-					}
-			}
-			return 0;
-		}
+std::string Stalkah::LootDressFor(const Client& c, int gun) {
+	const LootStack* held = WornLootGun(c);
+	if (!held || !LootIsArmory(held->item))
+		return "";
+	const int index = LootArmoryIndex(held->item);
+	const auto& w = training::armory::kWeapons[index];
+	// The RPG fights as a rifle (kind 0) but wears the grenade tool's
+	// rocket dress (gun 4). Its rocket mark, not its bullet class, wins.
+	const bool matches = w.rocket ? gun == 4
+		: training::armory::Kind(index) == gun;
+	return matches ? w.dress : "";
+}
+
+int Stalkah::LootDressTierFor(const Client& c, int gun) {
+	const LootStack* held = WornLootGun(c);
+	if (!held || !LootIsArmory(held->item))
+		return 0;
+	const int index = LootArmoryIndex(held->item);
+	const auto& w = training::armory::kWeapons[index];
+	const bool matches = w.rocket ? gun == 4
+		: training::armory::Kind(index) == gun;
+	return matches ? 10 + index : 0;
+}
 
 		void Stalkah::LootArmoryScripts() {
 			// The armory's paks, named to the script manager before

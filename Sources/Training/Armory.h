@@ -54,6 +54,15 @@ namespace armory {
         bool rocket = false;
     };
 
+    // The item layout is fixed here as well as the weapon stats: the
+    // server, the client and this table must never drift to different
+    // ammo ids. Five ids per weapon, then frag/smoke/mine/C4/rocket.
+    constexpr int kWeaponCount = 18;
+    constexpr int kTierCount = 5;
+    constexpr int kItemIdBase = 37;
+    constexpr int kRocketAmmoItemId =
+      kItemIdBase + kWeaponCount * kTierCount + 4;
+
     // How many weapons the table carries: the id run in
     // Protocol.h and the client's item tables are sized by it.
     constexpr Weapon kWeapons[] = {
@@ -130,7 +139,7 @@ namespace armory {
             "Armory/SEMI-RPG7-KYROPEandSeriusSim/Models/Weapons/Rifle/Weapon.kv6",
             1,
             0,
-            121,  // the rockets: kLootRocketAmmo, the ids' own tail
+            kRocketAmmoItemId,  // proto::kLootRocketAmmo, the ids' own tail
             0.0F,
             {false, false, false, false, true},
             {
@@ -420,8 +429,9 @@ namespace armory {
         },
     };
 
-    constexpr int kWeaponCount =
-      static_cast<int>(sizeof kWeapons / sizeof kWeapons[0]);
+    static_assert(static_cast<int>(sizeof kWeapons / sizeof kWeapons[0]) ==
+                    kWeaponCount,
+                  "kWeaponCount must match the armory table; item ids depend on it");
 
     // The live rows: the table's own above are the defaults, and
     // the game writes over them at start-up with the words of a
@@ -472,6 +482,10 @@ namespace armory {
     }
 
     inline int Ammo(int weapon) {
+        // Rocket rounds have one protocol-wide id. A stale table value or
+        // a TOML override must not make the reserve read another item.
+        if (weapon >= 0 && weapon < kWeaponCount && kWeapons[weapon].rocket)
+            return kRocketAmmoItemId;
         return g_ammo_set[weapon] ? g_ammo_rows[weapon]
                                   : kWeapons[weapon].ammo;
     }
@@ -522,7 +536,8 @@ namespace armory {
     }
 
     inline void SetAmmo(int weapon, int ammo) {
-        if (weapon < 0 || weapon >= kWeaponCount || ammo <= 0 || ammo > 255)
+        if (weapon < 0 || weapon >= kWeaponCount || ammo <= 0 || ammo > 255 ||
+            kWeapons[weapon].rocket)
             return;
         g_ammo_rows[weapon] = ammo;
         g_ammo_set[weapon] = true;

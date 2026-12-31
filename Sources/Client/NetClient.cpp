@@ -1343,7 +1343,9 @@ namespace spades {
 						// grenade enters the world, the flying round is
 						// drawn instead.
 						if (fuse < 0.0F) {
-							client->SpawnNetRocket(pos, vel.Normalize());
+							// The server marks only its wing-pod launches with fuse -2.
+						// Player/RPG launches keep fuse -1 and always hit hulls.
+						client->SpawnNetRocket(pos, vel.Normalize(), fuse <= -2.0F);
 							break;
 						}
 						// The trailing kind byte, when the word
@@ -1973,24 +1975,22 @@ namespace spades {
 					// own word stands.
 					Player& p = GetPlayer(pId);
 					p.SetWeaponType(GetWeaponType(weapon));
-					p.GetWeapon().SetSilenced(false);
-					p.GetWeapon().SetCharm(0);
-					// The loot's fourth byte names the armory entry
-					// the gun stands for, the entry and its tier
-					// packed together (255: a stock gun). A word
-					// without the byte - an older recording, a
-					// foreign server - leaves the gun stock.
+					Weapon& w = p.GetWeapon();
+					w.SetSilenced(false);
+					w.SetCharm(0);
+					// The optional armory byte packs entry and tier with the
+					// shared five-tier layout. Reset first: an older word with
+					// no byte must not leave the previous gun's RPG identity on
+					// a reused Weapon object.
+					w.SetArmory(-1);
+					w.SetTier(0);
 					if (r.GetNumRemainingBytes() >= 1) {
 						const std::uint8_t code = r.ReadByte();
-						Weapon& w = p.GetWeapon();
-						if (code >= 1 &&
-						    code <= 5 * static_cast<std::uint8_t>(
-						                 training::armory::kWeaponCount)) {
-							w.SetArmory((code - 1) / 5);
-							w.SetTier((code - 1) % 5 + 1);
-						} else {
-							w.SetArmory(-1);
-							w.SetTier(0);
+						constexpr int kTiers = kLootItemTierMax;
+						if (code >= 1 && code <= kTiers *
+						    static_cast<int>(training::armory::kWeaponCount)) {
+							w.SetArmory((code - 1) / kTiers);
+							w.SetTier((code - 1) % kTiers + 1);
 						}
 					}
 					if (r.GetNumRemainingBytes() >= 1)

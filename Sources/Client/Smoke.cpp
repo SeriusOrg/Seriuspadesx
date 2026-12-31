@@ -266,9 +266,11 @@ namespace spades {
 
 		RocketEntity::RocketEntity(Client &cli, IAudioDevice *audio,
 		                           Handle<IAudioChunk> woosh,
-		                           Vector3 muzzlePos, Vector3 dir)
-		    : client(cli), audioDevice(audio), wooshChunk(std::move(woosh)),
-		      position(muzzlePos), direction(dir.Normalize()) {
+		                           Vector3 muzzlePos, Vector3 dir,
+		                           bool podRocket)
+		    : client(cli), position(muzzlePos), direction(dir.Normalize()),
+		      audioDevice(audio), wooshChunk(std::move(woosh)),
+		      podRocket(podRocket), hullCollisionArmed(!podRocket) {
 			SPADES_MARK_FUNCTION();
 
 			// first "woosh" right at launch, then Update re-triggers
@@ -430,10 +432,13 @@ namespace spades {
 					}
 				}
 				if (World* world = client.GetWorld()) {
-					// A rocket spawned on the airframe itself (the helicopter's
-					// own wing pods) must not burst on that airframe at launch:
-					// skip the hull test while the step starts on the hull.
-					if (!HelicopterEntity::PointOnHull(*world, prevPos)) {
+					// Wing-pod rockets alone start with their own hull collision
+					// disarmed, and arm it as soon as they leave that hull. RPG
+					// rounds stay armed even when fired from inside the cockpit.
+					if (podRocket && !hullCollisionArmed &&
+					    !HelicopterEntity::PointOnHull(*world, prevPos))
+						hullCollisionArmed = true;
+					if (hullCollisionArmed) {
 						Vector3 hullHit;
 						if (HelicopterEntity::RayCast(*world, prevPos, stepVec / step,
 						                              step, hullHit)) {

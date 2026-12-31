@@ -31,7 +31,8 @@ constexpr std::uint8_t kLootItemMedkit = 3;
 constexpr std::uint8_t kLootItemLightAmmo = 4;
 constexpr std::uint8_t kLootItemHeavyAmmo = 5;
 // The tier ladder has five rungs: grey, green, blue, purple, gold.
-constexpr std::uint8_t kLootItemTierMax = 5;
+constexpr std::uint8_t kLootItemTierMax =
+  static_cast<std::uint8_t>(training::armory::kTierCount);
 // Gun ids: three kinds, five tiers each, kind first - rifle, SMG,
 // shotgun.
 constexpr std::uint8_t kLootItemGunBase = 6;
@@ -47,13 +48,14 @@ constexpr std::uint8_t kLootItemVestBase = 27;
 constexpr std::uint8_t kLootItemHelmetBase = 32;
 // The armory's own ids: five a weapon, one a tier, the weapons
 // in the table's order. The run ends the table.
-constexpr std::uint8_t kLootItemArmoryBase = 37;
+constexpr std::uint8_t kLootItemArmoryBase =
+  static_cast<std::uint8_t>(training::armory::kItemIdBase);
 // The grenades, plain goods past the armory's run: the frag and
 // the smoke tin, thrown from the grenade tool, their stacks in
 // the cases the whole reserve.
 constexpr std::uint8_t kLootItemGrenade =
-  kLootItemArmoryBase +
-  5 * static_cast<std::uint8_t>(training::armory::kWeaponCount);
+  kLootItemArmoryBase + kLootItemTierMax *
+  static_cast<std::uint8_t>(training::armory::kWeaponCount);
 constexpr std::uint8_t kLootItemSmokeGrenade =
   kLootItemGrenade + 1;
 // The mine: placed on a face from the same tool, a watcher for
@@ -68,6 +70,8 @@ constexpr std::uint8_t kLootItemC4 =
 // clip loads one a shot from the stacks.
 constexpr std::uint8_t kLootItemRocketAmmo =
   kLootItemC4 + 1;
+static_assert(kLootItemRocketAmmo == training::armory::kRocketAmmoItemId,
+              "client and armory rocket ammo ids must stay identical");
 // The silencer: dragged onto a compatible armory gun to mount
 // it, and it stays on that gun once mounted.
 constexpr std::uint8_t kLootItemSilencer =
@@ -100,9 +104,8 @@ struct LootStack {
  *  tiers its table entry allows. */
 inline bool LootIsArmory(std::uint8_t item) {
 	return item >= kLootItemArmoryBase &&
-	       item < kLootItemArmoryBase +
-	              5 * static_cast<std::uint8_t>(
-	                    training::armory::kWeaponCount);
+	       item < kLootItemArmoryBase + kLootItemTierMax *
+	              static_cast<std::uint8_t>(training::armory::kWeaponCount);
 }
 /** The armory weapon's index in the table. */
 inline std::uint8_t LootArmoryIndex(std::uint8_t item) {

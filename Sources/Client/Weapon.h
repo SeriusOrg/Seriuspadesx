@@ -137,6 +137,9 @@ namespace spades {
 			// rows, the loot tier the row's index.
 			void SetArmory(int a) { armory = a; }
 			int GetArmory() const { return armory; }
+			// True for an armory rocket launcher: its shot is the grenade
+			// tool's rocket word, never the weapon trigger simulation.
+			bool IsRocket() const;
 
 			void SetSilenced(bool v) { silenced = v; }
 			bool IsSilenced() const { return silenced; }

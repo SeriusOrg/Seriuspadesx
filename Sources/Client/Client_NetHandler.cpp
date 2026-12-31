@@ -437,7 +437,7 @@ namespace spades {
 			}
 		}
 
-		void Client::SpawnNetRocket(Vector3 pos, Vector3 dir) {
+		void Client::SpawnNetRocket(Vector3 pos, Vector3 dir, bool podRocket) {
 			SPADES_MARK_FUNCTION();
 
 			Handle<IAudioChunk> woosh;
@@ -451,7 +451,7 @@ namespace spades {
 			}
 			AddLocalEntity(stmp::make_unique<RocketEntity>(
 				*this, IsMuted() ? nullptr : audioDevice.GetPointerOrNull(),
-				std::move(woosh), pos, dir.Normalize()));
+				std::move(woosh), pos, dir.Normalize(), podRocket));
 		}
 
 		void Client::PlayerLeaving(Player& p) {

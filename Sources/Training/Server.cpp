@@ -2250,6 +2250,9 @@ struct Server::Impl final : public World {
                     } else if (tool == kToolBlock && p.blocks > 0) {
                         // the kit's own bricks are the spawn's - the
                         // hand that holds them places them
+                    } else if (tool == kToolGrenade && p.gun.is_rocket()) {
+                        // The RPG tube wears the grenade tool and spends
+                        // the worn gun's rockets, not a bomb stack.
                     } else if (tool == kToolGrenade && containers &&
                                (containers->holds_bombs(p.id) ||
                                 live_c4(p.id))) {
@@ -2493,15 +2496,15 @@ struct Server::Impl final : public World {
             // airframe or rotor disk bursts on the hull at the crossing,
             // not past it: the per-tick grenade_hits check only sees the
             // booked point, so a map impact beyond the hull would let
-            // the rocket fly through the coque. The hull test is skipped
-            // when the origin itself sits on the hull (the aircraft's own
-            // pods fire from inside the box).
+            // the rocket fly through the coque. This is the player/RPG
+            // path: always test the hull, including a point-blank origin
+            // on its skin. The separate pod path in fire_rocket alone
+            // skips its own launch airframe.
             Vec3 burstAt = at.pos;
             double burstIn = at.t;
             if (auto* h = feature::Helicopters::get(*this); h && h->is_present()) {
                 Vec3 hit;
-                if (!h->point_on_hull(pos) &&
-                    h->rocket_hull_hit(pos, dir, at.t * nade::kRocketSpeed + 0.5F, hit)) {
+                if (h->rocket_hull_hit(pos, dir, at.t * nade::kRocketSpeed + 0.5F, hit)) {
                     const float dx = hit.x - pos.x, dy = hit.y - pos.y, dz = hit.z - pos.z;
                     burstAt = hit;
                     burstIn = std::sqrt(dx * dx + dy * dy + dz * dz) / nade::kRocketSpeed;

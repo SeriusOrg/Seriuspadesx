@@ -384,8 +384,15 @@ inline void UpdateVelocity(State& s, const Input& input, bool moving, float dt) 
 		targetVz = -lift * liftSpeed; // game Z grows downward
 		if (s.health <= kForcedDescentHealth)
 			targetVz = kDescentSpeed; // minimum descent speed (scale 1.0)
+	} else if (!input.occupied) {
+		// A completely empty aircraft comes down at its minimum collective
+		// speed instead of accelerating into an 8-block/s drop. Once it has
+		// reached the ground, do not keep driving it into the surface.
+		s.vz = s.clearance <= 0.10F
+		  ? 0.0F : Approach(s.vz, kDescentSpeed, 8.0F * dt);
 	} else {
-		s.vz = std::min(s.vz + 8.0F * dt, 8.0F); // unoccupied aircraft settles
+		// A passenger without a pilot keeps the original settling behaviour.
+		s.vz = std::min(s.vz + 8.0F * dt, 8.0F);
 	}
 	// The hull always keeps inertia, even at full input: velocity now
 	// approaches the target instead of snapping, at half the previous

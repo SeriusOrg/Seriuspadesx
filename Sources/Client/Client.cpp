@@ -1985,20 +1985,37 @@ namespace spades {
 			if (gun >= 0 && gun <= 2) {
 				int rung = WeaponGameTierFor(gun);
 				int armory = -1;
-				// Ztalkah's own rungs: the gun the hands wear stands
-				// on the loot ladder, five above the store's - the
-				// whole word lives in Stalkah.
-				Stalkah::LootRungs(*this, td, gun, rung, armory);
+				const int receivedArmory = p->GetWeapon().GetArmory();
+				const int receivedTier = p->GetWeapon().GetTier();
+				if (!td && receivedArmory >= 0 &&
+				    receivedArmory < training::armory::kWeaponCount &&
+				    receivedTier >= 1 &&
+				    receivedTier <= training::armory::kTierCount) {
+					// ChangeWeapon is authoritative about the exact worn entry.
+					// Re-reading only the first pocket gun could replace the RPG
+					// with another carried rifle and erase its rocket identity.
+					armory = receivedArmory;
+					rung = receivedTier;
+				} else {
+					// Older words without an armory byte use the pockets' fallback.
+					Stalkah::LootRungs(*this, td, gun, rung, armory);
+				}
 				p->GetWeapon().SetArmory(armory);
 				p->GetWeapon().SetTier(rung);
 				bool silenced = false;
 				int charm = 0;
-				for (const LootStack& held : lootState.pockets)
-					if (LootIsGun(held.item)) {
-						silenced = held.silenced;
-						charm = held.charm;
-						break;
-					}
+				for (const LootStack& held : lootState.pockets) {
+					if (!LootIsGun(held.item))
+						continue;
+					if (armory >= 0 &&
+					    (!LootIsArmory(held.item) ||
+					     LootArmoryIndex(held.item) != armory ||
+					     LootItemTier(held.item) != rung))
+						continue;
+					silenced = held.silenced;
+					charm = held.charm;
+					break;
+				}
 				p->GetWeapon().SetSilenced(silenced);
 				p->GetWeapon().SetCharm(charm);
 				p->GetWeapon().SetUnlimited(td);
@@ -2011,7 +2028,8 @@ namespace spades {
 			// The RPG dress on the grenade tool turns the tool's press
 			// and release into a rocket's launch and its flight's aim:
 			// the player owns a word for it whenever the dress is worn.
-			p->SetRocketLauncher(WeaponDressTierFor(4) >= 1);
+			p->SetRocketLauncher((td && WeaponDressTierFor(4) >= 1) ||
+			                     p->GetWeapon().IsRocket());
 			// The war hands its grenades out by the wave, so the count on
 			// the wire is the pouch's own truth, not anything the range
 			// restocked. Only a refill rides back - a throw is never
