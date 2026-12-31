@@ -823,6 +823,7 @@ void Helicopters::on_tick(Host&) {
             input.strafe = (p.input.mr ? 1.0F : 0.0F) - (p.input.ml ? 1.0F : 0.0F);
             input.lift = (p.input.jump ? 1.0F : 0.0F) - (p.input.crouch ? 1.0F : 0.0F);
             input.sprint = p.input.sprint;
+            input.aiming = p.secondary; // right mouse: the pilot sights in
             const float horizontalAim = std::sqrt(p.body.ori.x * p.body.ori.x +
                                                   p.body.ori.y * p.body.ori.y);
             if (horizontalAim > 0.05F) {

@@ -189,6 +189,9 @@ struct Input {
 	bool piloted = false;
 	bool occupied = false;
 	bool sprint = false;
+	// Right mouse held: sighting in caps the hull at the minimum speed,
+	// the same way sighting a rifle slows the player on foot.
+	bool aiming = false;
 };
 
 inline void UpdateYaw(State& s, const Input& input, float dt) {
@@ -209,7 +212,7 @@ inline bool MovingInput(const Input& input) {
 }
 
 inline void UpdateSpeedScale(State& s, const Input& input, bool moving, float dt) {
-	const float requestedScale = !moving ? 1.0F :
+	const float requestedScale = (!moving || input.aiming) ? 1.0F :
 	  (s.clearance < kLowClearance ? 1.0F :
 	   (input.sprint ? kSprintScale : kCruiseScale));
 	// Acceleration reaches any requested scale in 5 s; releasing decelerates

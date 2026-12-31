@@ -87,20 +87,32 @@ HelicopterEntity::HelicopterEntity(Client& client) : client(client) {
 	} catch (const std::exception& ex) {
 		SPLog("Mi-24V model unavailable: %s", ex.what());
 	}
-	// The nose-mounted minigun is the armory's own M134 pak model; the
-	// barrels ride their own model when the pak carries one (the same
-	// split the level-3 tower-defense turret uses).
+	// The nose-mounted minigun is the armory's own M134 pak model. The pak
+	// ships the body without its rotary cluster (WeaponNoMagazine.kv6) plus
+	// a separate WeaponBarrels.kv6 that spins while firing; when only the
+	// merged static Weapon.kv6 is present, that one is used alone and the
+	// barrels simply do not spin. The barrels are loaded only on top of the
+	// NoMagazine body, so the cluster is never drawn twice.
+	bool splitBarrels = false;
 	try {
 		minigunModel = client.GetRenderer().RegisterModel(
-		  "Armory/SMG-M134Minigun-SeriusSim/Models/Weapons/SMG/Weapon.kv6");
-	} catch (const std::exception& ex) {
-		SPLog("Mi-24V minigun model unavailable: %s", ex.what());
+		  "Armory/SMG-M134Minigun-SeriusSim/Models/Weapons/SMG/WeaponNoMagazine.kv6");
+		splitBarrels = true;
+	} catch (const std::exception&) {
+		try {
+			minigunModel = client.GetRenderer().RegisterModel(
+			  "Armory/SMG-M134Minigun-SeriusSim/Models/Weapons/SMG/Weapon.kv6");
+		} catch (const std::exception& ex) {
+			SPLog("Mi-24V minigun model unavailable: %s", ex.what());
+		}
 	}
-	try {
-		minigunBarrelsModel = client.GetRenderer().RegisterModel(
-		  "Armory/SMG-M134Minigun-SeriusSim/Models/Weapons/SMG/WeaponBarrels.kv6");
-	} catch (...) {
-		minigunBarrelsModel = Handle<IModel>();
+	if (splitBarrels) {
+		try {
+			minigunBarrelsModel = client.GetRenderer().RegisterModel(
+			  "Armory/SMG-M134Minigun-SeriusSim/Models/Weapons/SMG/WeaponBarrels.kv6");
+		} catch (...) {
+			minigunBarrelsModel = Handle<IModel>();
+		}
 	}
 	try {
 		IAudioDevice& audio = client.GetAudioDevice();
@@ -205,6 +217,13 @@ bool HelicopterEntity::Update(float dt) {
 		mainRotorSpeed = 0.0F;
 	}
 
+	World* world = client.GetWorld();
+	auto lp = world ? world->GetLocalPlayer() : nullptr;
+	// While the local pilot sights in (right mouse), the hull holds level:
+	// no bank, matching the server's minimum-speed cap while aiming.
+	const bool localPilotAiming = lp && seats[0] == static_cast<int>(lp->GetId()) &&
+	  lp->IsAlive() && lp->GetWeaponInput().secondary;
+
 	// Progressive visual bank toward the horizontal velocity, around the CG.
 	const float fx = std::cos(yaw), fy = std::sin(yaw);
 	const float rx = -fy, ry = fx;
@@ -215,8 +234,10 @@ bool HelicopterEntity::Update(float dt) {
 	// The model's nose is local -X and its roof local -Z, so pitching the
 	// roof toward the nose takes a positive rotation about local Y, and
 	// rolling the roof toward local -Y (world right) a negative one about X.
-	const float targetPitch = heli::Clamp(forwardSpeed / maxForward, -1.0F, 1.0F) * kMaxTilt;
-	const float targetRoll = heli::Clamp(-sideSpeed / maxSide, -1.0F, 1.0F) * kMaxTilt;
+	const float targetPitch = localPilotAiming ? 0.0F :
+	  heli::Clamp(forwardSpeed / maxForward, -1.0F, 1.0F) * kMaxTilt;
+	const float targetRoll = localPilotAiming ? 0.0F :
+	  heli::Clamp(-sideSpeed / maxSide, -1.0F, 1.0F) * kMaxTilt;
 	tiltPitch = heli::Approach(tiltPitch, targetPitch, kTiltResponse * dt);
 	tiltRoll = heli::Approach(tiltRoll, targetRoll, kTiltResponse * dt);
 
@@ -239,13 +260,9 @@ bool HelicopterEntity::Update(float dt) {
 
 	// The nose minigun's barrels spin while the pilot holds the trigger.
 	minigunFireTimer = std::max(0.0F, minigunFireTimer - dt);
-	World* world = client.GetWorld();
-	if (world) {
-		auto lp = world->GetLocalPlayer();
-		if (lp && seats[0] == static_cast<int>(lp->GetId()) && lp->IsAlive() &&
-		    lp->GetWeaponInput().primary)
-			minigunFireTimer = 0.30F;
-	}
+	if (lp && seats[0] == static_cast<int>(lp->GetId()) && lp->IsAlive() &&
+	    lp->GetWeaponInput().primary)
+		minigunFireTimer = 0.30F;
 	if (minigunFireTimer > 0.0F)
 		minigunSpin = heli::WrapAngle(minigunSpin + dt * 90.0F);
 
@@ -430,10 +447,19 @@ void HelicopterEntity::Render3D() {
 		// Weapon kv6: muzzle along local +Y, underside along local +Z (the
 		// thrown gun renders FromAxis(-right, front, -up)), so mapping Z to
 		// world-up already shows the body flipped, underside to the sky.
+		// One scale for both parts, taken from the longest side of either:
+		// the NoMagazine body and the barrels share the pak's model space,
+		// so they must keep the factor the merged Weapon.kv6 would get.
 		const AABB3 bounds = minigunModel->GetBoundingBox();
 		const Vector3 modelSize = bounds.max - bounds.min;
-		const float longestSide = std::max(modelSize.x,
+		float longestSide = std::max(modelSize.x,
 		                             std::max(modelSize.y, modelSize.z));
+		if (minigunBarrelsModel.GetPointerOrNull()) {
+			const AABB3 bBounds = minigunBarrelsModel->GetBoundingBox();
+			const Vector3 bSize = bBounds.max - bBounds.min;
+			longestSide = std::max(longestSide,
+			  std::max(bSize.x, std::max(bSize.y, bSize.z)));
+		}
 		const float gunScale = longestSide > 0.0F ? 2.0F / longestSide : 1.0F;
 		ModelRenderParam param;
 		param.matrix = Matrix4::FromAxis(gRight, gFwd, gUp, mountWorld) *
@@ -443,13 +469,9 @@ void HelicopterEntity::Render3D() {
 		// rolled around the true barrel axis (local Y), like the level-3
 		// tower-defense turret's own barrels.
 		if (minigunBarrelsModel.GetPointerOrNull()) {
-			const AABB3 bBounds = minigunBarrelsModel->GetBoundingBox();
-			const Vector3 bSize = bBounds.max - bBounds.min;
-			const float bLongest = std::max(bSize.x, std::max(bSize.y, bSize.z));
-			const float barrelScale = bLongest > 0.0F ? 2.0F / bLongest : gunScale;
 			param.matrix = Matrix4::FromAxis(gRight, gFwd, gUp, mountWorld) *
 			               Matrix4::Rotate(MakeVector3(0.0F, 1.0F, 0.0F), minigunSpin) *
-			               Matrix4::Scale(barrelScale);
+			               Matrix4::Scale(gunScale);
 			client.GetRenderer().RenderModel(*minigunBarrelsModel, param);
 		}
 	}
