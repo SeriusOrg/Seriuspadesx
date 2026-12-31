@@ -67,6 +67,14 @@ constexpr float kRearRightGearOffset[3] = {0.0F, 18.0F, -13.0F};
 constexpr float kTailRotorOffset[3] = {70.0F, -4.0F, -41.0F};
 constexpr float kGearRetractVoxels = 11.0F;
 
+// Nose minigun mount, shared by the client renderer and the server's
+// muzzle origin: forward offset from the mast foot (the hull nose is
+// local -X, so the mount sits just behind it) and hull-local Z
+// (negative is down), plus the gun's own length in world blocks.
+constexpr float kMinigunMountForward = kCollisionOffset + kHalfLength - 0.9F;
+constexpr float kMinigunMountZ = -1.8F;
+constexpr float kMinigunLength = 2.0F;
+
 inline float LocalSide(float x, float y, float centerX, float centerY, float yaw) {
 	const float fx = std::cos(yaw), fy = std::sin(yaw);
 	const float dx = x - (centerX + fx * kCollisionOffset);

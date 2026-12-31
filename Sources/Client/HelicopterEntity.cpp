@@ -25,7 +25,7 @@ DEFINE_SPADES_SETTING(cg_heliCamBack, "7");
 DEFINE_SPADES_SETTING(cg_heliCamUp, "5");
 DEFINE_SPADES_SETTING(cg_heliCamSide, "0");
 DEFINE_SPADES_SETTING(cg_heliCamPitch, "0");
-DEFINE_SPADES_SETTING(cg_heliAimBack, "-5");
+DEFINE_SPADES_SETTING(cg_heliAimBack, "-6");
 DEFINE_SPADES_SETTING(cg_heliAimUp, "-4");
 DEFINE_SPADES_SETTING(cg_heliAimSide, "0");
 DEFINE_SPADES_SETTING(cg_heliAimPitch, "0");
@@ -247,7 +247,7 @@ bool HelicopterEntity::Update(float dt) {
 			minigunFireTimer = 0.30F;
 	}
 	if (minigunFireTimer > 0.0F)
-		minigunSpin = heli::WrapAngle(minigunSpin + dt * 45.0F);
+		minigunSpin = heli::WrapAngle(minigunSpin + dt * 90.0F);
 
 	ApplyOccupants();
 	UpdateEffects(dt);
@@ -408,7 +408,7 @@ void HelicopterEntity::Render3D() {
 	// along the pilot's orientation, so GetFront() is the shared aim).
 	if (minigunModel.GetPointerOrNull()) {
 		const Vector3 mountLocal = MakeVector3(
-		  -(heli::kCollisionOffset + heli::kHalfLength) + 0.9F, 0.0F, -1.8F);
+		  -heli::kMinigunMountForward, 0.0F, heli::kMinigunMountZ);
 		// Matrix4 * Vector3 yields a Vector4 (w included): drop w.
 		const Vector4 mount4 = frame * mountLocal;
 		const Vector3 mountWorld = MakeVector3(mount4.x, mount4.y, mount4.z);
@@ -681,6 +681,32 @@ void HelicopterEntity::Explode(Client& client, const Vector3& pos,
 		smoke->SetBlockHitAction(BlockHitAction::Ignore);
 		client.AddLocalEntity(std::move(smoke));
 	}
+}
+
+void HelicopterEntity::NoteMinigunShot(const Vector3& muzzle) {
+	HelicopterEntity* self = Current();
+	if (!self || !heli::Finite(muzzle))
+		return;
+	Client& client = self->client;
+	// The barrels spin while the belt is firing.
+	self->minigunFireTimer = 0.30F;
+	// Muzzle flash at the barrel tip: a warm additive sprite plus a short
+	// point light, the same family the TD sentries use.
+	auto flash = stmp::make_unique<SmokeSpriteEntity>(client,
+	  MakeVector4(1.0F, 0.85F, 0.45F, 0.95F), 60.0F,
+	  SmokeSpriteEntity::Type::Explosion);
+	flash->SetAdditive(true);
+	flash->SetTrajectory(muzzle, MakeVector3(0.0F, 0.0F, 0.0F), 1.0F, 0.0F);
+	flash->SetRadius(0.35F, 1.2F, 0.6F);
+	flash->SetLifeTime(0.06F, 0.0F, 0.04F);
+	flash->SetBlockHitAction(BlockHitAction::Ignore);
+	client.AddLocalEntity(std::move(flash));
+	DynamicLightParam light;
+	light.type = DynamicLightTypePoint;
+	light.origin = muzzle;
+	light.radius = 6.0F;
+	light.color = MakeVector3(1.0F, 0.8F, 0.5F);
+	client.SubmitTdLight(light);
 }
 
 void HelicopterEntity::SpawnContactEffect(Client& client, const Vector3& pos) {

@@ -732,6 +732,9 @@ constexpr int kZtalkahSubHelicopterContact = 14;
 			const float soundRadius = r.ReadFloat();
 			c->RegisterMinimapSound(origin, soundRadius);
 			c->AddLocalEntity(stmp::make_unique<Tracer>(*c, origin, end, 360.0F, false));
+			// The server already placed the origin at the barrel tip:
+			// flash and spin the nose minigun from there.
+			HelicopterEntity::NoteMinigunShot(origin);
 			if (!c->IsMuted()) {
 				// Match the M134 pak's own samples and third-person mix. The
 				// server has already applied its live Armory stats, including

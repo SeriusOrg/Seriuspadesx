@@ -100,6 +100,10 @@ public:
 	bool Update(float dt) override;
 	void Render3D() override;
 
+	// Called for every minigun shot packet: spins the barrels and draws
+	// the muzzle flash at the given barrel tip.
+	static void NoteMinigunShot(const Vector3& muzzle);
+
 	static bool ParseSnapshotBody(const std::uint8_t* body, std::size_t size,
 	                              ServerHelicopterState& state);
 	static void ApplySnapshot(Client& client, const ServerHelicopterState& state);

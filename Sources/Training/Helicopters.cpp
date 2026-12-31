@@ -620,9 +620,12 @@ void Helicopters::update_minigun(Player& pilot) {
     const float fx = std::cos(state.yaw), fy = std::sin(state.yaw);
     const Vec3 fallback{fx, fy, 0.0F};
     const Vec3 dir = Normalized(pilot.body.ori, fallback);
-    // Muzzle sits 5 blocks further back than the old 8.5: the aim camera
-    // orbits the rotor mast, so the tracer must start where the gun is.
-    const Vec3 origin{state.x + fx * 3.5F, state.y + fy * 3.5F, state.z - 2.4F};
+    // The muzzle is the barrel tip of the nose-mounted gun: mount point
+    // plus the gun's own length along the aim, so tracers and block
+    // damage start exactly where the rendered barrel ends.
+    const Vec3 origin{state.x + fx * heli::kMinigunMountForward + dir.x * heli::kMinigunLength,
+                      state.y + fy * heli::kMinigunMountForward + dir.y * heli::kMinigunLength,
+                      state.z + heli::kMinigunMountZ};
     fire_minigun(pilot, origin, dir);
     next_shot = now + spec.delay;
 }
