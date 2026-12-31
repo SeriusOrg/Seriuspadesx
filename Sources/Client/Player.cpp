@@ -485,6 +485,17 @@ namespace spades {
 
 			MovePlayer(dt);
 
+			// The airframe and the rotor disk are solid for the local
+			// prediction too: the server pushes every body out each
+			// tick, but between two position words the local move
+			// would walk straight through the hull. The eye rides the
+			// same push.
+			if (isLocal) {
+				const Vector3 before = position;
+				if (HelicopterEntity::PushBodyOut(world, position))
+					eye += position - before;
+			}
+
 			// Zombies use a living player's shape, and the swing the wire animates
 			// in their hands must stay visual only: the block-health trail below
 			// belongs to living diggers. A remote spade in a zombie's hands would

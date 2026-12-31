@@ -98,10 +98,11 @@ constexpr float kMinigunBarrelPivot[3] = {-0.5F, 0.0F, -0.5F};
 // hub sits at file x=78, forward of the engine nacelles (x 156..167):
 // the blades of Mi24V-MainRotor.kv6 reach 95.85 voxels from their pivot
 // (100,100), so the rear tip stops at 78 + 95.85 = 173.85, just before
-// the tail fin's leading edge at x=175. Lifted by half the rotor
-// model's 12-voxel thickness.
+// the tail fin's leading edge at x=175. Lifted clear of the mast
+// by 8 voxels: half the rotor model's 12-voxel thickness plus the
+// 2 extra blocks asked for, so the blades never graze the canopy.
 constexpr float kRotorForwardVoxels = -22.0F;
-constexpr float kRotorLiftVoxels = 6.0F;
+constexpr float kRotorLiftVoxels = 8.0F;
 
 // Nose minigun barrel spin while the belt fires: 200% of the original
 // 90 rad/s.
@@ -147,6 +148,25 @@ inline float Approach(float value, float target, float delta) {
 
 inline float Clamp(float value, float low, float high) {
 	return std::max(low, std::min(high, value));
+}
+
+// The nose gun never rises above the hull's own horizon: the aircraft
+// has no pitch, so "the horizon of the aircraft" is the world's level
+// plane. World Z grows down, so an aim is clamped to z >= 0 (level or
+// downward) and renormalized. Shared by the server's fire direction and
+// the client's rendered gun; the pilot's camera stays free.
+template <class V>
+inline V ClampAimAtHorizon(const V& dir) {
+	V out = dir;
+	if (out.z < 0.0F)
+		out.z = 0.0F;
+	const float len = std::sqrt(out.x * out.x + out.y * out.y + out.z * out.z);
+	if (len > 0.000001F) {
+		out.x /= len;
+		out.y /= len;
+		out.z /= len;
+	}
+	return out;
 }
 
 // Contact damage scales with the hull's speed: 500 HP/s at a standstill,

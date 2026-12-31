@@ -362,6 +362,20 @@ void Helicopters::collide_players() {
     for (auto& pp : w.players) {
         if (!pp || !pp->alive || mounted(pp->id)) continue;
         const Vec3 at{pp->body.pos.x, pp->body.pos.y, pp->body.pos.z};
+        // The rotor disk is solid as well: a body caught under the
+        // blades is pushed clear of the disk's plane, away from the
+        // hub (world Z grows down, so below the disk is +Z).
+        const float rdx = at.x - state.x, rdy = at.y - state.y;
+        const float rdz = at.z - (state.z - heli::kRotorHeight);
+        const float diskR = heli::kRotorRadius + kPlayerRadius;
+        const float diskZ = heli::kRotorHalfThickness + kPlayerRadius;
+        if (rdx * rdx + rdy * rdy <= diskR * diskR &&
+            std::fabs(rdz) <= diskZ) {
+            pp->body.pos.z += (rdz >= 0.0F ? 1.0F : -1.0F) * (diskZ - std::fabs(rdz));
+            pp->body.eye = pp->body.pos;
+            send_position(*pp, pp->body.pos);
+            continue;
+        }
         const float dx = at.x - centreX, dy = at.y - centreY;
         const float along = dx * fx + dy * fy;
         const float side = dx * rx + dy * ry;
@@ -627,7 +641,10 @@ void Helicopters::update_minigun(Player& pilot) {
 
     const float fx = std::cos(state.yaw), fy = std::sin(state.yaw);
     const Vec3 fallback{fx, fy, 0.0F};
-    const Vec3 dir = Normalized(pilot.body.ori, fallback);
+    // The gun never climbs above the hull's own horizon (the aircraft
+    // has no pitch, so the horizon is the world's level plane): the
+    // shared clamp keeps the rendered barrel and the tracers level too.
+    const Vec3 dir = heli::ClampAimAtHorizon(Normalized(pilot.body.ori, fallback));
     // The muzzle is the barrel tip of the nose-mounted gun: mount point
     // plus the gun's own length along the aim, so tracers and block
     // damage start exactly where the rendered barrel ends.
@@ -674,8 +691,21 @@ void Helicopters::fire_rocket(Player& pilot, int side) {
     Grenade g{};
     g.owner = pilot.id;
     g.team = pilot.team;
-    g.pos = at.pos;
-    g.explode_at = w.world_time + at.t;
+    // The flight is a straight line: if it crosses the airframe or the
+    // rotor disk before the map's own impact, the burst is booked on
+    // the hull at the crossing, not beyond it. The pod's own origin
+    // sits inside the hull box, so a rocket leaving the tube is never
+    // booked on its own airframe (grenade_hits(origin) guards that).
+    Vec3 hullHit;
+    if (!grenade_hits(origin) &&
+        ray_hits(origin, dir, at.t * nade::kRocketSpeed + 0.5F, &hullHit)) {
+        const float d = Length(Sub(hullHit, origin));
+        g.pos = hullHit;
+        g.explode_at = w.world_time + d / nade::kRocketSpeed;
+    } else {
+        g.pos = at.pos;
+        g.explode_at = w.world_time + at.t;
+    }
     g.rocket = true;
     w.grenades.push_back(g);
     // The whole room, the pilot included, sees the same rocket fly: a

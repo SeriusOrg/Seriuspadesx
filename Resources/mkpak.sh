@@ -35,9 +35,11 @@ popd > /dev/null
 
 # Stalkah rides a pak of its own too, packed the same way: the tree
 # inside mirrors the paths the game mounts. The armory's weapon mods
-# ride with it, one folder a mod.
+# ride with it, one folder a mod, and the mode's own samples (the
+# Mi-24V's jet, the rotor) ride in Sounds - the runtime reads the
+# paks, never the loose tree.
 pushd Stalkah > /dev/null
-zip -r "$OUTPUT_DIR/pak008-Stalkah.pak" Armory Models stalkah.toml > "$LOG_FILE"
+zip -r "$OUTPUT_DIR/pak008-Stalkah.pak" Armory Models Sounds stalkah.toml > "$LOG_FILE"
 popd > /dev/null
 
 # The boss rides a pak of its own: every file its module asks for

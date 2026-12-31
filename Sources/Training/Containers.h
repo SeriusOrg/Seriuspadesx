@@ -276,6 +276,10 @@ public:
     // to the last, the emptied ones gone for good, and the
     // inventory is sent. The reserve is the stacks, nothing else.
     void spend_ammo(int player, int rounds);
+    // Re-reads the worn gun's reserve off the pockets' ammo stacks and
+    // tells the owner when the count moved: the reload word calls this
+    // before judging, so a stale count never refuses a shot.
+    void resync_worn_reserve(int player) { sync_worn_reserve(player); }
     // Charges one thrown grenade to the pockets: the first stack
     // of its kind gives one up, and the inventory is sent. False
     // when no stack of the kind remains.
@@ -339,6 +343,8 @@ private:
     // The rounds the pockets hold of one ammo kind, the sum of
     // every stack of it, capped at 255: the worn gun's reserve.
     int stack_rounds(int player, uint8_t ammo) const;
+    // The item id of the gun the body wears, worn_gun's own word first.
+    uint8_t worn_gun_id(int player) const;
     // The worn gun's reserve, written onto the gun the hands
     // hold: the stacks of its own ammo kind summed, and the gun
     // state sent when they disagree. The reserve is the stacks,

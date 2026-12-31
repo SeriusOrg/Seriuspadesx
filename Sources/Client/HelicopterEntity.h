@@ -120,6 +120,11 @@ public:
 	                          const Vector3& hitPos);
 	static void ApplyCamera(Client& client, SceneDefinition& def);
 	static void Explode(Client& client, const Vector3& pos, float radiusScale);
+	// Pushes pos out of the airframe box and the rotor disk, the same
+	// math the server applies every tick to every body; returns true
+	// when it moved. The local player's own prediction calls it so it
+	// cannot walk through the hull between two position words.
+	static bool PushBodyOut(World& world, Vector3& pos);
 	static void SpawnContactEffect(Client& client, const Vector3& pos);
 	static constexpr float kAimReach = 14.0F;
 };

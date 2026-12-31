@@ -147,6 +147,59 @@ float HelicopterEntity::BodyDistance(const Vector3& at) const {
 	return heli::BodyDistance(at, position, yaw);
 }
 
+bool HelicopterEntity::PushBodyOut(World& world, Vector3& pos) {
+	(void)world;
+	HelicopterEntity* self = Current();
+	if (!self || !self->present)
+		return false;
+	constexpr float kPlayerRadius = 0.45F; // the server's own
+	const float fx = std::cos(self->yaw), fy = std::sin(self->yaw);
+	const float rx = -fy, ry = fx;
+	// The rotor disk first, as on the server: a body caught under the
+	// blades is pushed clear of the disk's plane, away from the hub.
+	const float rdx = pos.x - self->position.x, rdy = pos.y - self->position.y;
+	const float rdz = pos.z - (self->position.z - heli::kRotorHeight);
+	const float diskR = heli::kRotorRadius + kPlayerRadius;
+	const float diskZ = heli::kRotorHalfThickness + kPlayerRadius;
+	if (rdx * rdx + rdy * rdy <= diskR * diskR && std::fabs(rdz) <= diskZ) {
+		pos.z += (rdz >= 0.0F ? 1.0F : -1.0F) * (diskZ - std::fabs(rdz));
+		return true;
+	}
+	// Then the hull box, minimum-penetration axis out, like the
+	// server's collide_players.
+	const float centreX = self->position.x + fx * heli::kCollisionOffset;
+	const float centreY = self->position.y + fy * heli::kCollisionOffset;
+	const float hl = heli::kHalfLength + kPlayerRadius;
+	const float hw = heli::kHalfWidth + kPlayerRadius;
+	const float zLow = -heli::kHeight - kPlayerRadius;
+	const float zHigh = 0.12F + kPlayerRadius;
+	const float dx = pos.x - centreX, dy = pos.y - centreY;
+	const float along = dx * fx + dy * fy;
+	const float side = dx * rx + dy * ry;
+	const float z = pos.z - self->position.z;
+	if (along < -hl || along > hl || side < -hw || side > hw ||
+	    z < zLow || z > zHigh)
+		return false;
+	const float pens[6] = {along + hl, hl - along, side + hw, hw - side,
+	                      z - zLow, zHigh - z};
+	int axis = 0;
+	for (int i = 1; i < 6; ++i)
+		if (pens[i] < pens[axis]) axis = i;
+	float pushAlong = 0.0F, pushSide = 0.0F, pushZ = 0.0F;
+	switch (axis) {
+		case 0: pushAlong = -pens[0]; break;
+		case 1: pushAlong = pens[1]; break;
+		case 2: pushSide = -pens[2]; break;
+		case 3: pushSide = pens[3]; break;
+		case 4: pushZ = -pens[4]; break;
+		default: pushZ = pens[5]; break;
+	}
+	pos.x += fx * pushAlong + rx * pushSide;
+	pos.y += fy * pushAlong + ry * pushSide;
+	pos.z += pushZ;
+	return true;
+}
+
 void HelicopterEntity::ApplyOccupants() {
 	World* world = client.GetWorld();
 	if (!world)
@@ -448,6 +501,9 @@ void HelicopterEntity::Render3D() {
 					gFwd = f.Normalize();
 			}
 		}
+		// The rendered barrel follows the server's fire line: never
+		// above the hull's own horizon (the camera itself stays free).
+		gFwd = heli::ClampAimAtHorizon(gFwd);
 		// World Z grows down, so world up is -Z: building the frame from
 		// that reference keeps the rotation proper (det +1).
 		const Vector3 worldUp = MakeVector3(0.0F, 0.0F, -1.0F);
