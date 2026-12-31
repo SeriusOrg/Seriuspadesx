@@ -99,7 +99,7 @@ HelicopterEntity::HelicopterEntity(Client& client) : client(client) {
 	try {
 		minigunBarrelsModel = client.GetRenderer().RegisterModel(
 		  "Armory/SMG-M134Minigun-SeriusSim/Models/Weapons/SMG/WeaponBarrels.kv6");
-	} catch (const std::exception& ex) {
+	} catch (...) {
 		minigunBarrelsModel = Handle<IModel>();
 	}
 	try {
@@ -409,7 +409,9 @@ void HelicopterEntity::Render3D() {
 	if (minigunModel.GetPointerOrNull()) {
 		const Vector3 mountLocal = MakeVector3(
 		  -(heli::kCollisionOffset + heli::kHalfLength) + 0.9F, 0.0F, -1.8F);
-		const Vector3 mountWorld = frame * mountLocal;
+		// Matrix4 * Vector3 yields a Vector4 (w included): drop w.
+		const Vector4 mount4 = frame * mountLocal;
+		const Vector3 mountWorld = MakeVector3(mount4.x, mount4.y, mount4.z);
 		Vector3 gFwd = MakeVector3(-std::cos(yaw), -std::sin(yaw), 0.0F);
 		World* world = client.GetWorld();
 		if (world && seats[0] >= 0) {
