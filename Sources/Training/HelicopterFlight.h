@@ -31,7 +31,11 @@ constexpr float kCollisionOffset = 0.64246F;  // forward of the mast
 constexpr float kHalfLength = 7.63789F; // includes the tail rotor's swept disc
 constexpr float kHalfWidth = 3.85463F;
 constexpr float kHeight = 5.13955F;
-constexpr float kRotorHeight = 43.0F * kModelScale;
+// Raise the complete main rotor by its full 12-voxel model thickness.
+// Rendering, collision and effects share this height so they stay aligned.
+constexpr float kRotorMastHeight = 43.0F * kModelScale;
+constexpr float kRotorModelThickness = 12.0F * kModelScale;
+constexpr float kRotorHeight = kRotorMastHeight + kRotorModelThickness;
 constexpr float kRotorRadius = 96.0F * kModelScale;
 constexpr float kRotorHalfThickness = 0.47112F;
 

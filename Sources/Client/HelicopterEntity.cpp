@@ -285,7 +285,9 @@ void HelicopterEntity::Render3D() {
 	if (rotorModel.GetPointerOrNull()) {
 		ModelRenderParam param;
 		// Body and rotor pivots align their mast/hub at local Z=-43.
-		param.matrix = Matrix4::Translate(position) *
+		// Lift the complete rotor by its full model thickness in world units.
+		param.matrix = Matrix4::Translate(position -
+		  MakeVector3(0.0F, 0.0F, heli::kRotorModelThickness)) *
 		  Matrix4::Rotate(MakeVector3(0.0F, 0.0F, 1.0F), yaw + kPi) *
 		  Matrix4::Rotate(MakeVector3(0.0F, 0.0F, 1.0F), rotorAngle) *
 		  Matrix4::Scale(heli::kModelScale);
