@@ -236,22 +236,28 @@ bool Helicopters::move_collided(float oldX, float oldY, float oldZ) {
                     const bool clearBelow = !blocked(state.x, state.y, state.z, state.yaw);
                     state.z = collisionZ;
                     const bool verticalFace = !clearAbove && !clearBelow;
-                    const Vec3 hit{state.x, state.y, state.z};
+                    // Sparks are reported at mid-hull height so they are
+                    // visible where the rub actually happens.
+                    const Vec3 hit{state.x, state.y,
+                                   state.z - heli::kHeight * 0.5F};
+                    // Every horizontal rub fast enough sparks, even on a
+                    // non-vertical face; only a true vertical wall scrape
+                    // damages the airframe.
+                    const float rub = which == 0 ? std::fabs(state.vx)
+                                                 : std::fabs(state.vy);
+                    if (rub > 0.35F) {
+                        contact_pos = hit;
+                        contact_valid = true;
+                    }
                     if (which == 0) {
                         state.x = previous;
-                        if (verticalFace && std::fabs(state.vx) > 0.35F) {
+                        if (verticalFace && std::fabs(state.vx) > 0.35F)
                             scraped = true;
-                            contact_pos = hit;
-                            contact_valid = true;
-                        }
                         state.vx = 0.0F;
                     } else {
                         state.y = previous;
-                        if (verticalFace && std::fabs(state.vy) > 0.35F) {
+                        if (verticalFace && std::fabs(state.vy) > 0.35F)
                             scraped = true;
-                            contact_pos = hit;
-                            contact_valid = true;
-                        }
                         state.vy = 0.0F;
                     }
                 } else {
@@ -810,11 +816,10 @@ void Helicopters::on_tick(Host&) {
     heli::Step(state, input, dt);
     if (move_collided(oldX, oldY, oldZ))
         damage(heli::kVerticalContactDamagePerSecond * dt, nullptr);
-    if (contact_valid) {
-        if (w.world_time >= next_contact_fx) {
-            broadcast_contact(contact_pos);
-            next_contact_fx = w.world_time + 0.10;
-        }
+    // Throttled to 10 Hz; a pending contact is kept until it is sent.
+    if (contact_valid && w.world_time >= next_contact_fx) {
+        broadcast_contact(contact_pos);
+        next_contact_fx = w.world_time + 0.10;
         contact_valid = false;
     }
     collide_players();

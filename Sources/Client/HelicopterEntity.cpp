@@ -21,12 +21,12 @@
 #include <Core/Settings.h>
 #include <Training/HelicopterFlight.h>
 
-DEFINE_SPADES_SETTING(cg_heliCamBack, "14");
-DEFINE_SPADES_SETTING(cg_heliCamUp, "0");
+DEFINE_SPADES_SETTING(cg_heliCamBack, "7");
+DEFINE_SPADES_SETTING(cg_heliCamUp, "5");
 DEFINE_SPADES_SETTING(cg_heliCamSide, "0");
 DEFINE_SPADES_SETTING(cg_heliCamPitch, "0");
-DEFINE_SPADES_SETTING(cg_heliAimBack, "8");
-DEFINE_SPADES_SETTING(cg_heliAimUp, "0");
+DEFINE_SPADES_SETTING(cg_heliAimBack, "-5");
+DEFINE_SPADES_SETTING(cg_heliAimUp, "-2");
 DEFINE_SPADES_SETTING(cg_heliAimSide, "0");
 DEFINE_SPADES_SETTING(cg_heliAimPitch, "0");
 SPADES_SETTING(cg_hitFeedbackSoundGain);
@@ -497,9 +497,14 @@ int HelicopterEntity::AimedSeat(Client& client, const Vector3& eye,
 	if (entity->BodyDistance(at) > heli::kBoardReach ||
 	    !RayCast(*world, eye, front, kAimReach, hit))
 		return -1;
-	const float side = heli::LocalSide(at.x, at.y, entity->targetPosition.x,
-	                                  entity->targetPosition.y, entity->targetYaw);
-	return heli::SeatForSide(side);
+	// The pilot seat is offered first whatever side the player approaches
+	// from; the passenger seat only replaces the prompt once the pilot
+	// seat is already taken.
+	if (entity->seats[0] < 0)
+		return 0;
+	if (entity->seats[1] < 0)
+		return 1;
+	return -1;
 }
 
 bool HelicopterEntity::Mounted(Client& client, int playerId) {
@@ -609,11 +614,11 @@ void HelicopterEntity::SpawnContactEffect(Client& client, const Vector3& pos) {
 		auto smoke = stmp::make_unique<SmokeSpriteEntity>(client,
 		  yellow ? MakeVector4(1.0F, 0.82F, 0.12F, 0.95F)
 		         : MakeVector4(0.45F, 0.45F, 0.45F, 0.85F),
-		  8.0F, SmokeSpriteEntity::Type::Explosion);
+		  24.0F, SmokeSpriteEntity::Type::Steady);
 		smoke->SetAdditive(yellow);
-		smoke->SetLifeTime(0.5F, 0.05F, 0.30F);
-		smoke->SetTrajectory(pos + RandomOffset(0.15F), RandomUnit() * 2.2F, 0.92F, -0.02F);
-		smoke->SetRadius(0.18F, yellow ? 1.4F : 1.0F, 0.90F);
+		smoke->SetLifeTime(0.6F, 0.05F, 0.30F);
+		smoke->SetTrajectory(pos + RandomOffset(0.15F), RandomUnit() * 2.5F, 0.92F, -0.02F);
+		smoke->SetRadius(0.20F, yellow ? 1.8F : 1.3F, 0.90F);
 		smoke->SetBlockHitAction(BlockHitAction::Ignore);
 		client.AddLocalEntity(std::move(smoke));
 	}
@@ -639,8 +644,11 @@ void HelicopterEntity::ApplyCamera(Client& client, SceneDefinition& def) {
 	const float fx = std::cos(entity->yaw), fy = std::sin(entity->yaw);
 	const Vector3 forward = MakeVector3(fx, fy, 0.0F);
 	const Vector3 right = MakeVector3(-fy, fx, 0.0F);
+	// Orbit the main rotor mast (its attachment point), not the hull
+	// center: this also lines the aim camera up with the server-side
+	// minigun muzzle origin.
 	const Vector3 focus = entity->position -
-	  MakeVector3(0.0F, 0.0F, heli::kHeight * 0.45F);
+	  MakeVector3(0.0F, 0.0F, heli::kRotorHeight);
 	Vector3 desired = focus - forward * back + right * side -
 	  MakeVector3(0.0F, 0.0F, up);
 
