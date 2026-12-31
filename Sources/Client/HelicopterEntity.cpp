@@ -366,7 +366,7 @@ void HelicopterEntity::UpdateEffects(float dt) {
 				         : MakeVector4(1.0F, 0.28F, 0.025F, 0.9F),
 				  18.0F, SmokeSpriteEntity::Type::Explosion);
 				flame->SetAdditive(true);
-				flame->SetLifeTime(0.34F, 0.02F, 0.24F);
+				flame->SetLifeTime(0.60F, 0.04F, 0.50F);
 				flame->SetTrajectory(mast + RandomOffset(0.28F),
 				  MakeVector3(0.0F, 0.0F, -0.25F), 0.94F, -0.02F);
 				flame->SetRadius(0.12F * kFlameRadiusScale, 1.25F * kFlameRadiusScale, 0.96F);
@@ -395,7 +395,7 @@ void HelicopterEntity::UpdateEffects(float dt) {
 		if (criticalBeepTimer <= 0.0F) {
 			playSound(criticalBeepSound, position, 1.8F, 4.0F);
 			const float remaining = heli::Clamp(health / heli::kCriticalHealth, 0.0F, 1.0F);
-			criticalBeepTimer = 0.12F + 0.88F * remaining;
+			criticalBeepTimer = 0.50F + 1.00F * remaining;
 		}
 	} else {
 		criticalBeepTimer = 0.0F;
@@ -504,6 +504,8 @@ void HelicopterEntity::Render3D() {
 		// The rendered barrel follows the server's fire line: never
 		// above the hull's own horizon (the camera itself stays free).
 		gFwd = heli::ClampAimAtHorizon(gFwd);
+		// Near the ground the barrel may not dip into the terrain either.
+		gFwd = heli::ClampAimAboveGround(gFwd, clearance);
 		// World Z grows down, so world up is -Z: building the frame from
 		// that reference keeps the rotation proper (det +1).
 		const Vector3 worldUp = MakeVector3(0.0F, 0.0F, -1.0F);
@@ -840,7 +842,7 @@ void HelicopterEntity::SpawnContactEffect(Client& client, const Vector3& pos) {
 		auto ent = stmp::make_unique<ParticleSpriteEntity>(client, img, color);
 		const Vector3 dir = RandomUnit();
 		ent->SetTrajectory(pos + dir * 0.2F, dir * 8.0F);
-		ent->SetRadius(0.4F);
+		ent->SetRadius(0.8F);
 		ent->SetLifeTime(3.0F, 0.0F, 1.0F);
 		ent->SetBlockHitAction(BlockHitAction::BounceWeak);
 		client.AddLocalEntity(std::move(ent));
@@ -849,7 +851,7 @@ void HelicopterEntity::SpawnContactEffect(Client& client, const Vector3& pos) {
 		auto ent = stmp::make_unique<ParticleSpriteEntity>(client, img, color);
 		ent->SetTrajectory(pos, RandomUnit() * 12.0F, 1.0F, 0.9F);
 		ent->SetRotation(SampleRandomFloat() * 2.0F * kPi);
-		ent->SetRadius(0.2F + SampleRandomFloat() * SampleRandomFloat() * 0.25F);
+		ent->SetRadius(0.4F + SampleRandomFloat() * SampleRandomFloat() * 0.5F);
 		ent->SetLifeTime(3.0F, 0.0F, 1.0F);
 		ent->SetBlockHitAction(BlockHitAction::BounceWeak);
 		client.AddLocalEntity(std::move(ent));

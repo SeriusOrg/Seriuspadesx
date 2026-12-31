@@ -52,6 +52,9 @@ constexpr float kBlackSmokeHealth = kMaxHealth * 0.50F; // 1500 HP
 constexpr float kCriticalHealth = kMaxHealth * 0.30F;   // 900 HP
 constexpr float kContactDamageMin = 500.0F;  // rubbing at a standstill
 constexpr float kContactDamageMax = 1900.0F; // rubbing at full speed
+// Belly/gear/rotor rubbing on terrain (any non-crash contact) damages the
+// hull at this fixed rate, whatever the hull's speed.
+constexpr float kGroundRubDamagePerSecond = 450.0F;
 constexpr float kGearUpClearance = 15.0F;
 constexpr float kGearDownClearance = 5.0F;
 constexpr float kLowClearance = 5.0F; // low-altitude speed limit starts here
@@ -159,6 +162,25 @@ template <class V>
 inline V ClampAimAtHorizon(const V& dir) {
 	V out = dir;
 	if (out.z < 0.0F)
+		out.z = 0.0F;
+	const float len = std::sqrt(out.x * out.x + out.y * out.y + out.z * out.z);
+	if (len > 0.000001F) {
+		out.x /= len;
+		out.y /= len;
+		out.z /= len;
+	}
+	return out;
+}
+
+// Below this clearance the nose gun may not be aimed into the terrain:
+// the downward part of the aim is dropped (world Z grows down, so aiming
+// down is z > 0), leaving the shot level or above. Combined with
+// ClampAimAtHorizon, the aim is then pinned exactly to the horizon.
+constexpr float kAimGroundClearance = 10.0F;
+template <class V>
+inline V ClampAimAboveGround(const V& dir, float clearance) {
+	V out = dir;
+	if (clearance < kAimGroundClearance && out.z > 0.0F)
 		out.z = 0.0F;
 	const float len = std::sqrt(out.x * out.x + out.y * out.y + out.z * out.z);
 	if (len > 0.000001F) {
@@ -324,19 +346,17 @@ inline void UpdateVelocity(State& s, const Input& input, bool moving, float dt) 
 	} else {
 		s.vz = std::min(s.vz + 8.0F * dt, 8.0F); // unoccupied aircraft settles
 	}
-	if (input.piloted && moving) {
-		s.vx = targetVx;
-		s.vy = targetVy;
-		s.vz = targetVz;
-	} else {
-		const float horizontalRate = input.piloted
-		  ? (5.0F * kSprintScale) / kDecelerationSeconds : 1.5F;
-		s.vx = Approach(s.vx, targetVx, horizontalRate * dt);
-		s.vy = Approach(s.vy, targetVy, horizontalRate * dt);
-		if (input.piloted) {
-			const float verticalRate = (3.0F * kSprintScale) / kDecelerationSeconds;
-			s.vz = Approach(s.vz, targetVz, verticalRate * dt);
-		}
+	// The hull always keeps inertia, even at full input: velocity now
+	// approaches the target instead of snapping, at half the previous
+	// rate, so every direction change feels heavier.
+	(void)moving;
+	const float horizontalRate = input.piloted
+	  ? (5.0F * kSprintScale) / (kDecelerationSeconds * 2.0F) : 1.5F;
+	s.vx = Approach(s.vx, targetVx, horizontalRate * dt);
+	s.vy = Approach(s.vy, targetVy, horizontalRate * dt);
+	if (input.piloted) {
+		const float verticalRate = (3.0F * kSprintScale) / (kDecelerationSeconds * 2.0F);
+		s.vz = Approach(s.vz, targetVz, verticalRate * dt);
 	}
 	if (s.clearance < kLowClearance) {
 		float forwardVelocity = Clamp(s.vx * fx + s.vy * fy, -2.5F, 5.0F);

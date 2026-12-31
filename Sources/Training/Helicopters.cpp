@@ -217,6 +217,7 @@ bool Helicopters::move_collided(float oldX, float oldY, float oldZ) {
     state.z = oldZ;
     bool scraped = false;
     contact_valid = false;
+    rub_dps = 0.0F;
 
     auto axis = [this, &scraped](int which, float target) {
         const float start = which == 0 ? state.x : (which == 1 ? state.y : state.z);
@@ -253,6 +254,11 @@ bool Helicopters::move_collided(float oldX, float oldY, float oldZ) {
                     if (rub > 0.35F) {
                         contact_pos = hit;
                         contact_valid = true;
+                        // A true vertical wall scrape is a crash (full
+                        // speed-scaled damage); any softer rub just grinds
+                        // the hull at the fixed ground-rub rate.
+                        if (!verticalFace)
+                            rub_dps = heli::kGroundRubDamagePerSecond;
                     }
                     if (which == 0) {
                         state.x = previous;
@@ -266,9 +272,16 @@ bool Helicopters::move_collided(float oldX, float oldY, float oldZ) {
                         state.vy = 0.0F;
                     }
                 } else {
-                    // Horizontal contacts, including the belly, are absorbed by
-                    // the gear and never inflict scraping damage.
+                    // Vertical contacts (belly or rotor on terrain) are rubbing:
+                    // they spark and damage at the fixed ground-rub rate. A soft
+                    // touchdown (|vz| small) stays free, absorbed by the gear.
                     state.z = previous;
+                    if (std::fabs(state.vz) > 0.35F) {
+                        contact_pos = Vec3{state.x, state.y,
+                                           state.z - heli::kHeight * 0.5F};
+                        contact_valid = true;
+                        rub_dps = heli::kGroundRubDamagePerSecond;
+                    }
                     state.vz = 0.0F;
                 }
                 return;
@@ -444,12 +457,21 @@ void Helicopters::blast(const Vec3& at, float scale, float reachScale, Player* o
     const float amount = nade::blast_damage(&w.phys_map, at, centre, scale, reachScale);
     if (static_cast<int>(amount) <= 0) return;
     if (owner) last_attacker = owner->id;
-    damage(amount, owner);
+    damage(amount, owner, &at);
 }
 
-void Helicopters::damage(float amount, Player* attacker) {
+void Helicopters::damage(float amount, Player* attacker, const Vec3* fxAt) {
     if (!present || amount <= 0.0F) return;
     if (attacker) last_attacker = attacker->id;
+    // Impact sparks wherever the damage lands, whatever the source (bullets,
+    // blasts, rubbing). A pending scrape keeps its own precise position.
+    if (fxAt && heli::Finite(*fxAt)) {
+        contact_pos = *fxAt;
+        contact_valid = true;
+    } else if (!contact_valid) {
+        contact_pos = Vec3{state.x, state.y, state.z - heli::kHeight * 0.5F};
+        contact_valid = true;
+    }
     state.health = std::max(0.0F, state.health - amount);
     if (state.health <= 0.0F) queue_explosion();
 }
@@ -644,7 +666,10 @@ void Helicopters::update_minigun(Player& pilot) {
     // The gun never climbs above the hull's own horizon (the aircraft
     // has no pitch, so the horizon is the world's level plane): the
     // shared clamp keeps the rendered barrel and the tracers level too.
-    const Vec3 dir = heli::ClampAimAtHorizon(Normalized(pilot.body.ori, fallback));
+    Vec3 dir = heli::ClampAimAtHorizon(Normalized(pilot.body.ori, fallback));
+    // Near the ground (under 10 blocks of clearance) the gun may not be
+    // aimed into the terrain: the shot is pinned to the horizon as well.
+    dir = heli::ClampAimAboveGround(dir, state.clearance);
     // The muzzle is the barrel tip of the nose-mounted gun: mount point
     // plus the gun's own length along the aim, so tracers and block
     // damage start exactly where the rendered barrel ends.
@@ -928,8 +953,16 @@ void Helicopters::on_tick(Host&) {
     const float preSpeed = std::sqrt(state.vx * state.vx + state.vy * state.vy +
                                       state.vz * state.vz);
     heli::Step(state, input, dt);
-    if (move_collided(oldX, oldY, oldZ))
-        damage(heli::ContactDamagePerSecond(preSpeed) * dt, nullptr);
+    // The burn drain inside Step can bring the hull to zero HP with no
+    // attacker at all: the wreck must explode, not settle on the ground.
+    if (present && state.health <= 0.0F) {
+        queue_explosion();
+        return;
+    }
+    const bool scraped = move_collided(oldX, oldY, oldZ);
+    const float dps = scraped ? heli::ContactDamagePerSecond(preSpeed) : rub_dps;
+    if (dps > 0.0F)
+        damage(dps * dt, nullptr);
     // Throttled to 10 Hz; a pending contact is kept until it is sent.
     if (contact_valid && w.world_time >= next_contact_fx) {
         broadcast_contact(contact_pos);

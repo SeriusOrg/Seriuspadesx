@@ -71,6 +71,7 @@ private:
     double next_send = 0.0;
     Vec3 contact_pos{};
     bool contact_valid = false;
+    float rub_dps = 0.0F; // HP/s of the pending rub (0 = none)
     double next_contact_fx = 0.0;
     double respawn_at = -1.0;
 
@@ -103,7 +104,7 @@ private:
     void write_state(ByteWriter& bw) const;
     void send_full(Player& p);
     void broadcast_state(bool reliable);
-    void damage(float amount, Player* attacker);
+    void damage(float amount, Player* attacker, const Vec3* fxAt = nullptr);
     void queue_explosion();
     void update_minigun(Player& pilot);
     void fire_minigun(Player& pilot, const Vec3& origin, const Vec3& dir);
