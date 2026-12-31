@@ -1,7 +1,8 @@
 #pragma once
 
-// STALKAH's server-flown helicopter. The feature owns the pad search, flight,
-// seats and snapshots; the base server keeps only small packet/physics links.
+// STALKAH's server-flown Mi-24V. The feature owns the pad search, flight,
+// seats, landing gear, damage, minigun and snapshots; the base server keeps
+// only small packet/physics links.
 
 #include <array>
 #include <cstdint>
@@ -36,11 +37,16 @@ public:
     static bool accept_packet(World& w, int player, PacketId id) {
         if (!mounted(w, player)) return true;
         return id == PacketId::ChatMessage || id == PacketId::OrientationData ||
-               id == PacketId::InputData;
+               id == PacketId::InputData || id == PacketId::WeaponInput;
     }
 
     bool mounted(int player) const { return seat_of(player) >= 0; }
     int seat_of(int player) const;
+
+    // Weapon and blast damage enter through the server, which remains the
+    // authority for the shooter's live gun stats and explosion falloff.
+    void hit_by(Player& shooter, int amount);
+    void blast(const Vec3& at, float scale, float reachScale, Player* owner);
 
 private:
     World& w;
@@ -51,11 +57,21 @@ private:
     bool present = false;
     double next_send = 0.0;
 
+    int minigun_weapon = -1;
+    int minigun_ammo = 0;
+    int minigun_reserve = 0;
+    double next_shot = 0.0;
+    double reload_at = -1.0;
+    int last_attacker = -1;
+
     bool find_pad();
     bool blocked(float x, float y, float z, float yaw) const;
-    void move_collided(float oldX, float oldY, float oldZ);
+    bool move_collided(float oldX, float oldY, float oldZ);
+    float ground_clearance() const;
     Vec3 seat_position(int seat) const;
     float body_distance(const Vec3& at) const;
+    bool ray_hits(const Vec3& origin, const Vec3& dir, float reach,
+                  Vec3* hit = nullptr) const;
     void use(Player& p, int requestedSeat);
     bool dismount(Player& p, int seat);
     void remove_player(int player);
@@ -65,6 +81,11 @@ private:
     void write_state(ByteWriter& bw) const;
     void send_full(Player& p);
     void broadcast_state(bool reliable);
+    void damage(float amount, Player* attacker);
+    void queue_explosion();
+    void update_minigun(Player& pilot);
+    void fire_minigun(Player& pilot, const Vec3& origin, const Vec3& dir);
+    void broadcast_shot(const Vec3& origin, const Vec3& end, float soundRadius);
 };
 
 } // namespace feature

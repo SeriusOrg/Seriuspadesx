@@ -42,6 +42,7 @@
 #include "CTFGameMode.h"
 #include "DaytimeWeather.h"
 #include "GameProperties.h"
+#include "HelicopterEntity.h"
 #include "IGameMode.h"
 #include "Player.h"
 #include "TCGameMode.h"
@@ -125,6 +126,10 @@ namespace spades {
 			bool isStaff = activeNet->GetGameProperties()->isStaff;
 
 			if (!localPlayerIsSpectating && p.IsAlive()) {
+				// The Mi-24V always uses its own third-person camera. The scene
+				// override below replaces the generic local third-person transform.
+				if (HelicopterEntity::LocalPlayerMounted(*this))
+					return ClientCameraMode::ThirdPersonLocal;
 				// There exists an alive (non-spectator) local player
 				if (cg_thirdperson && (isStaff || world->GetNumPlayers() <= 1))
 					return ClientCameraMode::ThirdPersonLocal;
@@ -613,6 +618,8 @@ namespace spades {
 						break;
 					}
 				}
+
+				HelicopterEntity::ApplyCamera(*this, def);
 
 				// Add vibration effects
 				if (shakeLevel >= 1) {

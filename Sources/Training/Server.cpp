@@ -1738,9 +1738,16 @@ struct Server::Impl final : public World {
             if (bosses) bosses->head_burst(g.pos);
             return;
         }
-        if (g.owner < 0) return;
-        Player* owner = players[g.owner].get();
-        if (!owner || !owner->named || owner->team != g.team || owner->spectator()) return;
+        Player* owner = nullptr;
+        if (g.owner >= 0 && g.owner < static_cast<int>(players.size()))
+            owner = players[g.owner].get();
+        if (!g.helicopter &&
+            (g.owner < 0 || !owner || !owner->named || owner->team != g.team ||
+             owner->spectator()))
+            return;
+        if (g.helicopter && owner &&
+            (!owner->named || owner->team != g.team || owner->spectator()))
+            owner = nullptr;
         const Vec3& pos = g.pos;
         if (pos.x < 0 || pos.x > 512 || pos.y < 0 || pos.y > 512 || pos.z < 0 || pos.z > 63) return;
         // The rocket's burst pays one and a half times the grenade's:
@@ -1748,14 +1755,20 @@ struct Server::Impl final : public World {
         // reach, though, is the grenade's own halved: the 1.5 hurt lands
         // inside a 12-block box, not the 24 that let a rocket fired
         // thirty blocks off reach back and eat its own thrower.
-        const float scale = g.rocket ? 1.5f : 1.0f;
+        const float scale = (g.rocket ? 1.5f : 1.0f) * g.blast_scale;
+        // scale already stretches both damage and the cutoff box. Leaving
+        // reach_scale at the rocket's own value makes blast_scale=2 exactly
+        // twice the RPG's damage and radius, not four times its radius.
         const float reach_scale = g.rocket ? 0.5f : 1.0f;
+        if (auto* helicopters = feature::Helicopters::get(*this))
+            helicopters->blast(pos, scale, reach_scale, owner);
         // The C4's bite in the blocks: the grenade's own cube
         // tripled, the hurt on the people left the grenade's.
         const float bite = g.c4 ? 3.0f : scale;
         for (auto& pp : players) {
             if (!pp || !pp->alive) continue;
-            if (pp.get() != owner && pp->team == owner->team) continue;
+            if (owner && pp.get() != owner && pp->team == owner->team)
+                continue;
             const float dmg = nade::blast_damage(&phys_map, pos, pp->body.pos,
                                                  scale, reach_scale);
             if (static_cast<int>(dmg) <= 0) continue;
@@ -1803,7 +1816,7 @@ struct Server::Impl final : public World {
         touched(removed, false);
         ByteWriter bw;
         bw.write_u8(static_cast<uint8_t>(PacketId::BlockAction));
-        bw.write_u8(static_cast<uint8_t>(owner->id));
+        bw.write_u8(static_cast<uint8_t>(owner ? owner->id : 255));
         bw.write_u8(kGrenadeDestroy);
         bw.write_i32(x);
         bw.write_i32(y);
@@ -1812,7 +1825,7 @@ struct Server::Impl final : public World {
         for (const Cell& c : ring) {
             ByteWriter cellw;
             cellw.write_u8(static_cast<uint8_t>(PacketId::BlockAction));
-            cellw.write_u8(static_cast<uint8_t>(owner->id));
+            cellw.write_u8(static_cast<uint8_t>(owner ? owner->id : 255));
             cellw.write_u8(static_cast<uint8_t>(kDestroyBlock));
             cellw.write_i32(c.x);
             cellw.write_i32(c.y);
@@ -2300,6 +2313,18 @@ struct Server::Impl final : public World {
         if (!br.can_read(2)) return;
         const int target = br.read_u8();
         const int value = br.read_u8();
+        if (target == training::helicopter::kHitPacketTarget) {
+            if (value >= kMelee || p.tool != kToolWeapon ||
+                p.gun.is_empty(world_time))
+                return;
+            if (p.gun.armory >= 0 && training::armory::kWeapons[p.gun.armory].rocket)
+                return;
+            int amount = p.gun.spec().damage[value] + gun_damage_bonus(p, p.gun.type);
+            if (p.gun.silenced) amount = (amount * 9) / 10;
+            if (auto* helicopters = feature::Helicopters::get(*this))
+                helicopters->hit_by(p, amount);
+            return;
+        }
         if (target >= kSlots || !players[target] || target == p.id) return;
         Player& victim = *players[target];
         if (!victim.alive || value > kMelee) return;

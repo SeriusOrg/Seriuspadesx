@@ -21,8 +21,10 @@
 
 #include "Player.h"
 
+#include "Client.h"
 #include "GameConstants.h"
 #include "GameMap.h"
+#include "HelicopterEntity.h"
 #include "GameMapWrapper.h"
 #include "GameProperties.h"
 #include "Grenade.h"
@@ -756,6 +758,15 @@ namespace spades {
 				float hitPlayerDist3D = 0.0F;
 				HitBodyPart hitPart = HitBodyPart::None;
 				hitTag_t hitFlag = hit_None;
+				bool hitHelicopter = false;
+				float helicopterDist2D = 0.0F;
+				Vector3 helicopterHitPos;
+				if (isLocal && !HelicopterEntity::Mounted(world, playerId)) {
+					hitHelicopter = HelicopterEntity::RayCast(
+					  world, muzzle, dir, 256.0F, helicopterHitPos);
+					if (hitHelicopter)
+						helicopterDist2D = (helicopterHitPos - muzzle).GetLength2D();
+				}
 
 				for (size_t i = 0; i < world.GetNumPlayerSlots(); i++) {
 					// TODO: This is a repeated pattern, add something like
@@ -850,7 +861,8 @@ namespace spades {
 				float hitBlockDist2D = (mapResult.hitPos - muzzle).GetLength2D();
 
 			if (mapResult.hit && hitBlockDist2D <= FOG_DISTANCE &&
-					(!hitPlayer || hitBlockDist2D < hitPlayerDist2D)) {
+					(!hitPlayer || hitBlockDist2D < hitPlayerDist2D) &&
+					(!hitHelicopter || hitBlockDist2D < helicopterDist2D)) {
 					finalHitPos = mapResult.hitPos;
 					shotEnd = "block";
 
@@ -878,6 +890,15 @@ namespace spades {
 								world.MarkBlockForRegeneration(outBlockPos);
 							}
 						}
+					}
+				} else if (hitHelicopter &&
+				           (!mapResult.hit || hitBlockDist2D >= helicopterDist2D) &&
+				           (!hitPlayer || helicopterDist2D < hitPlayerDist2D)) {
+					finalHitPos = helicopterHitPos;
+					shotEnd = "helicopter";
+					if (listener) {
+						if (auto* client = dynamic_cast<Client*>(listener))
+							client->BulletHitHelicopter(finalHitPos, *this);
 					}
 				} else if (hitPlayer) {
 					finalHitPos = muzzle + dir * hitPlayerDist3D;

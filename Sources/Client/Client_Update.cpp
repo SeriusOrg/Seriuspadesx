@@ -55,6 +55,7 @@
 #include "GameMap.h"
 #include "Grenade.h"
 #include "Stalkah.h"
+#include <Training/HelicopterFlight.h>
 #include "Weapon.h"
 #include "World.h"
 
@@ -2073,6 +2074,40 @@ namespace spades {
 					param.pitch = 0.9F + SampleRandomFloat() * 0.2F;
 					c = audioDevice->RegisterSound(SampleRandomElement(snds));
 					audioDevice->Play(c.GetPointerOrNull(), shiftedHitPos, param);
+				}
+			}
+		}
+
+		void Client::BulletHitHelicopter(Vector3 hitPos, spades::client::Player& by) {
+			SPADES_MARK_FUNCTION();
+
+			const bool byLocalPlayer = by.IsLocalPlayer();
+			if (byLocalPlayer) {
+				activeNet->SendHit(::training::helicopter::kHitPacketTarget, HitTypeTorso);
+				weaponStats.hits[by.GetWeaponType()]++;
+				hitFeedbackIconState = 1.0F;
+				hitFeedbackFriendly = false;
+				VRPulse(VRToolHand(), 0.3F, 0.025F);
+			}
+
+			if (!IsMuted()) {
+				static constexpr std::array<const char*, 4> snds = {
+				  "Sounds/Weapons/Impacts/Ricochet1.opus", "Sounds/Weapons/Impacts/Ricochet2.opus",
+				  "Sounds/Weapons/Impacts/Ricochet3.opus", "Sounds/Weapons/Impacts/Ricochet4.opus"
+				};
+				Handle<IAudioChunk> c = audioDevice->RegisterSound(SampleRandomElement(snds));
+				AudioParam param;
+				param.volume = 2.0F;
+				param.pitch = 0.9F + SampleRandomFloat() * 0.2F;
+				if (c.GetPointerOrNull())
+					audioDevice->Play(c.GetPointerOrNull(), hitPos, param);
+
+				if (byLocalPlayer) {
+					c = audioDevice->RegisterSound("Sounds/Feedback/HitFeedback.opus");
+					param = AudioParam();
+					param.volume = cg_hitFeedbackSoundGain;
+					if (c.GetPointerOrNull())
+						audioDevice->PlayLocal(c.GetPointerOrNull(), param);
 				}
 			}
 		}

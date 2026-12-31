@@ -21,6 +21,7 @@
 #include "Stalkah.h"
 
 #include <chrono>
+#include <cmath>
 #include <unordered_map>
 #include <utility>
 
@@ -45,6 +46,7 @@
 #include "NetClient.h"
 #include "Player.h"
 #include "SmokeSpriteEntity.h"
+#include "Tracer.h"
 #include "Weapon.h"
 #include "World.h"
 
@@ -55,6 +57,8 @@ namespace spades {
 		namespace {
 			constexpr int kZtalkahSubCorpseBindings = 10;
 			constexpr int kZtalkahSubHelicopterState = 11;
+			constexpr int kZtalkahSubHelicopterShot = 12;
+			constexpr int kZtalkahSubHelicopterExplosion = 13;
 
 			// The mines' two ledgers, keyed by each plate's own
 			// pointer: the fuse each read the frame before, the
@@ -719,6 +723,33 @@ namespace spades {
 				return;
 			}
 			HelicopterEntity::ApplySnapshot(*c, state);
+		} else if (sub == kZtalkahSubHelicopterShot) {
+			if (r.GetNumRemainingBytes() < 28)
+				return;
+			const Vector3 origin = r.ReadVector3();
+			const Vector3 end = r.ReadVector3();
+			const float soundRadius = r.ReadFloat();
+			c->RegisterMinimapSound(origin, soundRadius);
+			HelicopterEntity::ApplyMinigunRecoil(*c);
+			c->AddLocalEntity(stmp::make_unique<Tracer>(*c, origin, end, 360.0F, false));
+			if (!c->IsMuted()) {
+				Handle<IAudioChunk> shot = c->audioDevice->RegisterSound(
+				  "Sounds/Weapons/SMG/V2Third1.opus");
+				AudioParam param;
+				param.volume = 3.0F;
+				param.referenceDistance = 8.0F;
+				if (shot.GetPointerOrNull())
+					c->audioDevice->Play(shot.GetPointerOrNull(), origin, param);
+			}
+		} else if (sub == kZtalkahSubHelicopterExplosion) {
+			if (r.GetNumRemainingBytes() < 16)
+				return;
+			const Vector3 pos = r.ReadVector3();
+			const float radiusScale = r.ReadFloat();
+			if (!std::isfinite(pos.x) || !std::isfinite(pos.y) ||
+			    !std::isfinite(pos.z) || !std::isfinite(radiusScale))
+				return;
+			HelicopterEntity::Explode(*c, pos, radiusScale);
 		} else if (sub == kZtalkahSubCorpseBindings) {
 			const std::size_t from = r.GetPosition();
 			const std::uint8_t *body =
@@ -802,19 +833,21 @@ namespace spades {
 			// collective/cyclic input and the pilot's facing; never PositionData.
 			Weapon& weapon = player.GetWeapon();
 			PlayerInput inp = c.playerInput;
-			inp.sprint = false;
 			inp.sneak = false;
+			WeaponInput winp = c.weapInput;
 			player.SetInput(inp);
-			player.SetWeaponInput(WeaponInput());
+			player.SetWeaponInput(winp);
 			player.SetTool(Player::ToolFists);
 			weapon.AbortReload();
-			c.aimingDownSight = false;
+			c.aimingDownSight = winp.secondary;
 			c.reloadKeyPressed = false;
 			player.SetBlockCursorDragging(false);
-			if (c.activeNet)
+			if (c.activeNet) {
 				c.activeNet->SendPlayerInput(inp);
+				c.activeNet->SendWeaponInput(winp);
+			}
 
-			Vector3 front = player.GetFront();
+			const Vector3 front = HelicopterEntity::AimDirection(c, player);
 			if (c.activeNet && front != c.lastFrontSent &&
 			    c.time - c.lastOriSentTime > 1.0F / 120.0F) {
 				c.lastOriSentTime = c.time;

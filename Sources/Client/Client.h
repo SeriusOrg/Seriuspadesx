@@ -1684,6 +1684,7 @@ namespace spades {
 			// the plate's place and pays the burst itself.
 			void LocalPlayerShotMine(Vector3 pos) override;
 			void AddBulletTracer(Player& player, Vector3 muzzlePos, Vector3 hitPos) override;
+			void BulletHitHelicopter(Vector3 hitPos, Player& by);
 			void GrenadeExploded(const Grenade&) override;
 			void GrenadeBounced(const Grenade&) override;
 			void GrenadeDroppedIntoWater(const Grenade&) override;

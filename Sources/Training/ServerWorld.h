@@ -922,6 +922,10 @@ struct Grenade {
     // going - dug or burst away - trips the plate the same
     // tick. Negative: no seat the map vouches for.
     int seat_x = -1, seat_y = -1, seat_z = -1;
+    // New fields stay last so every older aggregate initializer keeps its
+    // original meaning. Ordinary grenades retain a unit blast multiplier.
+    bool helicopter = false; // Mi-24V destruction: amplified RPG-style blast
+    float blast_scale = 1.0F;
 };
 
 // One price the store's host changed from the default, by the item's

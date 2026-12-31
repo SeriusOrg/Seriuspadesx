@@ -1,7 +1,7 @@
 /*
  Copyright (c) 2026 Simon Laik
 
- Client rendering and seat placement for STALKAH's Ztalkah helicopter.
+ Client rendering, camera and effects for STALKAH's Ztalkah Mi-24V.
  The server snapshot is authoritative; this entity only interpolates it.
  */
 #pragma once
@@ -21,6 +21,7 @@ class Client;
 class IModel;
 class Player;
 class World;
+struct SceneDefinition;
 
 struct ServerHelicopterState {
 	bool present = false;
@@ -29,28 +30,49 @@ struct ServerHelicopterState {
 	float yaw = 0.0F;
 	float rotor = 0.0F;
 	std::array<int, 2> seats{-1, -1};
+	float clearance = 0.0F;
+	float gear = 0.0F;
+	float health = 600.0F;
+	float rotorAngle = 0.0F;
+	float tailRotorAngle = 0.0F;
+	float yawRate = 0.0F;
+	int minigunAmmo = 0;
+	int minigunReserve = 0;
+	bool reloading = false;
 };
 
 class HelicopterEntity : public ILocalEntity {
 	Client& client;
 	Handle<IModel> fuselage;
 	Handle<IModel> rotorModel;
+	Handle<IModel> tailRotorModel;
+	Handle<IModel> gearModel;
 	Vector3 position{};
 	Vector3 targetPosition{};
+	Vector3 velocity{};
 	float yaw = 0.0F;
 	float targetYaw = 0.0F;
+	float yawRate = 0.0F;
 	float rotor = 0.0F;
 	float targetRotor = 0.0F;
 	float rotorAngle = 0.0F;
+	float tailRotorAngle = 0.0F;
+	float clearance = 0.0F;
+	float gear = 0.0F;
+	float targetGear = 0.0F;
+	float health = 600.0F;
 	std::array<int, 2> seats{-1, -1};
 	bool initialized = false;
 	bool dead = false;
+	float effectTimer = 0.0F;
+	float beepTimer = 0.0F;
 
 	static HelicopterEntity*& Current();
 	void Apply(const ServerHelicopterState& state);
 	void ApplyOccupants();
 	Vector3 SeatPosition(int seat) const;
 	float BodyDistance(const Vector3& at) const;
+	void UpdateEffects(float dt);
 
 public:
 	explicit HelicopterEntity(Client& client);
@@ -62,13 +84,17 @@ public:
 	static bool ParseSnapshotBody(const std::uint8_t* body, std::size_t size,
 	                              ServerHelicopterState& state);
 	static void ApplySnapshot(Client& client, const ServerHelicopterState& state);
-	// Returns the seat offered by the pie menu when the local player is close
-	// enough and the aim ray hits the helicopter's oriented collision box.
 	static int AimedSeat(Client& client, const Vector3& eye, const Vector3& front);
 	static bool Mounted(Client& client, int playerId);
 	static bool Mounted(World& world, int playerId);
 	static bool LocalPlayerMounted(Client& client);
-	static constexpr float kAimReach = 8.0F;
+	static Vector3 AimDirection(Client& client, Player& player);
+	static void ApplyMinigunRecoil(Client& client);
+	static bool RayCast(World& world, const Vector3& origin, const Vector3& dir,
+	                    float reach, Vector3& hitPos);
+	static void ApplyCamera(Client& client, SceneDefinition& def);
+	static void Explode(Client& client, const Vector3& pos, float radiusScale);
+	static constexpr float kAimReach = 14.0F;
 };
 
 } // namespace client
