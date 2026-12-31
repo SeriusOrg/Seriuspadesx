@@ -2180,12 +2180,33 @@ struct Server::Impl final : public World {
                 if (ztalkah_mode() && containers)
                     containers->resync_worn_reserve(p.id);
                 const bool was_reloading = p.gun.reloading;
+                const int ammo_before = p.gun.get_ammo(now);
                 p.gun.reload(now);
-                if (ztalkah_mode())
-                    log("reload word id=%d stock=%d ammo=%d clip=%d slow=%d reloading %d->%d",
-                        p.id, p.gun.stock, p.gun.get_ammo(now),
-                        p.gun.spec().clip, p.gun.spec().slow ? 1 : 0,
-                        was_reloading ? 1 : 0, p.gun.reloading ? 1 : 0);
+                if (ztalkah_mode()) {
+                    // Name the refusing branch: the counts alone cannot
+                    // tell a full clip from an empty pouch.
+                    const char* why = "started";
+                    if (!p.gun.reloading) {
+                        if (was_reloading) why = "already-reloading";
+                        else if (!p.gun.stock) why = "no-stock";
+                        else if (ammo_before >= p.gun.spec().clip)
+                            why = "clip-full";
+                        else if (p.gun.spec().slow && p.gun.shoot &&
+                                 ammo_before > 0)
+                            why = "slow-trigger-held";
+                        else why = "unknown";
+                    }
+                    log("reload word id=%d stock=%d ammo=%d clip=%d slow=%d reloading %d->%d why=%s",
+                        p.id, p.gun.stock, ammo_before, p.gun.spec().clip,
+                        p.gun.spec().slow ? 1 : 0,
+                        was_reloading ? 1 : 0, p.gun.reloading ? 1 : 0, why);
+                    // A refused reload is answered at once: the owner's
+                    // client started its animation optimistically and
+                    // would otherwise hang until the answer timeout; the
+                    // word aborts it and resyncs the HUD's true counts.
+                    if (!p.gun.reloading && !was_reloading)
+                        send_gun_state(p);
+                }
                 ByteWriter bw;
                 bw.write_u8(static_cast<uint8_t>(PacketId::WeaponReload));
                 bw.write_u8(static_cast<uint8_t>(p.id));

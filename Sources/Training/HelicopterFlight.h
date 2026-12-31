@@ -111,6 +111,45 @@ constexpr float kRotorLiftVoxels = 8.0F;
 // 90 rad/s.
 constexpr float kMinigunSpinSpeed = 180.0F;
 
+// The nose mount in world space, in the same yaw-about-the-mast frame
+// the client renderer builds in Render3D (the hull holds level while
+// the pilot sights in, so tilt is zero there):
+//   world = pos + mastXY + Rz(yaw+pi) * (mountLocal - mastXY),
+// with mountLocal = (-kMinigunMountForward, 0, kMinigunMountZ). Rz(yaw+pi)
+// maps local -X to (cos yaw, sin yaw), so this reduces to
+//   pos + fwd*(kMinigunMountForward + mast) + (mast, 0, kMinigunMountZ).
+// The server's tracer origin and the client's rendered gun then share
+// the exact same mount point.
+template <class V>
+inline V MinigunMountWorld(const V& pos, float yaw) {
+	const float fx = std::cos(yaw), fy = std::sin(yaw);
+	const float mast = kRotorForwardVoxels * kModelScale;
+	const float eff = kMinigunMountForward + mast;
+	V out;
+	out.x = pos.x + fx * eff + mast;
+	out.y = pos.y + fy * eff;
+	out.z = pos.z + kMinigunMountZ;
+	return out;
+}
+
+// The sighted aim camera's origin in world space, mirroring the client's
+// ApplyCamera in aim mode (cg_heliAimBack -6, cg_heliAimUp -4,
+// cg_heliAimSide 0): kAimSightForward blocks ahead of the pivot along the
+// hull forward, and (kRotorHeight - kAimSightDown) above it (world Z
+// grows down). The crosshair is this camera's forward ray, so the shot's
+// impact is cast from here along the aim, not from the muzzle.
+constexpr float kAimSightForward = 6.0F;
+constexpr float kAimSightDown = 4.0F;
+template <class V>
+inline V AimSightOrigin(const V& pos, float yaw) {
+	const float fx = std::cos(yaw), fy = std::sin(yaw);
+	V out;
+	out.x = pos.x + fx * kAimSightForward;
+	out.y = pos.y + fy * kAimSightForward;
+	out.z = pos.z - kRotorHeight + kAimSightDown;
+	return out;
+}
+
 // B-8V20 rocket pods under the outer wings, in body voxels before
 // kModelScale. Read off Mi24V-Body.kv6 (V7) itself, not guessed: the two
 // pod clusters sit at file y 8..16 and 80..88 (centres 12 and 84), their

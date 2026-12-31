@@ -107,7 +107,12 @@ private:
     void damage(float amount, Player* attacker, const Vec3* fxAt = nullptr);
     void queue_explosion();
     void update_minigun(Player& pilot);
-    void fire_minigun(Player& pilot, const Vec3& origin, const Vec3& dir);
+    // muzzle: the rendered barrel tip, where the tracer and the flash
+    // start; sight: the aim camera's origin, whose forward ray is the
+    // crosshair - the impact, the block bite and the victim search all
+    // run along it.
+    void fire_minigun(Player& pilot, const Vec3& muzzle, const Vec3& sight,
+                      const Vec3& dir);
     void update_rockets(Player& pilot);
     void fire_rocket(Player& pilot, int side);
     void broadcast_shot(const Vec3& origin, const Vec3& end, float soundRadius);

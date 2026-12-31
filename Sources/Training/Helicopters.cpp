@@ -598,15 +598,19 @@ void Helicopters::broadcast_contact(const Vec3& pos) {
     }
 }
 
-void Helicopters::fire_minigun(Player& pilot, const Vec3& origin, const Vec3& dir) {
+void Helicopters::fire_minigun(Player& pilot, const Vec3& muzzle,
+                               const Vec3& sight, const Vec3& dir) {
     const auto& spec = training::armory::Spec(minigun_weapon, 5);
-    const float reach = StraightMapReach(w.map, origin, dir, 256.0F);
-    Vec3 end = Add(origin, Mul(dir, reach));
+    // The impact follows the crosshair: the ray is cast from the sighted
+    // camera's origin, not from the muzzle (the muzzle's parallel ray
+    // would land off the crosshair by the camera-to-muzzle offset).
+    const float reach = StraightMapReach(w.map, sight, dir, 256.0F);
+    Vec3 end = Add(sight, Mul(dir, reach));
 
     // The round bites the block it lands on, like any live gun: a
     // sub-reach raycast means the tracer stopped on solid ground.
     if (reach < 256.0F) {
-        const Vec3 hitAt = Add(origin, Mul(dir, reach + 0.1F));
+        const Vec3 hitAt = Add(sight, Mul(dir, reach + 0.1F));
         const int bx = static_cast<int>(std::floor(hitAt.x));
         const int by = static_cast<int>(std::floor(hitAt.y));
         const int bz = static_cast<int>(std::floor(hitAt.z));
@@ -630,23 +634,25 @@ void Helicopters::fire_minigun(Player& pilot, const Vec3& origin, const Vec3& di
     for (auto& pp : w.players) {
         if (!pp || !pp->alive || pp.get() == &pilot || mounted(pp->id)) continue;
         const Vec3 centre{pp->body.pos.x, pp->body.pos.y, pp->body.pos.z - 1.0F};
-        const Vec3 relative = Sub(centre, origin);
+        const Vec3 relative = Sub(centre, sight);
         const float along = Dot(relative, dir);
         if (along <= 0.0F || along >= victimAlong) continue;
-        const Vec3 closest = Add(origin, Mul(dir, along));
+        const Vec3 closest = Add(sight, Mul(dir, along));
         const Vec3 delta = Sub(centre, closest);
         if (Dot(delta, delta) > 0.85F * 0.85F) continue;
         victim = pp.get();
         victimAlong = along;
     }
     if (victim) {
-        end = Add(origin, Mul(dir, victimAlong));
+        end = Add(sight, Mul(dir, victimAlong));
         int amount = spec.damage[kTorso];
         if (w.containers)
             amount = w.containers->absorb(victim->id, amount, kTorso);
         w.hit(*victim, amount, &pilot, kWeaponKill);
     }
-    broadcast_shot(origin, end, spec.sound_radius);
+    // The tracer runs from the rendered barrel tip to the crosshair's
+    // impact, so it converges on the viseur on screen.
+    broadcast_shot(muzzle, end, spec.sound_radius);
 }
 
 void Helicopters::update_minigun(Player& pilot) {
@@ -674,13 +680,21 @@ void Helicopters::update_minigun(Player& pilot) {
     // Near the ground (under 10 blocks of clearance) the gun may not be
     // aimed into the terrain: the shot is pinned to the horizon as well.
     dir = heli::ClampAimAboveGround(dir, state.clearance);
-    // The muzzle is the barrel tip of the nose-mounted gun: mount point
-    // plus the gun's own length along the aim, so tracers and block
-    // damage start exactly where the rendered barrel ends.
-    const Vec3 origin{state.x + fx * heli::kMinigunMountForward + dir.x * heli::kMinigunLength,
-                      state.y + fy * heli::kMinigunMountForward + dir.y * heli::kMinigunLength,
-                      state.z + heli::kMinigunMountZ};
-    fire_minigun(pilot, origin, dir);
+    // The muzzle is the barrel tip of the nose-mounted gun: the mount in
+    // the same yaw-about-the-mast frame the client renders (shared
+    // helper), plus the gun's own barrel length along the aim on all
+    // three axes, so the tracer and the flash start exactly where the
+    // rendered barrel ends.
+    const Vec3 pos{state.x, state.y, state.z};
+    const Vec3 mount = heli::MinigunMountWorld(pos, state.yaw);
+    const Vec3 muzzle{mount.x + dir.x * heli::kMinigunLength,
+                      mount.y + dir.y * heli::kMinigunLength,
+                      mount.z + dir.z * heli::kMinigunLength};
+    // The impact follows the crosshair: the sighted camera's own ray,
+    // cast from the aim camera's origin (shared helper, ApplyCamera's
+    // aim-mode offsets), so the tracer converges on the viseur.
+    const Vec3 sight = heli::AimSightOrigin(pos, state.yaw);
+    fire_minigun(pilot, muzzle, sight, dir);
     next_shot = now + spec.delay;
 }
 
