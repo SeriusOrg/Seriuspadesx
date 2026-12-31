@@ -36,8 +36,8 @@ namespace client {
 namespace {
 namespace heli = ::training::helicopter;
 constexpr float kPi = 3.14159265358979323846F;
-// Visual bank limit: 30% of a right angle, applied around the body CG.
-constexpr float kMaxTilt = 0.30F * (kPi * 0.5F);
+// Visual bank limit: 35% of a right angle, applied around the body CG.
+constexpr float kMaxTilt = 0.35F * (kPi * 0.5F);
 constexpr float kTiltResponse = kMaxTilt * 2.5F;
 constexpr float kWobbleXY = 0.035F;
 constexpr float kWobbleZ = 0.020F;
@@ -197,8 +197,11 @@ bool HelicopterEntity::Update(float dt) {
 	const float sideSpeed = velocity.x * rx + velocity.y * ry;
 	const float maxForward = 5.0F * heli::kSprintScale;
 	const float maxSide = 3.0F * heli::kSprintScale;
-	const float targetPitch = heli::Clamp(-forwardSpeed / maxForward, -1.0F, 1.0F) * kMaxTilt;
-	const float targetRoll = heli::Clamp(sideSpeed / maxSide, -1.0F, 1.0F) * kMaxTilt;
+	// The model's nose is local -X and its roof local -Z, so pitching the
+	// roof toward the nose takes a positive rotation about local Y, and
+	// rolling the roof toward local -Y (world right) a negative one about X.
+	const float targetPitch = heli::Clamp(forwardSpeed / maxForward, -1.0F, 1.0F) * kMaxTilt;
+	const float targetRoll = heli::Clamp(-sideSpeed / maxSide, -1.0F, 1.0F) * kMaxTilt;
 	tiltPitch = heli::Approach(tiltPitch, targetPitch, kTiltResponse * dt);
 	tiltRoll = heli::Approach(tiltRoll, targetRoll, kTiltResponse * dt);
 
@@ -330,8 +333,10 @@ void HelicopterEntity::Render3D() {
 	const Vector3 renderPos = position + wobble;
 	// Rotate around the body CG: middle of the hull, below the rotor mast.
 	const Vector3 cgOffset = MakeVector3(0.0F, 0.0F, -heli::kHeight * 0.5F);
-	const Matrix4 tilt = Matrix4::Rotate(MakeVector3(1.0F, 0.0F, 0.0F), tiltPitch) *
-	  Matrix4::Rotate(MakeVector3(0.0F, 1.0F, 0.0F), tiltRoll);
+	// Local axes: nose is -X, roof is -Z, so pitch runs about local Y and roll
+	// about local X (swapping them made forward flight bank to the right).
+	const Matrix4 tilt = Matrix4::Rotate(MakeVector3(0.0F, 1.0F, 0.0F), tiltPitch) *
+	  Matrix4::Rotate(MakeVector3(1.0F, 0.0F, 0.0F), tiltRoll);
 	const Matrix4 frame = Matrix4::Translate(renderPos) *
 	  Matrix4::Translate(cgOffset) *
 	  Matrix4::Rotate(MakeVector3(0.0F, 0.0F, 1.0F), yaw + kPi) *
