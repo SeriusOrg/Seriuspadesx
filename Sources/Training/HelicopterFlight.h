@@ -61,6 +61,8 @@ constexpr float kLowClearance = 5.0F; // low-altitude speed limit starts here
 constexpr float kNoTurnClearance = 3.0F; // below this the hull cannot yaw
 constexpr float kBurnDrainPerSecond = 15.0F; // HP/s drained while burning (critical)
 constexpr float kForcedDescentHealth = 400.0F; // at or below, the hull sinks at minimum speed
+constexpr float kClimbSpeed = 2.5F * 1.45F;   // 3.625 blocks/s collective climb (+45%)
+constexpr float kDescentSpeed = 3.0F * 1.45F; // 4.35 blocks/s collective descent (+45%)
 constexpr float kCruiseScale = 3.0F;
 constexpr float kSprintScale = 15.0F; // max speed = 15x the minimum speeds
 constexpr float kAccelerationSeconds = 5.0F;
@@ -373,7 +375,7 @@ inline void UpdateVelocity(State& s, const Input& input, bool moving, float dt) 
 	float lift = input.lift;
 	if (s.health <= kCriticalHealth)
 		lift = std::min(lift, 0.0F);
-	const float liftBase = lift >= 0.0F ? 2.5F : 3.0F;
+	const float liftBase = lift >= 0.0F ? kClimbSpeed : kDescentSpeed;
 	const float liftSpeed = liftBase * s.speedScale;
 	float targetVx = 0.0F, targetVy = 0.0F, targetVz = 0.0F;
 	if (input.piloted) {
@@ -381,7 +383,7 @@ inline void UpdateVelocity(State& s, const Input& input, bool moving, float dt) 
 		targetVy = fy * input.forward * forwardSpeed + ry * input.strafe * strafeSpeed;
 		targetVz = -lift * liftSpeed; // game Z grows downward
 		if (s.health <= kForcedDescentHealth)
-			targetVz = 3.0F; // minimum descent speed (scale 1.0)
+			targetVz = kDescentSpeed; // minimum descent speed (scale 1.0)
 	} else {
 		s.vz = std::min(s.vz + 8.0F * dt, 8.0F); // unoccupied aircraft settles
 	}
@@ -402,7 +404,7 @@ inline void UpdateVelocity(State& s, const Input& input, bool moving, float dt) 
 		float sideVelocity = Clamp(s.vx * rx + s.vy * ry, -3.0F, 3.0F);
 		s.vx = fx * forwardVelocity + rx * sideVelocity;
 		s.vy = fy * forwardVelocity + ry * sideVelocity;
-		s.vz = Clamp(s.vz, -2.5F, 3.0F);
+		s.vz = Clamp(s.vz, -kClimbSpeed, kDescentSpeed);
 	}
 }
 

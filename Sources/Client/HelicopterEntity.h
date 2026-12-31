@@ -114,6 +114,7 @@ public:
 	static Vector3 AimDirection(Client& client, Player& player);
 	static bool RayCast(World& world, const Vector3& origin, const Vector3& dir,
 	                    float reach, Vector3& hitPos);
+	static bool PointOnHull(World& world, const Vector3& at);
 	static bool RayCastShot(World& world, int playerId, const Vector3& muzzle,
 	                        const Vector3& dir, float& dist2D, Vector3& hitPos);
 	static void NotifyShotHit(IWorldListener* listener, Player& shooter,

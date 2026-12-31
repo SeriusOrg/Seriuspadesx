@@ -272,15 +272,17 @@ bool Helicopters::move_collided(float oldX, float oldY, float oldZ) {
                         state.vy = 0.0F;
                     }
                 } else {
-                    // Vertical contacts (belly or rotor on terrain) are rubbing:
-                    // they spark and damage at the fixed ground-rub rate. A soft
-                    // touchdown (|vz| small) stays free, absorbed by the gear.
+                    // Vertical contacts (belly or rotor on terrain) spark; a hard
+                    // one (|vz| > 0.35) counts as a crash whose damage scales with
+                    // the impact speed. A soft touchdown stays free, absorbed by
+                    // the gear.
                     state.z = previous;
                     if (std::fabs(state.vz) > 0.35F) {
                         contact_pos = Vec3{state.x, state.y,
                                            state.z - heli::kHeight * 0.5F};
                         contact_valid = true;
                         rub_dps = heli::kGroundRubDamagePerSecond;
+                        scraped = true;
                     }
                     state.vz = 0.0F;
                 }
@@ -966,10 +968,6 @@ void Helicopters::on_tick(Host&) {
     }
 
     const float oldX = state.x, oldY = state.y, oldZ = state.z;
-    // Speed before the collision response zeroes it: contact damage is
-    // proportional to how fast the hull was rubbing.
-    const float preSpeed = std::sqrt(state.vx * state.vx + state.vy * state.vy +
-                                      state.vz * state.vz);
     heli::Step(state, input, dt);
     // The burn drain inside Step can bring the hull to zero HP with no
     // attacker at all: the wreck must explode, not settle on the ground.
@@ -977,6 +975,13 @@ void Helicopters::on_tick(Host&) {
         queue_explosion();
         return;
     }
+    // Speed that actually carried the hull into this tick's contact: read it
+    // AFTER Step but BEFORE move_collided zeroes the blocked axis. Reading it
+    // before Step used last tick's post-collision speed (~0 on a sustained
+    // scrape), so contact damage stayed pinned at the 500 HP/s floor instead
+    // of scaling up to 1900 HP/s with the impact speed.
+    const float preSpeed = std::sqrt(state.vx * state.vx + state.vy * state.vy +
+                                      state.vz * state.vz);
     const bool scraped = move_collided(oldX, oldY, oldZ);
     const float dps = scraped ? heli::ContactDamagePerSecond(preSpeed) : rub_dps;
     if (dps > 0.0F)

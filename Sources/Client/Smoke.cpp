@@ -430,14 +430,19 @@ namespace spades {
 					}
 				}
 				if (World* world = client.GetWorld()) {
-					Vector3 hullHit;
-					if (HelicopterEntity::RayCast(*world, prevPos, stepVec / step,
-					                              step, hullHit)) {
-						const float d = (hullHit - prevPos).GetLength();
-						if (!hasHit || d < bestDist) {
-							bestHit = hullHit;
-							bestDist = d;
-							hasHit = true;
+					// A rocket spawned on the airframe itself (the helicopter's
+					// own wing pods) must not burst on that airframe at launch:
+					// skip the hull test while the step starts on the hull.
+					if (!HelicopterEntity::PointOnHull(*world, prevPos)) {
+						Vector3 hullHit;
+						if (HelicopterEntity::RayCast(*world, prevPos, stepVec / step,
+						                              step, hullHit)) {
+							const float d = (hullHit - prevPos).GetLength();
+							if (!hasHit || d < bestDist) {
+								bestHit = hullHit;
+								bestDist = d;
+								hasHit = true;
+							}
 						}
 					}
 				}

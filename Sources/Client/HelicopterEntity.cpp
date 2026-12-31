@@ -640,6 +640,20 @@ bool HelicopterEntity::RayCast(World& world, const Vector3& origin,
 	return found;
 }
 
+bool HelicopterEntity::PointOnHull(World& world, const Vector3& at) {
+	HelicopterEntity* entity = Current();
+	if (!entity || entity->client.GetWorld() != &world || entity->dead ||
+	    !entity->initialized || !heli::Finite(at))
+		return false;
+	if (entity->BodyDistance(at) <= 0.6F)
+		return true;
+	// Main-rotor disk, mirroring the server's grenade_hits.
+	const float dx = at.x - entity->position.x, dy = at.y - entity->position.y;
+	const float dz = at.z - (entity->position.z - heli::kRotorHeight);
+	return dx * dx + dy * dy <= heli::kRotorRadius * heli::kRotorRadius &&
+	       std::fabs(dz) <= heli::kRotorHalfThickness + 0.3F;
+}
+
 bool HelicopterEntity::RayCastShot(World& world, int playerId, const Vector3& muzzle,
                                     const Vector3& dir, float& dist2D, Vector3& hitPos) {
 	if (Mounted(world, playerId))
@@ -907,7 +921,14 @@ void HelicopterEntity::ApplyCamera(Client& client, SceneDefinition& def) {
 		}
 	}
 
-	const Vector3 front = AimDirection(client, local);
+	Vector3 front = AimDirection(client, local);
+	if (aiming) {
+		// Same flight-line clamps as the rendered barrel (Render3D) and the
+		// server's fire line: never above the hull's own horizon, and below
+		// kAimGroundClearance the sight camera is pinned to the horizon too.
+		front = heli::ClampAimAboveGround(heli::ClampAimAtHorizon(front),
+		                                  entity->clearance);
+	}
 	Vector3 viewRight = -Vector3::Cross(MakeVector3(0.0F, 0.0F, -1.0F), front);
 	if (viewRight.GetSquaredLength() < 0.000001F)
 		viewRight = right;
