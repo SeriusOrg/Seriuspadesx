@@ -150,7 +150,7 @@ float HelicopterEntity::BodyDistance(const Vector3& at) const {
 bool HelicopterEntity::PushBodyOut(World& world, Vector3& pos) {
 	(void)world;
 	HelicopterEntity* self = Current();
-	if (!self || !self->present)
+	if (!self || self->dead || !self->initialized)
 		return false;
 	constexpr float kPlayerRadius = 0.45F; // the server's own
 	const float fx = std::cos(self->yaw), fy = std::sin(self->yaw);
@@ -499,6 +499,7 @@ void HelicopterEntity::Render3D() {
 				const Vector3 f = pilot->GetFront();
 				if (f.GetSquaredLength() > 0.000001F)
 					gFwd = f.Normalize();
+			}
 			}
 		}
 		// The rendered barrel follows the server's fire line: never
