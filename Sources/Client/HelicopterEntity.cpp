@@ -26,7 +26,7 @@ DEFINE_SPADES_SETTING(cg_heliCamUp, "5");
 DEFINE_SPADES_SETTING(cg_heliCamSide, "0");
 DEFINE_SPADES_SETTING(cg_heliCamPitch, "0");
 DEFINE_SPADES_SETTING(cg_heliAimBack, "-5");
-DEFINE_SPADES_SETTING(cg_heliAimUp, "-2");
+DEFINE_SPADES_SETTING(cg_heliAimUp, "-4");
 DEFINE_SPADES_SETTING(cg_heliAimSide, "0");
 DEFINE_SPADES_SETTING(cg_heliAimPitch, "0");
 SPADES_SETTING(cg_hitFeedbackSoundGain);
@@ -86,6 +86,21 @@ HelicopterEntity::HelicopterEntity(Client& client) : client(client) {
 		  "Models/Vehicules/Mi24V-Gear.kv6");
 	} catch (const std::exception& ex) {
 		SPLog("Mi-24V model unavailable: %s", ex.what());
+	}
+	// The nose-mounted minigun is the armory's own M134 pak model; the
+	// barrels ride their own model when the pak carries one (the same
+	// split the level-3 tower-defense turret uses).
+	try {
+		minigunModel = client.GetRenderer().RegisterModel(
+		  "Armory/SMG-M134Minigun-SeriusSim/Models/Weapons/SMG/Weapon.kv6");
+	} catch (const std::exception& ex) {
+		SPLog("Mi-24V minigun model unavailable: %s", ex.what());
+	}
+	try {
+		minigunBarrelsModel = client.GetRenderer().RegisterModel(
+		  "Armory/SMG-M134Minigun-SeriusSim/Models/Weapons/SMG/WeaponBarrels.kv6");
+	} catch (const std::exception& ex) {
+		minigunBarrelsModel = Handle<IModel>();
 	}
 	try {
 		IAudioDevice& audio = client.GetAudioDevice();
@@ -221,6 +236,18 @@ bool HelicopterEntity::Update(float dt) {
 		if (wobble.GetSquaredLength() < 0.000001F)
 			wobble = wobbleTarget;
 	}
+
+	// The nose minigun's barrels spin while the pilot holds the trigger.
+	minigunFireTimer = std::max(0.0F, minigunFireTimer - dt);
+	World* world = client.GetWorld();
+	if (world) {
+		auto lp = world->GetLocalPlayer();
+		if (lp && seats[0] == static_cast<int>(lp->GetId()) && lp->IsAlive() &&
+		    lp->GetWeaponInput().primary)
+			minigunFireTimer = 0.30F;
+	}
+	if (minigunFireTimer > 0.0F)
+		minigunSpin = heli::WrapAngle(minigunSpin + dt * 45.0F);
 
 	ApplyOccupants();
 	UpdateEffects(dt);
@@ -373,6 +400,55 @@ void HelicopterEntity::Render3D() {
 			param.matrix = base * Matrix4::Translate(MakeVector3(offset[0], offset[1],
 			  offset[2] - heli::kGearRetractVoxels * gear));
 			client.GetRenderer().RenderModel(*gearModel, param);
+		}
+	}
+
+	// Nose-mounted minigun: the armory's own M134, body flipped so its
+	// underside faces up, aimed where the pilot points (the server fires
+	// along the pilot's orientation, so GetFront() is the shared aim).
+	if (minigunModel.GetPointerOrNull()) {
+		const Vector3 mountLocal = MakeVector3(
+		  -(heli::kCollisionOffset + heli::kHalfLength) + 0.9F, 0.0F, -1.8F);
+		const Vector3 mountWorld = frame * mountLocal;
+		Vector3 gFwd = MakeVector3(-std::cos(yaw), -std::sin(yaw), 0.0F);
+		World* world = client.GetWorld();
+		if (world && seats[0] >= 0) {
+			auto pilot = world->GetPlayer(static_cast<unsigned int>(seats[0]));
+			if (pilot) {
+				const Vector3 f = pilot->GetFront();
+				if (f.GetSquaredLength() > 0.000001F)
+					gFwd = f.Normalize();
+			}
+		}
+		const Vector3 ref = std::fabs(gFwd.z) > 0.999F
+		                  ? MakeVector3(0.0F, 1.0F, 0.0F)
+		                  : MakeVector3(0.0F, 0.0F, 1.0F);
+		const Vector3 gRight = Vector3::Cross(gFwd, ref).Normalize();
+		const Vector3 gUp = Vector3::Cross(gRight, gFwd).Normalize();
+		// Weapon kv6: muzzle along local +Y, underside along local +Z (the
+		// thrown gun renders FromAxis(-right, front, -up)), so mapping Z to
+		// world-up already shows the body flipped, underside to the sky.
+		const AABB3 bounds = minigunModel->GetBoundingBox();
+		const Vector3 modelSize = bounds.max - bounds.min;
+		const float longestSide = std::max(modelSize.x,
+		                             std::max(modelSize.y, modelSize.z));
+		const float gunScale = longestSide > 0.0F ? 2.0F / longestSide : 1.0F;
+		ModelRenderParam param;
+		param.matrix = Matrix4::FromAxis(gRight, gFwd, gUp, mountWorld) *
+		               Matrix4::Scale(gunScale);
+		client.GetRenderer().RenderModel(*minigunModel, param);
+		// Spinning barrels, when the pak carries them as a separate model:
+		// rolled around the true barrel axis (local Y), like the level-3
+		// tower-defense turret's own barrels.
+		if (minigunBarrelsModel.GetPointerOrNull()) {
+			const AABB3 bBounds = minigunBarrelsModel->GetBoundingBox();
+			const Vector3 bSize = bBounds.max - bBounds.min;
+			const float bLongest = std::max(bSize.x, std::max(bSize.y, bSize.z));
+			const float barrelScale = bLongest > 0.0F ? 2.0F / bLongest : gunScale;
+			param.matrix = Matrix4::FromAxis(gRight, gFwd, gUp, mountWorld) *
+			               Matrix4::Rotate(MakeVector3(0.0F, 1.0F, 0.0F), minigunSpin) *
+			               Matrix4::Scale(barrelScale);
+			client.GetRenderer().RenderModel(*minigunBarrelsModel, param);
 		}
 	}
 }
@@ -608,19 +684,50 @@ void HelicopterEntity::Explode(Client& client, const Vector3& pos,
 void HelicopterEntity::SpawnContactEffect(Client& client, const Vector3& pos) {
 	if (!heli::Finite(pos))
 		return;
-	// Small billboard sparks: yellow for the hot scrape, gray for the dust.
+	// The same square 2D fragments a bullet kicks out of a block
+	// (Client::EmitBlockFragments), colored like the touching block.
+	World* world = client.GetWorld();
+	const auto& map = world ? world->GetMap() : Handle<GameMap>();
+	Vector4 color = MakeVector4(0.72F, 0.72F, 0.72F, 1.0F);
+	if (map.GetPointerOrNull()) {
+		const int cx = static_cast<int>(std::floor(pos.x));
+		const int cy = static_cast<int>(std::floor(pos.y));
+		const int cz = static_cast<int>(std::floor(pos.z));
+		bool found = false;
+		for (int ox = -1; ox <= 1 && !found; ++ox)
+			for (int oy = -1; oy <= 1 && !found; ++oy)
+				for (int oz = -1; oz <= 1 && !found; ++oz) {
+					const int bx = cx + ox, by = cy + oy, bz = cz + oz;
+					if (bx < 0 || by < 0 || bz < 0 || bx >= 512 || by >= 512 || bz >= 64)
+						continue;
+					if (!map->ClipBox(bx + 0.5F, by + 0.5F, bz + 0.5F))
+						continue;
+					const std::uint32_t c = map->GetColor(bx, by, bz);
+					color = MakeVector4(((c >> 16) & 0xFFu) / 255.0F,
+					                    ((c >> 8) & 0xFFu) / 255.0F,
+					                    (c & 0xFFu) / 255.0F,
+					                    ((c >> 24) & 0xFFu) / 255.0F);
+					found = true;
+				}
+	}
+	Handle<IImage> img = client.GetRenderer().RegisterWhiteImage();
+	for (int i = 0; i < 4; ++i) {
+		auto ent = stmp::make_unique<ParticleSpriteEntity>(client, img, color);
+		const Vector3 dir = RandomUnit();
+		ent->SetTrajectory(pos + dir * 0.2F, dir * 8.0F);
+		ent->SetRadius(0.4F);
+		ent->SetLifeTime(3.0F, 0.0F, 1.0F);
+		ent->SetBlockHitAction(BlockHitAction::BounceWeak);
+		client.AddLocalEntity(std::move(ent));
+	}
 	for (int i = 0; i < 8; ++i) {
-		const bool yellow = i < 4;
-		auto smoke = stmp::make_unique<SmokeSpriteEntity>(client,
-		  yellow ? MakeVector4(1.0F, 0.82F, 0.12F, 0.95F)
-		         : MakeVector4(0.45F, 0.45F, 0.45F, 0.85F),
-		  24.0F, SmokeSpriteEntity::Type::Steady);
-		smoke->SetAdditive(yellow);
-		smoke->SetLifeTime(0.6F, 0.05F, 0.30F);
-		smoke->SetTrajectory(pos + RandomOffset(0.15F), RandomUnit() * 2.5F, 0.92F, -0.02F);
-		smoke->SetRadius(0.20F, yellow ? 1.8F : 1.3F, 0.90F);
-		smoke->SetBlockHitAction(BlockHitAction::Ignore);
-		client.AddLocalEntity(std::move(smoke));
+		auto ent = stmp::make_unique<ParticleSpriteEntity>(client, img, color);
+		ent->SetTrajectory(pos, RandomUnit() * 12.0F, 1.0F, 0.9F);
+		ent->SetRotation(SampleRandomFloat() * 2.0F * kPi);
+		ent->SetRadius(0.2F + SampleRandomFloat() * SampleRandomFloat() * 0.25F);
+		ent->SetLifeTime(3.0F, 0.0F, 1.0F);
+		ent->SetBlockHitAction(BlockHitAction::BounceWeak);
+		client.AddLocalEntity(std::move(ent));
 	}
 }
 

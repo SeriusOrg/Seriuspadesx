@@ -562,6 +562,28 @@ void Helicopters::fire_minigun(Player& pilot, const Vec3& origin, const Vec3& di
     const float reach = StraightMapReach(w.map, origin, dir, 256.0F);
     Vec3 end = Add(origin, Mul(dir, reach));
 
+    // The round bites the block it lands on, like any live gun: a
+    // sub-reach raycast means the tracer stopped on solid ground.
+    if (reach < 256.0F) {
+        const Vec3 hitAt = Add(origin, Mul(dir, reach + 0.1F));
+        const int bx = static_cast<int>(std::floor(hitAt.x));
+        const int by = static_cast<int>(std::floor(hitAt.y));
+        const int bz = static_cast<int>(std::floor(hitAt.z));
+        if (VoxelMap::valid(bx, by, bz) && w.map.solid(bx, by, bz)) {
+            std::vector<Cell> removed;
+            w.map.destroy_point(bx, by, bz, &removed);
+            w.touched(removed, false);
+            ByteWriter bw;
+            bw.write_u8(static_cast<uint8_t>(PacketId::BlockAction));
+            bw.write_u8(static_cast<uint8_t>(pilot.id));
+            bw.write_u8(static_cast<uint8_t>(kDestroyBlock));
+            bw.write_i32(bx);
+            bw.write_i32(by);
+            bw.write_i32(bz);
+            w.broadcast(bw, true);
+        }
+    }
+
     Player* victim = nullptr;
     float victimAlong = reach;
     for (auto& pp : w.players) {
@@ -590,23 +612,18 @@ void Helicopters::update_minigun(Player& pilot) {
     if (minigun_weapon < 0 || !present) return;
     const auto& spec = training::armory::Spec(minigun_weapon, 5);
     const double now = w.world_time;
-    if (reload_at >= 0.0 && now >= reload_at) {
-        const int loaded = std::min(spec.clip - minigun_ammo, minigun_reserve);
-        minigun_ammo += loaded;
-        minigun_reserve -= loaded;
-        reload_at = -1.0;
-    }
-    if (minigun_ammo <= 0 && minigun_reserve > 0 && reload_at < 0.0)
-        reload_at = now + spec.reload_time;
-    if (reload_at >= 0.0 || !pilot.primary || minigun_ammo <= 0 || now < next_shot)
+    // The aircraft's minigun is belt-fed for the whole sortie: no reload,
+    // no count-down, the snapshot keeps reporting a full belt.
+    if (!pilot.primary || now < next_shot)
         return;
 
     const float fx = std::cos(state.yaw), fy = std::sin(state.yaw);
     const Vec3 fallback{fx, fy, 0.0F};
     const Vec3 dir = Normalized(pilot.body.ori, fallback);
-    const Vec3 origin{state.x + fx * 8.5F, state.y + fy * 8.5F, state.z - 2.4F};
+    // Muzzle sits 5 blocks further back than the old 8.5: the aim camera
+    // orbits the rotor mast, so the tracer must start where the gun is.
+    const Vec3 origin{state.x + fx * 3.5F, state.y + fy * 3.5F, state.z - 2.4F};
     fire_minigun(pilot, origin, dir);
-    --minigun_ammo;
     next_shot = now + spec.delay;
 }
 
@@ -813,9 +830,13 @@ void Helicopters::on_tick(Host&) {
     }
 
     const float oldX = state.x, oldY = state.y, oldZ = state.z;
+    // Speed before the collision response zeroes it: contact damage is
+    // proportional to how fast the hull was rubbing.
+    const float preSpeed = std::sqrt(state.vx * state.vx + state.vy * state.vy +
+                                      state.vz * state.vz);
     heli::Step(state, input, dt);
     if (move_collided(oldX, oldY, oldZ))
-        damage(heli::kVerticalContactDamagePerSecond * dt, nullptr);
+        damage(heli::ContactDamagePerSecond(preSpeed) * dt, nullptr);
     // Throttled to 10 Hz; a pending contact is kept until it is sent.
     if (contact_valid && w.world_time >= next_contact_fx) {
         broadcast_contact(contact_pos);

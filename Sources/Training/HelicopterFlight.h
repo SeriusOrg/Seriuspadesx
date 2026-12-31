@@ -50,7 +50,8 @@ constexpr float kMaxHealth = 3000.0F;
 constexpr float kWhiteSmokeHealth = kMaxHealth * 0.80F; // 2400 HP
 constexpr float kBlackSmokeHealth = kMaxHealth * 0.50F; // 1500 HP
 constexpr float kCriticalHealth = kMaxHealth * 0.30F;   // 900 HP
-constexpr float kVerticalContactDamagePerSecond = 250.0F;
+constexpr float kContactDamageMin = 500.0F;  // rubbing at a standstill
+constexpr float kContactDamageMax = 1900.0F; // rubbing at full speed
 constexpr float kGearUpClearance = 15.0F;
 constexpr float kGearDownClearance = 5.0F;
 constexpr float kLowClearance = 5.0F; // low-altitude speed limit starts here
@@ -85,6 +86,14 @@ inline float Approach(float value, float target, float delta) {
 
 inline float Clamp(float value, float low, float high) {
 	return std::max(low, std::min(high, value));
+}
+
+// Contact damage scales with the hull's speed: 500 HP/s at a standstill,
+// 1900 HP/s at full sprint (the reference speed is a full-throttle run).
+constexpr float kContactSpeedMax = 5.0F * kSprintScale;
+inline float ContactDamagePerSecond(float speed) {
+	return kContactDamageMin + (kContactDamageMax - kContactDamageMin) *
+	       Clamp(speed / kContactSpeedMax, 0.0F, 1.0F);
 }
 
 inline float WrapAngle(float angle) {

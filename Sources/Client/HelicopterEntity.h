@@ -49,6 +49,10 @@ class HelicopterEntity : public ILocalEntity {
 	Handle<IModel> rotorModel;
 	Handle<IModel> tailRotorModel;
 	Handle<IModel> gearModel;
+	Handle<IModel> minigunModel;      // the armory M134, hull-mounted at the nose
+	Handle<IModel> minigunBarrelsModel; // its spinning barrels, when the pak carries them
+	float minigunSpin = 0.0F;
+	float minigunFireTimer = 0.0F;
 	Vector3 position{};
 	Vector3 targetPosition{};
 	Vector3 velocity{};
