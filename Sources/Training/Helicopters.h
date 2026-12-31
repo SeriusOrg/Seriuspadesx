@@ -1,6 +1,6 @@
 #pragma once
 
-// STALKAH's server-flown Mi-24V. The feature owns the pad search, flight,
+// STALKAH's server-flown Mi-24V. The feature owns the fixed spawn, flight,
 // seats, landing gear, damage, minigun and snapshots; the base server keeps
 // only small packet/physics links.
 

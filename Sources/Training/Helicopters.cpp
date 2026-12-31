@@ -6,7 +6,6 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <limits>
 
 namespace host {
 namespace feature {
@@ -114,9 +113,9 @@ void Helicopters::on_start(Host& h) {
     minigun_ammo = spec.clip;
     minigun_reserve = spec.stock;
     if (present) {
-        w.log("Mi-24V pad: %.1f %.1f %.1f", state.x, state.y, state.z);
+        w.log("Mi-24V spawn: %.1f %.1f %.1f", state.x, state.y, state.z);
     } else {
-        w.log("Mi-24V: no clear pad within 14 blocks of the map centre");
+        w.log("Mi-24V: no ground at fixed spawn 256 181");
     }
 }
 
@@ -169,60 +168,19 @@ int Helicopters::seat_of(int player) const {
 }
 
 bool Helicopters::find_pad() {
-    constexpr int kCentre = 256;
-    constexpr int kSearchRadius = 14;
-    constexpr int kMargin = 12;
-    int bestX = 0, bestY = 0, bestZ = 0;
-    int bestDistance = std::numeric_limits<int>::max();
+    constexpr int kSpawnX = 256;
+    constexpr int kSpawnY = 181;
+    const int ground = w.map.get_z(kSpawnX, kSpawnY);
+    if (ground <= 0 || ground >= 62) return false;
 
-    for (int dx = -kSearchRadius; dx <= kSearchRadius; ++dx) {
-        for (int dy = -kSearchRadius; dy <= kSearchRadius; ++dy) {
-            const int x = kCentre + dx;
-            const int y = kCentre + dy;
-            const int ground = w.map.get_z(x, y);
-            if (ground <= 0 || ground >= 62) continue;
-            const int centreX = x + 1;
-            bool clear = true;
-            for (int mx = -kMargin; mx <= kMargin && clear; ++mx) {
-                for (int my = -kMargin; my <= kMargin && clear; ++my) {
-                    const int px = centreX + mx;
-                    const int py = y + my;
-                    if (px < 0 || px >= VoxelMap::SX || py < 0 || py >= VoxelMap::SY) {
-                        clear = false;
-                        break;
-                    }
-                    const int z = w.map.get_z(px, py);
-                    if (z <= 0 || z >= 62 || std::abs(z - ground) > 1) {
-                        clear = false;
-                        break;
-                    }
-                    for (int air = 1; air <= 14; ++air) {
-                        if (w.map.solid(px, py, std::max(0, z - air))) {
-                            clear = false;
-                            break;
-                        }
-                    }
-                    if (!clear) break;
-                }
-            }
-            if (!clear) continue;
-            const int distance = dx * dx + dy * dy;
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                bestX = x;
-                bestY = y;
-                bestZ = ground;
-            }
-        }
-    }
-
-    if (bestDistance == std::numeric_limits<int>::max()) return false;
-    state.x = static_cast<float>(bestX) + 0.5F;
-    state.y = static_cast<float>(bestY) + 0.5F;
-    state.z = static_cast<float>(bestZ) - 0.05F;
+    // Fixed requested spawn: Z is the first solid voxel from the top of this
+    // column. Do not search nearby or reject the spawn for surrounding blocks.
+    state.x = static_cast<float>(kSpawnX);
+    state.y = static_cast<float>(kSpawnY);
+    state.z = static_cast<float>(ground);
     state.yaw = 0.0F;
-    state.clearance = 0.05F;
-    return !blocked(state.x, state.y, state.z, state.yaw);
+    state.clearance = 0.0F;
+    return true;
 }
 
 bool Helicopters::blocked(float x, float y, float z, float yaw) const {
@@ -327,8 +285,8 @@ bool Helicopters::move_collided(float oldX, float oldY, float oldZ) {
 float Helicopters::ground_clearance() const {
     const float fx = std::cos(state.yaw), fy = std::sin(state.yaw);
     const float rx = -fy, ry = fx;
-    const float offsets[5][2] = {{0.0F, 0.0F}, {8.0F, 0.0F}, {-8.0F, 0.0F},
-                                 {0.0F, 4.5F}, {0.0F, -4.5F}};
+    const float offsets[5][2] = {{0.0F, 0.0F}, {4.3927F, 0.0F}, {-4.3927F, 0.0F},
+                                 {0.0F, 2.4709F}, {0.0F, -2.4709F}};
     float clearance = 62.0F;
     for (const auto& offset : offsets) {
         const float x = state.x + fx * offset[0] + rx * offset[1];

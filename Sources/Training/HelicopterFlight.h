@@ -20,24 +20,27 @@ constexpr int kNoPlayer = -1;
 constexpr int kLeaveSeat = 255;
 constexpr int kHitPacketTarget = 32; // player ids used by the game are 0..31
 
-constexpr float kModelScale = 0.11F;
+// Occupied X spans are 184 intervals for V7 and 101 for the old prototype.
+// 184*0.0604 = 11.1136 blocks, matching 101*0.11 = 11.11 blocks.
+constexpr float kModelScale = 0.0604F;
 
 // The body pivot is the mast foot. The simplified collision hull contains the
 // fuselage, wings, rocket pods and tail. The main rotor is a second, thin disk.
-constexpr float kCollisionOffset = 0.9F;  // forward of the mast
-constexpr float kHalfLength = 10.7F; // includes the tail rotor's swept disc
-constexpr float kHalfWidth = 5.4F;
-constexpr float kHeight = 7.2F;
+// World-unit dimensions use the same 0.0604/0.11 ratio as the model scale.
+constexpr float kCollisionOffset = 0.4942F;  // forward of the mast
+constexpr float kHalfLength = 5.8753F; // includes the tail rotor's swept disc
+constexpr float kHalfWidth = 2.9651F;
+constexpr float kHeight = 3.9535F;
 constexpr float kRotorHeight = 43.0F * kModelScale;
 constexpr float kRotorRadius = 96.0F * kModelScale;
-constexpr float kRotorHalfThickness = 0.65F;
+constexpr float kRotorHalfThickness = 0.3624F;
 
 // Eye positions measured from the V7 seat cushions. The pilot sits in the
 // raised rear seat; the passenger occupies the lower front seat.
-constexpr float kPilotForward = 5.6F;
-constexpr float kPassengerForward = 8.6F;
-constexpr float kPilotEyeAboveMast = 4.5F;
-constexpr float kPassengerEyeAboveMast = 3.8F;
+constexpr float kPilotForward = 3.0749F;
+constexpr float kPassengerForward = 4.7222F;
+constexpr float kPilotEyeAboveMast = 2.4709F;
+constexpr float kPassengerEyeAboveMast = 2.0865F;
 constexpr float kBoardReach = 12.0F;
 
 constexpr float kMaxHealth = 600.0F;
