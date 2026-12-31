@@ -29,6 +29,7 @@ DEFINE_SPADES_SETTING(cg_heliAimBack, "8");
 DEFINE_SPADES_SETTING(cg_heliAimUp, "0");
 DEFINE_SPADES_SETTING(cg_heliAimSide, "0");
 DEFINE_SPADES_SETTING(cg_heliAimPitch, "0");
+SPADES_SETTING(cg_hitFeedbackSoundGain);
 
 namespace spades {
 namespace client {
