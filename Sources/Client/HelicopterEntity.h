@@ -20,6 +20,7 @@ namespace client {
 class Client;
 class IAudioChunk;
 class IModel;
+class IWorldListener;
 class Player;
 class World;
 struct SceneDefinition;
@@ -71,6 +72,11 @@ class HelicopterEntity : public ILocalEntity {
 	float mainRotorSpeed = 0.0F;
 	float bladeSoundTimer = 0.0F;
 	float rotorSoundTimer = 0.0F;
+	float tiltPitch = 0.0F;
+	float tiltRoll = 0.0F;
+	Vector3 wobble{};
+	Vector3 wobbleTarget{};
+	float wobbleTimer = 0.0F;
 	Handle<IAudioChunk> bladeSound;
 	Handle<IAudioChunk> rotorSound;
 	Handle<IAudioChunk> groundBeepSound;
@@ -100,8 +106,13 @@ public:
 	static Vector3 AimDirection(Client& client, Player& player);
 	static bool RayCast(World& world, const Vector3& origin, const Vector3& dir,
 	                    float reach, Vector3& hitPos);
+	static bool RayCastShot(World& world, int playerId, const Vector3& muzzle,
+	                        const Vector3& dir, float& dist2D, Vector3& hitPos);
+	static void NotifyShotHit(IWorldListener* listener, Player& shooter,
+	                          const Vector3& hitPos);
 	static void ApplyCamera(Client& client, SceneDefinition& def);
 	static void Explode(Client& client, const Vector3& pos, float radiusScale);
+	static void SpawnContactEffect(Client& client, const Vector3& pos);
 	static constexpr float kAimReach = 14.0F;
 };
 

@@ -59,6 +59,7 @@ namespace spades {
 			constexpr int kZtalkahSubHelicopterState = 11;
 			constexpr int kZtalkahSubHelicopterShot = 12;
 			constexpr int kZtalkahSubHelicopterExplosion = 13;
+constexpr int kZtalkahSubHelicopterContact = 14;
 
 			// The mines' two ledgers, keyed by each plate's own
 			// pointer: the fuse each read the frame before, the
@@ -771,6 +772,13 @@ namespace spades {
 			    !std::isfinite(pos.z) || !std::isfinite(radiusScale))
 				return;
 			HelicopterEntity::Explode(*c, pos, radiusScale);
+		} else if (sub == kZtalkahSubHelicopterContact) {
+			if (r.GetNumRemainingBytes() < 12)
+				return;
+			const Vector3 pos = r.ReadVector3();
+			if (!std::isfinite(pos.x) || !std::isfinite(pos.y) || !std::isfinite(pos.z))
+				return;
+			HelicopterEntity::SpawnContactEffect(*c, pos);
 		} else if (sub == kZtalkahSubCorpseBindings) {
 			const std::size_t from = r.GetPosition();
 			const std::uint8_t *body =

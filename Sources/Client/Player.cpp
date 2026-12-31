@@ -761,12 +761,9 @@ namespace spades {
 				bool hitHelicopter = false;
 				float helicopterDist2D = 0.0F;
 				Vector3 helicopterHitPos;
-				if (isLocal && !HelicopterEntity::Mounted(world, playerId)) {
-					hitHelicopter = HelicopterEntity::RayCast(
-					  world, muzzle, dir, 256.0F, helicopterHitPos);
-					if (hitHelicopter)
-						helicopterDist2D = (helicopterHitPos - muzzle).GetLength2D();
-				}
+				if (isLocal)
+					hitHelicopter = HelicopterEntity::RayCastShot(
+					  world, playerId, muzzle, dir, helicopterDist2D, helicopterHitPos);
 
 				for (size_t i = 0; i < world.GetNumPlayerSlots(); i++) {
 					// TODO: This is a repeated pattern, add something like
@@ -896,10 +893,7 @@ namespace spades {
 				           (!hitPlayer || helicopterDist2D < hitPlayerDist2D)) {
 					finalHitPos = helicopterHitPos;
 					shotEnd = "helicopter";
-					if (listener) {
-						if (auto* client = dynamic_cast<Client*>(listener))
-							client->BulletHitHelicopter(finalHitPos, *this);
-					}
+					HelicopterEntity::NotifyShotHit(listener, *this, finalHitPos);
 				} else if (hitPlayer) {
 					finalHitPos = muzzle + dir * hitPlayerDist3D;
 					shotEnd = "player";

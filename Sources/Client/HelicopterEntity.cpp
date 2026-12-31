@@ -1,6 +1,7 @@
 #include "HelicopterEntity.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <memory>
@@ -34,6 +35,13 @@ namespace client {
 namespace {
 namespace heli = ::training::helicopter;
 constexpr float kPi = 3.14159265358979323846F;
+// Visual bank limit: 30% of a right angle, applied around the body CG.
+constexpr float kMaxTilt = 0.30F * (kPi * 0.5F);
+constexpr float kTiltResponse = kMaxTilt * 2.5F;
+constexpr float kWobbleXY = 0.035F;
+constexpr float kWobbleZ = 0.020F;
+constexpr float kSmokeRadiusScale = 3.0F; // +200% on white/black smoke
+constexpr float kFlameRadiusScale = 5.0F; // +400% on yellow/orange flames
 
 float ReadF32(const std::uint8_t* p) {
 	const std::uint32_t bits = static_cast<std::uint32_t>(p[0]) |
@@ -44,36 +52,6 @@ float ReadF32(const std::uint8_t* p) {
 	static_assert(sizeof(value) == sizeof(bits), "32-bit float required");
 	std::memcpy(&value, &bits, sizeof(value));
 	return value;
-}
-
-bool Finite(const Vector3& v) {
-	return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
-}
-
-bool RayBox(const Vector3& origin, const Vector3& dir, const Vector3& centre,
-            float yaw, const float lower[3], const float upper[3], float reach,
-            float& hitDistance) {
-	const float fx = std::cos(yaw), fy = std::sin(yaw);
-	const float rx = -fy, ry = fx;
-	const float dx = origin.x - centre.x, dy = origin.y - centre.y;
-	const float o[3] = {dx * fx + dy * fy, dx * rx + dy * ry, origin.z - centre.z};
-	const float d[3] = {dir.x * fx + dir.y * fy, dir.x * rx + dir.y * ry, dir.z};
-	float nearT = 0.0F, farT = reach;
-	for (int axis = 0; axis < 3; ++axis) {
-		if (std::fabs(d[axis]) < 0.000001F) {
-			if (o[axis] < lower[axis] || o[axis] > upper[axis]) return false;
-			continue;
-		}
-		float a = (lower[axis] - o[axis]) / d[axis];
-		float b = (upper[axis] - o[axis]) / d[axis];
-		if (a > b) std::swap(a, b);
-		nearT = std::max(nearT, a);
-		farT = std::min(farT, b);
-		if (nearT > farT) return false;
-	}
-	if (farT < 0.0F || nearT > reach) return false;
-	hitDistance = nearT;
-	return true;
 }
 
 Vector3 RandomOffset(float scale) {
@@ -135,22 +113,7 @@ Vector3 HelicopterEntity::SeatPosition(int seat) const {
 }
 
 float HelicopterEntity::BodyDistance(const Vector3& at) const {
-	const float fx = std::cos(yaw), fy = std::sin(yaw);
-	const float rx = -fy, ry = fx;
-	const float dx = at.x - (position.x + fx * heli::kCollisionOffset);
-	const float dy = at.y - (position.y + fy * heli::kCollisionOffset);
-	const float along = dx * fx + dy * fy;
-	const float side = dx * rx + dy * ry;
-	const float closestAlong = std::max(-heli::kHalfLength,
-	  std::min(heli::kHalfLength, along));
-	const float closestSide = std::max(-heli::kHalfWidth,
-	  std::min(heli::kHalfWidth, side));
-	const float closestZ = std::max(position.z - heli::kHeight,
-	  std::min(position.z, at.z));
-	const float ex = along - closestAlong;
-	const float ey = side - closestSide;
-	const float ez = at.z - closestZ;
-	return std::sqrt(ex * ex + ey * ey + ez * ez);
+	return heli::BodyDistance(at, position, yaw);
 }
 
 void HelicopterEntity::ApplyOccupants() {
@@ -193,6 +156,11 @@ void HelicopterEntity::Apply(const ServerHelicopterState& state) {
 		criticalBeepTimer = 0.0F;
 		bladeSoundTimer = 0.0F;
 		rotorSoundTimer = 0.0F;
+		tiltPitch = 0.0F;
+		tiltRoll = 0.0F;
+		wobble = MakeVector3(0.0F, 0.0F, 0.0F);
+		wobbleTarget = wobble;
+		wobbleTimer = 0.0F;
 		initialized = true;
 	}
 	ApplyOccupants();
@@ -220,6 +188,36 @@ bool HelicopterEntity::Update(float dt) {
 	} else {
 		mainRotorSpeed = 0.0F;
 	}
+
+	// Progressive visual bank toward the horizontal velocity, around the CG.
+	const float fx = std::cos(yaw), fy = std::sin(yaw);
+	const float rx = -fy, ry = fx;
+	const float forwardSpeed = velocity.x * fx + velocity.y * fy;
+	const float sideSpeed = velocity.x * rx + velocity.y * ry;
+	const float maxForward = 5.0F * heli::kSprintScale;
+	const float maxSide = 3.0F * heli::kSprintScale;
+	const float targetPitch = heli::Clamp(-forwardSpeed / maxForward, -1.0F, 1.0F) * kMaxTilt;
+	const float targetRoll = heli::Clamp(sideSpeed / maxSide, -1.0F, 1.0F) * kMaxTilt;
+	tiltPitch = heli::Approach(tiltPitch, targetPitch, kTiltResponse * dt);
+	tiltRoll = heli::Approach(tiltRoll, targetRoll, kTiltResponse * dt);
+
+	// Very light random wobble on all axes while the rotor is turning.
+	wobbleTimer -= dt;
+	if (rotor > 0.0F && health > 0.0F && clearance > 0.1F) {
+		if (wobbleTimer <= 0.0F) {
+			wobbleTimer = 0.12F;
+			wobbleTarget = MakeVector3((SampleRandomFloat() - 0.5F) * 2.0F * kWobbleXY,
+			                            (SampleRandomFloat() - 0.5F) * 2.0F * kWobbleXY,
+			                            (SampleRandomFloat() - 0.5F) * 2.0F * kWobbleZ);
+		}
+		wobble += (wobbleTarget - wobble) * std::min(1.0F, dt * 8.0F);
+	} else {
+		wobbleTarget = MakeVector3(0.0F, 0.0F, 0.0F);
+		wobble += (wobbleTarget - wobble) * std::min(1.0F, dt * 4.0F);
+		if (wobble.GetSquaredLength() < 0.000001F)
+			wobble = wobbleTarget;
+	}
+
 	ApplyOccupants();
 	UpdateEffects(dt);
 	return true;
@@ -251,7 +249,8 @@ void HelicopterEntity::UpdateEffects(float dt) {
 		smoke->SetLifeTime(flames ? 0.8F : 1.5F, 0.08F, 0.65F);
 		smoke->SetTrajectory(mast + RandomOffset(0.35F),
 		  MakeVector3(velocity.x * 0.2F, velocity.y * 0.2F, -0.65F), 0.97F, -0.03F);
-		smoke->SetRadius(0.22F, flames ? 0.75F : 0.48F, 0.98F);
+		smoke->SetRadius(0.22F * kSmokeRadiusScale,
+		                 (flames ? 0.75F : 0.48F) * kSmokeRadiusScale, 0.98F);
 		smoke->SetBlockHitAction(BlockHitAction::Ignore);
 		client.AddLocalEntity(std::move(smoke));
 
@@ -265,7 +264,7 @@ void HelicopterEntity::UpdateEffects(float dt) {
 				flame->SetLifeTime(0.34F, 0.02F, 0.24F);
 				flame->SetTrajectory(mast + RandomOffset(0.28F),
 				  MakeVector3(0.0F, 0.0F, -0.25F), 0.94F, -0.02F);
-				flame->SetRadius(0.12F, 1.25F, 0.96F);
+				flame->SetRadius(0.12F * kFlameRadiusScale, 1.25F * kFlameRadiusScale, 0.96F);
 				flame->SetBlockHitAction(BlockHitAction::Ignore);
 				client.AddLocalEntity(std::move(flame));
 			}
@@ -327,9 +326,17 @@ void HelicopterEntity::Render3D() {
 			return;
 	}
 
-	const Matrix4 base = Matrix4::Translate(position) *
+	const Vector3 renderPos = position + wobble;
+	// Rotate around the body CG: middle of the hull, below the rotor mast.
+	const Vector3 cgOffset = MakeVector3(0.0F, 0.0F, -heli::kHeight * 0.5F);
+	const Matrix4 tilt = Matrix4::Rotate(MakeVector3(1.0F, 0.0F, 0.0F), tiltPitch) *
+	  Matrix4::Rotate(MakeVector3(0.0F, 1.0F, 0.0F), tiltRoll);
+	const Matrix4 frame = Matrix4::Translate(renderPos) *
+	  Matrix4::Translate(cgOffset) *
 	  Matrix4::Rotate(MakeVector3(0.0F, 0.0F, 1.0F), yaw + kPi) *
-	  Matrix4::Scale(heli::kModelScale);
+	  tilt *
+	  Matrix4::Translate(-cgOffset);
+	const Matrix4 base = frame * Matrix4::Scale(heli::kModelScale);
 	if (fuselage.GetPointerOrNull()) {
 		ModelRenderParam param;
 		param.matrix = base;
@@ -337,11 +344,10 @@ void HelicopterEntity::Render3D() {
 	}
 	if (rotorModel.GetPointerOrNull()) {
 		ModelRenderParam param;
-		// Body and rotor pivots align their mast/hub at local Z=-43.
-		// Lift the complete rotor by its full model thickness in world units.
-		param.matrix = Matrix4::Translate(position -
-		  MakeVector3(0.0F, 0.0F, heli::kRotorModelThickness)) *
-		  Matrix4::Rotate(MakeVector3(0.0F, 0.0F, 1.0F), yaw + kPi) *
+		// Body and rotor pivots align their mast/hub at local Z=-43; the
+		// complete rotor stays lifted by its full model thickness in world units.
+		param.matrix = frame *
+		  Matrix4::Translate(MakeVector3(0.0F, 0.0F, -heli::kRotorModelThickness)) *
 		  Matrix4::Rotate(MakeVector3(0.0F, 0.0F, 1.0F), rotorAngle) *
 		  Matrix4::Scale(heli::kModelScale);
 		client.GetRenderer().RenderModel(*rotorModel, param);
@@ -390,7 +396,7 @@ bool HelicopterEntity::ParseSnapshotBody(const std::uint8_t* body,
 		made.minigunReserve = body[60];
 		made.reloading = (body[61] & 1) != 0;
 	}
-	if (!Finite(made.position) || !Finite(made.velocity) ||
+	if (!heli::Finite(made.position) || !heli::Finite(made.velocity) ||
 	    !std::isfinite(made.yaw) || !std::isfinite(made.rotor) ||
 	    !std::isfinite(made.clearance) || !std::isfinite(made.gear) ||
 	    !std::isfinite(made.health) || !std::isfinite(made.rotorAngle) ||
@@ -426,7 +432,7 @@ bool HelicopterEntity::RayCast(World& world, const Vector3& origin,
   const Vector3& dir, float reach, Vector3& hitPos) {
 	HelicopterEntity* entity = Current();
 	if (!entity || entity->client.GetWorld() != &world || entity->dead ||
-	    !entity->initialized || !Finite(origin) || !Finite(dir) || reach <= 0.0F)
+	    !entity->initialized || !heli::Finite(origin) || !heli::Finite(dir) || reach <= 0.0F)
 		return false;
 	const float fx = std::cos(entity->yaw), fy = std::sin(entity->yaw);
 	const Vector3 bodyCentre = entity->position +
@@ -434,8 +440,8 @@ bool HelicopterEntity::RayCast(World& world, const Vector3& origin,
 	const float bodyLower[3] = {-heli::kHalfLength, -heli::kHalfWidth, -heli::kHeight};
 	const float bodyUpper[3] = {heli::kHalfLength, heli::kHalfWidth, 0.12F};
 	float distance = reach;
-	bool found = RayBox(origin, dir, bodyCentre, entity->yaw, bodyLower, bodyUpper,
-	                    reach, distance);
+	bool found = heli::RayBox(origin, dir, bodyCentre, entity->yaw, bodyLower, bodyUpper,
+	                          reach, distance);
 	const Vector3 rotorCentre = entity->position -
 	  MakeVector3(0.0F, 0.0F, heli::kRotorHeight);
 	const float rotorLower[3] = {-heli::kRotorRadius, -heli::kRotorRadius,
@@ -443,14 +449,31 @@ bool HelicopterEntity::RayCast(World& world, const Vector3& origin,
 	const float rotorUpper[3] = {heli::kRotorRadius, heli::kRotorRadius,
 	                             heli::kRotorHalfThickness};
 	float rotorDistance = reach;
-	if (RayBox(origin, dir, rotorCentre, entity->yaw, rotorLower, rotorUpper,
-	           reach, rotorDistance) && (!found || rotorDistance < distance)) {
+	if (heli::RayBox(origin, dir, rotorCentre, entity->yaw, rotorLower, rotorUpper,
+	                 reach, rotorDistance) && (!found || rotorDistance < distance)) {
 		distance = rotorDistance;
 		found = true;
 	}
 	if (found)
 		hitPos = origin + dir * distance;
 	return found;
+}
+
+bool HelicopterEntity::RayCastShot(World& world, int playerId, const Vector3& muzzle,
+                                    const Vector3& dir, float& dist2D, Vector3& hitPos) {
+	if (Mounted(world, playerId))
+		return false;
+	if (!RayCast(world, muzzle, dir, 256.0F, hitPos))
+		return false;
+	dist2D = (hitPos - muzzle).GetLength2D();
+	return true;
+}
+
+void HelicopterEntity::NotifyShotHit(IWorldListener* listener, Player& shooter,
+                                    const Vector3& hitPos) {
+	auto* client = dynamic_cast<Client*>(listener);
+	if (client)
+		client->BulletHitHelicopter(hitPos, shooter);
 }
 
 int HelicopterEntity::AimedSeat(Client& client, const Vector3& eye,
@@ -523,7 +546,7 @@ Vector3 HelicopterEntity::AimDirection(Client& client, Player& player) {
 
 void HelicopterEntity::Explode(Client& client, const Vector3& pos,
                                float radiusScale) {
-	if (!Finite(pos) || !std::isfinite(radiusScale))
+	if (!heli::Finite(pos) || !std::isfinite(radiusScale))
 		return;
 	const float scale = heli::Clamp(radiusScale, 0.5F, 4.0F);
 
@@ -566,6 +589,25 @@ void HelicopterEntity::Explode(Client& client, const Vector3& pos,
 		smoke->SetRadius((2.2F + SampleRandomFloat() * 0.5F) * scale,
 		                 0.12F * scale);
 		smoke->SetLifeTime(2.5F + SampleRandomFloat() * 0.5F, 0.3F, 0.8F);
+		smoke->SetBlockHitAction(BlockHitAction::Ignore);
+		client.AddLocalEntity(std::move(smoke));
+	}
+}
+
+void HelicopterEntity::SpawnContactEffect(Client& client, const Vector3& pos) {
+	if (!heli::Finite(pos))
+		return;
+	// Small billboard sparks: yellow for the hot scrape, gray for the dust.
+	for (int i = 0; i < 8; ++i) {
+		const bool yellow = i < 4;
+		auto smoke = stmp::make_unique<SmokeSpriteEntity>(client,
+		  yellow ? MakeVector4(1.0F, 0.82F, 0.12F, 0.95F)
+		         : MakeVector4(0.45F, 0.45F, 0.45F, 0.85F),
+		  8.0F, SmokeSpriteEntity::Type::Explosion);
+		smoke->SetAdditive(yellow);
+		smoke->SetLifeTime(0.22F, 0.03F, 0.16F);
+		smoke->SetTrajectory(pos + RandomOffset(0.12F), RandomUnit() * 1.2F, 0.92F, -0.02F);
+		smoke->SetRadius(0.05F, yellow ? 0.22F : 0.16F, 0.90F);
 		smoke->SetBlockHitAction(BlockHitAction::Ignore);
 		client.AddLocalEntity(std::move(smoke));
 	}
@@ -619,6 +661,40 @@ void HelicopterEntity::ApplyCamera(Client& client, SceneDefinition& def) {
 	def.viewAxis[0] = viewRight;
 	def.viewAxis[1] = -Vector3::Cross(front, viewRight);
 	def.viewAxis[2] = front;
+}
+
+void Client::BulletHitHelicopter(Vector3 hitPos, Player& by) {
+	SPADES_MARK_FUNCTION();
+
+	const bool byLocalPlayer = by.IsLocalPlayer();
+	if (byLocalPlayer) {
+		activeNet->SendHit(::training::helicopter::kHitPacketTarget, HitTypeTorso);
+		weaponStats.hits[by.GetWeaponType()]++;
+		hitFeedbackIconState = 1.0F;
+		hitFeedbackFriendly = false;
+		VRPulse(VRToolHand(), 0.3F, 0.025F);
+	}
+
+	if (!IsMuted()) {
+		static constexpr std::array<const char*, 4> snds = {
+		  "Sounds/Weapons/Impacts/Ricochet1.opus", "Sounds/Weapons/Impacts/Ricochet2.opus",
+		  "Sounds/Weapons/Impacts/Ricochet3.opus", "Sounds/Weapons/Impacts/Ricochet4.opus"
+		};
+		Handle<IAudioChunk> c = audioDevice->RegisterSound(SampleRandomElement(snds));
+		AudioParam param;
+		param.volume = 2.0F;
+		param.pitch = 0.9F + SampleRandomFloat() * 0.2F;
+		if (c.GetPointerOrNull())
+			audioDevice->Play(c.GetPointerOrNull(), hitPos, param);
+
+		if (byLocalPlayer) {
+			c = audioDevice->RegisterSound("Sounds/Feedback/HitFeedback.opus");
+			param = AudioParam();
+			param.volume = cg_hitFeedbackSoundGain;
+			if (c.GetPointerOrNull())
+				audioDevice->PlayLocal(c.GetPointerOrNull(), param);
+		}
+	}
 }
 
 } // namespace client

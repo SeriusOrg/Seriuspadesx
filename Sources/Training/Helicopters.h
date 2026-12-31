@@ -45,6 +45,7 @@ public:
 
     // Weapon and blast damage enter through the server, which remains the
     // authority for the shooter's live gun stats and explosion falloff.
+    void hit_packet(Player& p, int value);
     void hit_by(Player& shooter, int amount);
     void blast(const Vec3& at, float scale, float reachScale, Player* owner);
 
@@ -56,6 +57,9 @@ private:
     std::array<bool, kSlots> full_sent{};
     bool present = false;
     double next_send = 0.0;
+    Vec3 contact_pos{};
+    bool contact_valid = false;
+    double next_contact_fx = 0.0;
 
     int minigun_weapon = -1;
     int minigun_ammo = 0;
@@ -72,6 +76,7 @@ private:
     float body_distance(const Vec3& at) const;
     bool ray_hits(const Vec3& origin, const Vec3& dir, float reach,
                   Vec3* hit = nullptr) const;
+    void collide_players();
     void use(Player& p, int requestedSeat);
     bool dismount(Player& p, int seat);
     void remove_player(int player);
@@ -86,6 +91,7 @@ private:
     void update_minigun(Player& pilot);
     void fire_minigun(Player& pilot, const Vec3& origin, const Vec3& dir);
     void broadcast_shot(const Vec3& origin, const Vec3& end, float soundRadius);
+    void broadcast_contact(const Vec3& pos);
 };
 
 } // namespace feature

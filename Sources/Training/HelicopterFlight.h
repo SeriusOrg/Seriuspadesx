@@ -1,9 +1,14 @@
 /*
  Copyright (c) 2026 Simon Laik
 
- Shared, dependency-free flight constants and integration for the STALKAH
- helicopter. The server owns the authoritative state; clients use the same
- constants for seats, hit boxes and model placement.
+ Shared, dependency-free flight model for the STALKAH Mi-24V. The server owns
+ the authoritative state; clients reuse the same constants and hull math so
+ rendering, collision and effects cannot drift apart.
+
+ Historical decisions kept here: the V7 model is 1.3x the old prototype in every
+ occupied span, the whole main rotor is lifted by its 12-voxel model
+ thickness, and the simplified collision hull is a box plus one thin rotor
+ disk rather than a second flight model.
  */
 
 #pragma once
@@ -20,27 +25,21 @@ constexpr int kNoPlayer = -1;
 constexpr int kLeaveSeat = 255;
 constexpr int kHitPacketTarget = 32; // player ids used by the game are 0..31
 
-// Occupied X spans are 184 intervals for V7 and 101 for the old prototype.
-// 184*0.07852 = 14.44768 blocks, exactly 30% more than the previous 11.1136.
+// V7 spans are exactly 30% larger than the old prototype (184 vs 101 X voxels).
 constexpr float kModelScale = 0.07852F;
 
-// The body pivot is the mast foot. The simplified collision hull contains the
-// fuselage, wings, rocket pods and tail. The main rotor is a second, thin disk.
-// Every world-unit attachment and hull dimension is 1.3x its previous value.
-constexpr float kCollisionOffset = 0.64246F;  // forward of the mast
-constexpr float kHalfLength = 7.63789F; // includes the tail rotor's swept disc
+// Body pivot at the mast foot; hull includes fuselage, wings, pods and tail.
+constexpr float kCollisionOffset = 0.64246F;
+constexpr float kHalfLength = 7.63789F;
 constexpr float kHalfWidth = 3.85463F;
 constexpr float kHeight = 5.13955F;
-// Raise the complete main rotor by its full 12-voxel model thickness.
-// Rendering, collision and effects share this height so they stay aligned.
 constexpr float kRotorMastHeight = 43.0F * kModelScale;
 constexpr float kRotorModelThickness = 12.0F * kModelScale;
 constexpr float kRotorHeight = kRotorMastHeight + kRotorModelThickness;
 constexpr float kRotorRadius = 96.0F * kModelScale;
 constexpr float kRotorHalfThickness = 0.47112F;
 
-// Eye positions measured from the V7 seat cushions. The pilot sits in the
-// raised rear seat; the passenger occupies the lower front seat.
+// Eye positions from the V7 seat cushions; pilot is the raised rear seat.
 constexpr float kPilotForward = 3.99737F;
 constexpr float kPassengerForward = 6.13886F;
 constexpr float kPilotEyeAboveMast = 3.21217F;
@@ -54,16 +53,14 @@ constexpr float kCriticalHealth = kMaxHealth * 0.30F;   // 900 HP
 constexpr float kVerticalContactDamagePerSecond = 250.0F;
 constexpr float kGearUpClearance = 15.0F;
 constexpr float kGearDownClearance = 5.0F;
-constexpr float kLowClearance = 10.0F;
+constexpr float kLowClearance = 5.0F; // low-altitude speed limit starts here
 constexpr float kCruiseScale = 3.0F;
-constexpr float kSprintScale = 6.0F;
-constexpr float kAccelerationSeconds = 2.5F;
+constexpr float kSprintScale = 15.0F; // max speed = 15x the minimum speeds
+constexpr float kAccelerationSeconds = 5.0F;
+constexpr float kDecelerationSeconds = 4.0F; // max speed to full stop
 
-// Model attachment points, relative to the body pivot and in voxel units.
-// The renderer applies these before kModelScale. Gear retraction is local -Z.
+// Model attachment points in voxel units, before kModelScale. Gear retracts -Z.
 constexpr float kFrontGearOffset[3] = {-70.0F, 0.0F, -13.0F};
-// The single uploaded gear is the 13-voxel-high front model. All three
-// anchors use Z=-13 so every tyre has the same ground contact height.
 constexpr float kRearLeftGearOffset[3] = {0.0F, -18.0F, -13.0F};
 constexpr float kRearRightGearOffset[3] = {0.0F, 18.0F, -13.0F};
 constexpr float kTailRotorOffset[3] = {70.0F, -4.0F, -41.0F};
@@ -99,6 +96,56 @@ inline float WrapAngle(float angle) {
 	return angle;
 }
 
+// Scalar helpers shared by the server's Vec3 and the client's Vector3.
+template <class V>
+inline bool Finite(const V& v) {
+	return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+}
+
+template <class V>
+inline bool RayBox(const V& origin, const V& dir, const V& centre, float yaw,
+                   const float lower[3], const float upper[3], float reach,
+                   float& hitDistance) {
+	const float fx = std::cos(yaw), fy = std::sin(yaw);
+	const float rx = -fy, ry = fx;
+	const float ox = origin.x - centre.x, oy = origin.y - centre.y;
+	const float o[3] = {ox * fx + oy * fy, ox * rx + oy * ry, origin.z - centre.z};
+	const float d[3] = {dir.x * fx + dir.y * fy, dir.x * rx + dir.y * ry, dir.z};
+	float nearT = 0.0F, farT = reach;
+	for (int axis = 0; axis < 3; ++axis) {
+		if (std::fabs(d[axis]) < 0.000001F) {
+			if (o[axis] < lower[axis] || o[axis] > upper[axis]) return false;
+			continue;
+		}
+		float a = (lower[axis] - o[axis]) / d[axis];
+		float b = (upper[axis] - o[axis]) / d[axis];
+		if (a > b) std::swap(a, b);
+		nearT = std::max(nearT, a);
+		farT = std::min(farT, b);
+		if (nearT > farT) return false;
+	}
+	if (farT < 0.0F || nearT > reach) return false;
+	hitDistance = nearT;
+	return true;
+}
+
+template <class V>
+inline float BodyDistance(const V& at, const V& pos, float yaw) {
+	const float fx = std::cos(yaw), fy = std::sin(yaw);
+	const float rx = -fy, ry = fx;
+	const float dx = at.x - (pos.x + fx * kCollisionOffset);
+	const float dy = at.y - (pos.y + fy * kCollisionOffset);
+	const float along = dx * fx + dy * fy;
+	const float side = dx * rx + dy * ry;
+	const float closestAlong = std::max(-kHalfLength, std::min(kHalfLength, along));
+	const float closestSide = std::max(-kHalfWidth, std::min(kHalfWidth, side));
+	const float closestZ = std::max(pos.z - kHeight, std::min(pos.z, at.z));
+	const float ex = along - closestAlong;
+	const float ey = side - closestSide;
+	const float ez = at.z - closestZ;
+	return std::sqrt(ex * ex + ey * ey + ez * ez);
+}
+
 struct State {
 	float x = 0.0F;
 	float y = 0.0F;
@@ -127,108 +174,106 @@ struct Input {
 	bool sprint = false;
 };
 
-inline void Step(State& s, const Input& input, float dt) {
+inline void UpdateYaw(State& s, const Input& input, float dt) {
 	constexpr float kPi = 3.14159265358979323846F;
 	const float oldYaw = s.yaw;
-
-	// Any occupant spins both rotors. With nobody aboard they stop at once.
-	s.rotor = input.occupied ? 1.0F : 0.0F;
-
 	if (input.piloted) {
 		const float yawDelta = WrapAngle(input.yaw - s.yaw);
 		const float maxYawStep = (85.0F * kPi / 180.0F) * dt;
 		s.yaw = WrapAngle(s.yaw + Clamp(yawDelta, -maxYawStep, maxYawStep));
 	}
 	s.yawRate = dt > 0.0F ? WrapAngle(s.yaw - oldYaw) / dt : 0.0F;
+}
 
-	const float fx = std::cos(s.yaw);
-	const float fy = std::sin(s.yaw);
-	const float rx = -fy;
-	const float ry = fx;
-	const bool moving = input.piloted &&
+inline bool MovingInput(const Input& input) {
+	return input.piloted &&
 	  (std::fabs(input.forward) > 0.01F || std::fabs(input.strafe) > 0.01F ||
 	   std::fabs(input.lift) > 0.01F);
+}
+
+inline void UpdateSpeedScale(State& s, const Input& input, bool moving, float dt) {
 	const float requestedScale = !moving ? 1.0F :
 	  (s.clearance < kLowClearance ? 1.0F :
 	   (input.sprint ? kSprintScale : kCruiseScale));
-	// Acceleration from the minimum to the requested maximum takes 2.5 s.
-	// Releasing the input uses the linear sprint-rate deceleration.
+	// Acceleration reaches any requested scale in 5 s; releasing decelerates
+	// from the current scale to the minimum in 4 s.
 	const float scaleRate = requestedScale >= s.speedScale
 	  ? (requestedScale - 1.0F) / kAccelerationSeconds
-	  : (kSprintScale - 1.0F) / kAccelerationSeconds;
+	  : (s.speedScale - 1.0F) / kDecelerationSeconds;
 	s.speedScale = Approach(s.speedScale, requestedScale, scaleRate * dt);
 	if (s.clearance < kLowClearance)
 		s.speedScale = 1.0F;
+}
 
+inline void UpdateVelocity(State& s, const Input& input, bool moving, float dt) {
+	const float fx = std::cos(s.yaw), fy = std::sin(s.yaw);
+	const float rx = -fy, ry = fx;
 	const float forwardBase = input.forward >= 0.0F ? 5.0F : 2.5F;
 	const float forwardSpeed = forwardBase * s.speedScale;
 	const float strafeSpeed = 3.0F * s.speedScale;
 	const float liftBase = input.lift >= 0.0F ? 2.5F : 3.0F;
 	const float liftSpeed = liftBase * s.speedScale;
-	float targetVx = 0.0F;
-	float targetVy = 0.0F;
-	float targetVz = 0.0F;
-
+	float targetVx = 0.0F, targetVy = 0.0F, targetVz = 0.0F;
 	if (input.piloted) {
 		targetVx = fx * input.forward * forwardSpeed + rx * input.strafe * strafeSpeed;
 		targetVy = fy * input.forward * forwardSpeed + ry * input.strafe * strafeSpeed;
-		// Game Z grows downward: a positive collective input climbs.
-		targetVz = -input.lift * liftSpeed;
+		targetVz = -input.lift * liftSpeed; // game Z grows downward
 	} else {
-		// An unoccupied aircraft settles instead of hovering indefinitely.
-		s.vz = std::min(s.vz + 8.0F * dt, 8.0F);
+		s.vz = std::min(s.vz + 8.0F * dt, 8.0F); // unoccupied aircraft settles
 	}
-
 	if (input.piloted && moving) {
-		// speedScale is the single acceleration ramp. Tracking it directly
-		// avoids a second smoothing lag: every effective axis speed reaches
-		// its requested x3/x6 maximum after exactly 2.5 seconds.
 		s.vx = targetVx;
 		s.vy = targetVy;
 		s.vz = targetVz;
 	} else {
 		const float horizontalRate = input.piloted
-		  ? (5.0F * kSprintScale) / kAccelerationSeconds
-		  : 1.5F;
+		  ? (5.0F * kSprintScale) / kDecelerationSeconds : 1.5F;
 		s.vx = Approach(s.vx, targetVx, horizontalRate * dt);
 		s.vy = Approach(s.vy, targetVy, horizontalRate * dt);
 		if (input.piloted) {
-			const float verticalRate = (3.0F * kSprintScale) / kAccelerationSeconds;
+			const float verticalRate = (3.0F * kSprintScale) / kDecelerationSeconds;
 			s.vz = Approach(s.vz, targetVz, verticalRate * dt);
 		}
 	}
-
 	if (s.clearance < kLowClearance) {
-		// The low-altitude limit is a hard clamp, including while slowing
-		// from a sprint, not merely a lower target for the next approach.
-		float forwardVelocity = s.vx * fx + s.vy * fy;
-		float sideVelocity = s.vx * rx + s.vy * ry;
-		forwardVelocity = Clamp(forwardVelocity, -2.5F, 5.0F);
-		sideVelocity = Clamp(sideVelocity, -3.0F, 3.0F);
+		float forwardVelocity = Clamp(s.vx * fx + s.vy * fy, -2.5F, 5.0F);
+		float sideVelocity = Clamp(s.vx * rx + s.vy * ry, -3.0F, 3.0F);
 		s.vx = fx * forwardVelocity + rx * sideVelocity;
 		s.vy = fy * forwardVelocity + ry * sideVelocity;
 		s.vz = Clamp(s.vz, -2.5F, 3.0F);
 	}
+}
 
+inline void UpdatePosition(State& s, float dt) {
 	s.x += s.vx * dt;
 	s.y += s.vy * dt;
 	s.z += s.vz * dt;
 	s.z = std::max(3.0F, s.z);
+}
 
-	if (input.occupied) {
-		// Climbing adds main-rotor speed, descending removes it. Yaw rate adds
-		// tail-rotor speed in either direction.
-		const float collective = Clamp(-s.vz, -6.0F, 18.0F);
-		const float mainSpeed = std::max(8.0F, 35.0F + collective * 2.2F);
-		const float tailSpeed = 18.0F + std::fabs(s.yawRate) * 2.5F;
-		s.rotorAngle = WrapAngle(s.rotorAngle + dt * mainSpeed);
-		s.tailRotorAngle = WrapAngle(s.tailRotorAngle + dt * tailSpeed);
-	}
+inline void UpdateRotors(State& s, const Input& input, float dt) {
+	if (!input.occupied) return;
+	const float collective = Clamp(-s.vz, -6.0F, 18.0F);
+	s.rotorAngle = WrapAngle(s.rotorAngle + dt * std::max(8.0F, 35.0F + collective * 2.2F));
+	s.tailRotorAngle = WrapAngle(s.tailRotorAngle + dt * (18.0F + std::fabs(s.yawRate) * 2.5F));
+}
 
+inline void UpdateGear(State& s, float dt) {
 	if (s.clearance > kGearUpClearance)
 		s.gear = Approach(s.gear, 1.0F, dt / 1.2F);
 	else if (s.clearance <= kGearDownClearance)
 		s.gear = Approach(s.gear, 0.0F, dt / 1.2F);
+}
+
+inline void Step(State& s, const Input& input, float dt) {
+	s.rotor = input.occupied ? 1.0F : 0.0F;
+	UpdateYaw(s, input, dt);
+	const bool moving = MovingInput(input);
+	UpdateSpeedScale(s, input, moving, dt);
+	UpdateVelocity(s, input, moving, dt);
+	UpdatePosition(s, dt);
+	UpdateRotors(s, input, dt);
+	UpdateGear(s, dt);
 }
 
 inline void SeatOffset(int seat, float& forward, float& side, float& up) {

@@ -1738,16 +1738,15 @@ struct Server::Impl final : public World {
             if (bosses) bosses->head_burst(g.pos);
             return;
         }
-        Player* owner = nullptr;
-        if (g.owner >= 0 && g.owner < static_cast<int>(players.size()))
-            owner = players[g.owner].get();
-        if (!g.helicopter &&
-            (g.owner < 0 || !owner || !owner->named || owner->team != g.team ||
-             owner->spectator()))
-            return;
-        if (g.helicopter && owner &&
-            (!owner->named || owner->team != g.team || owner->spectator()))
+        Player* owner = g.owner >= 0 && g.owner < static_cast<int>(players.size())
+                           ? players[g.owner].get() : nullptr;
+        const bool badOwner = !owner || !owner->named || owner->team != g.team ||
+                              owner->spectator();
+        if (!g.helicopter) {
+            if (g.owner < 0 || badOwner) return;
+        } else if (badOwner) {
             owner = nullptr;
+        }
         const Vec3& pos = g.pos;
         if (pos.x < 0 || pos.x > 512 || pos.y < 0 || pos.y > 512 || pos.z < 0 || pos.z > 63) return;
         // The rocket's burst pays one and a half times the grenade's:
@@ -2314,15 +2313,8 @@ struct Server::Impl final : public World {
         const int target = br.read_u8();
         const int value = br.read_u8();
         if (target == training::helicopter::kHitPacketTarget) {
-            if (value >= kMelee || p.tool != kToolWeapon ||
-                p.gun.is_empty(world_time))
-                return;
-            if (p.gun.armory >= 0 && training::armory::kWeapons[p.gun.armory].rocket)
-                return;
-            int amount = p.gun.spec().damage[value] + gun_damage_bonus(p, p.gun.type);
-            if (p.gun.silenced) amount = (amount * 9) / 10;
             if (auto* helicopters = feature::Helicopters::get(*this))
-                helicopters->hit_by(p, amount);
+                helicopters->hit_packet(p, value);
             return;
         }
         if (target >= kSlots || !players[target] || target == p.id) return;

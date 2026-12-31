@@ -11,10 +11,7 @@ namespace host {
 namespace feature {
 namespace {
 namespace heli = ::training::helicopter;
-
-float Dot2(float ax, float ay, float bx, float by) {
-    return ax * bx + ay * by;
-}
+constexpr float kPlayerRadius = 0.45F;
 
 Vec3 Add(const Vec3& a, const Vec3& b) {
     return Vec3{a.x + b.x, a.y + b.y, a.z + b.z};
@@ -56,40 +53,6 @@ float StraightMapReach(const VoxelMap& map, const Vec3& origin,
     return maxReach;
 }
 
-bool Finite(const Vec3& a) {
-    return std::isfinite(a.x) && std::isfinite(a.y) && std::isfinite(a.z);
-}
-
-// Slab test in the aircraft's local frame. The rotor is deliberately a thin
-// square rather than a costly mesh: it is a simplified hit hull, not a second
-// flight model.
-bool RayBox(const Vec3& origin, const Vec3& dir, const Vec3& centre,
-            float yaw, const float lower[3], const float upper[3],
-            float reach, float& hitDistance) {
-    const float fx = std::cos(yaw), fy = std::sin(yaw);
-    const float rx = -fy, ry = fx;
-    const Vec3 delta = Sub(origin, centre);
-    const float o[3] = {Dot2(delta.x, delta.y, fx, fy),
-                        Dot2(delta.x, delta.y, rx, ry), delta.z};
-    const float d[3] = {Dot2(dir.x, dir.y, fx, fy),
-                        Dot2(dir.x, dir.y, rx, ry), dir.z};
-    float nearT = 0.0F, farT = reach;
-    for (int axis = 0; axis < 3; ++axis) {
-        if (std::fabs(d[axis]) < 0.000001F) {
-            if (o[axis] < lower[axis] || o[axis] > upper[axis]) return false;
-            continue;
-        }
-        float a = (lower[axis] - o[axis]) / d[axis];
-        float b = (upper[axis] - o[axis]) / d[axis];
-        if (a > b) std::swap(a, b);
-        nearT = std::max(nearT, a);
-        farT = std::min(farT, b);
-        if (nearT > farT) return false;
-    }
-    if (farT < 0.0F || nearT > reach) return false;
-    hitDistance = nearT;
-    return true;
-}
 } // namespace
 
 void Helicopters::on_start(Host& h) {
@@ -232,6 +195,7 @@ bool Helicopters::move_collided(float oldX, float oldY, float oldZ) {
     state.y = oldY;
     state.z = oldZ;
     bool scraped = false;
+    contact_valid = false;
 
     auto axis = [this, &scraped](int which, float target) {
         const float start = which == 0 ? state.x : (which == 1 ? state.y : state.z);
@@ -256,13 +220,22 @@ bool Helicopters::move_collided(float oldX, float oldY, float oldZ) {
                     const bool clearBelow = !blocked(state.x, state.y, state.z, state.yaw);
                     state.z = collisionZ;
                     const bool verticalFace = !clearAbove && !clearBelow;
+                    const Vec3 hit{state.x, state.y, state.z};
                     if (which == 0) {
                         state.x = previous;
-                        scraped = scraped || (verticalFace && std::fabs(state.vx) > 0.35F);
+                        if (verticalFace && std::fabs(state.vx) > 0.35F) {
+                            scraped = true;
+                            contact_pos = hit;
+                            contact_valid = true;
+                        }
                         state.vx = 0.0F;
                     } else {
                         state.y = previous;
-                        scraped = scraped || (verticalFace && std::fabs(state.vy) > 0.35F);
+                        if (verticalFace && std::fabs(state.vy) > 0.35F) {
+                            scraped = true;
+                            contact_pos = hit;
+                            contact_valid = true;
+                        }
                         state.vy = 0.0F;
                     }
                 } else {
@@ -310,48 +283,91 @@ Vec3 Helicopters::seat_position(int seat) const {
 }
 
 float Helicopters::body_distance(const Vec3& at) const {
-    const float fx = std::cos(state.yaw), fy = std::sin(state.yaw);
-    const float rx = -fy, ry = fx;
-    const float dx = at.x - (state.x + fx * heli::kCollisionOffset);
-    const float dy = at.y - (state.y + fy * heli::kCollisionOffset);
-    const float along = Dot2(dx, dy, fx, fy);
-    const float side = Dot2(dx, dy, rx, ry);
-    const float closestAlong = std::max(-heli::kHalfLength,
-                                        std::min(heli::kHalfLength, along));
-    const float closestSide = std::max(-heli::kHalfWidth,
-                                       std::min(heli::kHalfWidth, side));
-    const float closestZ = std::max(state.z - heli::kHeight,
-                                    std::min(state.z, at.z));
-    const float ex = along - closestAlong;
-    const float ey = side - closestSide;
-    const float ez = at.z - closestZ;
-    return std::sqrt(ex * ex + ey * ey + ez * ez);
+    return heli::BodyDistance(at, Vec3{state.x, state.y, state.z}, state.yaw);
 }
 
 bool Helicopters::ray_hits(const Vec3& origin, const Vec3& dir, float reach,
                            Vec3* hit) const {
-    if (!present || !Finite(origin) || !Finite(dir)) return false;
+    if (!present || !heli::Finite(origin) || !heli::Finite(dir)) return false;
     const float fx = std::cos(state.yaw), fy = std::sin(state.yaw);
     const Vec3 bodyCentre{state.x + fx * heli::kCollisionOffset,
                           state.y + fy * heli::kCollisionOffset, state.z};
     const float bodyLower[3] = {-heli::kHalfLength, -heli::kHalfWidth, -heli::kHeight};
     const float bodyUpper[3] = {heli::kHalfLength, heli::kHalfWidth, 0.12F};
     float distance = reach;
-    bool found = RayBox(origin, dir, bodyCentre, state.yaw, bodyLower, bodyUpper,
-                        reach, distance);
+    bool found = heli::RayBox(origin, dir, bodyCentre, state.yaw, bodyLower, bodyUpper,
+                              reach, distance);
     const Vec3 rotorCentre{state.x, state.y, state.z - heli::kRotorHeight};
     const float rotorLower[3] = {-heli::kRotorRadius, -heli::kRotorRadius,
                                  -heli::kRotorHalfThickness};
     const float rotorUpper[3] = {heli::kRotorRadius, heli::kRotorRadius,
                                  heli::kRotorHalfThickness};
     float rotorDistance = reach;
-    if (RayBox(origin, dir, rotorCentre, state.yaw, rotorLower, rotorUpper,
-               reach, rotorDistance) && (!found || rotorDistance < distance)) {
+    if (heli::RayBox(origin, dir, rotorCentre, state.yaw, rotorLower, rotorUpper,
+                     reach, rotorDistance) && (!found || rotorDistance < distance)) {
         distance = rotorDistance;
         found = true;
     }
     if (found && hit) *hit = Add(origin, Mul(dir, distance));
     return found;
+}
+
+void Helicopters::collide_players() {
+    if (!present) return;
+    const float fx = std::cos(state.yaw), fy = std::sin(state.yaw);
+    const float rx = -fy, ry = fx;
+    const float centreX = state.x + fx * heli::kCollisionOffset;
+    const float centreY = state.y + fy * heli::kCollisionOffset;
+    const float hl = heli::kHalfLength + kPlayerRadius;
+    const float hw = heli::kHalfWidth + kPlayerRadius;
+    const float zLow = -heli::kHeight - kPlayerRadius;
+    const float zHigh = 0.12F + kPlayerRadius;
+    for (auto& pp : w.players) {
+        if (!pp || !pp->alive || mounted(pp->id)) continue;
+        const Vec3 at{pp->body.pos.x, pp->body.pos.y, pp->body.pos.z};
+        const float dx = at.x - centreX, dy = at.y - centreY;
+        const float along = dx * fx + dy * fy;
+        const float side = dx * rx + dy * ry;
+        const float z = at.z - state.z;
+        if (along < -hl || along > hl || side < -hw || side > hw ||
+            z < zLow || z > zHigh)
+            continue;
+        const float pens[6] = {along + hl, hl - along, side + hw, hw - side,
+                              z - zLow, zHigh - z};
+        int axis = 0;
+        for (int i = 1; i < 6; ++i)
+            if (pens[i] < pens[axis]) axis = i;
+        float pushAlong = 0.0F, pushSide = 0.0F, pushZ = 0.0F;
+        switch (axis) {
+            case 0: pushAlong = -pens[0]; break;
+            case 1: pushAlong = pens[1]; break;
+            case 2: pushSide = -pens[2]; break;
+            case 3: pushSide = pens[3]; break;
+            case 4: pushZ = -pens[4]; break;
+            default: pushZ = pens[5]; break;
+        }
+        const Vec3 push{fx * pushAlong + rx * pushSide,
+                       fy * pushAlong + ry * pushSide, pushZ};
+        pp->body.pos = Add(pp->body.pos, push);
+        pp->body.eye = pp->body.pos;
+        const float speed = Length(push);
+        if (speed > 0.0001F) {
+            const Vec3 dir = Mul(push, 1.0F / speed);
+            const float inward = Dot(pp->body.vel, dir);
+            if (inward < 0.0F)
+                pp->body.vel = Sub(pp->body.vel, Mul(dir, inward));
+        }
+    }
+}
+
+void Helicopters::hit_packet(Player& p, int value) {
+    if (value >= kMelee || p.tool != kToolWeapon || p.gun.is_empty(w.world_time))
+        return;
+    if (p.gun.armory >= 0 && training::armory::kWeapons[p.gun.armory].rocket)
+        return;
+    int amount = p.gun.spec().damage[value] + w.gun_damage_bonus(p, p.gun.type);
+    if (p.gun.silenced) amount = (amount * 9) / 10;
+    hit_by(p, amount);
 }
 
 void Helicopters::hit_by(Player& shooter, int amount) {
@@ -363,7 +379,7 @@ void Helicopters::hit_by(Player& shooter, int amount) {
     // legitimate pellet and third-person hits. Keep only the authoritative
     // weapon/range checks; the map and the aircraft hull stay client-side.
     const Vec3 origin{shooter.body.pos.x, shooter.body.pos.y, shooter.body.pos.z};
-    if (!Finite(origin) || body_distance(origin) > 256.0F) return;
+    if (!heli::Finite(origin) || body_distance(origin) > 256.0F) return;
     last_attacker = shooter.id;
     damage(static_cast<float>(amount), &shooter);
 }
@@ -493,6 +509,17 @@ void Helicopters::broadcast_shot(const Vec3& origin, const Vec3& end, float soun
     }
 }
 
+void Helicopters::broadcast_contact(const Vec3& pos) {
+    ByteWriter bw;
+    bw.write_u8(static_cast<uint8_t>(PacketId::Ztalkah));
+    bw.write_u8(14); // HelicopterContact
+    bw.write_vec(pos);
+    for (auto& pp : w.players) {
+        if (pp && pp->ext_ztalkah >= 2 && !pp->loading)
+            w.send(*pp, bw, false);
+    }
+}
+
 void Helicopters::fire_minigun(Player& pilot, const Vec3& origin, const Vec3& dir) {
     const auto& spec = training::armory::Spec(minigun_weapon, 5);
     const float reach = StraightMapReach(w.map, origin, dir, 256.0F);
@@ -603,9 +630,11 @@ void Helicopters::use(Player& p, int requestedSeat) {
     w.broadcast(weapon, true);
     send_position(p, p.body.pos);
     broadcast_state(true);
-    w.system_chat(seat == 0
-                      ? "Pilot: WASD, Space/Ctrl, Shift for sprint, left click for the M134, right click to aim. Use the pie menu to leave."
-                      : "Passenger seat: use the pie menu to leave.", p.id);
+    const bool pilotOccupied = seats[0] != heli::kNoPlayer;
+    w.system_chat(seat == 1 && pilotOccupied
+                      ? "Passenger seat: use the pie menu to leave."
+                      : "Pilot: WASD, Space/Ctrl, Shift for sprint, left click for the M134, right click to aim. Use the pie menu to leave.",
+                  p.id);
 }
 
 bool Helicopters::dismount(Player& p, int seat) {
@@ -738,6 +767,14 @@ void Helicopters::on_tick(Host&) {
     heli::Step(state, input, dt);
     if (move_collided(oldX, oldY, oldZ))
         damage(heli::kVerticalContactDamagePerSecond * dt, nullptr);
+    if (contact_valid) {
+        if (w.world_time >= next_contact_fx) {
+            broadcast_contact(contact_pos);
+            next_contact_fx = w.world_time + 0.10;
+        }
+        contact_valid = false;
+    }
+    collide_players();
     state.clearance = ground_clearance();
     if (pilot && present) update_minigun(*pilot);
 

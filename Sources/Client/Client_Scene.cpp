@@ -126,10 +126,10 @@ namespace spades {
 			bool isStaff = activeNet->GetGameProperties()->isStaff;
 
 			if (!localPlayerIsSpectating && p.IsAlive()) {
-				// The Mi-24V always uses its own third-person camera. The scene
-				// override below replaces the generic local third-person transform.
+				// The Mi-24V camera is placed by HelicopterEntity::ApplyCamera,
+				// but the mouse must stay in first-person mode to turn the view.
 				if (HelicopterEntity::LocalPlayerMounted(*this))
-					return ClientCameraMode::ThirdPersonLocal;
+					return ClientCameraMode::FirstPersonLocal;
 				// There exists an alive (non-spectator) local player
 				if (cg_thirdperson && (isStaff || world->GetNumPlayers() <= 1))
 					return ClientCameraMode::ThirdPersonLocal;
