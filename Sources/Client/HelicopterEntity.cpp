@@ -500,7 +500,6 @@ void HelicopterEntity::Render3D() {
 				if (f.GetSquaredLength() > 0.000001F)
 					gFwd = f.Normalize();
 			}
-			}
 		}
 		// The rendered barrel follows the server's fire line: never
 		// above the hull's own horizon (the camera itself stays free).
