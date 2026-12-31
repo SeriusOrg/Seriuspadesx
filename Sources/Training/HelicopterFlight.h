@@ -74,8 +74,13 @@ constexpr float kGearRetractVoxels = 11.0F;
 // muzzle origin: forward offset from the mast foot (the hull nose is
 // local -X, so the mount sits just behind it) and hull-local Z
 // (world Z grows down, so negative is up), plus the gun's muzzle reach.
+// The mount hangs the gun under the nose: at the mount's file x (~12)
+// the hull underside is z=51, i.e. (51-63)*kModelScale = -0.942 blocks,
+// and the M134's own top sits 14.5 voxels above its pivot (pivot z=-1.5,
+// top z=13), so the pivot rests at -0.942 + 14.5*kMinigunModelScale
+// = -0.43 blocks: gun top flush with the hull bottom, body below it.
 constexpr float kMinigunMountForward = kCollisionOffset + kHalfLength - 1.4F;
-constexpr float kMinigunMountZ = -1.3F;
+constexpr float kMinigunMountZ = -0.43F;
 // The M134 pak's kv6 models are first-person double-resolution; the pak's
 // own third-person skin draws them at half the standard weapon scale
 // (0.071 / 2), so the nose gun uses that world scale, not a bounding-box fit.
@@ -88,10 +93,14 @@ constexpr float kMinigunLength = kMinigunMuzzleVoxels * kMinigunModelScale;
 // ThirdPerson.as): the barrels ride at this offset and spin about local Y.
 constexpr float kMinigunBarrelAttach[3] = {0.0F, -2.0F, 9.5F};
 constexpr float kMinigunBarrelPivot[3] = {-0.5F, 0.0F, -0.5F};
-// Main rotor placement in the body frame, in voxels before kModelScale:
-// forward by a quarter of the engine nacelles (x 158..167 = 10 voxels,
-// nose is local -X), lifted by half the rotor model's 12-voxel thickness.
-constexpr float kRotorForwardVoxels = -2.5F;
+// Main rotor placement in the body frame, in voxels before kModelScale
+// (body file x = 100 + kRotorForwardVoxels, the nose is local -X). The
+// hub sits at file x=78, forward of the engine nacelles (x 156..167):
+// the blades of Mi24V-MainRotor.kv6 reach 95.85 voxels from their pivot
+// (100,100), so the rear tip stops at 78 + 95.85 = 173.85, just before
+// the tail fin's leading edge at x=175. Lifted by half the rotor
+// model's 12-voxel thickness.
+constexpr float kRotorForwardVoxels = -22.0F;
 constexpr float kRotorLiftVoxels = 6.0F;
 
 // Nose minigun barrel spin while the belt fires: 200% of the original
