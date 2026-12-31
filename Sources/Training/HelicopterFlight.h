@@ -55,6 +55,9 @@ constexpr float kContactDamageMax = 1900.0F; // rubbing at full speed
 constexpr float kGearUpClearance = 15.0F;
 constexpr float kGearDownClearance = 5.0F;
 constexpr float kLowClearance = 5.0F; // low-altitude speed limit starts here
+constexpr float kNoTurnClearance = 3.0F; // below this the hull cannot yaw
+constexpr float kBurnDrainPerSecond = 15.0F; // HP/s drained while burning (critical)
+constexpr float kForcedDescentHealth = 400.0F; // at or below, the hull sinks at minimum speed
 constexpr float kCruiseScale = 3.0F;
 constexpr float kSprintScale = 15.0F; // max speed = 15x the minimum speeds
 constexpr float kAccelerationSeconds = 5.0F;
@@ -197,7 +200,9 @@ struct Input {
 inline void UpdateYaw(State& s, const Input& input, float dt) {
 	constexpr float kPi = 3.14159265358979323846F;
 	const float oldYaw = s.yaw;
-	if (input.piloted) {
+	// Below 3 blocks of clearance the hull cannot yaw: turning would dig
+	// the skids into the ground.
+	if (input.piloted && s.clearance >= kNoTurnClearance) {
 		const float yawDelta = WrapAngle(input.yaw - s.yaw);
 		const float maxYawStep = (85.0F * kPi / 180.0F) * dt;
 		s.yaw = WrapAngle(s.yaw + Clamp(yawDelta, -maxYawStep, maxYawStep));
@@ -231,13 +236,21 @@ inline void UpdateVelocity(State& s, const Input& input, bool moving, float dt) 
 	const float forwardBase = input.forward >= 0.0F ? 5.0F : 2.5F;
 	const float forwardSpeed = forwardBase * s.speedScale;
 	const float strafeSpeed = 3.0F * s.speedScale;
-	const float liftBase = input.lift >= 0.0F ? 2.5F : 3.0F;
+	// While burning (critical health) the climb is blocked; at 400 HP or
+	// less the hull loses altitude at the minimum descent speed, whatever
+	// the pilot asks for.
+	float lift = input.lift;
+	if (s.health <= kCriticalHealth)
+		lift = std::min(lift, 0.0F);
+	const float liftBase = lift >= 0.0F ? 2.5F : 3.0F;
 	const float liftSpeed = liftBase * s.speedScale;
 	float targetVx = 0.0F, targetVy = 0.0F, targetVz = 0.0F;
 	if (input.piloted) {
 		targetVx = fx * input.forward * forwardSpeed + rx * input.strafe * strafeSpeed;
 		targetVy = fy * input.forward * forwardSpeed + ry * input.strafe * strafeSpeed;
-		targetVz = -input.lift * liftSpeed; // game Z grows downward
+		targetVz = -lift * liftSpeed; // game Z grows downward
+		if (s.health <= kForcedDescentHealth)
+			targetVz = 3.0F; // minimum descent speed (scale 1.0)
 	} else {
 		s.vz = std::min(s.vz + 8.0F * dt, 8.0F); // unoccupied aircraft settles
 	}
@@ -294,6 +307,10 @@ inline void Step(State& s, const Input& input, float dt) {
 	UpdatePosition(s, dt);
 	UpdateRotors(s, input, dt);
 	UpdateGear(s, dt);
+	// Burning (critical health) drains the HP pool, 15 HP/s until the
+	// wreck is down; snapshots carry health, so every client sees it.
+	if (s.health > 0.0F && s.health <= kCriticalHealth)
+		s.health = std::max(0.0F, s.health - kBurnDrainPerSecond * dt);
 }
 
 inline void SeatOffset(int seat, float& forward, float& side, float& up) {
