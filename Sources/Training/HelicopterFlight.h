@@ -73,10 +73,26 @@ constexpr float kGearRetractVoxels = 11.0F;
 // Nose minigun mount, shared by the client renderer and the server's
 // muzzle origin: forward offset from the mast foot (the hull nose is
 // local -X, so the mount sits just behind it) and hull-local Z
-// (negative is down), plus the gun's own length in world blocks.
-constexpr float kMinigunMountForward = kCollisionOffset + kHalfLength - 0.9F;
-constexpr float kMinigunMountZ = -1.8F;
-constexpr float kMinigunLength = 2.0F;
+// (world Z grows down, so negative is up), plus the gun's muzzle reach.
+constexpr float kMinigunMountForward = kCollisionOffset + kHalfLength - 1.4F;
+constexpr float kMinigunMountZ = -1.3F;
+// The M134 pak's kv6 models are first-person double-resolution; the pak's
+// own third-person skin draws them at half the standard weapon scale
+// (0.071 / 2), so the nose gun uses that world scale, not a bounding-box fit.
+constexpr float kMinigunModelScale = 0.0355F;
+// Barrel tip along the muzzle axis in model voxels (the pak's View.as
+// muzzle attachment y = 40), converted to world blocks.
+constexpr float kMinigunMuzzleVoxels = 40.0F;
+constexpr float kMinigunLength = kMinigunMuzzleVoxels * kMinigunModelScale;
+// Barrels attachment and spin pivot in the same model units (the pak's
+// ThirdPerson.as): the barrels ride at this offset and spin about local Y.
+constexpr float kMinigunBarrelAttach[3] = {0.0F, -2.0F, 9.5F};
+constexpr float kMinigunBarrelPivot[3] = {-0.5F, 0.0F, -0.5F};
+// Main rotor placement in the body frame, in voxels before kModelScale:
+// forward by a quarter of the engine nacelles (x 158..167 = 10 voxels,
+// nose is local -X), lifted by half the rotor model's 12-voxel thickness.
+constexpr float kRotorForwardVoxels = -2.5F;
+constexpr float kRotorLiftVoxels = 6.0F;
 
 inline float LocalSide(float x, float y, float centerX, float centerY, float yaw) {
 	const float fx = std::cos(yaw), fy = std::sin(yaw);

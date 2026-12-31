@@ -108,8 +108,11 @@ HelicopterEntity::HelicopterEntity(Client& client) : client(client) {
 	}
 	if (splitBarrels) {
 		try {
+			// The pak carries the rotary cluster as Barrels.kv6 (verified
+			// against Resources/Stalkah/Armory/SMG-M134Minigun-SeriusSim),
+			// not WeaponBarrels.kv6.
 			minigunBarrelsModel = client.GetRenderer().RegisterModel(
-			  "Armory/SMG-M134Minigun-SeriusSim/Models/Weapons/SMG/WeaponBarrels.kv6");
+			  "Armory/SMG-M134Minigun-SeriusSim/Models/Weapons/SMG/Barrels.kv6");
 		} catch (...) {
 			minigunBarrelsModel = Handle<IModel>();
 		}
@@ -394,10 +397,13 @@ void HelicopterEntity::Render3D() {
 	}
 	if (rotorModel.GetPointerOrNull()) {
 		ModelRenderParam param;
-		// Body and rotor pivots align their mast/hub at local Z=-43; the
-		// complete rotor stays lifted by its full model thickness in world units.
+		// The rotor rides forward by a quarter of the engine nacelles and
+		// is lifted by only half its model thickness (world Z grows down,
+		// so the lift is negative Z).
 		param.matrix = frame *
-		  Matrix4::Translate(MakeVector3(0.0F, 0.0F, -heli::kRotorModelThickness)) *
+		  Matrix4::Translate(MakeVector3(heli::kRotorForwardVoxels * heli::kModelScale,
+		                                 0.0F,
+		                                 -heli::kRotorLiftVoxels * heli::kModelScale)) *
 		  Matrix4::Rotate(MakeVector3(0.0F, 0.0F, 1.0F), rotorAngle) *
 		  Matrix4::Scale(heli::kModelScale);
 		client.GetRenderer().RenderModel(*rotorModel, param);
@@ -429,7 +435,9 @@ void HelicopterEntity::Render3D() {
 		// Matrix4 * Vector3 yields a Vector4 (w included): drop w.
 		const Vector4 mount4 = frame * mountLocal;
 		const Vector3 mountWorld = MakeVector3(mount4.x, mount4.y, mount4.z);
-		Vector3 gFwd = MakeVector3(-std::cos(yaw), -std::sin(yaw), 0.0F);
+		// The hull nose is local -X, which the yaw+pi frame maps to world
+		// (cos yaw, sin yaw): that is the gun's forward, not its negative.
+		Vector3 gFwd = MakeVector3(std::cos(yaw), std::sin(yaw), 0.0F);
 		World* world = client.GetWorld();
 		if (world && seats[0] >= 0) {
 			auto pilot = world->GetPlayer(static_cast<unsigned int>(seats[0]));
@@ -439,39 +447,39 @@ void HelicopterEntity::Render3D() {
 					gFwd = f.Normalize();
 			}
 		}
+		// World Z grows down, so world up is -Z: building the frame from
+		// that reference keeps the rotation proper (det +1).
+		const Vector3 worldUp = MakeVector3(0.0F, 0.0F, -1.0F);
 		const Vector3 ref = std::fabs(gFwd.z) > 0.999F
 		                  ? MakeVector3(0.0F, 1.0F, 0.0F)
-		                  : MakeVector3(0.0F, 0.0F, 1.0F);
+		                  : worldUp;
 		const Vector3 gRight = Vector3::Cross(gFwd, ref).Normalize();
 		const Vector3 gUp = Vector3::Cross(gRight, gFwd).Normalize();
 		// Weapon kv6: muzzle along local +Y, underside along local +Z (the
 		// thrown gun renders FromAxis(-right, front, -up)), so mapping Z to
-		// world-up already shows the body flipped, underside to the sky.
-		// One scale for both parts, taken from the longest side of either:
-		// the NoMagazine body and the barrels share the pak's model space,
-		// so they must keep the factor the merged Weapon.kv6 would get.
-		const AABB3 bounds = minigunModel->GetBoundingBox();
-		const Vector3 modelSize = bounds.max - bounds.min;
-		float longestSide = std::max(modelSize.x,
-		                             std::max(modelSize.y, modelSize.z));
-		if (minigunBarrelsModel.GetPointerOrNull()) {
-			const AABB3 bBounds = minigunBarrelsModel->GetBoundingBox();
-			const Vector3 bSize = bBounds.max - bBounds.min;
-			longestSide = std::max(longestSide,
-			  std::max(bSize.x, std::max(bSize.y, bSize.z)));
-		}
-		const float gunScale = longestSide > 0.0F ? 2.0F / longestSide : 1.0F;
+		// world-up shows the body flipped, underside to the sky. Both parts
+		// use the pak's own world scale (first-person models at half the
+		// standard weapon scale), never a per-part bounding-box fit.
+		const Matrix4 gun = Matrix4::FromAxis(gRight, gFwd, gUp, mountWorld) *
+		                    Matrix4::Scale(heli::kMinigunModelScale);
 		ModelRenderParam param;
-		param.matrix = Matrix4::FromAxis(gRight, gFwd, gUp, mountWorld) *
-		               Matrix4::Scale(gunScale);
+		param.matrix = gun;
 		client.GetRenderer().RenderModel(*minigunModel, param);
 		// Spinning barrels, when the pak carries them as a separate model:
-		// rolled around the true barrel axis (local Y), like the level-3
-		// tower-defense turret's own barrels.
+		// same assembly as the pak's own third-person skin, rolled around
+		// the true barrel axis (local Y) through the pivot offset.
 		if (minigunBarrelsModel.GetPointerOrNull()) {
-			param.matrix = Matrix4::FromAxis(gRight, gFwd, gUp, mountWorld) *
-			               Matrix4::Rotate(MakeVector3(0.0F, 1.0F, 0.0F), minigunSpin) *
-			               Matrix4::Scale(gunScale);
+			param.matrix = gun *
+			  Matrix4::Translate(MakeVector3(heli::kMinigunBarrelAttach[0],
+			                                 heli::kMinigunBarrelAttach[1],
+			                                 heli::kMinigunBarrelAttach[2])) *
+			  Matrix4::Translate(MakeVector3(heli::kMinigunBarrelPivot[0],
+			                                 heli::kMinigunBarrelPivot[1],
+			                                 heli::kMinigunBarrelPivot[2])) *
+			  Matrix4::Rotate(MakeVector3(0.0F, 1.0F, 0.0F), minigunSpin) *
+			  Matrix4::Translate(MakeVector3(-heli::kMinigunBarrelPivot[0],
+			                                 -heli::kMinigunBarrelPivot[1],
+			                                 -heli::kMinigunBarrelPivot[2]));
 			client.GetRenderer().RenderModel(*minigunBarrelsModel, param);
 		}
 	}
