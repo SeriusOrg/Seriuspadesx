@@ -251,13 +251,13 @@ void HelicopterEntity::UpdateEffects(float dt) {
 
 	if (LocalPlayerMounted(client) && clearance <= heli::kGearUpClearance) {
 		if (beepTimer <= 0.0F && !client.IsMuted()) {
-			Handle<IAudioChunk> beep = client.audioDevice->RegisterSound(
+			Handle<IAudioChunk> beep = client.GetAudioDevice().RegisterSound(
 			  "Sounds/Feedback/Beep1.opus");
 			AudioParam param;
 			param.volume = 1.8F;
 			param.referenceDistance = 4.0F;
 			if (beep.GetPointerOrNull())
-				client.audioDevice->Play(beep.GetPointerOrNull(), position, param);
+				client.GetAudioDevice().Play(beep.GetPointerOrNull(), position, param);
 		}
 		if (beepTimer <= 0.0F)
 			beepTimer = 0.12F + 0.88F * heli::Clamp(clearance / 15.0F, 0.0F, 1.0F);
@@ -527,7 +527,7 @@ void HelicopterEntity::Explode(Client& client, const Vector3& pos,
 	IAudioDevice* audio = nullptr;
 	Handle<IAudioChunk> explodeChunk;
 	if (!client.IsMuted()) {
-		audio = client.audioDevice.GetPointerOrNull();
+		audio = &client.GetAudioDevice();
 		if (audio)
 			explodeChunk = audio->RegisterSound("Sounds/Weapons/Grenade/Explode1.opus");
 	}
