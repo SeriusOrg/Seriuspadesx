@@ -732,13 +732,35 @@ namespace spades {
 			c->RegisterMinimapSound(origin, soundRadius);
 			c->AddLocalEntity(stmp::make_unique<Tracer>(*c, origin, end, 360.0F, false));
 			if (!c->IsMuted()) {
-				Handle<IAudioChunk> shot = c->audioDevice->RegisterSound(
-				  "Sounds/Weapons/SMG/V2Third1.opus");
-				AudioParam param;
-				param.volume = 3.0F;
-				param.referenceDistance = 8.0F;
-				if (shot.GetPointerOrNull())
-					c->audioDevice->Play(shot.GetPointerOrNull(), origin, param);
+				// Match the M134 pak's own samples and third-person mix. The
+				// server has already applied its live Armory stats, including
+				// soundRadius; this aircraft shot adds no camera recoil.
+				static const char* const localSamples[4] = {
+				  "Armory/SMG-M134Minigun-SeriusSim/Sounds/Weapons/SMG/V2Local1.opus",
+				  "Armory/SMG-M134Minigun-SeriusSim/Sounds/Weapons/SMG/V2Local2.opus",
+				  "Armory/SMG-M134Minigun-SeriusSim/Sounds/Weapons/SMG/V2Local3.opus",
+				  "Armory/SMG-M134Minigun-SeriusSim/Sounds/Weapons/SMG/V2Local4.opus"};
+				static const char* const reverbSamples[4] = {
+				  "Armory/SMG-M134Minigun-SeriusSim/Sounds/Weapons/SMG/V2AmbienceLarge1.opus",
+				  "Armory/SMG-M134Minigun-SeriusSim/Sounds/Weapons/SMG/V2AmbienceLarge2.opus",
+				  "Armory/SMG-M134Minigun-SeriusSim/Sounds/Weapons/SMG/V2AmbienceLarge3.opus",
+				  "Armory/SMG-M134Minigun-SeriusSim/Sounds/Weapons/SMG/V2AmbienceLarge4.opus"};
+				const int sample = SampleRandomInt(0, 3);
+				auto play = [&c, &origin](const char* path, float volume, float referenceDistance) {
+					Handle<IAudioChunk> chunk = c->audioDevice->RegisterSound(path);
+					if (!chunk.GetPointerOrNull())
+						return;
+					AudioParam param;
+					param.volume = volume;
+					param.referenceDistance = referenceDistance;
+					c->audioDevice->Play(chunk.GetPointerOrNull(), origin, param);
+				};
+				play(localSamples[sample], 20.0F, 1.0F);
+				play(reverbSamples[sample], 20.0F, 1.0F);
+				play("Armory/SMG-M134Minigun-SeriusSim/Sounds/Weapons/SMG/FireFar.opus",
+				     1.0F, 26.0F);
+				play("Armory/SMG-M134Minigun-SeriusSim/Sounds/Weapons/SMG/FireStereo.opus",
+				     1.0F, 4.0F);
 			}
 		} else if (sub == kZtalkahSubHelicopterExplosion) {
 			if (r.GetNumRemainingBytes() < 16)

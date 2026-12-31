@@ -18,6 +18,7 @@ namespace spades {
 namespace client {
 
 class Client;
+class IAudioChunk;
 class IModel;
 class Player;
 class World;
@@ -32,7 +33,7 @@ struct ServerHelicopterState {
 	std::array<int, 2> seats{-1, -1};
 	float clearance = 0.0F;
 	float gear = 0.0F;
-	float health = 600.0F;
+	float health = 3000.0F;
 	float rotorAngle = 0.0F;
 	float tailRotorAngle = 0.0F;
 	float yawRate = 0.0F;
@@ -60,12 +61,20 @@ class HelicopterEntity : public ILocalEntity {
 	float clearance = 0.0F;
 	float gear = 0.0F;
 	float targetGear = 0.0F;
-	float health = 600.0F;
+	float health = 3000.0F;
 	std::array<int, 2> seats{-1, -1};
 	bool initialized = false;
 	bool dead = false;
 	float effectTimer = 0.0F;
 	float beepTimer = 0.0F;
+	float criticalBeepTimer = 0.0F;
+	float mainRotorSpeed = 0.0F;
+	float bladeSoundTimer = 0.0F;
+	float rotorSoundTimer = 0.0F;
+	Handle<IAudioChunk> bladeSound;
+	Handle<IAudioChunk> rotorSound;
+	Handle<IAudioChunk> groundBeepSound;
+	Handle<IAudioChunk> criticalBeepSound;
 
 	static HelicopterEntity*& Current();
 	void Apply(const ServerHelicopterState& state);

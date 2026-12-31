@@ -34,12 +34,14 @@ namespace spades {
 			float pitch;
 			float referenceDistance;
 			bool silenced;
+			bool lowPass; // EFX low-pass without the silenced shot's gain reduction.
 
 			AudioParam() {
 				volume = 1.0F;
 				pitch = 1.0F;
 				referenceDistance = 1.0F;
 				silenced = false;
+				lowPass = false;
 			}
 		};
 

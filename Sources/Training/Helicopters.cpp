@@ -737,7 +737,7 @@ void Helicopters::on_tick(Host&) {
     const float oldX = state.x, oldY = state.y, oldZ = state.z;
     heli::Step(state, input, dt);
     if (move_collided(oldX, oldY, oldZ))
-        damage(5.0F, nullptr); // 300 health/s while grinding a vertical face
+        damage(heli::kVerticalContactDamagePerSecond * dt, nullptr);
     state.clearance = ground_clearance();
     if (pilot && present) update_minigun(*pilot);
 

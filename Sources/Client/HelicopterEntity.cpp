@@ -108,6 +108,15 @@ HelicopterEntity::HelicopterEntity(Client& client) : client(client) {
 	} catch (const std::exception& ex) {
 		SPLog("Mi-24V model unavailable: %s", ex.what());
 	}
+	try {
+		IAudioDevice& audio = client.GetAudioDevice();
+		bladeSound = audio.RegisterSound("Sounds/Weapons/Impacts/FleshLocal3.opus");
+		rotorSound = audio.RegisterSound("Sounds/Misc/Jet.opus");
+		groundBeepSound = audio.RegisterSound("Sounds/Feedback/Beep2.opus");
+		criticalBeepSound = audio.RegisterSound("Sounds/Feedback/Beep1.opus");
+	} catch (const std::exception& ex) {
+		SPLog("Mi-24V audio unavailable: %s", ex.what());
+	}
 	Current() = this;
 }
 
@@ -179,6 +188,11 @@ void HelicopterEntity::Apply(const ServerHelicopterState& state) {
 		rotorAngle = state.rotorAngle;
 		tailRotorAngle = state.tailRotorAngle;
 		gear = targetGear;
+		effectTimer = 0.0F;
+		beepTimer = 0.0F;
+		criticalBeepTimer = 0.0F;
+		bladeSoundTimer = 0.0F;
+		rotorSoundTimer = 0.0F;
 		initialized = true;
 	}
 	ApplyOccupants();
@@ -196,13 +210,15 @@ bool HelicopterEntity::Update(float dt) {
 	gear += (targetGear - gear) * blend;
 	if (rotor > 0.0F) {
 		const float collective = heli::Clamp(-velocity.z, -6.0F, 18.0F);
-		const float mainSpeed = std::max(8.0F, 35.0F + collective * 2.2F);
+		mainRotorSpeed = std::max(8.0F, 35.0F + collective * 2.2F);
 		const float tailSpeed = 18.0F + std::fabs(yawRate) * 2.5F;
-		rotorAngle = heli::WrapAngle(rotorAngle + dt * mainSpeed);
+		rotorAngle = heli::WrapAngle(rotorAngle + dt * mainRotorSpeed);
 		tailRotorAngle = heli::WrapAngle(tailRotorAngle + dt * tailSpeed);
 		// Angles are integrated locally from the authoritative velocity and yaw
 		// rate. Correcting an absolute angle from 20 Hz snapshots would alias
 		// once a rotor turns more than half a turn between two packets.
+	} else {
+		mainRotorSpeed = 0.0F;
 	}
 	ApplyOccupants();
 	UpdateEffects(dt);
@@ -212,10 +228,22 @@ bool HelicopterEntity::Update(float dt) {
 void HelicopterEntity::UpdateEffects(float dt) {
 	effectTimer -= dt;
 	beepTimer -= dt;
+	criticalBeepTimer -= dt;
 	const Vector3 mast = position - MakeVector3(0.0F, 0.0F, heli::kRotorHeight);
-	if (health <= 420.0F && health > 0.0F && effectTimer <= 0.0F) {
-		const bool flames = health <= 120.0F;
-		const bool black = health <= 240.0F;
+	auto playSound = [this](const Handle<IAudioChunk>& sound, const Vector3& at,
+	                        float volume, float referenceDistance, bool lowPass = false) {
+		if (client.IsMuted() || !sound.GetPointerOrNull())
+			return;
+		AudioParam param;
+		param.volume = volume;
+		param.referenceDistance = referenceDistance;
+		param.lowPass = lowPass;
+		client.GetAudioDevice().Play(sound.GetPointerOrNull(), at, param);
+	};
+
+	if (health <= heli::kWhiteSmokeHealth && health > 0.0F && effectTimer <= 0.0F) {
+		const bool flames = health <= heli::kCriticalHealth;
+		const bool black = health <= heli::kBlackSmokeHealth;
 		auto smoke = stmp::make_unique<SmokeSpriteEntity>(client,
 		  flames || black ? MakeVector4(0.035F, 0.035F, 0.035F, 0.72F)
 		                  : MakeVector4(0.82F, 0.82F, 0.82F, 0.52F),
@@ -247,20 +275,45 @@ void HelicopterEntity::UpdateEffects(float dt) {
 		}
 	}
 
-	if (LocalPlayerMounted(client) && clearance <= heli::kGearUpClearance) {
-		if (beepTimer <= 0.0F && !client.IsMuted()) {
-			Handle<IAudioChunk> beep = client.GetAudioDevice().RegisterSound(
-			  "Sounds/Feedback/Beep2.opus");
-			AudioParam param;
-			param.volume = 1.8F;
-			param.referenceDistance = 4.0F;
-			if (beep.GetPointerOrNull())
-				client.GetAudioDevice().Play(beep.GetPointerOrNull(), position, param);
-		}
-		if (beepTimer <= 0.0F)
+	const bool mounted = LocalPlayerMounted(client);
+	if (mounted && clearance <= heli::kGearUpClearance) {
+		if (beepTimer <= 0.0F) {
+			playSound(groundBeepSound, position, 1.8F, 4.0F);
 			beepTimer = 0.12F + 0.88F * heli::Clamp(clearance / 15.0F, 0.0F, 1.0F);
+		}
 	} else {
 		beepTimer = 0.0F;
+	}
+
+	// Critical warning: one second at 900 HP, linearly down to 0.12 s near
+	// zero. It has its own timer so the ground warning cannot mask it.
+	if (mounted && health > 0.0F && health <= heli::kCriticalHealth) {
+		if (criticalBeepTimer <= 0.0F) {
+			playSound(criticalBeepSound, position, 1.8F, 4.0F);
+			const float remaining = heli::Clamp(health / heli::kCriticalHealth, 0.0F, 1.0F);
+			criticalBeepTimer = 0.12F + 0.88F * remaining;
+		}
+	} else {
+		criticalBeepTimer = 0.0F;
+	}
+
+	if (mainRotorSpeed > 0.0F && health > 0.0F) {
+		bladeSoundTimer -= dt;
+		rotorSoundTimer -= dt;
+		if (bladeSoundTimer <= 0.0F) {
+			// One low-passed, unity-gain sample per main-rotor revolution.
+			playSound(bladeSound, mast, 1.0F, 8.0F, true);
+			bladeSoundTimer = 2.0F * kPi / mainRotorSpeed;
+		}
+		if (rotorSoundTimer <= 0.0F) {
+			// Jet.opus lasts 4 s: retriggering at 3.75 s overlaps its two
+			// 0.25 s fades instead of leaving a gap at the loop boundary.
+			playSound(rotorSound, mast, 1.0F, 8.0F);
+			rotorSoundTimer = 3.75F;
+		}
+	} else {
+		bladeSoundTimer = 0.0F;
+		rotorSoundTimer = 0.0F;
 	}
 }
 

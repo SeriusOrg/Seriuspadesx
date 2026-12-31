@@ -384,7 +384,7 @@ namespace spades {
 					ALuint fx = AL_EFFECTSLOT_NULL;
 					ALuint flt = AL_FILTER_NULL;
 
-					if (param.silenced)
+					if (param.silenced || param.lowPass)
 						flt = internal->silencerFilter;
 					else if (enableObstruction)
 						flt = internal->obstructionFilter;
