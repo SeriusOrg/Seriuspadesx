@@ -730,7 +730,6 @@ namespace spades {
 			const Vector3 end = r.ReadVector3();
 			const float soundRadius = r.ReadFloat();
 			c->RegisterMinimapSound(origin, soundRadius);
-			HelicopterEntity::ApplyMinigunRecoil(*c);
 			c->AddLocalEntity(stmp::make_unique<Tracer>(*c, origin, end, 360.0F, false));
 			if (!c->IsMuted()) {
 				Handle<IAudioChunk> shot = c->audioDevice->RegisterSound(

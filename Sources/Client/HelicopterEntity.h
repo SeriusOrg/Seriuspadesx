@@ -89,7 +89,6 @@ public:
 	static bool Mounted(World& world, int playerId);
 	static bool LocalPlayerMounted(Client& client);
 	static Vector3 AimDirection(Client& client, Player& player);
-	static void ApplyMinigunRecoil(Client& client);
 	static bool RayCast(World& world, const Vector3& origin, const Vector3& dir,
 	                    float reach, Vector3& hitPos);
 	static void ApplyCamera(Client& client, SceneDefinition& def);

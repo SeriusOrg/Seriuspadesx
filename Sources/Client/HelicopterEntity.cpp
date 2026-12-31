@@ -18,10 +18,8 @@
 #include "World.h"
 #include <Core/Debug.h>
 #include <Core/Settings.h>
-#include <Training/Armory.h>
 #include <Training/HelicopterFlight.h>
 
-SPADES_SETTING(cg_classicWeaponRecoil);
 DEFINE_SPADES_SETTING(cg_heliCamBack, "14");
 DEFINE_SPADES_SETTING(cg_heliCamUp, "0");
 DEFINE_SPADES_SETTING(cg_heliCamSide, "0");
@@ -252,7 +250,7 @@ void HelicopterEntity::UpdateEffects(float dt) {
 	if (LocalPlayerMounted(client) && clearance <= heli::kGearUpClearance) {
 		if (beepTimer <= 0.0F && !client.IsMuted()) {
 			Handle<IAudioChunk> beep = client.GetAudioDevice().RegisterSound(
-			  "Sounds/Feedback/Beep1.opus");
+			  "Sounds/Feedback/Beep2.opus");
 			AudioParam param;
 			param.volume = 1.8F;
 			param.referenceDistance = 4.0F;
@@ -466,53 +464,6 @@ Vector3 HelicopterEntity::AimDirection(Client& client, Player& player) {
 		front = (front * std::cos(pitch) +
 		         Vector3::Cross(right, front) * std::sin(pitch)).Normalize();
 	return front;
-}
-
-void HelicopterEntity::ApplyMinigunRecoil(Client& client) {
-	HelicopterEntity* entity = Current();
-	World* world = client.GetWorld();
-	if (!entity || !world || entity->client.GetWorld() != world || entity->dead ||
-	    !entity->initialized)
-		return;
-	auto maybeLocal = world->GetLocalPlayer();
-	if (!maybeLocal)
-		return;
-	Player& local = maybeLocal.value();
-	if (!local.IsAlive() || entity->seats[0] != local.GetId())
-		return;
-
-	int minigun = -1;
-	for (int i = 0; i < training::armory::kWeaponCount; ++i) {
-		if (std::strcmp(training::armory::kWeapons[i].name, "M134Minigun") == 0) {
-			minigun = i;
-			break;
-		}
-	}
-	if (minigun < 0)
-		return;
-
-	// SMGWeapon3's armory recoil curve, with the M134 tier-5 multiplier.
-	// Only the local pilot receives the kick; the server already fired with
-	// the previous orientation, so this shapes the following shot.
-	const float multiplier = training::armory::Spec(minigun, 5).recoil;
-	Vector2 recoil = MakeVector2(0.00005F * multiplier, 0.0125F * multiplier);
-	if (cg_classicWeaponRecoil) {
-		const int timer = world->GetTimeMS();
-		recoil.x *= ((timer % 1024) < 512) ? (timer % 512) - 255.5F
-		                                    : 255.5F - (timer % 512);
-		local.Turn(recoil.x, recoil.y);
-		return;
-	}
-
-	Vector3 front = local.GetFront();
-	const float upLimit = Vector3::Dot(local.GetFront2D(), front) - 0.03F;
-	float triWave = world->GetTime() * 0.9788F;
-	triWave -= std::floor(triWave);
-	recoil.x *= triWave < 0.5F ? triWave * 4.0F - 1.0F : 3.0F - triWave * 4.0F;
-	recoil.y = std::min(recoil.y, std::max(0.0F, upLimit));
-	front += local.GetUp() * recoil.y;
-	front += local.GetRight() * recoil.x;
-	local.SetOrientation(front.Normalize());
 }
 
 void HelicopterEntity::Explode(Client& client, const Vector3& pos,

@@ -285,8 +285,8 @@ bool Helicopters::move_collided(float oldX, float oldY, float oldZ) {
 float Helicopters::ground_clearance() const {
     const float fx = std::cos(state.yaw), fy = std::sin(state.yaw);
     const float rx = -fy, ry = fx;
-    const float offsets[5][2] = {{0.0F, 0.0F}, {4.3927F, 0.0F}, {-4.3927F, 0.0F},
-                                 {0.0F, 2.4709F}, {0.0F, -2.4709F}};
+    const float offsets[5][2] = {{0.0F, 0.0F}, {5.71051F, 0.0F}, {-5.71051F, 0.0F},
+                                 {0.0F, 3.21217F}, {0.0F, -3.21217F}};
     float clearance = 62.0F;
     for (const auto& offset : offsets) {
         const float x = state.x + fx * offset[0] + rx * offset[1];
