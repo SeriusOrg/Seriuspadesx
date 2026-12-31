@@ -660,6 +660,10 @@ void Helicopters::update_minigun(Player& pilot) {
     // rockets instead.
     if (!pilot.primary || !pilot.secondary || now < next_shot)
         return;
+    // Under 10 blocks of clearance the nose gun stays silent: firing would
+    // dig the rounds into the ground right under the aircraft.
+    if (state.clearance < heli::kAimGroundClearance)
+        return;
 
     const float fx = std::cos(state.yaw), fy = std::sin(state.yaw);
     const Vec3 fallback{fx, fy, 0.0F};

@@ -2179,7 +2179,13 @@ struct Server::Impl final : public World {
                 // refusal, so a missed inventory word never costs a shot.
                 if (ztalkah_mode() && containers)
                     containers->resync_worn_reserve(p.id);
+                const bool was_reloading = p.gun.reloading;
                 p.gun.reload(now);
+                if (ztalkah_mode())
+                    log("reload word id=%d stock=%d ammo=%d clip=%d slow=%d reloading %d->%d",
+                        p.id, p.gun.stock, p.gun.get_ammo(now),
+                        p.gun.spec().clip, p.gun.spec().slow ? 1 : 0,
+                        was_reloading ? 1 : 0, p.gun.reloading ? 1 : 0);
                 ByteWriter bw;
                 bw.write_u8(static_cast<uint8_t>(PacketId::WeaponReload));
                 bw.write_u8(static_cast<uint8_t>(p.id));

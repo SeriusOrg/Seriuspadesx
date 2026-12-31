@@ -432,15 +432,23 @@ void HelicopterEntity::Render3D() {
 	}
 
 	const Vector3 renderPos = position + wobble;
-	// Rotate around the body CG: middle of the hull, below the rotor mast.
+	// Tilt runs around the body CG: middle of the hull, below the rotor mast.
 	const Vector3 cgOffset = MakeVector3(0.0F, 0.0F, -heli::kHeight * 0.5F);
+	// The yaw, though, turns around the main rotor's own axis: the hub sits
+	// at kRotorForwardVoxels in the model frame, not at the kv6 pivot, and
+	// rotating around the pivot made the hull visibly swing around a point
+	// behind the mast, toward the tail.
+	const Vector3 mastXY = MakeVector3(heli::kRotorForwardVoxels * heli::kModelScale,
+	                                   0.0F, 0.0F);
 	// Local axes: nose is -X, roof is -Z, so pitch runs about local Y and roll
 	// about local X (swapping them made forward flight bank to the right).
 	const Matrix4 tilt = Matrix4::Rotate(MakeVector3(0.0F, 1.0F, 0.0F), tiltPitch) *
 	  Matrix4::Rotate(MakeVector3(1.0F, 0.0F, 0.0F), tiltRoll);
 	const Matrix4 frame = Matrix4::Translate(renderPos) *
-	  Matrix4::Translate(cgOffset) *
+	  Matrix4::Translate(mastXY) *
 	  Matrix4::Rotate(MakeVector3(0.0F, 0.0F, 1.0F), yaw + kPi) *
+	  Matrix4::Translate(-mastXY) *
+	  Matrix4::Translate(cgOffset) *
 	  tilt *
 	  Matrix4::Translate(-cgOffset);
 	const Matrix4 base = frame * Matrix4::Scale(heli::kModelScale);

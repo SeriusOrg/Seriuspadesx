@@ -30,6 +30,7 @@
 #include "Client.h"
 #include "CTFGameMode.h"
 #include "GameMap.h"
+#include "HelicopterEntity.h"
 #include "IAudioDevice.h"
 #include "IModel.h"
 #include "IRenderer.h"
@@ -404,17 +405,44 @@ namespace spades {
 			//     Otherwise every frame spent inside the wall would
 			//     suppress the hit: one missed entry = a rocket that
 			//     flew through the whole wall.
-			if (map && step > 0.f) {
-				GameMap::RayCastResult res =
-				  map->CastRay2(prevPos, stepVec / step,
-				                (int)(step * 2.f) + 4);
-				if (res.hit && !res.startSolid) {
-					SpawnExplosionAt(res.hitPos);
-					return false;
+			if (step > 0.f) {
+				// The burst lands on whichever comes first along the step:
+				// a block, or the helicopter's hull/rotor disk. The server
+				// books the same hull crossing (GrenadePacket fuse<0), so
+				// this only keeps the visible rocket from flying through
+				// the airframe before its booked burst.
+				bool hasHit = false;
+				float bestDist = step + 1.f;
+				Vector3 bestHit = position;
+				if (map) {
+					GameMap::RayCastResult res =
+					  map->CastRay2(prevPos, stepVec / step,
+					                (int)(step * 2.f) + 4);
+					if (res.startSolid) {
+						// inside a solid voxel: never tunnel through
+						SpawnExplosionAt(position);
+						return false;
+					}
+					if (res.hit) {
+						bestHit = res.hitPos;
+						bestDist = (res.hitPos - prevPos).GetLength();
+						hasHit = true;
+					}
 				}
-				if (res.startSolid) {
-					// inside a solid voxel: never tunnel through
-					SpawnExplosionAt(position);
+				if (World* world = client.GetWorld()) {
+					Vector3 hullHit;
+					if (HelicopterEntity::RayCast(*world, prevPos, stepVec / step,
+					                              step, hullHit)) {
+						const float d = (hullHit - prevPos).GetLength();
+						if (!hasHit || d < bestDist) {
+							bestHit = hullHit;
+							bestDist = d;
+							hasHit = true;
+						}
+					}
+				}
+				if (hasHit) {
+					SpawnExplosionAt(bestHit);
 					return false;
 				}
 			}
