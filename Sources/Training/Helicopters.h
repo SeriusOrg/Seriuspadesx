@@ -60,6 +60,7 @@ private:
     Vec3 contact_pos{};
     bool contact_valid = false;
     double next_contact_fx = 0.0;
+    double respawn_at = -1.0;
 
     int minigun_weapon = -1;
     int minigun_ammo = 0;
@@ -69,11 +70,13 @@ private:
     int last_attacker = -1;
 
     bool find_pad();
+    void reset_aircraft();
     bool blocked(float x, float y, float z, float yaw) const;
     bool move_collided(float oldX, float oldY, float oldZ);
     float ground_clearance() const;
     Vec3 seat_position(int seat) const;
     float body_distance(const Vec3& at) const;
+    bool grenade_hits(const Vec3& at) const;
     bool ray_hits(const Vec3& origin, const Vec3& dir, float reach,
                   Vec3* hit = nullptr) const;
     void collide_players();

@@ -57,14 +57,7 @@ float StraightMapReach(const VoxelMap& map, const Vec3& origin,
 
 void Helicopters::on_start(Host& h) {
     (void)h;
-    seats = {heli::kNoPlayer, heli::kNoPlayer};
     full_sent.fill(false);
-    state = heli::State{};
-    present = find_pad();
-    next_send = w.world_time;
-    next_shot = 0.0;
-    reload_at = -1.0;
-    last_attacker = -1;
     minigun_weapon = -1;
     for (int i = 0; i < training::armory::kWeaponCount; ++i) {
         if (std::strcmp(training::armory::kWeapons[i].name, "M134Minigun") == 0) {
@@ -72,9 +65,7 @@ void Helicopters::on_start(Host& h) {
             break;
         }
     }
-    const auto& spec = training::armory::Spec(minigun_weapon < 0 ? 0 : minigun_weapon, 5);
-    minigun_ammo = spec.clip;
-    minigun_reserve = spec.stock;
+    reset_aircraft();
     if (present) {
         w.log("Mi-24V spawn: %.1f %.1f %.1f", state.x, state.y, state.z);
     } else {
@@ -143,7 +134,32 @@ bool Helicopters::find_pad() {
     state.z = static_cast<float>(ground);
     state.yaw = 0.0F;
     state.clearance = 0.0F;
+    // Rise above any debris around the pad (the previous hull's blast digs a
+    // crater whose rim towers over the column): a hull born inside a block
+    // would be permanently blocked and unable to move.
+    while (state.z < 61.5F && blocked(state.x, state.y, state.z, state.yaw))
+        state.z += 0.5F;
+    if (state.z >= 61.5F)
+        return false;
     return true;
+}
+
+void Helicopters::reset_aircraft() {
+    seats = {heli::kNoPlayer, heli::kNoPlayer};
+    state = heli::State{};
+    contact_valid = false;
+    next_contact_fx = 0.0;
+    last_attacker = -1;
+    respawn_at = -1.0;
+    next_shot = 0.0;
+    reload_at = -1.0;
+    if (minigun_weapon >= 0) {
+        const auto& spec = training::armory::Spec(minigun_weapon, 5);
+        minigun_ammo = spec.clip;
+        minigun_reserve = spec.stock;
+    }
+    present = find_pad();
+    next_send = w.world_time;
 }
 
 bool Helicopters::blocked(float x, float y, float z, float yaw) const {
@@ -286,6 +302,16 @@ float Helicopters::body_distance(const Vec3& at) const {
     return heli::BodyDistance(at, Vec3{state.x, state.y, state.z}, state.yaw);
 }
 
+bool Helicopters::grenade_hits(const Vec3& at) const {
+    if (!present || !heli::Finite(at)) return false;
+    if (body_distance(at) <= 0.6F) return true;
+    // Main-rotor disk.
+    const float dx = at.x - state.x, dy = at.y - state.y;
+    const float dz = at.z - (state.z - heli::kRotorHeight);
+    return dx * dx + dy * dy <= heli::kRotorRadius * heli::kRotorRadius &&
+           std::fabs(dz) <= heli::kRotorHalfThickness + 0.3F;
+}
+
 bool Helicopters::ray_hits(const Vec3& origin, const Vec3& dir, float reach,
                            Vec3* hit) const {
     if (!present || !heli::Finite(origin) || !heli::Finite(dir)) return false;
@@ -357,6 +383,9 @@ void Helicopters::collide_players() {
             if (inward < 0.0F)
                 pp->body.vel = Sub(pp->body.vel, Mul(dir, inward));
         }
+        // Tell the pushed player where the hull put them: without this the
+        // client's next PositionData would simply walk back inside.
+        send_position(*pp, pp->body.pos);
     }
 }
 
@@ -403,6 +432,7 @@ void Helicopters::damage(float amount, Player* attacker) {
 void Helicopters::queue_explosion() {
     if (!present) return;
     present = false;
+    respawn_at = w.world_time + 10.0;
     int ownerId = last_attacker;
     if (ownerId < 0 || ownerId >= static_cast<int>(w.players.size()) ||
         !w.players[static_cast<size_t>(ownerId)])
@@ -447,6 +477,7 @@ void Helicopters::queue_explosion() {
     bw.write_vec(g.pos);
     bw.write_f32(2.0F);
     w.broadcast(bw, true);
+    w.log("Mi-24V destroyed, respawn in 10 s");
 }
 
 void Helicopters::write_state(ByteWriter& bw) const {
@@ -736,7 +767,19 @@ void Helicopters::sync_full_sends() {
 void Helicopters::on_tick(Host&) {
     sync_full_sends();
     cleanup_players();
-    if (!present) return;
+    if (!present) {
+        if (respawn_at >= 0.0 && w.world_time >= respawn_at) {
+            reset_aircraft();
+            if (present) {
+                w.log("Mi-24V respawn: %.1f %.1f %.1f", state.x, state.y, state.z);
+                broadcast_state(true);
+            } else {
+                respawn_at = w.world_time + 10.0; // no clear pad yet, retry
+                w.log("Mi-24V respawn delayed: pad at 256 181 still blocked");
+            }
+        }
+        return;
+    }
     const float dt = static_cast<float>(kTick);
     state.clearance = ground_clearance();
     heli::Input input;
@@ -775,6 +818,11 @@ void Helicopters::on_tick(Host&) {
         contact_valid = false;
     }
     collide_players();
+    // Rockets and grenades burst on the hull: a round flying through the
+    // airframe detonates against it instead of passing through.
+    for (auto& g : w.grenades)
+        if (w.world_time < g.explode_at && grenade_hits(g.pos))
+            g.explode_at = w.world_time;
     state.clearance = ground_clearance();
     if (pilot && present) update_minigun(*pilot);
 

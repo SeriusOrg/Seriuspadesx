@@ -606,9 +606,9 @@ void HelicopterEntity::SpawnContactEffect(Client& client, const Vector3& pos) {
 		         : MakeVector4(0.45F, 0.45F, 0.45F, 0.85F),
 		  8.0F, SmokeSpriteEntity::Type::Explosion);
 		smoke->SetAdditive(yellow);
-		smoke->SetLifeTime(0.22F, 0.03F, 0.16F);
-		smoke->SetTrajectory(pos + RandomOffset(0.12F), RandomUnit() * 1.2F, 0.92F, -0.02F);
-		smoke->SetRadius(0.05F, yellow ? 0.22F : 0.16F, 0.90F);
+		smoke->SetLifeTime(0.5F, 0.05F, 0.30F);
+		smoke->SetTrajectory(pos + RandomOffset(0.15F), RandomUnit() * 2.2F, 0.92F, -0.02F);
+		smoke->SetRadius(0.18F, yellow ? 1.4F : 1.0F, 0.90F);
 		smoke->SetBlockHitAction(BlockHitAction::Ignore);
 		client.AddLocalEntity(std::move(smoke));
 	}
