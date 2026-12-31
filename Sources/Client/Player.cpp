@@ -184,8 +184,11 @@ namespace spades {
 				if (world.GetTime() < nextGrenadeTime)
 					newInput.primary = false;
 				// The selected kind's own count gates the tool:
-				// the pockets' stacks, not the classic pouch.
-				if (GetNumGrenades() <= 0)
+				// the pockets' stacks, not the classic pouch. The RPG
+				// tube is the exception: its rounds are the gun's own,
+				// and the server answers each rocket word with the true
+				// counts, so an empty tube is refused there, not here.
+				if (GetNumGrenades() <= 0 && !rocketLauncher)
 					newInput.primary = false;
 
 				// The remote keeps its post while a charge waits
@@ -1103,8 +1106,10 @@ namespace spades {
 						world, playerId, muzzle, dir, -1.0F, 0);
 					if (world.GetListener())
 						world.GetListener()->PlayerThrewGrenade(*this, *rocket);
-					if (grenades > 0)
-						grenades--;
+					// No pouch count is charged here: the server spends
+					// the gun's own round on the rocket word and answers
+					// with the clip and reserve it actually holds. The
+					// frag pouch is not the tube's reserve.
 					cookingGrenade = false;
 					nextGrenadeTime = world.GetTime() + 2.5F;
 					return;
@@ -1637,8 +1642,9 @@ namespace spades {
 				case ToolGrenade:
 					// The selected kind's own count gates the spend;
 					// the other kinds' stacks wait for the key's turn.
+					// The RPG tube spends the gun's rounds instead.
 					return world.GetTime() > nextGrenadeTime &&
-					       GetNumGrenades() > 0;
+					       (GetNumGrenades() > 0 || rocketLauncher);
 				case ToolWeapon: return weapon->IsReadyToShoot();
 				default: return false;
 			}
@@ -1658,8 +1664,10 @@ namespace spades {
 					// live C4 keeps it open with pockets
 					// emptied: the remote still owes its charges
 					// a word.
+					// The RPG dress opens the tool on its own: the tube
+					// spends the gun's rounds, not a grenade kind's stack.
 					return grenades > 0 || smokes > 0 || mines > 0 ||
-						c4s > 0 || HasLiveC4();
+						c4s > 0 || HasLiveC4() || rocketLauncher;
 				// Ztalkah: no gun is worn until a box hands one over.
 				// A worn gun stays selectable at zero rounds there,
 				// for the swap key works from the weapon tool - an

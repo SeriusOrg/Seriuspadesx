@@ -442,6 +442,14 @@ struct Gun {
         }
         return training::tiers::kGuns[type][tier];
     }
+    // True when the worn gun is an armory rocket launcher. Its shot is a
+    // rocket word, not the trigger sim's drain: the word itself spends the
+    // round (see on_grenade), so one rocket is one round however long the
+    // trigger was held, and the sim never charges it a second time.
+    bool is_rocket() const {
+        return armory >= 0 && armory < training::armory::kWeaponCount &&
+               training::armory::kWeapons[armory].rocket;
+    }
     void reset() {
         shoot = false;
         reloading = false;

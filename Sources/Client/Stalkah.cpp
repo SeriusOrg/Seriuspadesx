@@ -871,7 +871,9 @@ constexpr int kZtalkahSubHelicopterContact = 14;
 			player.SetWeaponInput(winp);
 			player.SetTool(Player::ToolFists);
 			weapon.AbortReload();
-			c.aimingDownSight = winp.secondary;
+			// The HUD follows the sight camera's own rule: no aim under the
+			// ground clearance the shot needs.
+			c.aimingDownSight = HelicopterEntity::AimAllowed(player);
 			c.reloadKeyPressed = false;
 			player.SetBlockCursorDragging(false);
 			if (c.activeNet) {

@@ -784,8 +784,13 @@ namespace spades {
 				activeNet->SendWeaponInput(sentWeaponInput);
 			}
 
-			// send weapon reload
-			if (isToolWeapon && CanLocalPlayerReloadWeapon() && reloadKeyPressed) {
+			// send weapon reload. The RPG's tube wears the grenade tool, so
+			// its R rides the very same word: the server owns the round
+			// counts and answers every refusal at once.
+			const bool rpgTube = !isToolWeapon && player.IsToolGrenade() &&
+			                    player.HasRocketLauncher();
+			if ((isToolWeapon || rpgTube) && CanLocalPlayerReloadWeapon() &&
+			    reloadKeyPressed) {
 				// disable zoom while reloading (except for shotgun)
 				if (winp.secondary && !isWeaponShotgun) {
 					winp.secondary = false;

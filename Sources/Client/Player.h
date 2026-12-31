@@ -231,6 +231,8 @@ namespace spades {
 			/** True when this player's grenade tool is dressed as the
 			 * RPG and fires rockets (the local player only). */
 			void SetRocketLauncher(bool rocket) { rocketLauncher = rocket; }
+			/** True when the grenade tool is dressed as the RPG tube. */
+			bool HasRocketLauncher() const { return rocketLauncher; }
 			int GetTeamId() { return teamId; }
 			bool IsTeammate(Player& p) { return teamId == p.teamId; }
 			bool IsSpectator() { return teamId >= 2; }

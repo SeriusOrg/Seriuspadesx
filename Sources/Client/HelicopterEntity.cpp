@@ -716,6 +716,18 @@ bool HelicopterEntity::LocalPlayerMounted(Client& client) {
 	return local && local->IsAlive() && Mounted(client, local->GetId());
 }
 
+bool HelicopterEntity::AimAllowed(Player& player) {
+	if (!player.GetWeaponInput().secondary)
+		return false;
+	const HelicopterEntity* entity = Current();
+	// The sight needs the same ground clearance as the shot: under
+	// kAimGroundClearance there is no aim camera and no aim direction,
+	// only the chase camera, so the pilot is never offered an aim the
+	// server would refuse to fire from.
+	return entity && !entity->dead &&
+	       entity->clearance >= heli::kAimGroundClearance;
+}
+
 Vector3 HelicopterEntity::AimDirection(Client& client, Player& player) {
 	(void)client;
 	Vector3 front = player.GetFront();
@@ -724,7 +736,9 @@ Vector3 HelicopterEntity::AimDirection(Client& client, Player& player) {
 	else
 		front = front.Normalize();
 
-	const bool aiming = player.GetWeaponInput().secondary;
+	// One rule for the camera, the sent orientation and the sight: the
+	// aim only exists with the clearance the shot needs.
+	const bool aiming = AimAllowed(player);
 	const float pitch = (aiming ? static_cast<float>(cg_heliAimPitch)
 	                            : static_cast<float>(cg_heliCamPitch)) * kPi / 180.0F;
 	Vector3 right = -Vector3::Cross(MakeVector3(0.0F, 0.0F, -1.0F), front);
@@ -890,7 +904,9 @@ void HelicopterEntity::ApplyCamera(Client& client, SceneDefinition& def) {
 	if (!maybeLocal)
 		return;
 	Player& local = maybeLocal.value();
-	const bool aiming = local.GetWeaponInput().secondary;
+	// The sight camera itself is gated, not only its direction: under
+	// kAimGroundClearance the secondary never opens it.
+	const bool aiming = AimAllowed(local);
 	const float back = aiming ? static_cast<float>(cg_heliAimBack)
 	                          : static_cast<float>(cg_heliCamBack);
 	const float up = aiming ? static_cast<float>(cg_heliAimUp)
@@ -924,8 +940,9 @@ void HelicopterEntity::ApplyCamera(Client& client, SceneDefinition& def) {
 	Vector3 front = AimDirection(client, local);
 	if (aiming) {
 		// Same flight-line clamps as the rendered barrel (Render3D) and the
-		// server's fire line: never above the hull's own horizon, and below
-		// kAimGroundClearance the sight camera is pinned to the horizon too.
+		// server's fire line: never above the hull's own horizon. The sight
+		// only opens with kAimGroundClearance (AimAllowed), so the ground
+		// clamp stays a guard rather than the gate.
 		front = heli::ClampAimAboveGround(heli::ClampAimAtHorizon(front),
 		                                  entity->clearance);
 	}

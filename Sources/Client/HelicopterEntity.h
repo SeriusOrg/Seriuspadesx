@@ -112,6 +112,11 @@ public:
 	static bool Mounted(World& world, int playerId);
 	static bool LocalPlayerMounted(Client& client);
 	static Vector3 AimDirection(Client& client, Player& player);
+	// One rule for the sight camera, the sent orientation and the HUD: the
+	// aim only opens with the ground clearance the shot itself needs. Under
+	// kAimGroundClearance the secondary stays the chase camera and sends no
+	// aim direction, instead of an aim the pilot cannot fire from.
+	static bool AimAllowed(Player& player);
 	static bool RayCast(World& world, const Vector3& origin, const Vector3& dir,
 	                    float reach, Vector3& hitPos);
 	static bool PointOnHull(World& world, const Vector3& at);

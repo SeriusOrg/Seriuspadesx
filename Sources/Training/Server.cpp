@@ -1625,8 +1625,9 @@ struct Server::Impl final : public World {
                 send_gun_state(p);
                 // The reload's end owes the trigger its word too: one
                 // held across it speaks without a new edge, so the
-                // gun is told the held state again as well.
-                if (p.tool == kToolWeapon)
+                // gun is told the held state again as well. A rocket
+                // gun has no trigger drain: its word spends the round.
+                if (p.tool == kToolWeapon && !p.gun.is_rocket())
                     p.gun.set_shoot(p.primary, world_time);
             }
             if (!p.alive) {
@@ -2159,7 +2160,11 @@ struct Server::Impl final : public World {
                 br.read_u8();
                 const uint8_t f = br.read_u8();
                 const bool primary = f & 1, secondary = (f >> 1) & 1;
-                if (primary != p.primary && p.tool == kToolWeapon) p.gun.set_shoot(primary, now);
+                // A rocket gun never drains by the trigger: its rocket
+                // word spends the round (on_grenade), so a held trigger
+                // cannot burn the reserve behind the tube's back.
+                if (primary != p.primary && p.tool == kToolWeapon &&
+                    !p.gun.is_rocket()) p.gun.set_shoot(primary, now);
                 if (secondary != p.secondary && secondary && p.tool == kToolBlock) {
                     p.line_start = p.body.pos;
                     p.line_started = true;
@@ -2254,9 +2259,9 @@ struct Server::Impl final : public World {
                         break;
                     }
                 } else if (tool > 3) break;
-                if (p.tool == kToolWeapon) p.gun.set_shoot(false, now);
+                if (p.tool == kToolWeapon && !p.gun.is_rocket()) p.gun.set_shoot(false, now);
                 p.tool = tool;
-                if (tool == kToolWeapon) p.gun.set_shoot(p.primary, now);
+                if (tool == kToolWeapon && !p.gun.is_rocket()) p.gun.set_shoot(p.primary, now);
                 ByteWriter bw;
                 bw.write_u8(static_cast<uint8_t>(PacketId::SetTool));
                 bw.write_u8(static_cast<uint8_t>(p.id));
@@ -2449,13 +2454,28 @@ struct Server::Impl final : public World {
             if (kind != 0) return;   // the rocket flies as a frag alone
             // Tower Defense spends the dress the store sold and
             // a grenade of its own pouch; the loot mode's RPG is a
-            // gun the armory's shelves handed out, its shot the
-            // gun's own sim already spent - the word only says
-            // where the tube pointed.
+            // gun the armory's shelves handed out, and the word
+            // itself spends its round (below).
             if (ztalkah_mode()) {
-                if (p.tool != kToolWeapon || p.gun.armory < 0 ||
-                    !training::armory::kWeapons[p.gun.armory].rocket)
+                // The tube wears the grenade tool, so the hand may read
+                // weapon or grenade: the worn gun is what proves the
+                // dress. This word spends the round - the trigger sim
+                // never charges a rocket gun - so one rocket is one
+                // round. A tube being loaded bursts nothing and keeps
+                // its reload's own answer; an empty one is answered
+                // with the true counts, so the owner's HUD and his R
+                // read the same gun the server does.
+                if ((p.tool != kToolWeapon && p.tool != kToolGrenade) ||
+                    !p.gun.is_rocket())
                     return;
+                if (p.gun.reloading)
+                    return;
+                if (p.gun.ammo <= 0) {
+                    send_gun_state(p);
+                    return;
+                }
+                p.gun.ammo -= 1;
+                p.gun.fired += 1;
             } else {
                 const int rpg = store::find_item("rpg");
                 if (rpg < 0 || store_level(p, rpg) < 1)
@@ -2496,6 +2516,11 @@ struct Server::Impl final : public World {
             bw.write_vec(pos);
             bw.write_vec(dir);
             broadcast(bw, false, p.id);
+            // The owner's clip and reserve come back with the burst: the
+            // tube never runs the weapon's own fire path, so this answer
+            // is how his HUD and his reload see the round spent.
+            if (ztalkah_mode())
+                send_gun_state(p);
             return;
         }
         // The smoke tin: the loot's pockets pay, the landing is
