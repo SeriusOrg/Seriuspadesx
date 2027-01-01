@@ -147,9 +147,12 @@ namespace spades {
 			if (!CanLocalPlayerUseTool())
 				return false;
 
-			// Player is unable to use weapon while reloading (except shotgun)
+			// Player is unable to use weapon while reloading (except shotgun).
+			// The RPG is slow-loading too, but its single rocket must not
+			// fire while the reload animation is running.
 			Weapon& weapon = world->GetLocalPlayer()->GetWeapon();
-			if (weapon.IsAwaitingReloadCompletion() && !weapon.IsReloadSlow())
+			if (weapon.IsAwaitingReloadCompletion() &&
+			    (!weapon.IsReloadSlow() || weapon.IsRocket()))
 				return false;
 
 			// Player runs out of ammo
@@ -705,7 +708,7 @@ namespace spades {
 				inp.crouch = true;
 
 			bool isToolWeapon = player.IsToolWeapon();
-			bool isWeaponShotgun = weapon.IsReloadSlow();
+			bool isWeaponShotgun = weapon.IsReloadSlow() && !weapon.IsRocket();
 			bool isToggleADSMode = isToolWeapon && !cg_holdAimDownSight;
 
 			// Nothing acts while the pie menu is held. Aiming down sights is the one
@@ -784,9 +787,9 @@ namespace spades {
 				activeNet->SendWeaponInput(sentWeaponInput);
 			}
 
-			// send weapon reload. The RPG's tube wears the grenade tool, so
-			// its R rides the very same word: the server owns the round
-			// counts and answers every refusal at once.
+			// Send weapon reload. A looted RPG uses the ordinary weapon
+			// slot; rpgTube is retained only for Tower Defense's legacy
+			// grenade-tool launcher. The server answers every refusal.
 			const bool rpgTube = !isToolWeapon && player.IsToolGrenade() &&
 			                    player.HasRocketLauncher();
 			if ((isToolWeapon || rpgTube) && CanLocalPlayerReloadWeapon() &&

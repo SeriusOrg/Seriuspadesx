@@ -98,7 +98,7 @@ namespace spades {
 
 		// ---- RPG state ------------------------------------------------------
 
-		private bool rocketLoaded = true;
+		private bool rocketLoaded = false;
 
 		// --------------------------------------------------------------------
 
@@ -184,9 +184,10 @@ namespace spades {
 			param.matrix = originMatrix * mat;
 			renderer.AddModel(model, param);
 
-			// the rocket appears at the muzzle once the reload seats it
-			if (reloading and reloadProgress >= 0.6F)
-				rocketLoaded = true;
+			// Show a seated rocket only when the weapon really has one,
+			// or when this reload animation reaches its seating point.
+			// An empty loot pickup and an aborted reload stay empty.
+			rocketLoaded = ammo > 0 or (reloading and reloadProgress >= 0.6F);
 
 			if (rocketLoaded) {
 				param.matrix = originMatrix

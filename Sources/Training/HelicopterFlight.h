@@ -72,7 +72,10 @@ constexpr float kDecelerationSeconds = 4.0F; // max speed to full stop
 constexpr float kFrontGearOffset[3] = {-70.0F, 0.0F, -13.0F};
 constexpr float kRearLeftGearOffset[3] = {0.0F, -18.0F, -13.0F};
 constexpr float kRearRightGearOffset[3] = {0.0F, 18.0F, -13.0F};
-constexpr float kTailRotorOffset[3] = {70.0F, -4.0F, -41.0F};
+// Tail rotor hub measured against the body: file (170,47,22), with the
+// body pivot at (100,48,63). The grey cross in the capture belongs on
+// the fin's grey mounting plot, three voxels above the old attachment.
+constexpr float kTailRotorOffset[3] = {70.0F, -1.0F, -41.0F};
 constexpr float kGearRetractVoxels = 11.0F;
 
 // Nose minigun mount, shared by the client renderer and the server's
@@ -400,8 +403,23 @@ inline void UpdateVelocity(State& s, const Input& input, bool moving, float dt) 
 	(void)moving;
 	const float horizontalRate = input.piloted
 	  ? (5.0F * kSprintScale) / (kDecelerationSeconds * 2.0F) : 1.5F;
-	s.vx = Approach(s.vx, targetVx, horizontalRate * dt);
-	s.vy = Approach(s.vy, targetVy, horizontalRate * dt);
+	const float horizontalStep = horizontalRate * dt;
+	const float desiredLength = std::sqrt(targetVx * targetVx + targetVy * targetVy);
+	const float directionDot = s.vx * targetVx + s.vy * targetVy;
+	if (input.piloted && directionDot < 0.0F && desiredLength > 0.0001F) {
+		// Counter-thrust: add the player's desired unit direction to the
+		// inertial velocity for one normal approach step, then approach
+		// the target as usual. Opposing input therefore compensates up
+		// to twice as fast, without changing same-direction acceleration,
+		// the target speeds, or the low-altitude clamps below.
+		const float counterVx = s.vx + (targetVx / desiredLength) * horizontalStep;
+		const float counterVy = s.vy + (targetVy / desiredLength) * horizontalStep;
+		s.vx = Approach(counterVx, targetVx, horizontalStep);
+		s.vy = Approach(counterVy, targetVy, horizontalStep);
+	} else {
+		s.vx = Approach(s.vx, targetVx, horizontalStep);
+		s.vy = Approach(s.vy, targetVy, horizontalStep);
+	}
 	if (input.piloted) {
 		const float verticalRate = (3.0F * kSprintScale) / (kDecelerationSeconds * 2.0F);
 		s.vz = Approach(s.vz, targetVz, verticalRate * dt);

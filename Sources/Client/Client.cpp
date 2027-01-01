@@ -2025,11 +2025,10 @@ namespace spades {
 			const training::tiers::SpadeSpec& sp =
 				training::tiers::kSpade[WeaponGameTierFor(3)];
 			p->SetSpadeScales(sp.range, sp.chip);
-			// The RPG dress on the grenade tool turns the tool's press
-			// and release into a rocket's launch and its flight's aim:
-			// the player owns a word for it whenever the dress is worn.
-			p->SetRocketLauncher((td && WeaponDressTierFor(4) >= 1) ||
-			                     p->GetWeapon().IsRocket());
+			// Only Tower Defense's legacy dress turns the grenade tool
+			// into a rocket launcher. A looted RPG stays on the weapon
+			// slot and fires through Weapon::FrameNext/Player::FireWeapon.
+			p->SetRocketLauncher(td && WeaponDressTierFor(4) >= 1);
 			// The war hands its grenades out by the wave, so the count on
 			// the wire is the pouch's own truth, not anything the range
 			// restocked. Only a refill rides back - a throw is never

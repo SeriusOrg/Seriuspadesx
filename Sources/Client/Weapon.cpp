@@ -94,7 +94,7 @@ namespace spades {
 			       training::armory::kWeapons[armory].rocket;
 		}
 
-		void Weapon::SetShooting(bool b) { shooting = b && !IsRocket(); }
+		void Weapon::SetShooting(bool b) { shooting = b; }
 		void Weapon::SetUnejectedBrass(bool b) { unejectedBrass = b; }
 
 		bool Weapon::IsClipFull() { return ammo >= GetClipSize(); }
@@ -117,7 +117,7 @@ namespace spades {
 		bool Weapon::IsReadyToShoot() {
 			return time >= nextShotTime
 				&& (ammo > 0 || !owner.IsLocalPlayer())
-				&& (!reloading || IsReloadSlow());
+				&& (!reloading || (IsReloadSlow() && !IsRocket()));
 		}
 
 		bool Weapon::FrameNext(float dt) {
@@ -128,7 +128,25 @@ namespace spades {
 			bool fired = false;
 			bool dryFire = false;
 
-			if (shooting && !IsRocket() && (!reloading || IsReloadSlow())) {
+			if (IsRocket()) {
+				// A rocket launcher is single-shot per press, not an
+				// automatic weapon: only the rising edge can launch,
+				// and a reload refuses the shot until it has finished.
+				const bool rocketPressed = shooting && !shootingPreviously;
+				shootingPreviously = shooting;
+				if (rocketPressed && !reloading) {
+					if (time >= nextShotTime && (ammo > 0 || !ownerIsLocalPlayer)) {
+						fired = true;
+						if (ammo > 0)
+							ammo--;
+						if (world.GetListener())
+							world.GetListener()->PlayerFiredWeapon(owner);
+						nextShotTime = time + GetDelay();
+					} else if (time >= nextShotTime && ownerIsLocalPlayer) {
+						dryFire = true;
+					}
+				}
+			} else if (shooting && (!reloading || IsReloadSlow())) {
 				// A shot interrupts a slow reload, as on the servers.
 				if (reloading)
 					AbortReload();

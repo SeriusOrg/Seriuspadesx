@@ -36,9 +36,9 @@ namespace client {
 namespace {
 namespace heli = ::training::helicopter;
 constexpr float kPi = 3.14159265358979323846F;
-// Visual bank limit: 52.5% of a right angle (47.25 degrees), 50% more
-// than the original 35%, applied around the body CG.
-constexpr float kMaxTilt = 0.525F * (kPi * 0.5F);
+// Visual bank limit: 63% of a right angle (56.7 degrees), 20% more
+// than turn 307's 52.5%, applied around the body CG.
+constexpr float kMaxTilt = 0.630F * (kPi * 0.5F);
 constexpr float kTiltResponse = kMaxTilt * 2.5F;
 constexpr float kWobbleXY = 0.035F;
 constexpr float kWobbleZ = 0.020F;
@@ -413,7 +413,7 @@ void HelicopterEntity::UpdateEffects(float dt) {
 		if (rotorSoundTimer <= 0.0F) {
 			// Jet.opus lasts 4 s: retriggering at 3.75 s overlaps its two
 			// 0.25 s fades instead of leaving a gap at the loop boundary.
-			playSound(rotorSound, mast, 1.0F, 8.0F);
+			playSound(rotorSound, mast, 1.2F, 8.0F);
 			rotorSoundTimer = 3.75F;
 		}
 	} else {

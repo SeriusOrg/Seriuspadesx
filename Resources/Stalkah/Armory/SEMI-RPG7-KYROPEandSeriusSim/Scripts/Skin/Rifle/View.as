@@ -143,7 +143,9 @@ namespace spades {
 		// projectile). Straight-line flight: over ~20 units at 60 u/s
 		// the engine gravity (0.138) drops the rocket by less than a
 		// hundredth of a unit, so a straight tracer is faithful.
-		private bool tracerEnabled = true;
+		// The engine-side RocketEntity owns the flying projectile now.
+		// Keep the skin-side tracer disabled so one shot never draws two.
+		private bool tracerEnabled = false;
 		// flight speed (world units per second, same as RocketEntity)
 		private float tracerSpeed = 120.0F;
 		// draw range: the model SHRINKS progressively and vanishes
@@ -299,8 +301,9 @@ namespace spades {
 
 		// ---- RPG state ------------------------------------------------------
 
-		// loaded rocket visible at the muzzle
-		private bool rocketLoaded = true;
+		// Loaded rocket visible at the muzzle. AddToScene derives this
+		// from the real ammo/reload state every frame.
+		private bool rocketLoaded = false;
 
 		// vertical reload pose: 0 = normal stance, 1 = RPG tipped
 		// muzzle-up (butt low) to insert the rocket from above
@@ -870,10 +873,10 @@ namespace spades {
 				* CreateScaleMatrix(sightRearScale);
 			renderer.AddModel(sightRearModel, param);
 
-			// the rocket appears seated in the barrel exactly when the
-			// hand's insertion stops (single shared constant)
-			if (IsReloading and reloadProgress >= rocketSeatProgress)
-				rocketLoaded = true;
+			// The seated rocket follows the real clip, not an optimistic
+			// initial true. During reload it appears only when the hand
+			// seats it; an empty pickup or aborted reload shows nothing.
+			rocketLoaded = ammo > 0 or (IsReloading and reloadProgress >= rocketSeatProgress);
 
 			// rocket carried in the left hand during the reload (from
 			// the moment the hand re-enters the frame until the rocket

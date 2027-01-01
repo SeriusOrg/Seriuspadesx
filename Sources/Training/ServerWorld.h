@@ -450,6 +450,17 @@ struct Gun {
         return armory >= 0 && armory < training::armory::kWeaponCount &&
                training::armory::kWeapons[armory].rocket;
     }
+    // Spend exactly one rocket for an accepted launch. The client sends
+    // one grenade word on the rising edge of the weapon trigger; this
+    // server-side gate also rejects duplicates, reloads and slow packets.
+    bool fire_rocket(double now) {
+        if (!is_rocket() || reloading || ammo <= 0 || now < next_shot)
+            return false;
+        ammo -= 1;
+        fired += 1;
+        next_shot = now + spec().delay;
+        return true;
+    }
     void reset() {
         shoot = false;
         reloading = false;

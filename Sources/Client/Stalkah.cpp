@@ -1188,10 +1188,10 @@ std::string Stalkah::LootDressFor(const Client& c, int gun) {
 		return "";
 	const int index = LootArmoryIndex(held->item);
 	const auto& w = training::armory::kWeapons[index];
-	// The RPG fights as a rifle (kind 0) but wears the grenade tool's
-	// rocket dress (gun 4). Its rocket mark, not its bullet class, wins.
-	const bool matches = w.rocket ? gun == 4
-		: training::armory::Kind(index) == gun;
+	// The RPG fights as a rifle (kind 0), so its dress belongs to the
+	// weapon slot too. Its rocket behavior comes from the worn weapon,
+	// not from moving the skin to the grenade tool.
+	const bool matches = training::armory::Kind(index) == gun;
 	return matches ? w.dress : "";
 }
 
@@ -1201,8 +1201,7 @@ int Stalkah::LootDressTierFor(const Client& c, int gun) {
 		return 0;
 	const int index = LootArmoryIndex(held->item);
 	const auto& w = training::armory::kWeapons[index];
-	const bool matches = w.rocket ? gun == 4
-		: training::armory::Kind(index) == gun;
+	const bool matches = training::armory::Kind(index) == gun;
 	return matches ? 10 + index : 0;
 }
 
