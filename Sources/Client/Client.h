@@ -1640,7 +1640,7 @@ namespace spades {
 			 * from the grenade packet whose fuse rides below zero. The
 			 * flying rocket is all it draws: the burst itself arrives
 			 * with the server's own word, as the grenade's does. */
-			void SpawnNetRocket(Vector3 pos, Vector3 dir, bool podRocket);
+			void SpawnNetRocket(Vector3 pos, Vector3 dir, bool podRocket = false);
 			void PlayerLeaving(Player&);
 			void PlayerJoinedTeam(Player&);
 			void PlayerSpawned(Player&);

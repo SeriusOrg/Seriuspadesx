@@ -1168,7 +1168,7 @@ const LootStack* WornLootGun(const Client& c) {
 			tier = local->GetWeapon().GetTier();
 		}
 	}
-	for (const LootStack& held : c.lootState.pockets) {
+	for (const LootStack& held : c.GetLootState().pockets) {
 		if (!LootIsGun(held.item))
 			continue;
 		if (armory < 0)
