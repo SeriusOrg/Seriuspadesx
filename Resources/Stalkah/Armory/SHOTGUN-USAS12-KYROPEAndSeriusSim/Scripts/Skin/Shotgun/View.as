@@ -411,6 +411,8 @@ namespace spades {
 			return mat;
 		}
 
+		// These anchors are already in view space, with the muzzle toward +Y.
+		// Unlike the KV6 parts below, they must not receive modelFix.
 		Vector3 MuzzlePosition { get { return GetViewWeaponMatrix() * Vector3(0.0F, 0.55F, -0.175F); } }
 		Vector3 CaseEjectPosition { get { return GetViewWeaponMatrix() * Vector3(-0.025F, -0.1F, -0.1F); } }
 
@@ -443,7 +445,12 @@ namespace spades {
 			param.depthHack = true;
 			Matrix4 weapMatrix = eyeMatrix * mat;
 
-			param.matrix = weapMatrix * gunTune;
+			// The KV6 parts are authored with their front toward -Y. Flip each
+			// part around Z after its seat so the barrel points along view +Y.
+			// Seats, hand anchors and the view-space muzzle stay unchanged.
+			Matrix4 modelFix = CreateRotateMatrix(Vector3(0.0F, 0.0F, 1.0F), PiF);
+
+			param.matrix = weapMatrix * gunTune * modelFix;
 			renderer.AddModel(gunModel, param);
 
 			Matrix4 magRot = CreateEulerAnglesMatrix(Vector3(
@@ -451,6 +458,7 @@ namespace spades {
 			param.matrix = weapMatrix * gunDelta
 				* CreateTranslateMatrix(GetMagazineOffset())
 				* magRot
+				* modelFix
 				* CreateScaleMatrix(magazineScale);
 
 			// The departing magazine keeps its current empty/full appearance;
@@ -464,6 +472,7 @@ namespace spades {
 
 			param.matrix = weapMatrix * gunDelta
 				* CreateTranslateMatrix(GetLeverOffset() + GetLeverMotion())
+				* modelFix
 				* CreateScaleMatrix(leverScale);
 			renderer.AddModel(leverModel, param);
 

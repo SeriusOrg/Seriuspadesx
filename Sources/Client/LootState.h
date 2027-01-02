@@ -394,13 +394,22 @@ inline const char* LootItemModel(std::uint8_t item) {
 	}
 }
 
-/** The pose the icon draws the model at: guns and goods stand as
- *  drawn, while the ammo models point nose down in their files, so
- *  the icon turns that nose to the tile's upper-right corner and
- *  the row the file laid on its y exactly across it. The same view
- *  the preview takes at the loot window's yaw and tilt
- *  (VoxelModelPreview.cpp), kept in step by hand. */
+/** The pose the icon draws the model at: most guns and goods stand as
+ *  drawn. The USAS-12 and RPG-7 KV6 files point their nose toward -Y,
+ *  while their view skins turn them 180 degrees around Z; the icon
+ *  applies that same turn so the nose points to the tile's upper-right.
+ *  The ammo models point nose down in their files, so the icon turns
+ *  that nose to the same corner and the row the file laid on its y
+ *  exactly across it. The same view the preview takes at the loot
+ *  window's yaw and tilt (VoxelModelPreview.cpp), kept in step by hand. */
 inline Matrix4 LootItemModelPose(std::uint8_t item) {
+	if (LootIsArmory(item)) {
+		const std::string name =
+		  training::armory::kWeapons[LootArmoryIndex(item)].name;
+		if (name == "USAS12" || name == "RPG7")
+			return Matrix4::Rotate(MakeVector3(0.0F, 0.0F, 1.0F),
+			                       3.14159265358979323846F);
+	}
 	if (item != kLootItemLightAmmo && item != kLootItemHeavyAmmo &&
 	    item != kLootItemShotgunAmmo)
 		return Matrix4::Identity();
