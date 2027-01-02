@@ -52,6 +52,10 @@ namespace armory {
         // word below zero on the wire - and no bullet of its
         // own ever lands.
         bool rocket = false;
+        // Minimum seconds between visible casing ejections. Zero keeps the
+        // stock class's behaviour; the USAS-12 uses the vanilla shotgun's
+        // one-second cadence without changing its own firing delay.
+        float eject_brass_interval = 0.0F;
     };
 
     // The item layout is fixed here as well as the weapon stats: the
@@ -446,6 +450,8 @@ namespace armory {
                 {0.18F, 16, 48, 2.2F, false, {30, 43, 17, 17}, 0.95F, 155.0F},
                 {0.16F, 18, 48, 2.0F, false, {32, 46, 18, 18}, 0.90F, 160.0F},
             },
+            false,
+            1.0F,
         },
     };
 

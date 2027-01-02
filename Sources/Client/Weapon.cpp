@@ -40,6 +40,8 @@ namespace spades {
 		      reloading(false),
 		      unejectedBrass(false),
 		      nextShotTime(0.0F),
+		      ejectBrassTime(0.0F),
+		      nextEjectBrassTime(0.0F),
 		      reloadStartTime(-101.0F),
 		      reloadEndTime(-100.0F),
 		      unconfirmedShells(0),
@@ -87,6 +89,13 @@ namespace spades {
 			stock = GetMaxStock();
 			time = 0.0F;
 			nextShotTime = 0.0F;
+			nextEjectBrassTime = 0.0F;
+		}
+
+		float Weapon::GetEjectBrassInterval() const {
+			if (armory >= 0 && armory < training::armory::kWeaponCount)
+				return training::armory::kWeapons[armory].eject_brass_interval;
+			return 0.0F;
 		}
 
 		bool Weapon::IsRocket() const {
@@ -157,6 +166,7 @@ namespace spades {
 				// Automatic operation of weapon.
 				if (time >= nextShotTime && (ammo > 0 || !ownerIsLocalPlayer)) {
 					fired = true;
+					const bool brassPending = unejectedBrass;
 					unejectedBrass = true;
 
 					// Consume an ammo.
@@ -166,7 +176,17 @@ namespace spades {
 					if (world.GetListener())
 						world.GetListener()->PlayerFiredWeapon(owner);
 					nextShotTime += GetDelay();
-					ejectBrassTime = time + GetEjectBrassTime();
+					const float ejectInterval = GetEjectBrassInterval();
+					if (ejectInterval > 0.0F) {
+						// Rate-limit only the visible casing, never the shot itself.
+						// A casing already waiting keeps its slot instead of being
+						// postponed by every round of a full-auto burst.
+						if (!brassPending)
+							ejectBrassTime = std::max(time + GetEjectBrassTime(),
+												 nextEjectBrassTime);
+					} else {
+						ejectBrassTime = time + GetEjectBrassTime();
+					}
 				} else if (time >= nextShotTime) {
 					dryFire = true;
 				}
@@ -194,6 +214,9 @@ namespace spades {
 				}
 			} else if (unejectedBrass && time >= ejectBrassTime) {
 				unejectedBrass = false;
+				const float ejectInterval = GetEjectBrassInterval();
+				if (ejectInterval > 0.0F)
+					nextEjectBrassTime = time + ejectInterval;
 				if (world.GetListener())
 					world.GetListener()->PlayerEjectedBrass(owner);
 			}

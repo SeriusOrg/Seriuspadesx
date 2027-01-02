@@ -18,7 +18,8 @@
 
  */
 
-// USAS-12 third person: SV99 basis, three random fire sounds, no cocking.
+// USAS-12 third person: three random fire sounds, no cocking.
+// This KV6 already points along third-person -Y, so it needs no flip.
 
 namespace spades {
 	class USAS12ThirdPersonShotgunSkin : IToolSkin, IThirdPersonToolSkin, IWeaponSkin, IWeaponSkin2, IWeaponSkin3 {
@@ -54,22 +55,47 @@ namespace spades {
 		private Renderer@ renderer;
 		private AudioDevice@ audioDevice;
 		private Model@ model;
+		private Model@ ejectDoorModel;
+		private bool showEjectDoor;
 		private AudioChunk@[] fireSounds(3);
 		private AudioChunk@ reloadSound;
+		private float ejectDoorTime = 1000.0F;
+
+		// Optional EjectDoor.kv6, authored in the body model space with
+		// its origin on the top hinge. The measured port hinge is
+		// (3, -14.5, -2). Positive Y rotation opens toward the left.
+		private ConfigItem cg_usasEjectDoorSeatX("cg_usasEjectDoorSeatX", "3.0");
+		private ConfigItem cg_usasEjectDoorSeatY("cg_usasEjectDoorSeatY", "-14.5");
+		private ConfigItem cg_usasEjectDoorSeatZ("cg_usasEjectDoorSeatZ", "-2.0");
+		private ConfigItem cg_usasEjectDoorHingeX("cg_usasEjectDoorHingeX", "0.0");
+		private ConfigItem cg_usasEjectDoorHingeY("cg_usasEjectDoorHingeY", "0.0");
+		private ConfigItem cg_usasEjectDoorHingeZ("cg_usasEjectDoorHingeZ", "0.0");
+		private ConfigItem cg_usasEjectDoorAngle("cg_usasEjectDoorAngle", "100.0");
+		private ConfigItem cg_usasEjectDoorOpenTime("cg_usasEjectDoorOpenTime", "0.012");
+		private ConfigItem cg_usasEjectDoorCloseTime("cg_usasEjectDoorCloseTime", "0.028");
+		private ConfigItem cg_usasEjectDoorScale("cg_usasEjectDoorScale", "1.0");
 
 		USAS12ThirdPersonShotgunSkin(Renderer@ r, AudioDevice@ dev) {
 			@renderer = r;
 			@audioDevice = dev;
 			@model = renderer.RegisterModel(WeaponDressPath(2, "Models/Weapons/Shotgun/Weapon.kv6"));
+			showEjectDoor = WeaponDressTier(2) >= 10
+				and WeaponDressShips(2, "Models/Weapons/Shotgun/EjectDoor.kv6");
+			if (showEjectDoor)
+				@ejectDoorModel = renderer.RegisterModel(WeaponDressPath(2,
+					"Models/Weapons/Shotgun/EjectDoor.kv6"));
 			@fireSounds[0] = dev.RegisterSound(WeaponDressPath(2, "Sounds/Weapons/Shotgun/Fire.opus"));
 			@fireSounds[1] = dev.RegisterSound(WeaponDressPath(2, "Sounds/Weapons/Shotgun/Fire2.opus"));
 			@fireSounds[2] = dev.RegisterSound(WeaponDressPath(2, "Sounds/Weapons/Shotgun/Fire3.opus"));
 			@reloadSound = dev.RegisterSound(WeaponDressPath(2, "Sounds/Weapons/Shotgun/Reload.opus"));
 		}
 
-		void Update(float dt) {}
+		void Update(float dt) {
+			ejectDoorTime += dt;
+		}
 
 		void WeaponFired() {
+			ejectDoorTime = 0.0F;
 			if (!muted) {
 				Vector3 origin = soundOrigin;
 				AudioParam param;
@@ -89,19 +115,71 @@ namespace spades {
 
 		void ReloadedWeapon() {}
 
-		Vector3 MuzzlePosition { get { return originMatrix * (Vector3(0.4F, -0.9F, 0.0F) - Vector3(0.0F, 0.85F, 0.125F)); } }
-		Vector3 CaseEjectPosition { get { return originMatrix * (Vector3(0.4F, -0.9F, 0.0F) - Vector3(0.0F, -0.25F, 0.125F)); } }
+		Matrix4 GetThirdPersonMatrix() {
+			// The muzzle is 100 voxels in front of the pivot. This scale puts
+			// it 0.85 m ahead, matching the stock third-person anchor.
+			Matrix4 mat = CreateScaleMatrix(0.0085F);
+			mat = CreateTranslateMatrix(Vector3(0.4F, -0.9F, 0.0F)) * mat;
+			return mat;
+		}
+
+		Vector3 GetEjectDoorSeat() {
+			return Vector3(cg_usasEjectDoorSeatX.FloatValue,
+				cg_usasEjectDoorSeatY.FloatValue, cg_usasEjectDoorSeatZ.FloatValue);
+		}
+
+		Vector3 GetEjectDoorHinge() {
+			return Vector3(cg_usasEjectDoorHingeX.FloatValue,
+				cg_usasEjectDoorHingeY.FloatValue, cg_usasEjectDoorHingeZ.FloatValue);
+		}
+
+		float GetEjectDoorAngle() {
+			float openTime = cg_usasEjectDoorOpenTime.FloatValue;
+			float closeTime = cg_usasEjectDoorCloseTime.FloatValue;
+			float maxAngle = cg_usasEjectDoorAngle.FloatValue * PiF / 180.0F;
+			if (ejectDoorTime < 0.0F or openTime + closeTime <= 0.0F)
+				return 0.0F;
+			if (ejectDoorTime < openTime) {
+				float per = openTime > 0.0F ? ejectDoorTime / openTime : 1.0F;
+				return maxAngle * per;
+			}
+			float per = closeTime > 0.0F
+				? (ejectDoorTime - openTime) / closeTime : 1.0F;
+			if (per < 0.0F)
+				per = 0.0F;
+			if (per > 1.0F)
+				per = 1.0F;
+			return maxAngle * (1.0F - per);
+		}
+
+		Matrix4 GetEjectDoorMatrix() {
+			Vector3 hinge = GetEjectDoorHinge();
+			return CreateTranslateMatrix(GetEjectDoorSeat())
+				* CreateTranslateMatrix(hinge)
+				* CreateRotateMatrix(Vector3(0.0F, 1.0F, 0.0F), GetEjectDoorAngle())
+				* CreateTranslateMatrix(hinge * -1.0F);
+		}
+
+		Vector3 MuzzlePosition { get {
+			return originMatrix * GetThirdPersonMatrix() * Vector3(0.5F, -100.0F, 0.5F);
+		} }
+		Vector3 CaseEjectPosition { get {
+			return originMatrix * GetThirdPersonMatrix() * Vector3(3.0F, -14.5F, 1.0F);
+		} }
 
 		void AddToScene() {
-			// Initial SV99 third-person transform; calibrate after the FP pose.
-			Matrix4 mat = CreateScaleMatrix((0.05F + 0.001F) * 0.7F);
-			mat = mat * CreateScaleMatrix(-1, -1, 1);
-			mat = CreateTranslateMatrix(Vector3(0.4F, -0.9F, 0.0F)) * mat;
+			Matrix4 mat = GetThirdPersonMatrix();
 
 			ModelRenderParam param;
 			param.matrix = originMatrix * mat;
 			param.customColor = teamColor;
 			renderer.AddModel(model, param);
+
+			if (showEjectDoor) {
+				param.matrix = originMatrix * mat * GetEjectDoorMatrix()
+					* CreateScaleMatrix(cg_usasEjectDoorScale.FloatValue);
+				renderer.AddModel(ejectDoorModel, param);
+			}
 		}
 	}
 

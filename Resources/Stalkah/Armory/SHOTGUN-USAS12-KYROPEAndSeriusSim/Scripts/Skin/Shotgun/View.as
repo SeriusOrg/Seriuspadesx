@@ -18,8 +18,9 @@
 
  */
 
-// USAS-12: SV99 view/reload basis, without per-shot cocking or scope PNG.
-// Temporary live calibration values; freeze them into the transforms later.
+// USAS-12: stock shotgun view pose and reload timeline, without per-shot
+// cocking or a scope PNG. The KV6 front is authored toward -Y; modelFix
+// turns it toward view +Y.
 
 namespace spades {
 	class USAS12ShotgunSkin : BasicViewWeapon {
@@ -29,18 +30,25 @@ namespace spades {
 		private Model@ magazineEmptyModel;
 		private Model@ magazineFullModel;
 		private Model@ leverModel;
+		private Model@ ejectDoorModel;
+		private bool showEjectDoor;
 
 		private AudioChunk@[] fireSounds(3);
 		private AudioChunk@ reloadSound;
 
-		// View-space offsets, in metres. +X right, +Y forward,
-		// +Z down (negative Z raises the weapon).
-		private ConfigItem cg_usasPosX("cg_usasPosX", "0.0");
-		private ConfigItem cg_usasPosY("cg_usasPosY", "0.0");
-		private ConfigItem cg_usasPosZ("cg_usasPosZ", "0.0");
-		private ConfigItem cg_usasAdsPosX("cg_usasAdsPosX", "0.0");
-		private ConfigItem cg_usasAdsPosY("cg_usasAdsPosY", "0.0");
-		private ConfigItem cg_usasAdsPosZ("cg_usasAdsPosZ", "0.0");
+		// Optional EjectDoor.kv6, authored in the body model space with
+		// its origin on the top hinge. The measured port hinge is
+		// (3, -14.5, -2). Positive Y rotation opens toward the left.
+		private ConfigItem cg_usasEjectDoorSeatX("cg_usasEjectDoorSeatX", "3.0");
+		private ConfigItem cg_usasEjectDoorSeatY("cg_usasEjectDoorSeatY", "-14.5");
+		private ConfigItem cg_usasEjectDoorSeatZ("cg_usasEjectDoorSeatZ", "-2.0");
+		private ConfigItem cg_usasEjectDoorHingeX("cg_usasEjectDoorHingeX", "0.0");
+		private ConfigItem cg_usasEjectDoorHingeY("cg_usasEjectDoorHingeY", "0.0");
+		private ConfigItem cg_usasEjectDoorHingeZ("cg_usasEjectDoorHingeZ", "0.0");
+		private ConfigItem cg_usasEjectDoorAngle("cg_usasEjectDoorAngle", "100.0");
+		private ConfigItem cg_usasEjectDoorOpenTime("cg_usasEjectDoorOpenTime", "0.012");
+		private ConfigItem cg_usasEjectDoorCloseTime("cg_usasEjectDoorCloseTime", "0.028");
+		private ConfigItem cg_usasEjectDoorScale("cg_usasEjectDoorScale", "1.0");
 
 		// Model-space attachments, using the SV99 axes and units.
 		private ConfigItem cg_usasLeverPosX("cg_usasLeverPosX", "4.0");
@@ -57,11 +65,12 @@ namespace spades {
 		private ConfigItem cg_usasMagReloadPosY("cg_usasMagReloadPosY", "-14.0");
 		private ConfigItem cg_usasMagReloadPosZ("cg_usasMagReloadPosZ", "31.0");
 
-		private Vector3 frontSightAttachment = Vector3(0.025F, 16.75F, -4.5F);
+		private Vector3 frontSightAttachment = Vector3(0.025F, 8.5F, -4.4F);
 
 		private float globalScale = 0.033F;
 		private float magazineScale = 0.395F;
 		private float leverScale = 0.2F;
+		private float ejectDoorTime = 1000.0F;
 
 		private ViewWeaponSpring reloadPitchSpring = ViewWeaponSpring(150, 12);
 		private ViewWeaponSpring reloadRollSpring = ViewWeaponSpring(150, 16);
@@ -69,18 +78,11 @@ namespace spades {
 		private ViewWeaponSpring recoilVerticalSpring = ViewWeaponSpring(200, 24);
 		private ViewWeaponSpring recoilBackSpring = ViewWeaponSpring(100, 16);
 		private ViewWeaponSpring recoilRotationSpring = ViewWeaponSpring(50, 8);
-		private ViewWeaponSpring horizontalSwingSpring = ViewWeaponSpring(100, 12);
-		private ViewWeaponSpring verticalSwingSpring = ViewWeaponSpring(100, 12);
-		private ViewWeaponSpring sprintSpring = ViewWeaponSpring(100, 10);
-		private ViewWeaponSpring raiseSpring = ViewWeaponSpring(200, 20, 1);
 
 		private ViewWeaponEvent magazineTouched = ViewWeaponEvent();
 		private ViewWeaponEvent magazineRemoved = ViewWeaponEvent();
 		private ViewWeaponEvent magazineInserted = ViewWeaponEvent();
 		private ViewWeaponEvent leverPulled = ViewWeaponEvent();
-
-		private double lastSprintState = 0;
-		private double lastRaiseState = 0;
 
 		Matrix4 AdjustToReload(Matrix4 mat) {
 			if (reloadProgress < 0.6) {
@@ -218,7 +220,7 @@ namespace spades {
 		}
 
 		Vector3 GetLeftHandOffset() {
-			Vector3 leftHandOffset = Vector3(1.0F, 6.0F, 1.0F) + Vector3(0.0F, 15.0F, 0.0F);
+			Vector3 leftHandOffset = Vector3(1.0F, 4.0F, 1.0F);
 			Vector3 magazineOffset = GetMagazineOffset() + Vector3(0.0F, 0.0F, 4.0F);
 			Vector3 leverOffset = GetLeverOffset();
 			Vector3 leverPullingOffset = leverOffset + Vector3(1.0F, -8.0F, 0.0F)
@@ -248,8 +250,8 @@ namespace spades {
 		}
 
 		Vector3 GetRightHandOffset() {
-			Vector3 rightHandOffset = Vector3(0.0F, -8.0F, 2.0F) + Vector3(0.0F, -10.0F, 5.0F);
-			rightHandOffset -= Vector3(0.0F, 3.0F, 0.5F) * sprintSpring.position;
+			Vector3 rightHandOffset = Vector3(0.0F, -8.0F, 2.0F);
+			rightHandOffset -= Vector3(0.0F, 3.0F, 0.5F) * baseSprintSpring.position;
 			return rightHandOffset;
 		}
 
@@ -261,13 +263,18 @@ namespace spades {
 			@magazineEmptyModel = renderer.RegisterModel(WeaponDressPath(2, "Models/Weapons/Shotgun/MagazineEmpty.kv6"));
 			@magazineFullModel = renderer.RegisterModel(WeaponDressPath(2, "Models/Weapons/Shotgun/MagazineFull.kv6"));
 			@leverModel = renderer.RegisterModel(WeaponDressPath(2, "Models/Weapons/Shotgun/Lever.kv6"));
+			showEjectDoor = WeaponDressTier(2) >= 10
+				and WeaponDressShips(2, "Models/Weapons/Shotgun/EjectDoor.kv6");
+			if (showEjectDoor)
+				@ejectDoorModel = renderer.RegisterModel(WeaponDressPath(2,
+					"Models/Weapons/Shotgun/EjectDoor.kv6"));
 
 			@fireSounds[0] = dev.RegisterSound(WeaponDressPath(2, "Sounds/Weapons/Shotgun/FireLocal.opus"));
 			@fireSounds[1] = dev.RegisterSound(WeaponDressPath(2, "Sounds/Weapons/Shotgun/Fire2.opus"));
 			@fireSounds[2] = dev.RegisterSound(WeaponDressPath(2, "Sounds/Weapons/Shotgun/Fire3.opus"));
 			@reloadSound = dev.RegisterSound(WeaponDressPath(2, "Sounds/Weapons/Shotgun/ReloadLocal.opus"));
 
-			raiseSpring.position = 1;
+			baseRaiseSpring.position = 1;
 			charmRaiseSpring.position = 1;
 		}
 
@@ -285,28 +292,12 @@ namespace spades {
 			recoilBackSpring.Update(dt);
 			recoilRotationSpring.Update(dt);
 
-			horizontalSwingSpring.velocity += swing.x * 60 * dt * 2;
-			verticalSwingSpring.velocity += swing.z * 60 * dt * 2;
-			horizontalSwingSpring.Update(dt);
-			verticalSwingSpring.Update(dt);
-
-			sprintSpring.Update(dt);
-			raiseSpring.Update(dt);
-
-			bool isSprinting = sprintState >= 1 or sprintState > lastSprintState;
-			bool isRaised = raiseState >= 1 or raiseState > lastRaiseState;
-
-			sprintSpring.desired = isSprinting ? 1 : 0;
-			raiseSpring.desired = isRaised ? 0 : 1;
-			charmSprintSpring.desired = isSprinting ? 1 : 0;
-			charmRaiseSpring.desired = isRaised ? 0 : 1;
-
-			lastSprintState = sprintState;
-			lastRaiseState = raiseState;
+			ejectDoorTime += dt;
 		}
 
 		void WeaponFired() {
 			BasicViewWeapon::WeaponFired();
+			ejectDoorTime = 0.0F;
 
 			if (!IsMuted) {
 				Vector3 origin = Vector3(0.4F, -0.3F, 0.5F);
@@ -315,7 +306,7 @@ namespace spades {
 				audioDevice.PlayLocal(fireSounds[GetRandom(fireSounds.length)], origin, param);
 			}
 
-			recoilVerticalSpring.velocity += 1.5;
+			recoilVerticalSpring.velocity += 2.5;
 			recoilBackSpring.position += 0.1;
 			recoilBackSpring.velocity += 1.0;
 			recoilRotationSpring.velocity += (GetRandom() * 2 - 1);
@@ -348,35 +339,27 @@ namespace spades {
 			bool leftHanded = weapSide < 0.0F;
 			float sp = 1.0F - AimDownSightStateSmooth;
 
-			mat = CreateEulerAnglesMatrix(Vector3(0.3F, -0.1F, -0.55F) * sprintSpring.position * sp) * mat;
-			mat = CreateTranslateMatrix(Vector3(0.23F, -0.05F, 0.15F) * sprintSpring.position * sp) * mat;
-
-			mat = CreateRotateMatrix(Vector3(0, 0, -1), 1.3F * raiseSpring.position * sp) * mat;
-			mat = CreateRotateMatrix(Vector3(0, 1, 0), 0.2F * raiseSpring.position * sp) * mat;
-			mat = CreateTranslateMatrix(Vector3(0.1F, -0.3F, 0.1F) * raiseSpring.position * sp) * mat;
+			// Stock shotgun sprint and raise poses.
+			mat = CreateEulerAnglesMatrix(Vector3(0.3F, -0.1F, -0.55F) * baseSprintSpring.position * sp) * mat;
+			mat = CreateTranslateMatrix(Vector3(0.23F, -0.05F, 0.15F) * baseSprintSpring.position * sp) * mat;
+			mat = CreateRotateMatrix(Vector3(0, 0, -1), 1.3F * baseRaiseSpring.position * sp) * mat;
+			mat = CreateRotateMatrix(Vector3(0, 1, 0), 0.2F * baseRaiseSpring.position * sp) * mat;
+			mat = CreateTranslateMatrix(Vector3(0.1F, -0.3F, 0.1F) * baseRaiseSpring.position * sp) * mat;
 
 			Vector3 recoilRot(0.0F, 0.0F, 0.0F);
 			recoilRot.x = -1.0F * recoilVerticalSpring.position;
 			recoilRot.y = 0.3F * recoilRotationSpring.position;
 			recoilRot.z = 0.3F * recoilRotationSpring.position;
-			Vector3 recoilOffset = Vector3(0.0F, 0.0F, 0.0F);
-			recoilOffset.y -= Mix(0.35F, 0.5F, sp) * recoilBackSpring.position;
+			Vector3 recoilOffset(0.0F, 0.0F, 0.0F);
+			recoilOffset.y -= Mix(0.4F, 0.8F, sp) * recoilBackSpring.position;
 			recoilOffset.z -= 0.1F * recoilVerticalSpring.position * sp;
 			mat = CreateEulerAnglesMatrix(recoilRot * sp) * mat;
 			mat = mat * CreateTranslateMatrix(recoilOffset);
 
 			Vector3 trans(0.0F, 0.0F, 0.0F);
-
-			// Keep the SV99 iron-sight alignment as the initial ADS pose,
-			// but never draw its sights or scope image on the USAS.
-			Vector3 frontSightOff = Vector3(0.4F, 18.0F, -7.0F);
-			Vector3 aimOff = Vector3(0.0F, 0.0F, 5.0F);
-			Vector3 sightAttachment = frontSightAttachment + frontSightOff + aimOff;
-			Vector3 offset = Vector3(sightAttachment.x, 0.0F, 0.011F);
-			Vector3 sightPos = (sightAttachment - offset) * globalScale;
-
+			Vector3 offset = Vector3(frontSightAttachment.x, 0.0F, 0.025F);
+			Vector3 sightPos = (frontSightAttachment - offset) * globalScale;
 			trans += Vector3(-0.13F * sp, 0.5F, GetZPos(-sightPos.z));
-			trans += Vector3(0.0F, -0.55F, 0.0F) * AimDownSightStateSmooth;
 
 			trans.x += cg_viewWeaponX.FloatValue * sp;
 			trans.y += cg_viewWeaponY.FloatValue * sp;
@@ -385,25 +368,12 @@ namespace spades {
 			trans += swing * sp;
 
 			mat = CreateTranslateMatrix(trans) * mat;
-
-			Vector3 swingRot(0.0F, 0.0F, 0.0F);
-			swingRot.z += 2.0F * horizontalSwingSpring.position;
-			swingRot.x -= 2.0F * verticalSwingSpring.position;
-			mat = mat * CreateEulerAnglesMatrix(swingRot * sp);
+			mat = mat * GetSwingTiltMatrix(2.0F * sp);
 
 			if (cg_trueAimDownSight.BoolValue and AimDownSightStateSmooth > 0.0F)
 				mat = AdjustToAlignSight(mat, sightPos, AimDownSightStateSmooth);
 
 			mat = AdjustToReload(mat);
-
-			// Apply calibration last so sight alignment and reload rotations
-			// cannot cancel the requested view-space offset.
-			Vector3 hipOffset = Vector3(cg_usasPosX.FloatValue,
-				cg_usasPosY.FloatValue, cg_usasPosZ.FloatValue);
-			Vector3 adsOffset = Vector3(cg_usasAdsPosX.FloatValue,
-				cg_usasAdsPosY.FloatValue, cg_usasAdsPosZ.FloatValue);
-			mat = CreateTranslateMatrix(hipOffset * sp
-				+ adsOffset * AimDownSightStateSmooth) * mat;
 
 			if (leftHanded)
 				mat = CreateScaleMatrix(Vector3(-1.0F, 1.0F, 1.0F)) * mat;
@@ -411,10 +381,63 @@ namespace spades {
 			return mat;
 		}
 
-		// These anchors are already in view space, with the muzzle toward +Y.
-		// Unlike the KV6 parts below, they must not receive modelFix.
-		Vector3 MuzzlePosition { get { return GetViewWeaponMatrix() * Vector3(0.0F, 0.55F, -0.175F); } }
-		Vector3 CaseEjectPosition { get { return GetViewWeaponMatrix() * Vector3(-0.025F, -0.1F, -0.1F); } }
+		Matrix4 GetGunTune() {
+			return CreateScaleMatrix(0.5F)
+				* CreateTranslateMatrix(-0.5F, 0.0F, 0.0F)
+				* CreateScaleMatrix(0.45F);
+		}
+
+		Matrix4 GetModelFix() {
+			return CreateRotateMatrix(Vector3(0.0F, 0.0F, 1.0F), PiF);
+		}
+
+		Matrix4 GetBodyMatrix() {
+			return GetViewWeaponMatrix() * CreateScaleMatrix(globalScale)
+				* GetGunTune() * GetModelFix();
+		}
+
+		Vector3 GetEjectDoorSeat() {
+			return Vector3(cg_usasEjectDoorSeatX.FloatValue,
+				cg_usasEjectDoorSeatY.FloatValue, cg_usasEjectDoorSeatZ.FloatValue);
+		}
+
+		Vector3 GetEjectDoorHinge() {
+			return Vector3(cg_usasEjectDoorHingeX.FloatValue,
+				cg_usasEjectDoorHingeY.FloatValue, cg_usasEjectDoorHingeZ.FloatValue);
+		}
+
+		float GetEjectDoorAngle() {
+			float openTime = cg_usasEjectDoorOpenTime.FloatValue;
+			float closeTime = cg_usasEjectDoorCloseTime.FloatValue;
+			float maxAngle = cg_usasEjectDoorAngle.FloatValue * PiF / 180.0F;
+			if (ejectDoorTime < 0.0F or openTime + closeTime <= 0.0F)
+				return 0.0F;
+			if (ejectDoorTime < openTime) {
+				float per = openTime > 0.0F ? ejectDoorTime / openTime : 1.0F;
+				return maxAngle * per;
+			}
+			float per = closeTime > 0.0F
+				? (ejectDoorTime - openTime) / closeTime : 1.0F;
+			if (per < 0.0F)
+				per = 0.0F;
+			if (per > 1.0F)
+				per = 1.0F;
+			return maxAngle * (1.0F - per);
+		}
+
+		Matrix4 GetEjectDoorMatrix() {
+			Vector3 hinge = GetEjectDoorHinge();
+			return CreateTranslateMatrix(GetEjectDoorSeat())
+				* CreateTranslateMatrix(hinge)
+				* CreateRotateMatrix(Vector3(0.0F, 1.0F, 0.0F), GetEjectDoorAngle())
+				* CreateTranslateMatrix(hinge * -1.0F);
+		}
+
+		// Measured at the centre of the KV6 muzzle slices, before modelFix.
+		// Using the body matrix keeps flash and tracers on the rendered barrel.
+		Vector3 MuzzlePosition { get { return GetBodyMatrix() * Vector3(0.5F, -100.0F, 0.5F); } }
+		// Centre of the measured ejection port, before modelFix.
+		Vector3 CaseEjectPosition { get { return GetBodyMatrix() * Vector3(3.0F, -14.5F, 1.0F); } }
 
 		void Draw2D() {
 			// No scope PNG and no reflex overlay for this weapon.
@@ -426,32 +449,30 @@ namespace spades {
 			Matrix4 mat = GetViewWeaponMatrix()
 				* CreateScaleMatrix(globalScale);
 
-			float tuneFade = 1.0F - AimDownSightStateSmooth;
-			Matrix4 gunTune = CreateScaleMatrix(0.5F)
-				* CreateTranslateMatrix(-0.5F, 0.0F, 0.0F)
-				* CreateEulerAnglesMatrix(Vector3(0, rad(3), 0) * tuneFade)
-				* CreateTranslateMatrix(Vector3(-2.0F, -8.0F, 3.0F) * tuneFade)
-				* CreateScaleMatrix(0.45F);
+			Matrix4 gunTune = GetGunTune();
 
 			Matrix4 gunDelta = gunTune
 				* CreateTranslateMatrix(0.5F, 0.0F, 0.0F)
 				* CreateScaleMatrix(2.0F);
 
 			Vector3 leftHand, rightHand;
-			leftHand = mat * gunDelta * GetLeftHandOffset();
-			rightHand = mat * gunDelta * GetRightHandOffset();
+			leftHand = mat * GetLeftHandOffset();
+			rightHand = mat * GetRightHandOffset();
 
 			ModelRenderParam param;
 			param.depthHack = true;
 			Matrix4 weapMatrix = eyeMatrix * mat;
 
-			// The KV6 parts are authored with their front toward -Y. Flip each
-			// part around Z after its seat so the barrel points along view +Y.
-			// Seats, hand anchors and the view-space muzzle stay unchanged.
-			Matrix4 modelFix = CreateRotateMatrix(Vector3(0.0F, 0.0F, 1.0F), PiF);
+			Matrix4 modelFix = GetModelFix();
 
 			param.matrix = weapMatrix * gunTune * modelFix;
 			renderer.AddModel(gunModel, param);
+
+			if (showEjectDoor) {
+				param.matrix = weapMatrix * gunTune * GetEjectDoorMatrix() * modelFix
+					* CreateScaleMatrix(cg_usasEjectDoorScale.FloatValue);
+				renderer.AddModel(ejectDoorModel, param);
+			}
 
 			Matrix4 magRot = CreateEulerAnglesMatrix(Vector3(
 				rad(-25), 0, 0) * GetMagazineRotationWeight());

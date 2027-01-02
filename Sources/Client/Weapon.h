@@ -40,6 +40,7 @@ namespace spades {
 			bool unejectedBrass;
 			float nextShotTime;
 			float ejectBrassTime;
+			float nextEjectBrassTime;
 			float reloadStartTime;
 			float reloadEndTime;
 
@@ -93,6 +94,9 @@ namespace spades {
 			virtual int GetMaxStock() = 0;
 			virtual float GetReloadTime() = 0;
 			virtual float GetEjectBrassTime() = 0;
+			// Zero preserves the stock class behaviour. Armory rows can impose
+			// a minimum interval between visible casing ejections.
+			virtual float GetEjectBrassInterval() const;
 			virtual bool IsReloadSlow() = 0;
 			virtual int GetDamage(HitType) = 0;
 			virtual WeaponType GetWeaponType() = 0;
