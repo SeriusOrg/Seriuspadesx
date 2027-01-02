@@ -57,7 +57,7 @@ namespace armory {
     // The item layout is fixed here as well as the weapon stats: the
     // server, the client and this table must never drift to different
     // ammo ids. Five ids per weapon, then frag/smoke/mine/C4/rocket.
-    constexpr int kWeaponCount = 18;
+    constexpr int kWeaponCount = 19;
     constexpr int kTierCount = 5;
     constexpr int kItemIdBase = 37;
     constexpr int kRocketAmmoItemId =
@@ -425,6 +425,26 @@ namespace armory {
                 {0.11F, 36, 120, 2.5F, false, {35, 90, 22, 22}, 0.8F, 36.0F},
                 {0.11F, 39, 120, 2.5F, false, {38, 98, 23, 23}, 0.7F, 36.0F},
                 {0.11F, 42, 120, 2.5F, false, {41, 105, 25, 25}, 0.6F, 36.0F},
+            },
+        },
+        {   // The USAS-12: magazine-fed automatic shotgun. Appended so
+            // every existing armory index and weapon item id is unchanged.
+            // Provisional testing stats; stalkah.toml carries the live rows.
+            "USAS12",
+            "Full-auto combat shotgun.",
+            "Armory/SHOTGUN-USAS12-KYROPEAndSeriusSim/",
+            "Armory/SHOTGUN-USAS12-KYROPEAndSeriusSim/Models/Weapons/Shotgun/Weapon.kv6",
+            1,
+            2,
+            26,
+            0.0F,
+            {true, true, true, true, true},
+            {
+                {0.24F, 10, 48, 2.8F, false, {24, 34, 14, 14}, 1.25F, 140.0F},
+                {0.22F, 12, 48, 2.6F, false, {26, 37, 15, 15}, 1.15F, 145.0F},
+                {0.20F, 14, 48, 2.4F, false, {28, 40, 16, 16}, 1.05F, 150.0F},
+                {0.18F, 16, 48, 2.2F, false, {30, 43, 17, 17}, 0.95F, 155.0F},
+                {0.16F, 18, 48, 2.0F, false, {32, 46, 18, 18}, 0.90F, 160.0F},
             },
         },
     };

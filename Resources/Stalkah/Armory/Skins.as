@@ -75,13 +75,14 @@ namespace spades {
 		return ThirdPersonSMGSkin(r, dev);
 	}
 
-	// The shotguns: tiers 17-18. The Remington's pak ships no
+	// The shotguns: tiers 17-18 and 28. The Remington's pak ships no
 	// third person, so its row keeps the stock class's.
 	IWeaponSkin@ ArmoryShotgunSkin(int tier, Renderer@ r,
 	                               AudioDevice@ dev) {
 		switch (tier) {
 		case 17: return Remington870ShotgunSkin(r, dev);
 		case 18: return SPAS12ShotgunSkin(r, dev);
+		case 28: return USAS12ShotgunSkin(r, dev);
 		}
 		return ViewShotgunSkin(r, dev);
 	}
@@ -90,6 +91,7 @@ namespace spades {
 	                                   AudioDevice@ dev) {
 		switch (tier) {
 		case 18: return SPAS12ThirdPersonShotgunSkin(r, dev);
+		case 28: return USAS12ThirdPersonShotgunSkin(r, dev);
 		}
 		return ThirdPersonShotgunSkin(r, dev);
 	}
