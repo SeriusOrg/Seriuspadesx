@@ -42,7 +42,6 @@
 #include "CTFGameMode.h"
 #include "DaytimeWeather.h"
 #include "GameProperties.h"
-#include "HelicopterEntity.h"
 #include "IGameMode.h"
 #include "Player.h"
 #include "TCGameMode.h"
@@ -126,9 +125,8 @@ namespace spades {
 			bool isStaff = activeNet->GetGameProperties()->isStaff;
 
 			if (!localPlayerIsSpectating && p.IsAlive()) {
-				// The Mi-24V camera is placed by HelicopterEntity::ApplyCamera,
-				// but the mouse must stay in first-person mode to turn the view.
-				if (HelicopterEntity::LocalPlayerMounted(*this))
+				// Keep mouse look active while the helicopter camera is placed.
+				if (Stalkah::HelicopterLocalMounted(*this))
 					return ClientCameraMode::FirstPersonLocal;
 				// There exists an alive (non-spectator) local player
 				if (cg_thirdperson && (isStaff || world->GetNumPlayers() <= 1))
@@ -619,7 +617,7 @@ namespace spades {
 					}
 				}
 
-				HelicopterEntity::ApplyCamera(*this, def);
+				Stalkah::ApplyHelicopterCamera(*this, def);
 
 				// Add vibration effects
 				if (shakeLevel >= 1) {

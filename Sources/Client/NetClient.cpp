@@ -1343,8 +1343,7 @@ namespace spades {
 						// grenade enters the world, the flying round is
 						// drawn instead.
 						if (fuse < 0.0F) {
-							// The server marks only its wing-pod launches with fuse -2.
-						// Player/RPG launches keep fuse -1 and always hit hulls.
+						// Fuse -2 marks wing pods; player/RPG rockets always hit hulls.
 						client->SpawnNetRocket(pos, vel.Normalize(), fuse <= -2.0F);
 							break;
 						}
@@ -1966,22 +1965,12 @@ namespace spades {
 				case PacketTypeChangeWeapon: {
 					int pId = r.ReadByte();
 					int weapon = r.ReadByte();
-					
-					// Ztalkah: the server wears the gun a hand looted and its
-					// word switches the gun this body holds - vanilla never
-					// sends this packet, so the word is the loot's alone. The
-					// skins follow at the swing ClientPlayer rides, the tiers
-					// the local body re-reads, and the rounds the server's
-					// own word stands.
 					Player& p = GetPlayer(pId);
 					p.SetWeaponType(GetWeaponType(weapon));
 					Weapon& w = p.GetWeapon();
 					w.SetSilenced(false);
 					w.SetCharm(0);
-					// The optional armory byte packs entry and tier with the
-					// shared five-tier layout. Reset first: an older word with
-					// no byte must not leave the previous gun's RPG identity on
-					// a reused Weapon object.
+					// Reset the optional armory identity before reading its byte.
 					w.SetArmory(-1);
 					w.SetTier(0);
 					if (r.GetNumRemainingBytes() >= 1) {

@@ -228,10 +228,9 @@ namespace spades {
 			/** Ztalkah: false when a worn gun stays selectable at zero
 			 * rounds; every other world leaves it true. */
 			void SetWeaponNeedsRounds(bool needs) { weaponNeedsRounds = needs; }
-			/** True when this player's grenade tool is dressed as the
-			 * RPG and fires rockets (the local player only). */
+			/** Enables Tower Defense's legacy grenade-tool rocket launcher. */
 			void SetRocketLauncher(bool rocket) { rocketLauncher = rocket; }
-			/** True when the grenade tool is dressed as the RPG tube. */
+			/** True when Tower Defense's legacy rocket launcher is enabled. */
 			bool HasRocketLauncher() const { return rocketLauncher; }
 			int GetTeamId() { return teamId; }
 			bool IsTeammate(Player& p) { return teamId == p.teamId; }

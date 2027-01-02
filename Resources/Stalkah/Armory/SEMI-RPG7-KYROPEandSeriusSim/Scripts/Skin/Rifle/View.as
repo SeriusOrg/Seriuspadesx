@@ -135,51 +135,6 @@ namespace spades {
 		// re-check after the 0.026 scale pass.
 		private Vector3 adsOffset = Vector3(0.041F, -0.40F, 0.0611F);
 
-		// ---- ROCKET TRACER (temporary skin-side version,
-		// 17 nov. 2026) ------------------------------------------------
-		// For the TEMPORARY rifle-slot RPG skin: the rocket flight is
-		// rendered HERE by the skin, in WORLD space. Do NOT enable this
-		// together with the engine-side RocketEntity (duplicated
-		// projectile). Straight-line flight: over ~20 units at 60 u/s
-		// the engine gravity (0.138) drops the rocket by less than a
-		// hundredth of a unit, so a straight tracer is faithful.
-		// The engine-side RocketEntity owns the flying projectile now.
-		// Keep the skin-side tracer disabled so one shot never draws two.
-		private bool tracerEnabled = false;
-		// flight speed (world units per second, same as RocketEntity)
-		private float tracerSpeed = 120.0F;
-		// draw range: the model SHRINKS progressively and vanishes
-		// exactly at this distance (the bullet-tracer draw range), so
-		// the disappearance is not abrupt
-		private float tracerMaxDistance = 20.0F;
-		// launch point offset in VIEW SPACE along X (+X = left in
-		// view, so a NEGATIVE value shifts the rocket to the RIGHT of
-		// the muzzle, away from the center of the player's viewport:
-		// kills the near-plane clipping; same trick as the engine-side
-		// smoke offset near the shooter)
-		private float tracerSideOffset = -0.15F;
-		// world-space scale of the flying rocket model (1 model unit
-		// = this many world units). 0.05 = the ENGINE-side RocketEntity
-		// value (validated in game): keep them in sync so the flying
-		// rocket has the same size as the engine one had
-		private float tracerWorldScale = 0.05F;
-
-		// smoke trail puffs (world-space billboard sprites, like the
-		// engine-side rocket smoke)
-		private float smokePuffSpacing = 1.0F;   // one puff every N units of flight
-		private float smokePuffRadius = 0.35F;  // initial radius, world units
-		private float smokePuffGrowth = 1.3F;   // extra radius over the puff life
-		private float smokePuffLife = 0.2F;     // seconds before collapse (short: the flight itself is ~0.33 s)
-		private float smokePuffSpin = 0.6F;     // spin speed (rad/s, visual variety)
-		// round soft puff sprite (the engine water-splash texture);
-		// change the path if your pak does not have this file
-		private string smokeSpritePath = "Textures/WaterExpl.png";
-
-		// NOTE: in this TEMPORARY version the rocket flight and its
-		// smoke trail are rendered by the SKIN (see the tracer state
-		// below). The skin still shows the loaded rocket at the
-		// muzzle and the reload animation.
-
 		// Extra offset applied to the whole weapon AND its hand anchors
 		// (world units). 7 model voxels to the right. NOTE: in view space,
 		// +X is LEFT, so the right shift is negative.
@@ -287,7 +242,6 @@ namespace spades {
 
 		// A bunch of springs.
 		private ViewWeaponSpring recoilVerticalSpring = ViewWeaponSpring(200, 24);
-		private ViewWeaponSpring recoilBackSpring = ViewWeaponSpring(100, 16);
 		private ViewWeaponSpring recoilRotationSpring = ViewWeaponSpring(50, 8);
 		private ViewWeaponSpring horizontalSwingSpring = ViewWeaponSpring(100, 12);
 		private ViewWeaponSpring verticalSwingSpring = ViewWeaponSpring(100, 12);
@@ -301,31 +255,9 @@ namespace spades {
 
 		// ---- RPG state ------------------------------------------------------
 
-		// Loaded rocket visible at the muzzle. AddToScene derives this
-		// from the real ammo/reload state every frame.
-		private bool rocketLoaded = false;
-
 		// vertical reload pose: 0 = normal stance, 1 = RPG tipped
 		// muzzle-up (butt low) to insert the rocket from above
 		private float reloadPose = 0;
-
-		// ---- Rocket tracer state (temporary skin-side version) ----
-		private bool tracerActive = false;
-		private float tracerDistance = 0.0F;    // units flown since the shot
-		private Vector3 tracerOrigin;           // world-space launch point (side offset applied)
-		private Matrix4 tracerEye;              // eye matrix captured AT THE SHOT (frozen orientation)
-		private Vector3 tracerEyeOrigin;        // eye world position at the shot
-		private float puffNextDistance = 0.0F;  // flight distance of the next puff to spawn
-		private array<Vector3> puffPositions;   // world-space puff centers
-		private array<float> puffAges;          // puff ages, seconds
-		private array<float> puffFade;          // distance fade at spawn (1 = at the muzzle, 0 = at the draw limit)
-		// COMPAT (fork TD vs zerospades): the TD build exposes
-		// length() as a METHOD, zerospades as a PROPERTY - no
-		// single syntax compiles on both. A manual counter
-		// replaces every array length read; maintained at the
-		// 3 mutation sites (spawn, death, shot reset).
-		private int puffCount = 0;
-		private Image@ smokeImage;
 
 		// PNG reticle image (loaded once; RegisterImage returns null
 		// SILENTLY when the path does not resolve - no log line, no
@@ -344,9 +276,6 @@ namespace spades {
 			// charm: Creep.kv6 replaces the stock hanging charm
 			// (drop it in Models/Weapons/Rifle with the other models)
 			@charmModel = renderer.RegisterModel(WeaponDressPath(0, "Models/Weapons/Rifle/Creep.kv6"));
-
-			// smoke-trail sprite for the skin-side rocket tracer
-			@smokeImage = renderer.RegisterImage(WeaponDressPath(0, smokeSpritePath));
 
 			// ADS reticle sprite (pak Gfx/ folder)
 			@reticleImage = renderer.RegisterImage(WeaponDressPath(0, reticlePath));
@@ -387,10 +316,8 @@ namespace spades {
 
 			// smoothly increase recoil damping while aiming down sights
 			recoilVerticalSpring.damping = Mix(16, 24, AimDownSightStateSmooth);
-			recoilBackSpring.damping = Mix(12, 20, AimDownSightStateSmooth);
 			recoilRotationSpring.damping = Mix(8, 16, AimDownSightStateSmooth);
 			recoilVerticalSpring.Update(dt);
-			recoilBackSpring.Update(dt);
 			recoilRotationSpring.Update(dt);
 
 			horizontalSwingSpring.velocity += swing.x * 60 * dt * 2;
@@ -400,42 +327,6 @@ namespace spades {
 
 			sprintSpring.Update(dt);
 			raiseSpring.Update(dt);
-
-			// rocket tracer flight (temporary skin-side version):
-			// straight line from the launch point, shrinking as it
-			// approaches the draw limit
-			if (tracerActive) {
-				tracerDistance += tracerSpeed * dt;
-				// spawn the smoke puffs along the flown distance
-				while (puffNextDistance <= tracerDistance
-					and puffNextDistance <= tracerMaxDistance) {
-					if (not (smokeImage is null)) {
-						puffPositions.insertLast(
-							tracerOrigin + tracerDirection() * puffNextDistance);
-						puffAges.insertLast(0.0F);
-						// the puff inherits the SAME distance fade as
-						// the rocket at its spawn point: the trail
-						// tapers off toward the draw limit, matching
-						// the shrinking rocket
-						puffFade.insertLast(
-							1.0F - puffNextDistance / tracerMaxDistance);
-						puffCount++;
-					}
-					puffNextDistance += smokePuffSpacing;
-				}
-				if (tracerDistance >= tracerMaxDistance)
-					tracerActive = false;
-			}
-			// age the smoke puffs, remove the dead ones
-			for (int i = puffCount - 1; i >= 0; i--) {
-				puffAges[i] += dt;
-				if (puffAges[i] >= smokePuffLife) {
-					puffAges.removeAt(i);
-					puffPositions.removeAt(i);
-					puffFade.removeAt(i);
-					puffCount--;
-				}
-			}
 
 			// blend the vertical reload pose in/out. The pose tips up as
 			// soon as the reload starts; it tips back down from
@@ -462,10 +353,6 @@ namespace spades {
 		void WeaponFired() {
 			BasicViewWeapon::WeaponFired();
 
-			// the visible projectile itself is spawned engine-side
-			// (RocketEntity); the skin just hides the barrel rocket
-			rocketLoaded = false;
-
 			if (!IsMuted) {
 				Vector3 origin = Vector3(0.4F, -0.3F, 0.5F);
 				AudioParam param;
@@ -484,35 +371,8 @@ namespace spades {
 				audioDevice.PlayLocal(fireStereoSound, origin, param);
 			}
 
-			// launch the skin-side rocket tracer (temporary version)
-			if (tracerEnabled) {
-				tracerActive = true;
-				tracerDistance = 0.0F;
-				// freeze the eye orientation AT THE SHOT: the rotation
-				// part is extracted with T(-eyePos) * eyeMatrix (the AS
-				// API exposes no GetOrigin/SetOrigin on Matrix4)
-				tracerEye = eyeMatrix;
-				tracerEyeOrigin = tracerEye * Vector3(0.0F, 0.0F, 0.0F);
-				Matrix4 rot = CreateTranslateMatrix(-tracerEyeOrigin) * tracerEye;
-				// launch point = the muzzle, shifted sideways in view
-				// space to dodge the near-viewport clipping.
-				// TRAP (fix 17 nov.): MuzzlePosition (IWeaponSkin3) is
-				// in VIEW space, NOT world space - used raw, the rocket
-				// spawned near the world origin (invisible). Map it
-				// through eyeMatrix to get the world-space muzzle.
-				tracerOrigin = eyeMatrix * MuzzlePosition;
-				tracerOrigin += rot * Vector3(tracerSideOffset, 0.0F, 0.0F);
-				puffNextDistance = 0.0F;
-				puffPositions.resize(0);
-				puffAges.resize(0);
-				puffFade.resize(0);
-				puffCount = 0;
-			}
-
 			// heavy recoil
 			recoilVerticalSpring.velocity += 2.5;
-			recoilBackSpring.position += 0.3;
-			recoilBackSpring.velocity += 2.0;
 			recoilRotationSpring.velocity += (GetRandom() * 2 - 1);
 
 			// the charm swings with the shot (same feed as the SV99)
@@ -557,12 +417,6 @@ namespace spades {
 			recoilRot.y = 0.3F * recoilRotationSpring.position;
 			recoilRot.z = 0.3F * recoilRotationSpring.position;
 			Vector3 recoilOffset = Vector3(0.0F, 0.0F, 0.0F);
-			// 17 nov. 2026: NO backward pull of the weapon when
-			// firing - only the VERTICAL recoil component is kept
-			// (recoilVerticalSpring below). The back spring is still
-			// fed by WeaponFired() so a future pull can be restored by
-			// re-enabling this line:
-			// recoilOffset.y -= Mix(0.35F, 0.5F, sp) * recoilBackSpring.position;
 			recoilOffset.z -= 0.1F * recoilVerticalSpring.position * sp;
 			mat = CreateEulerAnglesMatrix(recoilRot * sp) * mat;
 			mat = mat * CreateTranslateMatrix(recoilOffset);
@@ -749,15 +603,6 @@ namespace spades {
 			}
 		}
 
-		// World-space flight direction of the skin-side rocket tracer:
-		// the view forward (+Y) through the rotation part of the eye
-		// matrix captured at the shot (frozen, so the tracer keeps
-		// its line even when the player looks around afterwards).
-		private Vector3 tracerDirection() {
-			return (CreateTranslateMatrix(-tracerEyeOrigin) * tracerEye)
-				* Vector3(0.0F, 1.0F, 0.0F);
-		}
-
 		Vector3 GetRightHandOffset() {
 			Vector3 rightHandOffset = Vector3(0.0F, -8.0F, 2.0F);
 
@@ -873,10 +718,9 @@ namespace spades {
 				* CreateScaleMatrix(sightRearScale);
 			renderer.AddModel(sightRearModel, param);
 
-			// The seated rocket follows the real clip, not an optimistic
-			// initial true. During reload it appears only when the hand
-			// seats it; an empty pickup or aborted reload shows nothing.
-			rocketLoaded = ammo > 0 or (IsReloading and reloadProgress >= rocketSeatProgress);
+			// Show the seated rocket only when the clip has one or the reload
+			// reaches its seating point. Empty and aborted reloads show nothing.
+			bool rocketLoaded = ammo > 0 or (IsReloading and reloadProgress >= rocketSeatProgress);
 
 			// rocket carried in the left hand during the reload (from
 			// the moment the hand re-enters the frame until the rocket
@@ -992,47 +836,6 @@ namespace spades {
 						* CreateEulerAnglesMatrix(Vector3(rad(90.0F), 0, rad(-90.0F)));
 					if (not (charmModel is null))
 						renderer.AddModel(charmModel, param);
-				}
-			}
-
-			// --- skin-side rocket tracer (temporary version) ---------
-			// World-space flight: straight line from the captured
-			// launch point. The model SHRINKS to zero exactly at the
-			// draw limit (tracerMaxDistance), so the rocket fades out
-			// instead of popping out of existence. depthHack = false:
-			// it must be occluded by the map like any world object.
-			if (tracerActive and tracerDistance < tracerMaxDistance) {
-				float fade = 1.0F - tracerDistance / tracerMaxDistance;
-				Matrix4 rot = CreateTranslateMatrix(-tracerEyeOrigin) * tracerEye;
-				Vector3 pos = tracerOrigin
-					+ rot * Vector3(0.0F, tracerDistance, 0.0F);
-				param.depthHack = false;
-				param.matrix = CreateTranslateMatrix(pos)
-					* rot
-					* modelFix
-					* CreateScaleMatrix(tracerWorldScale * fade);
-				renderer.AddModel(rocketModel, param);
-			}
-
-			// smoke trail puffs: world-space billboard sprites. The AS
-			// AddSprite API gives no alpha control, so each puff GROWS
-			// (70% of its life) then COLLAPSES to zero radius (fake
-			// fade, no pop-out).
-			if (not (smokeImage is null)) {
-				for (int i = 0; i < puffCount; i++) {
-					float t = puffAges[i] / smokePuffLife;
-					float radius;
-					if (t < 0.7F)
-						radius = smokePuffRadius
-							+ smokePuffGrowth * (t / 0.7F);
-					else
-						radius = (smokePuffRadius + smokePuffGrowth)
-							* (1.0F - (t - 0.7F) / 0.3F);
-					// distance fade captured at spawn: the trail
-					// shrinks toward the draw limit, like the rocket
-					radius *= puffFade[i];
-					renderer.AddSprite(smokeImage, puffPositions[i],
-						radius, puffAges[i] * smokePuffSpin);
 				}
 			}
 

@@ -376,6 +376,17 @@ bool Helicopters::ray_hits(const Vec3& origin, const Vec3& dir, float reach,
     return found;
 }
 
+bool Helicopters::hull_burst(const Vec3& origin, const Vec3& dir,
+                              float reach, bool skipOrigin, Vec3& burstAt,
+                              double& burstIn) const {
+    if (!present || (skipOrigin && grenade_hits(origin))) return false;
+    Vec3 hit;
+    if (!ray_hits(origin, dir, reach, &hit)) return false;
+    burstAt = hit;
+    burstIn = Length(Sub(hit, origin)) / nade::kRocketSpeed;
+    return true;
+}
+
 void Helicopters::collide_players() {
     if (!present) return;
     const float fx = std::cos(state.yaw), fy = std::sin(state.yaw);
@@ -752,21 +763,14 @@ void Helicopters::fire_rocket(Player& pilot, int side) {
     Grenade g{};
     g.owner = pilot.id;
     g.team = pilot.team;
-    // The flight is a straight line: if it crosses the airframe or the
-    // rotor disk before the map's own impact, the burst is booked on
-    // the hull at the crossing, not beyond it. The pod's own origin
-    // sits inside the hull box, so a rocket leaving the tube is never
-    // booked on its own airframe (grenade_hits(origin) guards that).
-    Vec3 hullHit;
-    if (!grenade_hits(origin) &&
-        ray_hits(origin, dir, at.t * nade::kRocketSpeed + 0.5F, &hullHit)) {
-        const float d = Length(Sub(hullHit, origin));
-        g.pos = hullHit;
-        g.explode_at = w.world_time + d / nade::kRocketSpeed;
-    } else {
-        g.pos = at.pos;
-        g.explode_at = w.world_time + at.t;
-    }
+    // Book a hull crossing before the map impact. A pod rocket ignores
+    // its own airframe only when its origin starts inside that hull.
+    Vec3 burstAt = at.pos;
+    double burstIn = at.t;
+    hull_burst(origin, dir, at.t * nade::kRocketSpeed + 0.5F, true,
+               burstAt, burstIn);
+    g.pos = burstAt;
+    g.explode_at = w.world_time + burstIn;
     g.rocket = true;
     w.grenades.push_back(g);
     // Fuse -2 identifies a wing-pod launch on the wire. Clients use it

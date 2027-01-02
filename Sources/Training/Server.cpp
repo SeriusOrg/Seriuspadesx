@@ -1625,8 +1625,8 @@ struct Server::Impl final : public World {
                 send_gun_state(p);
                 // The reload's end owes the trigger its word too: one
                 // held across it speaks without a new edge, so the
-                // gun is told the held state again as well. A rocket
-                // gun has no trigger drain: its word spends the round.
+                // gun is told the held state again. Rocket ammo is spent
+                // by the launch packet, not the trigger.
                 if (p.tool == kToolWeapon && !p.gun.is_rocket())
                     p.gun.set_shoot(p.primary, world_time);
             }
@@ -2160,9 +2160,7 @@ struct Server::Impl final : public World {
                 br.read_u8();
                 const uint8_t f = br.read_u8();
                 const bool primary = f & 1, secondary = (f >> 1) & 1;
-                // A rocket gun never drains by the trigger: its rocket
-                // word spends the round (on_grenade), so a held trigger
-                // cannot burn the reserve behind the tube's back.
+                // Rocket ammo is spent by on_grenade, not by the trigger.
                 if (primary != p.primary && p.tool == kToolWeapon &&
                     !p.gun.is_rocket()) p.gun.set_shoot(primary, now);
                 if (secondary != p.secondary && secondary && p.tool == kToolBlock) {
@@ -2178,18 +2176,14 @@ struct Server::Impl final : public World {
                 broadcast(bw, false, p.id);
             } break;
             case PacketId::WeaponReload: {
-                // Ztalkah: the reserve is the ammo stacks in the owner's
-                // pockets. If the gun's count is stale when the word
-                // arrives, re-read the pockets before the reload's own
-                // refusal, so a missed inventory word never costs a shot.
+                // Refresh the pocket reserve before validating the reload.
                 if (ztalkah_mode() && containers)
                     containers->resync_worn_reserve(p.id);
                 const bool was_reloading = p.gun.reloading;
                 const int ammo_before = p.gun.get_ammo(now);
                 p.gun.reload(now);
                 if (ztalkah_mode()) {
-                    // Name the refusing branch: the counts alone cannot
-                    // tell a full clip from an empty pouch.
+                    // Log the reason when the reload is refused.
                     const char* why = "started";
                     if (!p.gun.reloading) {
                         if (was_reloading) why = "already-reloading";
@@ -2205,10 +2199,7 @@ struct Server::Impl final : public World {
                         p.id, p.gun.stock, ammo_before, p.gun.spec().clip,
                         p.gun.spec().slow ? 1 : 0,
                         was_reloading ? 1 : 0, p.gun.reloading ? 1 : 0, why);
-                    // A refused reload is answered at once: the owner's
-                    // client started its animation optimistically and
-                    // would otherwise hang until the answer timeout; the
-                    // word aborts it and resyncs the HUD's true counts.
+                    // Answer a refused reload so the client aborts its animation.
                     if (!p.gun.reloading && !was_reloading)
                         send_gun_state(p);
                 }
@@ -2444,30 +2435,21 @@ struct Server::Impl final : public World {
         // list is the balls' standing at the release.
         const std::vector<nade::Ball> balls =
             bosses ? bosses->balls() : std::vector<nade::Ball>{};
-        // A fuse below zero is the wire's word for the RPG's rocket.
-        // The loot RPG sends it from the weapon slot on a trigger's
-        // rising edge; Tower Defense keeps its legacy grenade-tool path.
-        // The flight is booked now so the whole room sees the same burst.
+        // A negative fuse identifies a rocket. The loot RPG fires from
+        // the weapon slot; Tower Defense keeps its legacy grenade-tool path.
         if (fuse < 0.0f) {
-            if (kind != 0) return;   // the rocket flies as a frag alone
+            if (kind != 0) return;
             if (!near3(pos, p.body.pos, 10.0f)) pos = p.body.pos;
             const float len = std::sqrt(vel.x * vel.x + vel.y * vel.y
                                        + vel.z * vel.z);
-            // Validate the launch before spending anything: a malformed
-            // zero-velocity word must not consume a rocket.
+            // Reject a malformed launch before spending ammo.
             if (len < 0.01f) {
                 if (ztalkah_mode()) send_gun_state(p);
                 return;
             }
             const Vec3 dir{vel.x / len, vel.y / len, vel.z / len};
-            // Tower Defense spends the dress the store sold and a
-            // grenade of its own pouch; the loot mode's RPG is a gun
-            // the armory's shelves handed out, and the word itself
-            // spends its round through the same gate as the client.
             if (ztalkah_mode()) {
-                // The looted RPG belongs to the weapon slot. Refusals
-                // answer with the real counts so prediction and the HUD
-                // cannot stay stuck on a rocket the server rejected.
+                // The weapon-slot RPG spends one round through the normal gate.
                 if (p.tool != kToolWeapon || !p.gun.is_rocket() ||
                     !p.gun.fire_rocket(world_time)) {
                     send_gun_state(p);
@@ -2476,29 +2458,16 @@ struct Server::Impl final : public World {
             } else {
                 const int rpg = store::find_item("rpg");
                 if (rpg < 0 || store_level(p, rpg) < 1)
-                    return;   // the dress was never bought: no rocket
+                    return;
                 if (p.grenades <= 0) return;
                 p.grenades -= 1;
             }
             const nade::RocketImpact at = nade::rocket_impact(&phys_map, pos, dir, &balls);
-            // A rocket whose straight flight crosses the helicopter's
-            // airframe or rotor disk bursts on the hull at the crossing,
-            // not past it: the per-tick grenade_hits check only sees the
-            // booked point, so a map impact beyond the hull would let
-            // the rocket fly through the coque. This is the player/RPG
-            // path: always test the hull, including a point-blank origin
-            // on its skin. The separate pod path in fire_rocket alone
-            // skips its own launch airframe.
             Vec3 burstAt = at.pos;
             double burstIn = at.t;
-            if (auto* h = feature::Helicopters::get(*this); h && h->is_present()) {
-                Vec3 hit;
-                if (h->rocket_hull_hit(pos, dir, at.t * nade::kRocketSpeed + 0.5F, hit)) {
-                    const float dx = hit.x - pos.x, dy = hit.y - pos.y, dz = hit.z - pos.z;
-                    burstAt = hit;
-                    burstIn = std::sqrt(dx * dx + dy * dy + dz * dz) / nade::kRocketSpeed;
-                }
-            }
+            if (auto* h = feature::Helicopters::get(*this); h)
+                h->hull_burst(pos, dir, at.t * nade::kRocketSpeed + 0.5F,
+                              false, burstAt, burstIn);
             grenades.push_back(Grenade{p.id, p.team, burstAt,
                                        world_time + burstIn, false, true});
             ByteWriter bw;
@@ -2508,8 +2477,6 @@ struct Server::Impl final : public World {
             bw.write_vec(pos);
             bw.write_vec(dir);
             broadcast(bw, false, p.id);
-            // The owner's clip and reserve come back with the burst:
-            // the server is authoritative about the rocket actually spent.
             if (ztalkah_mode())
                 send_gun_state(p);
             return;

@@ -21,10 +21,8 @@
 
 #include "Player.h"
 
-#include "Client.h"
 #include "GameConstants.h"
 #include "GameMap.h"
-#include "HelicopterEntity.h"
 #include "GameMapWrapper.h"
 #include "GameProperties.h"
 #include "Grenade.h"
@@ -33,7 +31,6 @@
 #include "Stalkah.h"
 #include "Weapon.h"
 #include "World.h"
-#include <Training/Armory.h>
 #include <Core/Debug.h>
 #include <Core/Exception.h>
 #include <Core/Settings.h>
@@ -184,10 +181,7 @@ namespace spades {
 				if (world.GetTime() < nextGrenadeTime)
 					newInput.primary = false;
 				// The selected kind's own count gates the tool:
-				// the pockets' stacks, not the classic pouch. The RPG
-				// tube is the exception: its rounds are the gun's own,
-				// and the server answers each rocket word with the true
-				// counts, so an empty tube is refused there, not here.
+				// The legacy Tower Defense rocket tube bypasses this gate.
 				if (GetNumGrenades() <= 0 && !rocketLauncher)
 					newInput.primary = false;
 
@@ -488,16 +482,8 @@ namespace spades {
 
 			MovePlayer(dt);
 
-			// The airframe and the rotor disk are solid for the local
-			// prediction too: the server pushes every body out each
-			// tick, but between two position words the local move
-			// would walk straight through the hull. The eye rides the
-			// same push.
-			if (isLocal) {
-				const Vector3 before = position;
-				if (HelicopterEntity::PushBodyOut(world, position))
-					eye += position - before;
-			}
+			// Keep local prediction outside the helicopter hull and rotor disk.
+			Stalkah::PushLocalPlayerOutOfHelicopter(*this, world);
 
 			// Zombies use a living player's shape, and the swing the wire animates
 			// in their hands must stay visual only: the block-health trail below
@@ -700,25 +686,9 @@ namespace spades {
 			// The shot the server hears: the barrel's own ray,
 			// kept before the spread walks the pellets away.
 
-			// The loot mode's RPG fires a rocket, not a bullet:
-			// the word crosses the wire the tower defense's dress
-			// does (a fuse below zero), the flight drawn here for
-			// the local eye and by the server's broadcast for
-			// every other. No pellet flies and no hit lands -
-			// the burst alone answers.
-			if (weapon->GetArmory() >= 0 &&
-			    training::armory::kWeapons[weapon->GetArmory()]
-			      .rocket) {
-				if (isLocal) {
-					auto rocket = Stalkah::NewGrenade(
-					  world, playerId,
-					  muzzle + (dir * 1.2F), dir, -1.0F, 0);
-					if (listener)
-						listener->PlayerThrewGrenade(
-						  *this, *rocket);
-				}
+			// Rocket launchers use the grenade packet; no bullet raycast follows.
+			if (Stalkah::FireRocket(*this, muzzle, dir))
 				return;
-			}
 
 			// for hit-test debugging
 			std::unordered_map<int, HitTestDebugger::PlayerHit> playerHits;
@@ -776,7 +746,7 @@ namespace spades {
 				float helicopterDist2D = 0.0F;
 				Vector3 helicopterHitPos;
 				if (isLocal)
-					hitHelicopter = HelicopterEntity::RayCastShot(
+					hitHelicopter = Stalkah::HelicopterRayCastShot(
 					  world, playerId, muzzle, dir, helicopterDist2D, helicopterHitPos);
 
 				for (size_t i = 0; i < world.GetNumPlayerSlots(); i++) {
@@ -907,7 +877,7 @@ namespace spades {
 				           (!hitPlayer || helicopterDist2D < hitPlayerDist2D)) {
 					finalHitPos = helicopterHitPos;
 					shotEnd = "helicopter";
-					HelicopterEntity::NotifyShotHit(listener, *this, finalHitPos);
+					Stalkah::NotifyHelicopterShotHit(listener, *this, finalHitPos);
 				} else if (hitPlayer) {
 					finalHitPos = muzzle + dir * hitPlayerDist3D;
 					shotEnd = "player";
@@ -1095,21 +1065,14 @@ namespace spades {
 
 			if (IsLocalPlayer()) {
 				Vector3 const dir = GetToolDirection();
-				// The RPG's tube: press and release fire a rocket, not a throw. No
-				// grenade enters the world here - the listener tells the server (a fuse
-				// below zero means "rocket" on the wire) and spawns the flying one, and
-				// the server registers the burst where the flight ends. The tube then
-				// takes its time to load again.
+				// Tower Defense's legacy tube fires on release with fuse -1.
 				if (rocketLauncher) {
 					Vector3 const muzzle = GetToolOrigin() + (dir * 1.2F);
 					auto rocket = Stalkah::NewGrenade(
 						world, playerId, muzzle, dir, -1.0F, 0);
 					if (world.GetListener())
 						world.GetListener()->PlayerThrewGrenade(*this, *rocket);
-					// No pouch count is charged here: the server spends
-					// the gun's own round on the rocket word and answers
-					// with the clip and reserve it actually holds. The
-					// frag pouch is not the tube's reserve.
+					// The server remains authoritative for the tube's pouch count.
 					cookingGrenade = false;
 					nextGrenadeTime = world.GetTime() + 2.5F;
 					return;
@@ -1642,7 +1605,7 @@ namespace spades {
 				case ToolGrenade:
 					// The selected kind's own count gates the spend;
 					// the other kinds' stacks wait for the key's turn.
-					// The RPG tube spends the gun's rounds instead.
+					// The legacy Tower Defense tube bypasses the stack gate.
 					return world.GetTime() > nextGrenadeTime &&
 					       (GetNumGrenades() > 0 || rocketLauncher);
 				case ToolWeapon: return weapon->IsReadyToShoot();
@@ -1664,8 +1627,7 @@ namespace spades {
 					// live C4 keeps it open with pockets
 					// emptied: the remote still owes its charges
 					// a word.
-					// The RPG dress opens the tool on its own: the tube
-					// spends the gun's rounds, not a grenade kind's stack.
+					// The legacy Tower Defense dress also opens the tool.
 					return grenades > 0 || smokes > 0 || mines > 0 ||
 						c4s > 0 || HasLiveC4() || rocketLauncher;
 				// Ztalkah: no gun is worn until a box hands one over.

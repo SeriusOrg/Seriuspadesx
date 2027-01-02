@@ -30,7 +30,7 @@
 #include "Client.h"
 #include "CTFGameMode.h"
 #include "GameMap.h"
-#include "HelicopterEntity.h"
+#include "Stalkah.h"
 #include "IAudioDevice.h"
 #include "IModel.h"
 #include "IRenderer.h"
@@ -395,64 +395,12 @@ namespace spades {
 			float step = stepVec.GetLength();
 			traveled += step;
 
-			// --- block collision: burst where the rocket hits ---
-			// Two guards:
-			// (1) GENEROUS SCAN: CastRay2's DDA crosses ONE grid plane
-			//     per iteration, so a diagonal step of length 1.73
-			//     needs up to 3 iterations ((int)step + 1 = 2 was
-			//     skipping the entry voxel on oblique hits).
-			// (2) NO TUNNELING: startSolid (rocket inside a solid
-			//     voxel: point-blank spawn, or an entry voxel the scan
-			//     skipped last frame) detonates right there.
-			//     Otherwise every frame spent inside the wall would
-			//     suppress the hit: one missed entry = a rocket that
-			//     flew through the whole wall.
-			if (step > 0.f) {
-				// The burst lands on whichever comes first along the step:
-				// a block, or the helicopter's hull/rotor disk. The server
-				// books the same hull crossing (GrenadePacket fuse<0), so
-				// this only keeps the visible rocket from flying through
-				// the airframe before its booked burst.
-				bool hasHit = false;
-				float bestDist = step + 1.f;
-				Vector3 bestHit = position;
-				if (map) {
-					GameMap::RayCastResult res =
-					  map->CastRay2(prevPos, stepVec / step,
-					                (int)(step * 2.f) + 4);
-					if (res.startSolid) {
-						// inside a solid voxel: never tunnel through
-						SpawnExplosionAt(position);
-						return false;
-					}
-					if (res.hit) {
-						bestHit = res.hitPos;
-						bestDist = (res.hitPos - prevPos).GetLength();
-						hasHit = true;
-					}
-				}
-				if (World* world = client.GetWorld()) {
-					// Wing-pod rockets alone start with their own hull collision
-					// disarmed, and arm it as soon as they leave that hull. RPG
-					// rounds stay armed even when fired from inside the cockpit.
-					if (podRocket && !hullCollisionArmed &&
-					    !HelicopterEntity::PointOnHull(*world, prevPos))
-						hullCollisionArmed = true;
-					if (hullCollisionArmed) {
-						Vector3 hullHit;
-						if (HelicopterEntity::RayCast(*world, prevPos, stepVec / step,
-						                              step, hullHit)) {
-							const float d = (hullHit - prevPos).GetLength();
-							if (!hasHit || d < bestDist) {
-								bestHit = hullHit;
-								bestDist = d;
-								hasHit = true;
-							}
-						}
-					}
-				}
-				if (hasHit) {
-					SpawnExplosionAt(bestHit);
+			// Burst on the first map or helicopter hull hit along this step.
+			if (step > 0.0F) {
+				Vector3 hitPos;
+				if (Stalkah::RocketHit(client, map, prevPos, position, stepVec,
+				                      step, podRocket, hullCollisionArmed, hitPos)) {
+					SpawnExplosionAt(hitPos);
 					return false;
 				}
 			}

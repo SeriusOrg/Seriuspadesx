@@ -96,12 +96,6 @@ namespace spades {
 		// flame are handled ENGINE-SIDE by RocketEntity (fork). The
 		// skin only shows the loaded rocket at the muzzle.
 
-		// ---- RPG state ------------------------------------------------------
-
-		private bool rocketLoaded = false;
-
-		// --------------------------------------------------------------------
-
 		RPG7ThirdPersonRPGSkin(Renderer@ r, AudioDevice@ dev) {
 			@renderer = r;
 			@audioDevice = dev;
@@ -116,14 +110,10 @@ namespace spades {
 		}
 
 		void Update(float dt) {
-			// (the flying rocket is handled engine-side by RocketEntity)
+			// IToolSkin requires this callback; projectile motion is engine-side.
 		}
 
 		void WeaponFired() {
-			// the visible projectile itself is spawned engine-side
-			// (RocketEntity); the skin just hides the barrel rocket
-			rocketLoaded = false;
-
 			if (!muted) {
 				Vector3 origin = soundOrigin;
 				AudioParam param;
@@ -184,10 +174,9 @@ namespace spades {
 			param.matrix = originMatrix * mat;
 			renderer.AddModel(model, param);
 
-			// Show a seated rocket only when the weapon really has one,
-			// or when this reload animation reaches its seating point.
-			// An empty loot pickup and an aborted reload stay empty.
-			rocketLoaded = ammo > 0 or (reloading and reloadProgress >= 0.6F);
+			// Show the seated rocket only when the clip has one or the reload
+			// reaches its seating point. Empty and aborted reloads show nothing.
+			bool rocketLoaded = ammo > 0 or (reloading and reloadProgress >= 0.6F);
 
 			if (rocketLoaded) {
 				param.matrix = originMatrix
@@ -200,9 +189,6 @@ namespace spades {
 					* CreateScaleMatrix(rocketScale);
 				renderer.AddModel(rocketModel, param);
 			}
-
-			// (the flying rocket, the flame and the smoke are drawn
-			//  engine-side by RocketEntity)
 		}
 	}
 

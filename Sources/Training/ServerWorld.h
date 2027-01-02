@@ -442,17 +442,12 @@ struct Gun {
         }
         return training::tiers::kGuns[type][tier];
     }
-    // True when the worn gun is an armory rocket launcher. Its shot is a
-    // rocket word, not the trigger sim's drain: the word itself spends the
-    // round (see on_grenade), so one rocket is one round however long the
-    // trigger was held, and the sim never charges it a second time.
+    // True when the worn armory gun is a rocket launcher.
     bool is_rocket() const {
         return armory >= 0 && armory < training::armory::kWeaponCount &&
                training::armory::kWeapons[armory].rocket;
     }
-    // Spend exactly one rocket for an accepted launch. The client sends
-    // one grenade word on the rising edge of the weapon trigger; this
-    // server-side gate also rejects duplicates, reloads and slow packets.
+    // Spend one rocket if the launch is allowed by ammo, reload and cadence.
     bool fire_rocket(double now) {
         if (!is_rocket() || reloading || ammo <= 0 || now < next_shot)
             return false;
@@ -476,9 +471,7 @@ struct Gun {
     }
     bool is_empty(double now) const { return get_ammo(now, true) < -kClipTolerance || !shoot; }
     void set_shoot(bool v, double now) {
-        // A rocket launcher has no trigger simulation at all: on_grenade
-        // spends its round. Every caller can therefore keep its ordinary
-        // set_shoot call without draining ammo or cancelling a reload.
+        // Rocket ammo is spent by on_grenade, never by the trigger sim.
         if (is_rocket()) {
             shoot = false;
             return;

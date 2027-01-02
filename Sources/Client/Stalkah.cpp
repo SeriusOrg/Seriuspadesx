@@ -483,6 +483,19 @@ constexpr int kZtalkahSubHelicopterContact = 14;
 			gBirths[nade.get()] = {kind, teamId};
 			return nade;
 		}
+		bool Stalkah::FireRocket(Player& p, const Vector3& muzzle,
+		                          const Vector3& dir) {
+			if (!p.GetWeapon().IsRocket())
+				return false;
+			if (p.IsLocalPlayer()) {
+				auto rocket = NewGrenade(p.world, p.playerId,
+				  muzzle + dir * 1.2F, dir, -1.0F, 0);
+				if (p.world.GetListener())
+					p.world.GetListener()->PlayerThrewGrenade(p, *rocket);
+			}
+			return true;
+		}
+
 		std::unique_ptr<Grenade> Stalkah::NetGrenade(
 		  World& w, int ownerId, Vector3 pos, Vector3 vel,
 		  float fuse, NetPacketReader& r) {
@@ -857,6 +870,82 @@ constexpr int kZtalkahSubHelicopterContact = 14;
 			return HelicopterEntity::Mounted(world, playerId);
 		}
 
+		bool Stalkah::HelicopterLocalMounted(Client& c) {
+			return HelicopterEntity::LocalPlayerMounted(c);
+		}
+
+		void Stalkah::ApplyHelicopterCamera(Client& c, SceneDefinition& def) {
+			HelicopterEntity::ApplyCamera(c, def);
+		}
+
+		void Stalkah::PushLocalPlayerOutOfHelicopter(Player& p, World& world) {
+			if (!p.IsLocalPlayer())
+				return;
+			const Vector3 before = p.position;
+			if (HelicopterEntity::PushBodyOut(world, p.position))
+				p.eye += p.position - before;
+		}
+
+		bool Stalkah::HelicopterRayCastShot(World& world, int playerId,
+		                                      const Vector3& muzzle,
+		                                      const Vector3& dir, float& dist2D,
+		                                      Vector3& hitPos) {
+			return HelicopterEntity::RayCastShot(world, playerId, muzzle, dir,
+			                                        dist2D, hitPos);
+		}
+
+		void Stalkah::NotifyHelicopterShotHit(IWorldListener* listener,
+		                                        Player& shooter,
+		                                        const Vector3& hitPos) {
+			HelicopterEntity::NotifyShotHit(listener, shooter, hitPos);
+		}
+
+		bool Stalkah::RocketHit(Client& client, const Handle<GameMap>& map,
+		                          const Vector3& prevPos,
+		                          const Vector3& position,
+		                          const Vector3& stepVec, float step,
+		                          bool podRocket, bool& hullCollisionArmed,
+		                          Vector3& hitPos) {
+			bool hasHit = false;
+			float bestDist = step + 1.0F;
+			Vector3 bestHit = position;
+			if (map) {
+				// Extra DDA iterations prevent diagonal steps from skipping a voxel.
+				GameMap::RayCastResult res =
+				  map->CastRay2(prevPos, stepVec / step,
+				                (int)(step * 2.0F) + 4);
+				if (res.startSolid) {
+					hitPos = position;
+					return true;
+				}
+				if (res.hit) {
+					bestHit = res.hitPos;
+					bestDist = (res.hitPos - prevPos).GetLength();
+					hasHit = true;
+				}
+			}
+			if (World* world = client.GetWorld()) {
+				// Only pod rockets disarm their own hull until they leave it.
+				if (podRocket && !hullCollisionArmed &&
+				    !HelicopterEntity::PointOnHull(*world, prevPos))
+					hullCollisionArmed = true;
+				if (hullCollisionArmed) {
+					Vector3 hullHit;
+					if (HelicopterEntity::RayCast(*world, prevPos, stepVec / step,
+					                              step, hullHit)) {
+						const float d = (hullHit - prevPos).GetLength();
+						if (!hasHit || d < bestDist) {
+							bestHit = hullHit;
+							hasHit = true;
+						}
+					}
+				}
+			}
+			if (hasHit)
+				hitPos = bestHit;
+			return hasHit;
+		}
+
 		bool Stalkah::HelicopterLocalUpdate(Client& c, Player& player) {
 			if (!HelicopterEntity::LocalPlayerMounted(c))
 				return false;
@@ -1181,6 +1270,29 @@ const LootStack* WornLootGun(const Client& c) {
 	return nullptr;
 }
 } // namespace
+
+void Stalkah::LootWeapon(Client& c, Player& p, bool td, int gun,
+                          int rung) {
+	int armory = -1;
+	const int receivedArmory = p.GetWeapon().GetArmory();
+	const int receivedTier = p.GetWeapon().GetTier();
+	if (!td && receivedArmory >= 0 &&
+	    receivedArmory < training::armory::kWeaponCount &&
+	    receivedTier >= 1 && receivedTier <= training::armory::kTierCount) {
+		// ChangeWeapon identifies the exact worn stack.
+		armory = receivedArmory;
+		rung = receivedTier;
+	} else {
+		// Tower Defense and older packets use the mode's rung fallback.
+		LootRungs(c, td, gun, rung, armory);
+	}
+	p.GetWeapon().SetArmory(armory);
+	p.GetWeapon().SetTier(rung);
+	const LootStack* held = WornLootGun(c);
+	p.GetWeapon().SetSilenced(held ? held->silenced : false);
+	p.GetWeapon().SetCharm(held ? held->charm : 0);
+	p.GetWeapon().SetUnlimited(td);
+}
 
 std::string Stalkah::LootDressFor(const Client& c, int gun) {
 	const LootStack* held = WornLootGun(c);

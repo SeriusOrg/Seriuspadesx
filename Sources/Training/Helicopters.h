@@ -27,18 +27,10 @@ public:
     void on_tick(Host& h) override;
 
     static Helicopters* get(World& w) { return w.features.get<Helicopters>(); }
-    // Read-only hull queries for the base server: a rocket's booked
-    // burst and the player collision both need them, and the hull math
-    // itself stays private to this feature.
-    bool is_present() const { return present; }
-    // True when the point sits on the airframe or inside the rotor disk.
-    bool point_on_hull(const Vec3& at) const { return grenade_hits(at); }
-    // True when the straight flight from origin along dir reaches the
-    // airframe or the rotor disk within reach; hit receives the point.
-    bool rocket_hull_hit(const Vec3& origin, const Vec3& dir, float reach,
-                         Vec3& hit) const {
-        return ray_hits(origin, dir, reach, &hit);
-    }
+    // Moves a booked burst to the first hull crossing. Pod rockets can
+    // skip their origin hull; player/RPG rockets always test it.
+    bool hull_burst(const Vec3& origin, const Vec3& dir, float reach,
+                    bool skipOrigin, Vec3& burstAt, double& burstIn) const;
     static bool mounted(World& w, int player) {
         const auto* h = get(w);
         return h && h->mounted(player);

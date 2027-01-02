@@ -147,9 +147,7 @@ namespace spades {
 			if (!CanLocalPlayerUseTool())
 				return false;
 
-			// Player is unable to use weapon while reloading (except shotgun).
-			// The RPG is slow-loading too, but its single rocket must not
-			// fire while the reload animation is running.
+			// Only non-rocket slow-loading weapons can fire during reload.
 			Weapon& weapon = world->GetLocalPlayer()->GetWeapon();
 			if (weapon.IsAwaitingReloadCompletion() &&
 			    (!weapon.IsReloadSlow() || weapon.IsRocket()))
@@ -174,7 +172,7 @@ namespace spades {
 			if (weapon.GetStock() == 0)
 				return false; // no stock ammo
 			if (!weapon.IsRocket() && weapon.IsShooting() && weapon.GetAmmo() > 0)
-				return false; // can't reload while firing (a rocket has no trigger drain)
+				return false; // can't reload while firing (rockets are exempt)
 
 			// Player is unable to reload while switching to another tool
 			if (GetLocalClientPlayer()->IsChangingTool())
@@ -708,7 +706,7 @@ namespace spades {
 				inp.crouch = true;
 
 			bool isToolWeapon = player.IsToolWeapon();
-			bool isWeaponShotgun = weapon.IsReloadSlow() && !weapon.IsRocket();
+			bool canFireDuringReload = weapon.IsReloadSlow() && !weapon.IsRocket();
 			bool isToggleADSMode = isToolWeapon && !cg_holdAimDownSight;
 
 			// Nothing acts while the pie menu is held. Aiming down sights is the one
@@ -747,8 +745,8 @@ namespace spades {
 				if (weapon.GetAmmo() == 0)
 					winp.primary = false;
 
-				// disable weapon while reloading (except for shotgun)
-				if (weapon.IsAwaitingReloadCompletion() && !isWeaponShotgun) {
+				// disable weapon while reloading except for non-rocket slow-loading guns
+				if (weapon.IsAwaitingReloadCompletion() && !canFireDuringReload) {
 					winp.primary = false;
 					winp.secondary = false;
 					aimingDownSight = false;
@@ -787,15 +785,13 @@ namespace spades {
 				activeNet->SendWeaponInput(sentWeaponInput);
 			}
 
-			// Send weapon reload. A looted RPG uses the ordinary weapon
-			// slot; rpgTube is retained only for Tower Defense's legacy
-			// grenade-tool launcher. The server answers every refusal.
-			const bool rpgTube = !isToolWeapon && player.IsToolGrenade() &&
-			                    player.HasRocketLauncher();
-			if ((isToolWeapon || rpgTube) && CanLocalPlayerReloadWeapon() &&
+			// Tower Defense's legacy grenade-tool RPG also accepts reload.
+			const bool legacyRpgTube = !isToolWeapon && player.IsToolGrenade() &&
+			                           player.HasRocketLauncher();
+			if ((isToolWeapon || legacyRpgTube) && CanLocalPlayerReloadWeapon() &&
 			    reloadKeyPressed) {
-				// disable zoom while reloading (except for shotgun)
-				if (winp.secondary && !isWeaponShotgun) {
+				// disable zoom while reloading except for non-rocket slow-loading guns
+				if (winp.secondary && !canFireDuringReload) {
 					winp.secondary = false;
 					aimingDownSight = false;
 					player.SetWeaponInput(winp);

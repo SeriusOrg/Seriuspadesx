@@ -155,8 +155,7 @@ namespace spades {
 			float wooshTimer = 0.f;          // re-trigger countdown (s)
 
 			Handle<GameMap> map; // for block collision
-			// Only wing-pod rockets start inside their own helicopter.
-			// Player/RPG rockets keep hull collision armed from the first step.
+			// Only wing-pod rockets start with their own hull collision disarmed.
 			bool podRocket;
 			bool hullCollisionArmed;
 

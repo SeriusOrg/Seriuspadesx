@@ -40,8 +40,10 @@ namespace spades {
 
 		class Client;
 		class Grenade;
+		class IWorldListener;
 		class Player;
 		class World;
+		struct SceneDefinition;
 
 		/**
 		 * The loot mode's client-side satellite.
@@ -102,6 +104,9 @@ namespace spades {
 			static std::unique_ptr<Grenade> NewGrenade(
 				World&, int ownerId, Vector3 pos, Vector3 vel,
 				float fuse, int kind);
+			/** Fires a looted rocket launcher, or returns false for a bullet gun. */
+			static bool FireRocket(Player&, const Vector3& muzzle,
+				const Vector3& dir);
 			static std::unique_ptr<Grenade> NetGrenade(
 				World&, int ownerId, Vector3 pos, Vector3 vel,
 				float fuse, NetPacketReader&);
@@ -119,7 +124,20 @@ namespace spades {
 			// input path and rendering otherwise live in the mode's own files.
 			static bool HelicopterMounted(Client&, int playerId);
 			static bool HelicopterMounted(World&, int playerId);
+			static bool HelicopterLocalMounted(Client&);
+			static void ApplyHelicopterCamera(Client&, SceneDefinition&);
 			static bool HelicopterLocalUpdate(Client&, Player&);
+			static void PushLocalPlayerOutOfHelicopter(Player&, World&);
+			static bool HelicopterRayCastShot(World&, int playerId,
+				const Vector3& muzzle, const Vector3& dir,
+				float& dist2D, Vector3& hitPos);
+			static void NotifyHelicopterShotHit(IWorldListener*, Player&,
+				const Vector3& hitPos);
+			/** Returns the first map or hull hit along one rocket step. */
+			static bool RocketHit(Client&, const Handle<GameMap>& map,
+				const Vector3& prevPos, const Vector3& position,
+				const Vector3& stepVec, float step, bool podRocket,
+				bool& hullCollisionArmed, Vector3& hitPos);
 
 			/** The mode's own word on this client: the host's, or
 			 *  the wire's for a second client over the LAN. */
@@ -172,6 +190,7 @@ namespace spades {
 			static int LootDressTierFor(const Client&, int gun);
 			static void LootRungs(const Client&, bool td, int gun,
 				int& rung, int& armory);
+			static void LootWeapon(Client&, Player&, bool td, int gun, int rung);
 
 			/** Names the armory's paks to the script manager,
 			 * before the dress scripts load, so their own
