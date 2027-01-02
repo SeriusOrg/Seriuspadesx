@@ -104,7 +104,8 @@ namespace spades {
 		// ---- PNG RETICLE (ADS, 11 nov. 2026) -------------------------------
 		// 2D reticle drawn CENTERED on the screen by Draw2D, fading in
 		// with the aim (full strength at ADS, gone at the hip).
-		// The PNG lives in the pak, Gfx/ folder.
+		// The PNG lives in the pak, Gfx/ folder. This RPG always uses
+		// it while aiming, independently of the global cg_pngScope setting.
 		private bool drawReticle = true;
 		// path inside the pak (Gfx/ folder)
 		private string reticlePath = "Gfx/RangeFinder.png";
@@ -613,25 +614,24 @@ namespace spades {
 		}
 
 		void Draw2D() {
-			BasicViewWeapon::Draw2D();
-
-			// PNG reticle: centered on the screen, fading in with the
-			// aim. TRAP (crash fix 11 nov. 2026): this engine exposes
-			// NO tinted DrawImage overload (no Vector4 color, so no
-			// runtime alpha) - the candidates only take Vector2/AABB2.
-			// The fade is therefore done in SIZE only (the reticle
-			// grows from nothing to full size); the PNG's own alpha
-			// channel is still respected.
-			// cg_pngScope gate: when the player turns PNG scopes
-			// off, the iron sights carry the aim and this overlay
-			// never draws (same rule as the stock skins, cf. the
-			// zerospades-paks CI).
-			if (!drawReticle or !cg_pngScope.BoolValue or reticleImage is null)
-				return;
 			float a = AimDownSightStateSmooth;
-			if (a <= reticleFadeStart)
+			bool reticleActive = drawReticle and not (reticleImage is null)
+				and a > reticleFadeStart;
+
+			// At full ADS this RPG uses its own RangeFinder, never the
+			// stock rifle scope. Skip the base draw there so cg_pngScope
+			// can neither hide the reticle nor add a second scope under
+			// it. During the transition, and if the PNG is unavailable,
+			// the base crosshair/scope behavior is preserved.
+			if (!reticleActive or a <= 0.99F)
+				BasicViewWeapon::Draw2D();
+
+			if (!reticleActive)
 				return;
-			// 0 at reticleFadeStart, 1 at full ADS
+
+			// Centered on the screen, fading in with the aim. The fade
+			// is done in SIZE only; the PNG's own alpha is respected.
+			// 0 at reticleFadeStart, 1 at full ADS.
 			float fade = SmoothStep((a - reticleFadeStart)
 				/ (1.0F - reticleFadeStart));
 			float size = reticleSize * fade;
@@ -639,17 +639,13 @@ namespace spades {
 				return;
 			Vector2 center = Vector2(renderer.ScreenWidth * 0.5F,
 				renderer.ScreenHeight * 0.5F);
-			// TRAP (fix 11 nov. 2026): AABB2(x1, y1, x2, y2) is NOT
-			// (top-left, bottom-right) in this engine, it is
-			// (base, SIZE): passing the two corners drew a huge
-			// rectangle running off the bottom-right of the screen.
-			// Pass (top-left, width, height).
-			// The WHOLE image is drawn, its center exactly on the
-			// screen center (11 nov.: reticle redrawn,
-			// full-frame PNG, no crop needed).
+			// AABB2 takes (top-left, width, height), not two corners.
+			// Draw the WHOLE image, centered exactly on the screen.
 			float dstW = size * reticleAspect;
 			AABB2 dstRect(center.x - dstW * 0.5F, center.y - size * 0.5F,
 				dstW, size);
+			// Do not inherit a scope tint or alpha from the base draw.
+			renderer.ColorNP = Vector4(1.0F, 1.0F, 1.0F, 1.0F);
 			renderer.DrawImage(reticleImage, dstRect);
 		}
 
